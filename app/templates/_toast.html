@@ -1,0 +1,15 @@
+{# İşlem sonucu kutucuğu. Sağ altta görünür. Başarı/bilgi birkaç saniyede kaybolur; hata ve uyarı kullanıcı kapatana kadar kalır. #}
+{% if flash %}
+{% set kind = flash[0] %}
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+  <div class="toast app-toast align-items-center border-0 toast-{{ kind }}" role="{{ 'alert' if kind in ('danger','warning') else 'status' }}"
+       aria-live="{{ 'assertive' if kind in ('danger','warning') else 'polite' }}" aria-atomic="true"
+       data-bs-autohide="{{ 'false' if kind in ('danger','warning') else 'true' }}" data-bs-delay="5000">
+    <div class="d-flex align-items-start">
+      <i class="bi {{ {'success':'bi-check-circle-fill','danger':'bi-exclamation-octagon-fill','warning':'bi-exclamation-triangle-fill','info':'bi-info-circle-fill'}[kind] }} toast-icon"></i>
+      <div class="toast-body">{{ flash[1] }}</div>
+      <button type="button" class="btn-close me-2 mt-2" data-bs-dismiss="toast" aria-label="Kapat"></button>
+    </div>
+  </div>
+</div>
+{% endif %}

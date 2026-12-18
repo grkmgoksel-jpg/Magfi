@@ -65,7 +65,7 @@
       <h1>{% block heading %}{% endblock %}</h1>
       <div>{% block actions %}{% endblock %}</div>
     </div>
-    {% include "_flash.html" %}
+    {% include "_toast.html" %}
     {% block content %}{% endblock %}
   </main>
 </div>
@@ -73,5 +73,6 @@
   {% block public %}{% endblock %}
 {% endif %}
 <script src="/static/vendor/bootstrap.bundle.min.js"></script>
+<script src="/static/app.js"></script>
 </body>
 </html>

@@ -1,0 +1,28 @@
+// Uygulama geneli küçük davranışlar (bootstrap.bundle'dan sonra yüklenir).
+(function () {
+  // İşlem sonucu kutucuklarını göster.
+  document.querySelectorAll('.app-toast').forEach(function (el) { bootstrap.Toast.getOrCreateInstance(el).show(); });
+
+  // Form gönderilince düğmeyi "İşleniyor…" yap: çift tıklama engellenir, kullanıcı beklediğini görür.
+  // htmx formları ve data-no-busy işaretliler hariç. Düğmeyi bir sonraki adımda kilitliyoruz ki
+  // name/value taşıyan düğmenin değeri form verisine girmiş olsun.
+  document.addEventListener('submit', function (e) {
+    const form = e.target;
+    if (e.defaultPrevented || form.hasAttribute('data-no-busy') || form.hasAttribute('hx-post') || form.hasAttribute('hx-get')) return;
+    const btn = e.submitter || form.querySelector('button[type=submit], button:not([type])');
+    if (!btn) return;
+    setTimeout(function () {
+      btn.dataset.label = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> İşleniyor…';
+    }, 0);
+  });
+  // Geri tuşuyla dönülünce (sayfa önbellekten gelir) düğmeler eski haline dönsün.
+  window.addEventListener('pageshow', function () {
+    document.querySelectorAll('button[data-label]').forEach(function (b) { b.disabled = false; b.innerHTML = b.dataset.label; delete b.dataset.label; });
+  });
+
+  // htmx istekleri sürerken hedef alanı soluklaştır.
+  document.addEventListener('htmx:beforeRequest', function (e) { e.detail.target && e.detail.target.classList.add('is-loading'); });
+  document.addEventListener('htmx:afterRequest', function (e) { e.detail.target && e.detail.target.classList.remove('is-loading'); });
+})();
