@@ -1,7 +1,7 @@
 :root { --brand:#4F46E5; --brand-2:#06B6D4; --ink:#0F172A; --muted:#64748B; --bg:#F5F7FB; }
 body { background: var(--bg); color: var(--ink); font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif; }
 .btn-primary { --bs-btn-bg: var(--brand); --bs-btn-border-color: var(--brand); --bs-btn-hover-bg:#4338CA; --bs-btn-hover-border-color:#4338CA; }
-.btn-outline-primary { --bs-btn-color: var(--brand); --bs-btn-border-color: var(--brand); --bs-btn-hover-bg: var(--brand); --bs-btn-hover-border-color: var(--brand); }
+.btn-outline-primary { --bs-btn-color: var(--brand); --bs-btn-border-color: var(--brand); --bs-btn-hover-bg: var(--brand); --bs-btn-hover-border-color: var(--brand); --bs-btn-active-bg: var(--brand); --bs-btn-active-border-color: var(--brand); }
 a { color: var(--brand); }
 .nav-pills .nav-link.active { background: var(--brand); }
 .app { display: flex; min-height: 100vh; }
@@ -142,3 +142,12 @@ a { color: var(--brand); }
 [data-bs-theme=dark] .list-group-item { background: transparent; }
 [data-bs-theme=dark] .auth-form .card { background: #111827; }
 [data-bs-theme=dark] .text-success { color: #4ADE80 !important; } [data-bs-theme=dark] .text-danger { color: #F87171 !important; }
+
+/* ---- Giriş ve kayıt: telefonda form hemen görünsün ---- */
+@media (max-width: 900px) {
+  .auth-hero { padding: 22px 20px 26px; }
+  .auth-hero h2 { font-size: 1.35rem; margin: 14px 0 0; }
+  .auth-hero .hero-list, .auth-hero .countries { display: none; }
+  .auth-form { padding: 18px 14px 32px; align-items: flex-start; }
+  .auth-form .card-body { padding: 1.25rem !important; }
+}
