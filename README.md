@@ -140,7 +140,7 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 63 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 68 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
 python tests/test_telegram_verify.py  # topluluk sahipliği doğrulaması (Telegram taklit edilir, sunucu gerekmez)
 python tests/test_fx_auto.py        # otomatik kur çekme takvimi ve tekrar deneme (ağ ve veritabanı gerekmez)
 python tests/test_guard.py          # yük koruması: eşzamanlı istek sınırı, giriş sınırı, tek lider

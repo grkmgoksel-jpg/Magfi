@@ -86,6 +86,22 @@ paid = adv.get(f"/reklamveren/kampanyalar/{cid}").text.split("Yapılan ödemeler
 check("önizlemedeki tutar ödenen tutarla aynı (fn_payout_quote)", preview_share in paid, f"önizleme {preview_share}")
 r = adv.post(f"/reklamveren/kampanyalar/{cid}/yayin", data={"community_id": community, "amount": "99999", "idem": uuid.uuid4().hex})
 check("emanet yetersiz → MG014 mesajı", "yeterli" in flash(r), flash(r))
+
+# Topluluk vitrini: süzgeç ve sıralama (demo verisinde 3 topluluk vitrinde)
+def vitrin(q=""):
+    t = adv.get(f"/reklamveren/kampanyalar/{cid}{q}").text
+    return re.findall(r'bi-telegram text-primary"></i> ([^<]+)</div>', t.split('id="vitrin"')[1]), t
+names, _ = vitrin()
+check("vitrin: demo toplulukları listelenir", len(names) == 3, names)
+names, _ = vitrin("?ulke=RO")
+check("vitrin: ülke süzgeci", names == ["Bucharest Tech"], names)
+names, _ = vitrin("?kat=Teknoloji")
+check("vitrin: kategori süzgeci", set(names) == {"Teknoloji Haberleri", "Bucharest Tech"}, names)
+asc, _ = vitrin("?sirala=fiyat")
+desc, _ = vitrin("?sirala=fiyat_azalan")
+check("vitrin: fiyat sıralaması iki yönde tutarlı", len(asc) == 3 and asc == desc[::-1], f"{asc} / {desc}")
+names, t = vitrin("?kat=yok&sirala=gecersiz")
+check("vitrin: eşleşme yoksa boş mesajı, geçersiz sıralama hata vermez", names == [] and "uyan topluluk yok" in t)
 r = adv.get("/reklamveren/islemler.xlsx")
 check("işlemler xlsx", r.status_code == 200 and r.content[:2] == b"PK")
 r = adv.get("/reklamveren/islemler?tur=PAYOUT")
