@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Hata{% endblock %}
+{% block heading %}Bir sorun oluştu{% endblock %}
+{% block content %}<div class="card"><div class="card-body"><h5>{{ code }}</h5><p>{{ message }}</p><a href="/" class="btn btn-primary">Ana sayfa</a></div></div>{% endblock %}
+{% block public %}<div class="container py-5"><h3>{{ code }}</h3><p>{{ message }}</p><a href="/giris">Giriş</a></div>{% endblock %}

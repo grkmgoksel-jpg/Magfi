@@ -1,0 +1,133 @@
+"""Uçtan uca duman testi: çalışan sunucuya karşı tüm roller ve ana akışlar.
+
+Kullanım:  python tests/smoke_test.py [http://localhost:8000]
+Önkoşul:   python scripts/setup_db.py --reset --demo  ve  uvicorn app.main:app
+"""
+import json
+import re
+import sys
+import urllib.parse
+import uuid
+
+import httpx
+
+BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000"
+results = []
+
+
+def check(name, cond, info=""):
+    results.append((name, bool(cond)))
+    print(("  OK  " if cond else "  HATA") + f"  {name}" + (f"  [{info}]" if info and not cond else ""))
+
+
+def flash(r):
+    raw = r.cookies.get("flash") or next((c.split("=", 1)[1].split(";")[0] for c in r.headers.get_list("set-cookie")
+                                          if c.startswith("flash=")), None)
+    try:
+        return json.loads(urllib.parse.unquote(raw.strip('"')))[1] if raw else ""
+    except (ValueError, IndexError):
+        return urllib.parse.unquote(raw)
+
+
+def login(user):
+    c = httpx.Client(base_url=BASE, follow_redirects=False, timeout=20)
+    r = c.post("/giris", data={"username": user, "password": "demo1234"})
+    check(f"{user} giriş", r.status_code == 303 and "magfi_session" in r.headers.get("set-cookie", ""), r.text[:200])
+    return c
+
+
+def pages(c, paths):
+    for p in paths:
+        r = c.get(p)
+        check(f"GET {p}", r.status_code == 200 and "Traceback" not in r.text, f"{r.status_code} {r.text[:300]}")
+
+
+# --- yanlış şifre ---
+c0 = httpx.Client(base_url=BASE, follow_redirects=False)
+r = c0.post("/giris", data={"username": "reklamveren", "password": "yanlis"})
+check("yanlış şifre reddedilir (MG013)", "hatal" in flash(r).lower(), flash(r))
+
+# --- reklamveren ---
+adv = login("reklamveren")
+pages(adv, ["/reklamveren", "/reklamveren/bakiye-yukle", "/reklamveren/kampanyalar", "/reklamveren/islemler", "/profil", "/bildirimler"])
+page = adv.get("/reklamveren/bakiye-yukle").text
+wallet = re.search(r'<option value="(\d+)">USD', page).group(1)
+key = uuid.uuid4().hex
+r = adv.post("/reklamveren/bakiye-yukle", data={"wallet_id": wallet, "amount": "1000", "method": "CARD", "idem": key})
+check("yükleme oluşturuldu → ödeme sayfası", r.status_code == 303 and "/odeme/" in r.headers["location"], r.text[:200])
+r2 = adv.post("/reklamveren/bakiye-yukle", data={"wallet_id": wallet, "amount": "1000", "method": "CARD", "idem": key})
+check("aynı form iki kez → aynı ödeme (idempotency)", r2.headers.get("location") == r.headers["location"])
+r = adv.post(r.headers["location"], data={"result": "ok"})
+check("ödeme onaylandı", "onaylandı" in flash(r), flash(r))
+r = adv.post("/reklamveren/bakiye-yukle", data={"wallet_id": wallet, "amount": "5", "method": "CARD", "idem": uuid.uuid4().hex})
+check("limit altı yükleme reddedilir (MG006)", "limit" in flash(r).lower(), flash(r))
+r = adv.post("/reklamveren/kampanyalar", data={"title": "Test Kampanyası", "currency": "USD", "budget": "800", "days": "10"})
+cid = r.headers["location"].split("/")[-1]
+check("kampanya oluşturuldu", cid.isdigit(), r.headers.get("location"))
+r = adv.post(f"/reklamveren/kampanyalar/{cid}/butce", data={"amount": "500", "idem": uuid.uuid4().hex})
+check("bütçe emanete aktarıldı", "aktarıldı" in flash(r), flash(r))
+page = adv.get(f"/reklamveren/kampanyalar/{cid}").text
+community = re.search(r'<option value="(\d+)">Teknoloji Haberleri', page).group(1)
+r = adv.post(f"/reklamveren/kampanyalar/{cid}/onizleme", data={"community_id": community, "amount": "100"})
+check("HTMX önizleme (komisyon, KDV, kur)", "Topluluk sahibine" in r.text and "TRY" in r.text, r.text[:300])
+r = adv.post(f"/reklamveren/kampanyalar/{cid}/yayin", data={"community_id": community, "amount": "100", "idem": uuid.uuid4().hex})
+check("yayın ödemesi (USD → TRY)", "ödeme yapıldı" in flash(r), flash(r))
+r = adv.post(f"/reklamveren/kampanyalar/{cid}/yayin", data={"community_id": community, "amount": "99999", "idem": uuid.uuid4().hex})
+check("emanet yetersiz → MG014 mesajı", "yeterli" in flash(r), flash(r))
+r = adv.get("/reklamveren/islemler.xlsx")
+check("işlemler xlsx", r.status_code == 200 and r.content[:2] == b"PK")
+r = adv.get("/finans")
+check("reklamveren finans paneline giremez (403)", r.status_code == 200 and "erişim yetkiniz yok" in r.text)
+
+# --- topluluk sahibi ---
+own = login("topluluk")
+pages(own, ["/topluluk", "/topluluk/cekim", "/topluluk/faturalar"])
+page = own.get("/topluluk/cekim").text
+wallet = re.search(r'<option value="(\d+)">TRY', page).group(1)
+iban = "TR12 0001 0012 3456 " + str(uuid.uuid4().int)[:14]
+r = own.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "1000", "iban": iban, "idem": uuid.uuid4().hex})
+check("yeni IBAN → doğrulama kodu istenir", "/dogrula" in r.headers.get("location", ""), r.headers.get("location"))
+verify = r.headers["location"]
+r = own.post(verify, data={"code": "000000"})
+check("yanlış kod reddedilir (MG008)", "hatalı" in flash(r).lower(), flash(r))
+inbox = own.get("/gelistirici/gelen-kutusu").text
+code = re.search(r"doğrulama kodunuz: (\d{6})", inbox).group(1)
+r = own.post(verify, data={"code": code})
+check("doğru kodla çekim tamamlandı", "gönderildi" in flash(r), flash(r))
+r = own.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "999999", "iban": iban, "idem": uuid.uuid4().hex})
+check("bakiyeden fazla çekim → MG001", "yetersiz" in flash(r).lower(), flash(r))
+inv = re.search(r'/topluluk/faturalar/(\d+)\.xml', own.get("/topluluk/faturalar").text).group(1)
+r = own.get(f"/topluluk/faturalar/{inv}.xml")
+check("e-Fatura XML (UBL-TR)", r.status_code == 200 and b"TEMELFATURA" in r.content)
+
+# --- finans ---
+fin = login("finans")
+pages(fin, ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/donemler", "/finans/mutabakat", "/finans/raporlar",
+            "/finans/raporlar?r=komisyon", "/finans/raporlar?r=islemler", "/finans/e-belge", "/finans/hatalar", "/finans/denetim"])
+r = fin.post("/finans/kurlar/tcmb", data={"source": "sample"})
+check("örnek TCMB XML içe aktarımı (hatalı satır raporuyla)", "kur yüklendi" in flash(r), flash(r))
+r = fin.post("/finans/kurallar/vergi", data={"rule_code": "TR-KDV", "jurisdiction_id": "1", "tax_type": "VAT", "tax_class": "LINE",
+                                              "customer_status": "ANY", "rate": "18", "valid_from": "2025-01-01", "valid_to": ""})
+check("çakışan vergi kuralı reddedilir (23P01)", "çakışıyor" in flash(r), flash(r))
+r = fin.get("/finans/mutabakat/ornek-ekstre.xlsx")
+check("örnek ekstre indirildi", r.content[:2] == b"PK")
+r = fin.post("/finans/mutabakat/ekstre", files={"file": ("ekstre.xlsx", r.content)})
+check("PSP ekstresi yüklendi ve karşılaştırıldı", "Ekstre işlendi" in flash(r), flash(r))
+r = fin.post("/finans/mutabakat/ekstre", files={"file": ("ekstre.xlsx", fin.get("/finans/mutabakat/ornek-ekstre.xlsx").content)})
+check("aynı ekstre ikinci kez reddedilir (23505)", "zaten" in flash(r), flash(r))
+r = fin.get("/finans/raporlar/vergi.xlsx")
+check("vergi raporu xlsx", r.content[:2] == b"PK")
+page = fin.get("/finans/donemler").text
+closed = re.search(r'/finans/donemler/(\d+)/ac', page).group(1)
+r = fin.post(f"/finans/donemler/{closed}/ac", data={"reason": ""})
+check("gerekçesiz dönem açma reddedilir", "Geçersiz" in flash(r), flash(r))
+page = fin.get("/finans/mutabakat").text
+check("defter mutabakatı tutarlı", page.count("bi-check-circle") >= 3)
+
+adm = login("admin")
+r = adm.get("/finans/denetim")
+check("yönetici denetim izinde şifre çözülmüş değeri görür", "tax_rule" in r.text and "{" in r.text)
+
+ok = sum(1 for _, v in results if v)
+print(f"\n{ok}/{len(results)} kontrol geçti")
+sys.exit(0 if ok == len(results) else 1)

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Mutabakat{% endblock %}
+{% block heading %}Mutabakat{% endblock %}
+{% block content %}
+{% set checks = [('wallet','Cüzdan bakiyeleri = defter toplamı'),('escrow','Kampanya emanetleri = defter'),('journal','Her kayıtta borç = alacak'),('outbox','e-Fatura kuyruğu (24 saatten eski / reddedilen)'),('psp','PSP ekstresi ile eşleşmeyen satırlar')] %}
+<div class="row g-3 mb-4">
+{% for k, label in checks %}<div class="col-md"><div class="card stat {{ 'border-success' if not data[k] else 'border-danger' }}"><div class="card-body">
+  <div class="stat-label">{{ label }}</div><div class="stat-value">{% if not data[k] %}<span class="text-success"><i class="bi bi-check-circle"></i> 0</span>{% else %}<span class="text-danger">{{ data[k]|length }}</span>{% endif %}</div></div></div></div>{% endfor %}
+</div>
+{% if data.psp %}<div class="card mb-4"><div class="card-body"><h5 class="card-title">Eşleşmeyen ekstre satırları</h5>
+<table class="table table-sm"><thead><tr><th>Ekstre</th><th>Satır</th><th>PSP referansı</th><th class="text-end">Tutar</th><th>Sonuç</th></tr></thead><tbody>
+{% for r in data.psp %}<tr><td>{{ r.psp_code }} · {{ r.statement_date.strftime('%d.%m.%Y') }}</td><td>{{ r.line_no }}</td><td><code>{{ r.psp_reference }}</code></td><td class="text-end">{{ r.amount|money(r.currency_code) }}</td><td>{{ badge(r.match_status)|safe }}</td></tr>{% endfor %}
+</tbody></table></div></div>{% endif %}
+<div class="card"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-center mb-3"><h5 class="card-title mb-0">PSP / banka ekstresi yükle <span class="small text-muted">(xlsx veya csv)</span></h5>
+    <a href="/finans/mutabakat/ornek-ekstre.xlsx" class="btn btn-sm btn-outline-success"><i class="bi bi-file-earmark-excel"></i> Örnek ekstre indir</a></div>
+  {% if user.role != 'AUDITOR' %}<form method="post" action="/finans/mutabakat/ekstre" enctype="multipart/form-data" class="input-group mb-3">
+    <input type="file" name="file" accept=".xlsx,.csv" class="form-control" required><button class="btn btn-primary">Yükle ve karşılaştır</button></form>{% endif %}
+  <p class="small text-muted">Sütunlar: <code>psp_reference, amount, currency, value_date</code>. Her satır defterdeki yüklemeyle karşılaştırılır: eşleşti, tutar farkı, defterde yok, mükerrer.</p>
+  {% include "fin/_jobs.html" %}
+</div></div>
+{% endblock %}

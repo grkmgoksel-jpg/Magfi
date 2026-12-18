@@ -1,0 +1,25 @@
+# Tek komutla çalıştırma:  docker compose up --build
+#   Uygulama:  http://localhost:8000      (demo şifresi: demo1234)
+#   Mailpit:   http://localhost:8025      (gönderilen e-postalar)
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: magfi
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+  mailpit:
+    image: axllent/mailpit
+    ports: ["8025:8025", "1025:1025"]
+  app:
+    build: .
+    depends_on: [db, mailpit]
+    env_file: [.env.example]
+    environment:
+      DB_HOST: db
+      SMTP_HOST: mailpit
+    ports: ["8000:8000"]
+volumes:
+  pgdata:

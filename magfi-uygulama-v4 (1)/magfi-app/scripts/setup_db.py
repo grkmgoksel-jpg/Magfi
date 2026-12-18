@@ -1,0 +1,75 @@
+"""Veritabanını kurar: migration'ları sırayla uygular, uygulama kullanıcısını açar, istenirse demo verisini yükler.
+
+Kullanım:
+    python scripts/setup_db.py            # migration'lar + uygulama kullanıcısı
+    python scripts/setup_db.py --demo     # + demo verisi
+    python scripts/setup_db.py --reset --demo   # şemayı silip baştan kurar (DİKKAT)
+"""
+import argparse
+import os
+import pathlib
+import sys
+
+import psycopg
+from psycopg import sql
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from app.config import settings  # noqa: E402
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--demo", action="store_true", help="demo verisini yükle")
+    ap.add_argument("--reset", action="store_true", help="magfi şemasını silip yeniden kur")
+    args = ap.parse_args()
+
+    import time
+    for i in range(30):   # Docker'da veritabanının açılmasını bekle
+        try:
+            psycopg.connect(settings.admin_dsn, connect_timeout=3).close()
+            break
+        except psycopg.OperationalError:
+            print("veritabanı bekleniyor…")
+            time.sleep(2)
+    with psycopg.connect(settings.admin_dsn, autocommit=True) as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT set_config('magfi.audit_key', %s, false), set_config('magfi.data_key', %s, false)",
+                    (settings.audit_key, settings.data_key))
+        if args.reset:
+            print("! magfi şeması siliniyor")
+            cur.execute("DROP SCHEMA IF EXISTS magfi CASCADE")
+            cur.execute("DROP TABLE IF EXISTS public.schema_migrations")
+        cur.execute("CREATE TABLE IF NOT EXISTS public.schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ DEFAULT now())")
+        cur.execute("SELECT name FROM public.schema_migrations")
+        done = {r[0] for r in cur.fetchall()}
+        for f in sorted((ROOT / "db" / "migrations").glob("*.sql")):
+            if f.name in done:
+                continue
+            print(f"→ {f.name}")
+            with conn.transaction():
+                cur.execute(f.read_text(encoding="utf-8"))
+                cur.execute("SET search_path = public")
+                cur.execute("INSERT INTO public.schema_migrations (name) VALUES (%s)", (f.name,))
+
+        # Uygulamanın bağlandığı kısıtlı kullanıcı (NFR-04): magfi_app rolünün üyesi
+        cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (settings.app_db_user,))
+        if cur.fetchone() is None:
+            cur.execute(sql.SQL("CREATE ROLE {} LOGIN PASSWORD {} IN ROLE magfi_app").format(
+                sql.Identifier(settings.app_db_user), sql.Literal(settings.app_db_password)))
+            print(f"→ uygulama kullanıcısı oluşturuldu: {settings.app_db_user}")
+        cur.execute(sql.SQL("ALTER ROLE {} SET search_path = magfi, public").format(sql.Identifier(settings.app_db_user)))
+
+        if args.demo:
+            cur.execute("SELECT count(*) FROM magfi.crm_account")
+            if cur.fetchone()[0] > 0:
+                print("Demo verisi zaten yüklü, atlandı. Baştan kurmak için: --reset --demo")
+            else:
+                print("→ demo verisi")
+                with conn.transaction():
+                    cur.execute((ROOT / "db" / "seed" / "demo.sql").read_text(encoding="utf-8"))
+    print("Veritabanı hazır.")
+
+
+if __name__ == "__main__":
+    main()

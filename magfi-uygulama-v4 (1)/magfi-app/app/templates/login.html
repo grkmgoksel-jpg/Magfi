@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Giriş{% endblock %}
+{% block public %}
+<div class="auth">
+  <section class="auth-hero">
+    <a class="brand big" href="/"><img src="/static/logo.svg" alt=""> <span>magfi</span></a>
+    <h2>Telegram topluluklarında reklam,<br>beş ülkede tek panelden.</h2>
+    <ul class="hero-list">
+      <li><i class="bi bi-currency-exchange"></i> İstediğiniz para biriminde bütçe; topluluk sahibine kendi parasıyla ödeme</li>
+      <li><i class="bi bi-shield-lock"></i> Her kuruş çift taraflı kayıtla izlenir, kayıtlar değiştirilemez</li>
+      <li><i class="bi bi-file-earmark-check"></i> Komisyon faturası ve vergi kaydı otomatik</li>
+      <li><i class="bi bi-telegram"></i> Bildirimler ve bakiye Telegram'da</li>
+    </ul>
+    <div class="countries">🇹🇷 Türkiye · 🇧🇷 Brezilya · 🇷🇴 Romanya · 🇰🇿 Kazakistan · 🇸🇦 Suudi Arabistan</div>
+  </section>
+  <section class="auth-form">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h3 class="mb-1">Giriş yap</h3>
+        <p class="text-muted small mb-4">Hesabınızla devam edin.</p>
+        {% include "_flash.html" %}
+        <form method="post" action="/giris">
+          <div class="mb-3">
+            <label class="form-label">Kullanıcı adı</label>
+            <input name="username" class="form-control form-control-lg" autocomplete="username" required autofocus>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Şifre</label>
+            <input name="password" type="password" class="form-control form-control-lg" autocomplete="current-password" required>
+          </div>
+          <button class="btn btn-primary btn-lg w-100">Giriş yap</button>
+        </form>
+        <div class="text-center my-3 text-muted small">veya</div>
+        <a href="/giris/telegram" class="btn btn-outline-primary btn-lg w-100"><i class="bi bi-telegram"></i> Telegram ile giriş</a>
+        {% if settings.telegram_login_widget and settings.telegram_bot_username %}
+        <div class="text-center my-3 text-muted small">veya</div>
+        <div class="d-flex justify-content-center">
+          <script async src="https://telegram.org/js/telegram-widget.js?22" data-telegram-login="{{ settings.telegram_bot_username }}"
+                  data-size="large" data-auth-url="/auth/telegram" data-request-access="write"></script>
+        </div>
+        {% endif %}
+        <hr>
+        <p class="small mb-0">Hesabınız yok mu? <a href="/kayit">Reklamveren veya topluluk sahibi olarak kaydolun</a></p>
+        {% if settings.dev_mode %}
+        <div class="demo-box mt-3 small">
+          <b>Demo hesaplar</b> (şifre: <code>demo1234</code>)<br>
+          <code>reklamveren</code> · <code>topluluk</code> · <code>bucharest</code> · <code>finans</code> · <code>admin</code>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

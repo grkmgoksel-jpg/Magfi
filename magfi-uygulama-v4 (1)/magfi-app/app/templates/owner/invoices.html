@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Faturalar{% endblock %}
+{% block heading %}Komisyon faturaları{% endblock %}
+{% block content %}
+<div class="card"><div class="card-body">
+<table class="table align-middle"><thead><tr><th>Fatura no</th><th>Tarih</th><th class="text-end">Matrah</th><th class="text-end">KDV</th><th class="text-end">Toplam</th><th>e-Fatura</th><th></th></tr></thead><tbody>
+{% for i in rows %}<tr><td class="fw-semibold">{{ i.invoice_number }}</td><td>{{ i.issue_date.strftime('%d.%m.%Y') }}</td><td class="text-end">{{ i.net_amount|money }}</td>
+<td class="text-end">{{ i.tax_amount|money }}</td><td class="text-end">{{ i.gross_amount|money(i.currency_code) }}</td>
+<td>{{ badge(i.efatura_status or 'PENDING')|safe }} <span class="small text-muted">{{ i.external_ref or '' }}</span></td>
+<td><a href="/topluluk/faturalar/{{ i.invoice_id }}.xml" class="btn btn-sm btn-outline-secondary"><i class="bi bi-filetype-xml"></i> XML</a></td></tr>
+{% else %}<tr><td colspan="7" class="text-muted">Fatura yok.</td></tr>{% endfor %}
+</tbody></table>
+<p class="small text-muted mb-0">Fatura numaraları boşluksuz verilir. e-Fatura XML'i UBL-TR yapısında temel alanlarla üretilir (test modu; GİB'e gerçek gönderim yapılmaz).</p>
+</div></div>
+{% endblock %}

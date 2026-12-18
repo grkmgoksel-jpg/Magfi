@@ -1,0 +1,9 @@
+{% if p %}
+<div class="preview small">
+  <div class="d-flex justify-content-between"><span>Yayın bedeli</span><b>{{ p.gross|money(p.cur) }}</b></div>
+  <div class="d-flex justify-content-between text-muted"><span>Magfi komisyonu (%{{ p.rate_pct }}, KDV dahil)</span><span>−{{ p.comm|money(p.cur) }}</span></div>
+  <div class="d-flex justify-content-between text-muted"><span>· içindeki KDV (%{{ p.vat_pct }})</span><span>{{ p.vat|money(p.cur) }}</span></div>
+  {% if p.fx %}<div class="d-flex justify-content-between text-muted"><span>Kur {{ p.cur }}/{{ p.local_cur }}</span><span>{{ p.fx|money(None, 4) }}</span></div>{% endif %}
+  <hr class="my-1"><div class="d-flex justify-content-between"><span>Topluluk sahibine geçecek</span><b class="text-success">{{ p.share_local|money(p.local_cur) }}</b></div>
+</div>
+{% elif err %}<div class="small text-danger">{{ err }}</div>{% endif %}

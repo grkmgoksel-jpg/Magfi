@@ -1,0 +1,55 @@
+"""Ayarlar: ortam değişkenlerinden (.env dosyası da okunur)."""
+import os
+import pathlib
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+def _load_env():
+    f = ROOT / ".env"
+    if f.exists():
+        for line in f.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip())
+
+
+_load_env()
+
+
+class Settings:
+    db_host = os.getenv("DB_HOST", "localhost")
+    db_port = os.getenv("DB_PORT", "5432")
+    db_name = os.getenv("DB_NAME", "magfi")
+    db_admin_user = os.getenv("DB_ADMIN_USER", "postgres")
+    db_admin_password = os.getenv("DB_ADMIN_PASSWORD", "postgres")
+    app_db_user = os.getenv("APP_DB_USER", "magfi_web")
+    app_db_password = os.getenv("APP_DB_PASSWORD", "magfi_web_dev")
+    # pgcrypto anahtarları (üretimde KMS / gizli kasa)
+    audit_key = os.getenv("MAGFI_AUDIT_KEY", "dev-audit-key-degistirin")
+    data_key = os.getenv("MAGFI_DATA_KEY", "dev-data-key-degistirin")
+    session_hours = int(os.getenv("SESSION_HOURS", "12"))
+    dev_mode = os.getenv("DEV_MODE", "1") == "1"
+    # Telegram (isteğe bağlı): bot bağlama, bildirim, giriş
+    telegram_bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "")
+    telegram_bot_username = os.getenv("TELEGRAM_BOT_USERNAME", "")
+    telegram_login_widget = os.getenv("TELEGRAM_LOGIN_WIDGET", "0") == "1"
+    # E-posta (isteğe bağlı): geliştirmede Mailpit
+    smtp_host = os.getenv("SMTP_HOST", "")
+    smtp_port = int(os.getenv("SMTP_PORT", "1025"))
+    smtp_from = os.getenv("SMTP_FROM", "Magfi <noreply@magfi.local>")
+    tcmb_url = os.getenv("TCMB_URL", "https://www.tcmb.gov.tr/kurlar/today.xml")
+
+    @property
+    def admin_dsn(self):
+        return (f"host={self.db_host} port={self.db_port} dbname={self.db_name} "
+                f"user={self.db_admin_user} password={self.db_admin_password}")
+
+    @property
+    def app_dsn(self):
+        return (f"host={self.db_host} port={self.db_port} dbname={self.db_name} "
+                f"user={self.app_db_user} password={self.app_db_password}")
+
+
+settings = Settings()

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Kurlar{% endblock %}
+{% block heading %}Döviz kurları{% endblock %}
+{% block content %}
+<div class="row g-4">
+<div class="col-lg-5"><div class="card"><div class="card-body">
+  <h5 class="card-title">TCMB kurlarını içe aktar <span class="small text-muted">(XML)</span></h5>
+  <form method="post" action="/finans/kurlar/tcmb" enctype="multipart/form-data" class="d-grid gap-2">
+    <button name="source" value="online" class="btn btn-primary"><i class="bi bi-cloud-download"></i> TCMB'den bugünün kurlarını çek</button>
+    <button name="source" value="sample" class="btn btn-outline-primary"><i class="bi bi-file-earmark-code"></i> Örnek XML yükle (çevrimdışı demo)</button>
+    <div class="input-group"><input type="file" name="file" accept=".xml" class="form-control"><button name="source" value="file" class="btn btn-outline-secondary">Dosyadan yükle</button></div>
+  </form>
+  <p class="small text-muted mt-3 mb-0">Aynı dosya iki kez alınamaz. Hatalı satır işi durdurmaz, aşağıda satır numarasıyla raporlanır. Bir önceki kurdan %5'ten fazla sapan kur <b>manuel incelemeye</b> düşer ve kullanılmaz. 72 saatten eski kurla dönüşüm yapılmaz.</p>
+</div></div></div>
+<div class="col-lg-7"><div class="card"><div class="card-body">
+  <h5 class="card-title">Güncel kurlar</h5>
+  <table class="table table-sm align-middle"><thead><tr><th>Kur</th><th>Tür</th><th class="text-end">Değer</th><th>Kaynak</th><th>Geçerlilik</th><th>Durum</th></tr></thead><tbody>
+  {% for r in latest %}<tr><td>{{ r.base_currency }}/{{ r.quote_currency }}</td><td class="small">{{ {'BUY':'Alış','SELL':'Satış','REFERENCE':'Çapraz'}.get(r.rate_type, r.rate_type) }}</td>
+    <td class="text-end">{{ r.rate|money(None, 4) }}</td><td class="small">{{ r.provider_code }}</td><td class="small">{{ r.valid_from.strftime('%d.%m.%Y %H:%M') }}</td>
+    <td>{% if r.review_status != 'ACCEPTED' %}{{ badge(r.review_status)|safe }}{% else %}<span class="badge text-bg-light">Kullanımda</span>{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+</div></div></div>
+<div class="col-12"><div class="card"><div class="card-body"><h5 class="card-title">Aktarım geçmişi</h5>{% include "fin/_jobs.html" %}</div></div></div>
+</div>
+{% endblock %}

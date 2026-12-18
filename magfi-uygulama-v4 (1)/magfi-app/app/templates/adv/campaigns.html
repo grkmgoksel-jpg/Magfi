@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Kampanyalar{% endblock %}
+{% block heading %}Kampanyalar{% endblock %}
+{% block content %}
+<div class="row g-4">
+<div class="col-lg-8"><div class="card"><div class="card-body">
+  <table class="table align-middle"><thead><tr><th>Kampanya</th><th>Durum</th><th class="text-end">Bütçe</th><th class="text-end">Ayrılan</th><th class="text-end">Harcanan</th><th class="text-end">Emanet</th></tr></thead><tbody>
+  {% for c in rows %}<tr><td><a href="/reklamveren/kampanyalar/{{ c.campaign_id }}" class="fw-semibold">{{ c.title }}</a></td><td>{{ badge(c.status)|safe }}</td>
+    <td class="text-end">{{ c.budget_amount|money(c.currency_code) }}</td><td class="text-end">{{ c.funded|money }}</td><td class="text-end">{{ c.spent|money }}</td><td class="text-end">{{ c.escrow|money }}</td></tr>
+  {% else %}<tr><td colspan="6" class="text-muted">Henüz kampanya yok.</td></tr>{% endfor %}
+  </tbody></table>
+</div></div></div>
+<div class="col-lg-4"><div class="card"><div class="card-body">
+  <h5 class="card-title">Yeni kampanya</h5>
+  <form method="post">
+    <div class="mb-2"><label class="form-label">Ad</label><input name="title" class="form-control" required></div>
+    <div class="row g-2 mb-2">
+      <div class="col-5"><label class="form-label">Para</label><select name="currency" class="form-select">{% for w in wallets %}<option>{{ w.currency_code }}</option>{% endfor %}</select></div>
+      <div class="col-7"><label class="form-label">Toplam bütçe</label><input name="budget" type="number" step="0.01" min="1" class="form-control" required></div>
+    </div>
+    <div class="mb-3"><label class="form-label">Süre (gün)</label><input name="days" type="number" value="30" min="1" class="form-control"></div>
+    <button class="btn btn-primary w-100">Oluştur</button>
+  </form>
+</div></div></div>
+</div>
+{% endblock %}

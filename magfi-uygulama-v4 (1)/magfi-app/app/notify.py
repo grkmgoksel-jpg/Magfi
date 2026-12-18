@@ -1,0 +1,128 @@
+"""Bildirim ve e-belge çalışanı (outbox deseni, FR-41, FR-64).
+
+- notification tablosundaki QUEUED kayıtları Telegram (bot) veya e-posta (SMTP) ile gönderir.
+  Telegram/SMTP ayarlı değilse kayıt "Geliştirici gelen kutusu"na düşer (DEV_INBOX).
+- Gönderilemeyen bildirim 5 denemeye kadar yeniden denenir, sonra MANUAL_REVIEW olur.
+- external_compliance_queue'daki PENDING e-Fatura kayıtları için XML üretir, temel alan kontrolünden geçirir
+  ve test modunda kabul edildi olarak işaretler (gerçek GİB gönderimi kapsam dışı).
+"""
+import json
+import logging
+import smtplib
+import threading
+import time
+import uuid
+from collections import deque
+from email.message import EmailMessage
+
+import httpx
+
+from . import db
+from .config import settings
+
+log = logging.getLogger("magfi.notify")
+DEV_INBOX = deque(maxlen=200)   # geliştirme modunda gönderilen mesajlar (OTP dahil)
+
+TEMPLATES = {
+    "TOPUP_CONFIRMED": "Bakiyeniz yüklendi: {amount} {currency} (hizmet bedeli {fee} {currency}).",
+    "CAMPAIGN_FUNDED": "\"{title}\" kampanyasına {amount} {currency} bütçe ayrıldı.",
+    "PAYOUT_RECEIVED": "{community} topluluğundaki yayın için cüzdanınıza {amount} {currency} eklendi.",
+    "WITHDRAWAL_STATUS": "Çekim talebiniz tamamlandı: {amount} {currency} banka hesabınıza gönderildi.",
+    "TELEGRAM_LINKED": "Telegram hesabınız Magfi'ye bağlandı. Bildirimler artık buraya gelecek.",
+    "WELCOME": "Magfi'ye hoş geldiniz.",
+    "EXPORT_READY": "Raporunuz hazır.",
+}
+
+
+def render(template, params):
+    from .web import money
+    p = {k: (money(v) if k in ("amount", "fee") and v is not None else v) for k, v in (params or {}).items()}
+    try:
+        return TEMPLATES.get(template, template).format(**p)
+    except (KeyError, IndexError):
+        return TEMPLATES.get(template, template)
+
+
+def send(channel, address, text, subject="Magfi bildirimi"):
+    """Tek mesaj gönderir; sağlayıcı adını döndürür. Geliştirme modunda kopyası gelen kutusuna da düşer."""
+    if settings.dev_mode:
+        DEV_INBOX.appendleft({"time": time.strftime("%H:%M:%S"), "channel": channel, "to": address, "text": text})
+    if channel == "TELEGRAM" and settings.telegram_bot_token:
+        r = httpx.post(f"https://api.telegram.org/bot{settings.telegram_bot_token}/sendMessage",
+                       json={"chat_id": address, "text": text}, timeout=10)
+        r.raise_for_status()
+        return "TELEGRAM_BOT"
+    if channel == "EMAIL" and settings.smtp_host:
+        msg = EmailMessage()
+        msg["From"], msg["To"], msg["Subject"] = settings.smtp_from, address, subject
+        msg.set_content(text)
+        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as s:
+            s.send_message(msg)
+        return "SMTP"
+    log.info("[DEV_INBOX] %s → %s: %s", channel, address, text)
+    return "DEV_INBOX"
+
+
+def send_direct(notification_id, text):
+    """OTP gibi açık metni veritabanına yazılmayan mesajlar: uygulama aynı istekte gönderir."""
+    row = db.one("SELECT n.channel, fn_contact_address(n.contact_point_id) AS address FROM notification n "
+                 "WHERE notification_id = %s", (notification_id,))
+    if not row:
+        return
+    try:
+        provider = send(row["channel"], row["address"], text, "Magfi doğrulama kodu")
+        db.query("UPDATE notification SET status='SENT', sent_at=now(), provider=%s, attempts=attempts+1 WHERE notification_id=%s",
+                 (provider, notification_id))
+    except Exception as e:  # noqa: BLE001
+        db.query("UPDATE notification SET attempts=attempts+1 WHERE notification_id=%s", (notification_id,))
+        db.log_error("MGN01", "send_direct", str(e), handling="ALERT")
+
+
+def process_notifications():
+    rows = db.query("""SELECT n.notification_id, n.channel, n.template_code, n.template_params, n.attempts,
+                              fn_contact_address(n.contact_point_id) AS address
+                         FROM notification n WHERE n.status = 'QUEUED' AND n.template_code NOT LIKE 'OTP_%'
+                        ORDER BY n.created_at LIMIT 20""")
+    for r in rows:
+        text = render(r["template_code"], r["template_params"])
+        try:
+            provider = send(r["channel"], r["address"], text)
+            db.query("UPDATE notification SET status='SENT', sent_at=now(), provider=%s, attempts=attempts+1 "
+                     "WHERE notification_id=%s", (provider, r["notification_id"]))
+        except Exception as e:  # noqa: BLE001
+            new_status = "MANUAL_REVIEW" if r["attempts"] + 1 >= 5 else "QUEUED"
+            db.query("UPDATE notification SET attempts=attempts+1, status=%s WHERE notification_id=%s",
+                     (new_status, r["notification_id"]))
+            db.log_error("MGN01", "notification_worker", str(e), request_ref=str(r["notification_id"]), handling="RETRIED")
+
+
+def process_outbox():
+    from .services.efatura import build_invoice_xml, validate
+    rows = db.query("SELECT queue_id, reference_id FROM external_compliance_queue "
+                    "WHERE status='PENDING' AND target_system='GIB_EFATURA' AND next_attempt_at <= now() LIMIT 10")
+    for r in rows:
+        try:
+            xml = build_invoice_xml(r["reference_id"])
+            problems = validate(xml)
+            if problems:
+                db.query("UPDATE external_compliance_queue SET status='MANUAL_REVIEW', attempts=attempts+1, updated_at=now() "
+                         "WHERE queue_id=%s", (r["queue_id"],))
+                db.log_error("MGI01", "efatura_outbox", "; ".join(problems), request_ref=str(r["queue_id"]))
+                continue
+            db.query("UPDATE external_compliance_queue SET status='ACCEPTED', attempts=attempts+1, updated_at=now(), "
+                     "external_ref=%s WHERE queue_id=%s", ("TEST-" + uuid.uuid4().hex[:10].upper(), r["queue_id"]))
+        except Exception as e:  # noqa: BLE001
+            db.query("UPDATE external_compliance_queue SET attempts=attempts+1, next_attempt_at=now()+interval '1 minute', "
+                     "status=CASE WHEN attempts+1>=max_attempts THEN 'MANUAL_REVIEW' ELSE status END WHERE queue_id=%s",
+                     (r["queue_id"],))
+            db.log_error("MGX01", "efatura_outbox", str(e), request_ref=str(r["queue_id"]), handling="RETRIED")
+
+
+def worker(stop: threading.Event):
+    while not stop.is_set():
+        try:
+            process_notifications()
+            process_outbox()
+        except Exception:  # noqa: BLE001
+            log.exception("çalışan hatası")
+        stop.wait(3)

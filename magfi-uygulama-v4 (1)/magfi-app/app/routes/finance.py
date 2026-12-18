@@ -1,0 +1,261 @@
+"""Finans / yönetici paneli: özet, kurlar (TCMB), kurallar, dönemler, mutabakat, ekstre, raporlar, e-belge, hata ve denetim günlükleri."""
+import datetime as dt
+from decimal import Decimal
+
+from fastapi import APIRouter, File, Form, Request, UploadFile
+from fastapi.responses import HTMLResponse, Response
+
+from .. import db
+from ..config import settings
+from ..services import transfer
+from ..web import redirect, render, require
+
+router = APIRouter(prefix="/finans")
+ROLE = ("FINANCE", "PLATFORM_ADMIN", "AUDITOR")
+WRITE = ("FINANCE", "PLATFORM_ADMIN")
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def _recon_counts():
+    return db.one("""SELECT (SELECT count(*) FROM v_recon_wallet_ledger) AS wallet, (SELECT count(*) FROM v_recon_escrow) AS escrow,
+                            (SELECT count(*) FROM v_recon_outbox) AS outbox, (SELECT count(*) FROM v_recon_psp) AS psp,
+                            (SELECT count(*) FROM v_recon_journal_balance) AS journal""")
+
+
+@router.get("", response_class=HTMLResponse)
+def dashboard(request: Request):
+    require(request, *ROLE)
+    kpi = db.query("""SELECT currency_code,
+                             sum(amount) FILTER (WHERE transaction_type='TOPUP') AS topup,
+                             sum(amount) FILTER (WHERE transaction_type='PAYOUT') AS payout,
+                             count(*) AS txns FROM financial_transaction GROUP BY 1 ORDER BY 1""")
+    balances = db.query("""SELECT a.account_type, a.currency_code, sum(l.credit - l.debit) AS bal
+                             FROM ledger_line l JOIN account a USING (account_id)
+                            WHERE a.account_type IN ('COMMISSION_INCOME','FEE_INCOME','TAX_PAYABLE','ESCROW')
+                            GROUP BY 1, 2 ORDER BY 1, 2""")
+    stats = db.one("""SELECT (SELECT count(*) FROM crm_account WHERE role='ADVERTISER') AS advertisers,
+                             (SELECT count(*) FROM crm_account WHERE role='COMMUNITY_OWNER') AS owners,
+                             (SELECT count(*) FROM community WHERE is_active) AS communities,
+                             (SELECT count(*) FROM campaign WHERE status='ACTIVE') AS campaigns,
+                             (SELECT count(*) FROM error_log WHERE occurred_at > now() - interval '24 hours') AS errors24,
+                             (SELECT count(*) FROM external_compliance_queue WHERE status IN ('PENDING','SENT')) AS outbox""")
+    recent = db.query("""SELECT f.occurred_at, f.transaction_type, f.amount, f.currency_code, a.display_name AS adv, o.display_name AS own
+                           FROM financial_transaction f LEFT JOIN crm_account a ON a.crm_account_id=f.advertiser_id
+                           LEFT JOIN crm_account o ON o.crm_account_id=f.community_owner_id ORDER BY f.occurred_at DESC LIMIT 10""")
+    return render(request, "fin/dashboard.html", kpi=kpi, balances=balances, stats=stats, recon=_recon_counts(), recent=recent)
+
+
+# ---------- Kurlar (FR-15–17, FR-53, FR-66) ----------
+@router.get("/kurlar", response_class=HTMLResponse)
+def rates(request: Request):
+    require(request, *ROLE)
+    latest = db.query("""SELECT DISTINCT ON (r.base_currency, r.quote_currency, r.rate_type) r.*, p.provider_code
+                           FROM fx_rate r JOIN fx_provider p USING (fx_provider_id)
+                          ORDER BY r.base_currency, r.quote_currency, r.rate_type, r.valid_from DESC""")
+    jobs = db.query("""SELECT j.*, (SELECT json_agg(json_build_object('row', e.row_no, 'field', e.field_name, 'value', e.raw_value,
+                                   'code', e.sqlstate, 'msg', e.message) ORDER BY e.row_no) FROM data_exchange_error e
+                                   WHERE e.data_exchange_job_id=j.data_exchange_job_id) AS errors
+                         FROM data_exchange_job j WHERE job_type='FX_RATES_TCMB' ORDER BY data_exchange_job_id DESC LIMIT 8""")
+    return render(request, "fin/rates.html", latest=latest, jobs=jobs)
+
+
+@router.post("/kurlar/tcmb")
+async def rates_import(request: Request, source: str = Form(...), file: UploadFile = File(None)):
+    u = require(request, *WRITE)
+    if source == "online":
+        try:
+            content, name = transfer.fetch_tcmb(), f"tcmb_{dt.date.today():%Y%m%d}.xml"
+        except Exception as e:  # noqa: BLE001
+            ref = db.log_error("MG007", "tcmb_fetch", str(e), account=u["id"], handling="ALERT")
+            return redirect("/finans/kurlar", "danger", f"TCMB'ye ulaşılamadı; dosya yükleyin veya örnek dosyayı kullanın. (Hata ref: #{ref})")
+    elif source == "sample":
+        content, name = transfer.sample_tcmb_xml(), f"ornek_tcmb_{dt.datetime.now():%Y%m%d_%H%M%S}.xml"
+    else:
+        if not file or not file.filename:
+            return redirect("/finans/kurlar", "warning", "Dosya seçin.")
+        content, name = await file.read(), file.filename
+    job = transfer.import_tcmb(content, name, u["id"])
+    j = db.one("SELECT status, ok_rows, error_rows FROM data_exchange_job WHERE data_exchange_job_id=%s", (job,))
+    kind = "success" if j["error_rows"] == 0 else "warning"
+    return redirect("/finans/kurlar", kind, f"{j['ok_rows']} kur yüklendi, {j['error_rows']} hatalı satır raporlandı.")
+
+
+# ---------- Kurallar (FR-06, FR-22, FR-23, DR-05) ----------
+@router.get("/kurallar", response_class=HTMLResponse)
+def rules(request: Request):
+    require(request, *ROLE)
+    tax = db.query("SELECT t.*, j.iso_country_code FROM tax_rule t JOIN jurisdiction j USING (jurisdiction_id) ORDER BY rule_code, version")
+    comm = db.query("SELECT c.*, j.iso_country_code FROM commission_rule c LEFT JOIN jurisdiction j USING (jurisdiction_id) ORDER BY segment, valid_period")
+    limits = db.query("SELECT * FROM limit_fee_rule ORDER BY operation_type, currency_code")
+    countries = db.query("SELECT jurisdiction_id, iso_country_code, name FROM jurisdiction WHERE level='COUNTRY' ORDER BY name")
+    return render(request, "fin/rules.html", tax=tax, comm=comm, limits=limits, countries=countries)
+
+
+@router.post("/kurallar/vergi")
+def add_tax_rule(request: Request, rule_code: str = Form(...), jurisdiction_id: int = Form(...), tax_type: str = Form(...),
+                 tax_class: str = Form(...), customer_status: str = Form("ANY"), rate: Decimal = Form(...),
+                 valid_from: dt.date = Form(...), valid_to: str = Form("")):
+    u = require(request, *WRITE)
+
+    def work(cur):
+        cur.execute("SELECT COALESCE(max(version),0)+1 AS v FROM tax_rule WHERE rule_code=%s", (rule_code.strip().upper(),))
+        v = cur.fetchone()["v"]
+        cur.execute("""INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate,
+                         liable_party, valid_period) VALUES (%s,%s,%s,%s,%s,%s,%s,'MAGFI', daterange(%s, %s))""",
+                    (rule_code.strip().upper(), v, jurisdiction_id, tax_type.strip().upper(), tax_class, customer_status,
+                     rate / 100, valid_from, valid_to or None))
+        return v
+    v = db.run("tax_rule_add", work, u["id"], rule_code)
+    return redirect("/finans/kurallar", "success", f"{rule_code.upper()} kuralının {v}. sürümü eklendi; değişiklik denetim izine yazıldı.")
+
+
+@router.post("/kurallar/vergi/{rid}/bitir")
+def end_tax_rule(request: Request, rid: int, end_date: dt.date = Form(...)):
+    u = require(request, *WRITE)
+    db.run("tax_rule_end", lambda cur: cur.execute(
+        "UPDATE tax_rule SET valid_period = daterange(lower(valid_period), %s) WHERE tax_rule_id=%s", (end_date, rid)), u["id"])
+    return redirect("/finans/kurallar", "success", "Kuralın geçerlilik sonu güncellendi.")
+
+
+@router.post("/kurallar/komisyon")
+def add_commission(request: Request, segment: str = Form(...), rate: Decimal = Form(...), valid_from: dt.date = Form(...)):
+    u = require(request, *WRITE)
+    db.run("commission_add", lambda cur: cur.execute(
+        "INSERT INTO commission_rule (segment, applies_to, rate, valid_period) VALUES (%s,'COMMUNITY_OWNER',%s,daterange(%s,NULL))",
+        (segment.strip().upper(), rate / 100, valid_from)), u["id"])
+    return redirect("/finans/kurallar", "success", "Komisyon kuralı eklendi.")
+
+
+# ---------- Dönemler (FR-47, DR-26) ----------
+@router.get("/donemler", response_class=HTMLResponse)
+def periods(request: Request):
+    require(request, *ROLE)
+    rows = db.query("""SELECT p.*, c.display_name AS closer,
+                              (SELECT count(*) FROM journal_entry je WHERE je.legal_entity_id=p.legal_entity_id
+                                AND p.period @> je.entry_date) AS entries
+                         FROM accounting_period p LEFT JOIN crm_account c ON c.crm_account_id = p.closed_by
+                        ORDER BY lower(p.period) DESC""")
+    return render(request, "fin/periods.html", rows=rows)
+
+
+@router.post("/donemler/{pid}/kapat")
+def close_period(request: Request, pid: int):
+    u = require(request, *WRITE)
+    db.run("period_close", lambda cur: cur.execute("SELECT fn_close_period(%s,%s)", (pid, u["id"])), u["id"], str(pid))
+    return redirect("/finans/donemler", "success", "Dönem kapatıldı; bu döneme artık kayıt eklenemez.")
+
+
+@router.post("/donemler/{pid}/ac")
+def reopen_period(request: Request, pid: int, reason: str = Form("")):
+    u = require(request, *WRITE)
+    db.run("period_reopen", lambda cur: cur.execute("SELECT fn_reopen_period(%s,%s,%s)", (pid, u["id"], reason)), u["id"], str(pid))
+    return redirect("/finans/donemler", "warning", "Dönem gerekçeyle yeniden açıldı; işlem denetim izine yazıldı.")
+
+
+# ---------- Mutabakat (DR-09) ve PSP ekstresi (FR-56, FR-66) ----------
+@router.get("/mutabakat", response_class=HTMLResponse)
+def recon(request: Request):
+    require(request, *ROLE)
+    data = {k: db.query(f"SELECT * FROM {v}") for k, v in
+            [("wallet", "v_recon_wallet_ledger"), ("escrow", "v_recon_escrow"), ("outbox", "v_recon_outbox"),
+             ("psp", "v_recon_psp"), ("journal", "v_recon_journal_balance")]}
+    jobs = db.query("""SELECT j.*, s.psp_statement_id,
+                              (SELECT json_agg(json_build_object('row', e.row_no, 'field', e.field_name, 'value', e.raw_value,
+                                      'code', e.sqlstate, 'msg', e.message)) FROM data_exchange_error e
+                                WHERE e.data_exchange_job_id=j.data_exchange_job_id) AS errors,
+                              (SELECT json_object_agg(match_status, n) FROM (SELECT match_status, count(*) n FROM psp_statement_line l
+                                WHERE l.psp_statement_id = s.psp_statement_id GROUP BY 1) x) AS summary
+                         FROM data_exchange_job j LEFT JOIN psp_statement s USING (data_exchange_job_id)
+                        WHERE j.job_type='PSP_STATEMENT' ORDER BY j.data_exchange_job_id DESC LIMIT 5""")
+    return render(request, "fin/recon.html", data=data, jobs=jobs)
+
+
+@router.post("/mutabakat/ekstre")
+async def upload_statement(request: Request, file: UploadFile = File(...)):
+    u = require(request, *WRITE)
+    if not file.filename:
+        return redirect("/finans/mutabakat", "warning", "Dosya seçin.")
+    job = transfer.import_psp_statement(await file.read(), file.filename, u["id"])
+    j = db.one("SELECT ok_rows, error_rows FROM data_exchange_job WHERE data_exchange_job_id=%s", (job,))
+    return redirect("/finans/mutabakat", "success" if j["error_rows"] == 0 else "warning",
+                    f"Ekstre işlendi: {j['ok_rows']} satır karşılaştırıldı, {j['error_rows']} hatalı satır raporlandı.")
+
+
+@router.get("/mutabakat/ornek-ekstre.xlsx")
+def sample_statement(request: Request):
+    require(request, *ROLE)
+    return Response(transfer.sample_statement(), media_type=XLSX,
+                    headers={"Content-Disposition": "attachment; filename=ornek_psp_ekstresi.xlsx"})
+
+
+# ---------- Raporlar (FR-39, FR-40, FR-67) ----------
+REPORTS = {
+    "vergi": ("Vergi toplamları", "SELECT * FROM v_tax_totals ORDER BY period_month DESC, iso_country_code, tax_type",
+              [("period_month", "Dönem"), ("iso_country_code", "Ülke"), ("tax_type", "Vergi"), ("tax_class", "Sınıf"),
+               ("currency_code", "Para birimi"), ("tax_amount", "Vergi tutarı"), ("line_count", "Satır")]),
+    "komisyon": ("Segment bazında komisyon", "SELECT * FROM v_commission_by_segment ORDER BY period_month DESC",
+                 [("period_month", "Dönem"), ("segment", "Segment"), ("currency_code", "Para birimi"),
+                  ("commission_income", "Komisyon geliri (KDV hariç)")]),
+    "kur": ("Kur kaynağına göre dönüşüm", "SELECT * FROM v_fx_conversion_volume ORDER BY period_month DESC",
+            [("period_month", "Dönem"), ("provider_code", "Kaynak"), ("base_currency", "Kaynak para"),
+             ("quote_currency", "Hedef para"), ("conversions", "Dönüşüm"), ("volume", "Hacim")]),
+    "emanet": ("Emanet yaşlandırma", "SELECT * FROM v_escrow_aging ORDER BY currency_code, age_bucket",
+               [("currency_code", "Para birimi"), ("age_bucket", "Gün"), ("campaigns", "Kampanya"), ("escrow_balance", "Emanet bakiyesi")]),
+    "islemler": ("Tüm işlemler", """SELECT f.occurred_at, f.transaction_type, f.amount, f.currency_code, f.amount_local,
+                    f.local_currency_code, a.display_name AS advertiser, o.display_name AS owner FROM financial_transaction f
+                    LEFT JOIN crm_account a ON a.crm_account_id=f.advertiser_id LEFT JOIN crm_account o ON o.crm_account_id=f.community_owner_id
+                    ORDER BY f.occurred_at DESC""",
+                 [("occurred_at", "Tarih"), ("transaction_type", "Tür"), ("amount", "Tutar"), ("currency_code", "Para"),
+                  ("amount_local", "Yerel tutar"), ("local_currency_code", "Yerel para"), ("advertiser", "Reklamveren"),
+                  ("owner", "Topluluk sahibi")]),
+}
+
+
+@router.get("/raporlar", response_class=HTMLResponse)
+def reports(request: Request, r: str = "vergi"):
+    require(request, *ROLE)
+    title, sql, cols = REPORTS.get(r, REPORTS["vergi"])
+    return render(request, "fin/reports.html", reports=REPORTS, current=r, title=title, cols=cols, rows=db.query(sql))
+
+
+@router.get("/raporlar/{r}.xlsx")
+def report_xlsx(request: Request, r: str):
+    u = require(request, *ROLE)
+    title, sql, cols = REPORTS[r]
+    rows = [{k: (v.replace(tzinfo=None) if isinstance(v, dt.datetime) else v) for k, v in row.items()} for row in db.query(sql)]
+    transfer.log_export("REPORT_XLSX", f"{r}.xlsx", len(rows), u["id"])
+    return Response(transfer.to_xlsx(title, cols, rows), media_type=XLSX,
+                    headers={"Content-Disposition": f"attachment; filename=magfi_{r}.xlsx"})
+
+
+# ---------- e-Belge, hatalar, denetim ----------
+@router.get("/e-belge", response_class=HTMLResponse)
+def outbox(request: Request):
+    require(request, *ROLE)
+    rows = db.query("""SELECT q.*, i.invoice_number, i.gross_amount, i.currency_code, c.display_name
+                         FROM external_compliance_queue q LEFT JOIN invoice i ON q.reference_type='INVOICE' AND i.invoice_id=q.reference_id
+                         LEFT JOIN crm_account c ON c.crm_account_id = i.counterparty_id ORDER BY q.queue_id DESC LIMIT 100""")
+    return render(request, "fin/outbox.html", rows=rows)
+
+
+@router.get("/hatalar", response_class=HTMLResponse)
+def errors(request: Request):
+    require(request, *ROLE)
+    rows = db.query("""SELECT e.*, c.name, c.message_tr, a.display_name FROM error_log e LEFT JOIN error_code c USING (sqlstate)
+                         LEFT JOIN crm_account a ON a.crm_account_id = e.crm_account_id ORDER BY e.error_log_id DESC LIMIT 200""")
+    summary = db.query("SELECT * FROM v_error_summary_24h ORDER BY occurrences DESC")
+    codes = db.query("SELECT * FROM error_code ORDER BY sqlstate")
+    return render(request, "fin/errors.html", rows=rows, summary=summary, codes=codes)
+
+
+@router.get("/denetim", response_class=HTMLResponse)
+def audit(request: Request):
+    u = require(request, *ROLE)
+    show = u["role"] in ("PLATFORM_ADMIN", "AUDITOR")
+    rows = db.query("""SELECT a.audit_log_id, a.table_name, a.record_id, a.action, a.changed_at, a.reason, c.display_name,
+                              CASE WHEN %s THEN fn_try_decrypt(a.new_value_enc, %s) END AS new_value,
+                              CASE WHEN %s THEN fn_try_decrypt(a.old_value_enc, %s) END AS old_value
+                         FROM audit_log a LEFT JOIN crm_account c ON c.crm_account_id = a.changed_by
+                        WHERE a.table_name <> 'error_code' ORDER BY a.audit_log_id DESC LIMIT 100""",
+                    (show, settings.audit_key, show, settings.audit_key))
+    return render(request, "fin/audit.html", rows=rows, show=show)

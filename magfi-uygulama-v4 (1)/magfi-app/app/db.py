@@ -1,0 +1,108 @@
+"""Veritabanı erişimi.
+
+- Uygulama kısıtlı `magfi_web` kullanıcısıyla bağlanır (magfi_app rolü, NFR-04).
+- Para hareketi yapan işlemler SERIALIZABLE çalışır; 40001/40P01 hatasında en fazla 3 kez yeniden denenir (NFR-03, NFR-14).
+- Her transaction başında aktör, denetim ve veri anahtarı oturum ayarlarına yazılır (denetim izi, pgcrypto).
+- Veritabanı hatası SQLSTATE'e göre `error_code` tablosundaki Türkçe mesaja çevrilir ve `error_log`'a yazılır.
+"""
+import logging
+import time
+from contextlib import contextmanager
+
+import psycopg
+from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
+
+from .config import settings
+
+log = logging.getLogger("magfi.db")
+pool = ConnectionPool(settings.app_dsn, min_size=1, max_size=10, open=False,
+                      kwargs={"row_factory": dict_row, "options": "-c search_path=magfi,public"})
+
+RETRYABLE = {"40001", "40P01", "55P03"}
+
+
+class AppError(Exception):
+    """Kullanıcıya gösterilecek hata: SQLSTATE, Türkçe mesaj ve hata referansı."""
+
+    def __init__(self, sqlstate, message, ref=None, detail=None):
+        super().__init__(message)
+        self.sqlstate, self.message, self.ref, self.detail = sqlstate, message, ref, detail
+
+    def __str__(self):
+        return f"{self.message}" + (f" (Hata ref: #{self.ref})" if self.ref else "")
+
+
+def _set_session(cur, actor):
+    cur.execute("SELECT set_config('magfi.actor_id', %s, true), set_config('magfi.audit_key', %s, true), "
+                "set_config('magfi.data_key', %s, true)",
+                (str(actor) if actor else "", settings.audit_key, settings.data_key))
+
+
+@contextmanager
+def tx(actor=None, serializable=False):
+    """Tek transaction. Hata olursa her şey geri alınır."""
+    with pool.connection() as conn:
+        if serializable:
+            conn.isolation_level = psycopg.IsolationLevel.SERIALIZABLE
+        try:
+            with conn.transaction():
+                cur = conn.cursor()
+                _set_session(cur, actor)
+                yield cur
+        finally:
+            conn.isolation_level = None
+
+
+def query(sql, params=None, actor=None):
+    with tx(actor) as cur:
+        cur.execute(sql, params)
+        return cur.fetchall() if cur.description else []
+
+
+def one(sql, params=None, actor=None):
+    rows = query(sql, params, actor)
+    return rows[0] if rows else None
+
+
+def user_message(sqlstate):
+    try:
+        r = one("SELECT message_tr FROM error_code WHERE sqlstate = %s", (sqlstate,))
+    except Exception:  # noqa: BLE001
+        r = None
+    return r["message_tr"] if r else "Beklenmeyen bir hata oluştu. Lütfen hata referansıyla destek ekibine başvurun."
+
+
+def log_error(sqlstate, routine, message, detail=None, account=None, request_ref=None, handling="USER_MESSAGE"):
+    """Hata günlüğü ayrı bağlantıda yazılır; asıl işlem geri alınsa bile kayıt kalır."""
+    try:
+        with pool.connection() as conn:
+            conn.autocommit = True
+            ref = conn.execute("INSERT INTO error_log (sqlstate, routine, message, detail, crm_account_id, request_ref, handling) "
+                               "VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING error_log_id",
+                               (sqlstate, routine, (message or "")[:2000], (detail or "")[:2000], account, request_ref,
+                                handling)).fetchone()["error_log_id"]
+            conn.autocommit = False
+            return ref
+    except Exception:  # noqa: BLE001
+        log.exception("error_log yazılamadı")
+        return None
+
+
+def run(routine, fn, actor=None, request_ref=None, serializable=True, retries=3):
+    """İş fonksiyonunu tek transaction içinde çalıştırır; hata yönetimi burada (NFR-14)."""
+    for attempt in range(1, retries + 1):
+        try:
+            with tx(actor, serializable) as cur:
+                return fn(cur)
+        except psycopg.Error as e:
+            state = e.sqlstate or "XX000"
+            if state in RETRYABLE and attempt < retries:
+                log_error(state, routine, str(e), "yeniden deneniyor", actor, request_ref, "RETRIED")
+                time.sleep(0.05 * attempt)
+                continue
+            diag = getattr(e, "diag", None)
+            ref = log_error(state, routine, getattr(diag, "message_primary", None) or str(e),
+                            getattr(diag, "message_detail", None), actor, request_ref,
+                            "ALERT" if state.startswith(("XX", "42P", "08")) else "USER_MESSAGE")
+            raise AppError(state, user_message(state), ref, getattr(diag, "message_primary", None)) from e

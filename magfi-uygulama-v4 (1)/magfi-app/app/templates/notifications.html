@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Bildirimler{% endblock %}
+{% block heading %}Bildirimler{% endblock %}
+{% block content %}
+<div class="card"><div class="card-body p-0">
+<table class="table table-hover mb-0"><thead><tr><th>Zaman</th><th>Mesaj</th><th>Kanal</th><th>Durum</th></tr></thead><tbody>
+{% for r in rows %}<tr><td class="text-nowrap">{{ r.created_at.strftime('%d.%m %H:%M') }}</td><td>{{ r.text }}</td>
+<td>{{ 'Telegram' if r.channel=='TELEGRAM' else 'E-posta' }}</td><td>{{ badge(r.status)|safe }} <span class="small text-muted">{{ r.provider or '' }}</span></td></tr>
+{% else %}<tr><td colspan="4" class="text-muted p-4">Henüz bildirim yok.</td></tr>{% endfor %}
+</tbody></table></div></div>
+<p class="small text-muted mt-2">Bildirimler önce veritabanına yazılır, arka plandaki çalışan gönderir; gönderilemeyen bildirim 5 kez yeniden denenir.</p>
+{% endblock %}

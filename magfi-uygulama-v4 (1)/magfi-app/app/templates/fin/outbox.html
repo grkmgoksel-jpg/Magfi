@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}e-Fatura{% endblock %}
+{% block heading %}e-Fatura gönderim kuyruğu{% endblock %}
+{% block content %}
+<div class="alert alert-light border small"><i class="bi bi-info-circle"></i> Fatura, ödemeyle aynı işlemde kuyruğa yazılır; arka plandaki çalışan XML'i üretir, zorunlu alanları kontrol eder ve gönderir. Dış sistem çalışmasa bile ödeme tamamlanır. <b>Test modu:</b> GİB'e gerçek gönderim yapılmaz, kabul referansı <code>TEST-</code> ile başlar.</div>
+<div class="card"><div class="card-body">
+<table class="table table-sm align-middle"><thead><tr><th>#</th><th>Hedef</th><th>Fatura</th><th>Alıcı</th><th class="text-end">Tutar</th><th>Durum</th><th>Deneme</th><th>Dış referans</th><th></th></tr></thead><tbody>
+{% for q in rows %}<tr><td>{{ q.queue_id }}</td><td>{{ q.target_system }}</td><td>{{ q.invoice_number or '' }}</td><td class="small">{{ q.display_name or '' }}</td><td class="text-end">{{ q.gross_amount|money(q.currency_code) if q.gross_amount else '' }}</td>
+<td>{{ badge(q.status)|safe }}</td><td>{{ q.attempts }}/{{ q.max_attempts }}</td><td class="small"><code>{{ q.external_ref or '' }}</code></td>
+<td>{% if q.reference_type == 'INVOICE' %}<a class="btn btn-sm btn-outline-secondary" href="/topluluk/faturalar/{{ q.reference_id }}.xml"><i class="bi bi-filetype-xml"></i></a>{% endif %}</td></tr>
+{% else %}<tr><td colspan="9" class="text-muted">Kuyruk boş.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

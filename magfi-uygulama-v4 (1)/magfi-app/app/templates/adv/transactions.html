@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}İşlemler{% endblock %}
+{% block heading %}İşlemler{% endblock %}
+{% block actions %}<a href="/reklamveren/islemler.xlsx" class="btn btn-outline-success"><i class="bi bi-file-earmark-excel"></i> Excel'e aktar</a>{% endblock %}
+{% block content %}<div class="card"><div class="card-body">{% include "adv/_txn_table.html" %}</div></div>{% endblock %}

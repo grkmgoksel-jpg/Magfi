@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Finans{% endblock %}
+{% block heading %}Finans özeti{% endblock %}
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-3"><div class="stat card"><div class="card-body"><div class="stat-label">Reklamveren / topluluk sahibi</div><div class="stat-value">{{ stats.advertisers }} / {{ stats.owners }}</div><div class="small text-muted">{{ stats.communities }} topluluk · {{ stats.campaigns }} aktif kampanya</div></div></div></div>
+  <div class="col-md-3"><div class="stat card {{ 'border-success' if recon.wallet + recon.escrow + recon.journal == 0 else 'border-danger' }}"><div class="card-body"><div class="stat-label">Defter mutabakatı</div>
+    <div class="stat-value">{% if recon.wallet + recon.escrow + recon.journal == 0 %}<span class="text-success"><i class="bi bi-check-circle"></i> Tutarlı</span>{% else %}<span class="text-danger">{{ recon.wallet + recon.escrow + recon.journal }} sapma</span>{% endif %}</div>
+    <div class="small text-muted">Cüzdan = defter, emanet = defter, borç = alacak</div></div></div></div>
+  <div class="col-md-3"><div class="stat card"><div class="card-body"><div class="stat-label">e-Fatura kuyruğu</div><div class="stat-value">{{ stats.outbox }}</div><div class="small text-muted">gönderim bekleyen</div></div></div></div>
+  <div class="col-md-3"><div class="stat card"><div class="card-body"><div class="stat-label">Son 24 saat hata</div><div class="stat-value">{{ stats.errors24 }}</div><a class="small" href="/finans/hatalar">Hata günlüğü →</a></div></div></div>
+</div>
+<div class="row g-4">
+  <div class="col-lg-5"><div class="card h-100"><div class="card-body">
+    <h5 class="card-title">Platform hesapları <span class="small text-muted">(defterden)</span></h5>
+    <table class="table table-sm"><thead><tr><th>Hesap</th><th class="text-end">Bakiye</th></tr></thead><tbody>
+    {% set names = {'COMMISSION_INCOME':'Komisyon geliri','FEE_INCOME':'Hizmet bedeli geliri','TAX_PAYABLE':'Ödenecek KDV','ESCROW':'Kampanya emanetleri'} %}
+    {% for b in balances %}<tr><td>{{ names.get(b.account_type, b.account_type) }}</td><td class="text-end">{{ b.bal|money(b.currency_code) }}</td></tr>{% endfor %}
+    </tbody></table>
+    <h6 class="mt-3">Para birimine göre hacim</h6>
+    <table class="table table-sm"><thead><tr><th>Para</th><th class="text-end">Yükleme</th><th class="text-end">Yayın ödemesi</th><th class="text-end">İşlem</th></tr></thead><tbody>
+    {% for k in kpi %}<tr><td>{{ k.currency_code }}</td><td class="text-end">{{ k.topup|money }}</td><td class="text-end">{{ k.payout|money }}</td><td class="text-end">{{ k.txns }}</td></tr>{% endfor %}
+    </tbody></table>
+  </div></div></div>
+  <div class="col-lg-7"><div class="card h-100"><div class="card-body">
+    <h5 class="card-title">Son işlemler</h5>
+    <table class="table table-sm align-middle"><thead><tr><th>Zaman</th><th>Tür</th><th>Taraflar</th><th class="text-end">Tutar</th></tr></thead><tbody>
+    {% for r in recent %}<tr><td>{{ r.occurred_at.strftime('%d.%m %H:%M') }}</td><td>{{ TXN_TR.get(r.transaction_type, r.transaction_type) }}</td>
+      <td class="small">{{ r.adv or '' }}{% if r.adv and r.own %} → {% endif %}{{ r.own or '' }}</td><td class="text-end">{{ r.amount|money(r.currency_code) }}</td></tr>{% endfor %}
+    </tbody></table>
+  </div></div></div>
+</div>
+{% endblock %}

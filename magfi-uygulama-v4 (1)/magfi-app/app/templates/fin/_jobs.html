@@ -1,0 +1,6 @@
+<table class="table table-sm align-middle"><thead><tr><th>#</th><th>Dosya</th><th>Durum</th><th class="text-end">Satır</th><th class="text-end">Başarılı</th><th class="text-end">Hatalı</th></tr></thead><tbody>
+{% for j in jobs %}<tr><td>{{ j.data_exchange_job_id }}</td><td class="small">{{ j.file_name }}{% if j.summary %}<div class="text-muted">{% for k, v in j.summary.items() %}{{ badge(k)|safe }} {{ v }} {% endfor %}</div>{% endif %}</td><td>{{ badge(j.status)|safe }}</td>
+<td class="text-end">{{ j.total_rows }}</td><td class="text-end">{{ j.ok_rows }}</td><td class="text-end">{{ j.error_rows }}</td></tr>
+{% if j.errors %}<tr><td></td><td colspan="5"><div class="small bg-light p-2 rounded">{% for e in j.errors %}<div><b>Satır {{ e.row }}</b> · {{ e.field }} = <code>{{ e.value }}</code> → <span class="text-danger">{{ e.code }}</span> {{ e.msg }}</div>{% endfor %}</div></td></tr>{% endif %}
+{% else %}<tr><td colspan="6" class="text-muted">Henüz aktarım yok.</td></tr>{% endfor %}
+</tbody></table>

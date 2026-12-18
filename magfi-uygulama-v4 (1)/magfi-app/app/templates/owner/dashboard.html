@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Topluluk sahibi{% endblock %}
+{% block heading %}Merhaba, {{ user.display_name }}{% endblock %}
+{% block actions %}<a href="/topluluk/cekim" class="btn btn-primary"><i class="bi bi-bank"></i> Para çek</a>{% endblock %}
+{% block content %}
+<div class="row g-3 mb-4">
+  {% for w in wallets %}
+  <div class="col-md-4"><div class="stat card"><div class="card-body">
+    <div class="stat-label">Kullanılabilir · {{ w.currency_code }}</div>
+    <div class="stat-value text-success">{{ w.available_balance|money(w.currency_code) }}</div>
+    <div class="small text-muted">Çekimde blokeli {{ w.held_balance|money }}</div>
+  </div></div></div>
+  {% endfor %}
+  <div class="col-md-4"><div class="stat card"><div class="card-body">
+    <div class="stat-label">Topluluklar</div><div class="stat-value">{{ communities|length }}</div>
+    <div class="small text-muted">{{ earnings|length }} ücretli yayın</div>
+  </div></div></div>
+</div>
+<div class="row g-4">
+  <div class="col-lg-7"><div class="card h-100"><div class="card-body">
+    <h5 class="card-title">Kazançlar</h5>
+    <table class="table table-sm align-middle"><thead><tr><th>Tarih</th><th>Topluluk</th><th>Reklamveren / kampanya</th><th class="text-end">Size geçen</th></tr></thead><tbody>
+    {% for e in earnings %}<tr><td>{{ e.occurred_at.strftime('%d.%m %H:%M') }}</td><td>{{ e.community }}</td><td class="small">{{ e.advertiser }}<br><span class="text-muted">{{ e.campaign }}</span></td>
+      <td class="text-end text-success">+{{ (e.amount_local if e.amount_local else e.amount*(1-(e.commission_rate or 0)))|money(e.local_currency_code or e.currency_code) }}
+        <div class="small text-muted">{{ e.amount|money(e.currency_code) }} − %{{ ((e.commission_rate or 0)*100)|round(0)|int }} komisyon</div></td></tr>
+    {% else %}<tr><td colspan="4" class="text-muted">Henüz kazanç yok.</td></tr>{% endfor %}
+    </tbody></table>
+  </div></div></div>
+  <div class="col-lg-5">
+    <div class="card mb-4"><div class="card-body">
+      <h5 class="card-title">Topluluklarım</h5>
+      <ul class="list-group list-group-flush mb-3">
+      {% for c in communities %}<li class="list-group-item d-flex justify-content-between"><span><i class="bi bi-telegram text-primary"></i> {{ c.title }}</span><span class="small text-muted">{{ c.currency_code }} · {{ c.posts }} yayın</span></li>
+      {% else %}<li class="list-group-item text-muted">Topluluk yok.</li>{% endfor %}
+      </ul>
+      <form method="post" action="/topluluk/topluluklar" class="row g-2">
+        <div class="col-7"><input name="title" class="form-control form-control-sm" placeholder="Kanal / grup adı" required></div>
+        <div class="col-5"><input name="chat_id" type="number" class="form-control form-control-sm" placeholder="Telegram chat id" required></div>
+        <div class="col-12"><button class="btn btn-sm btn-outline-primary w-100">Topluluk ekle</button></div>
+      </form>
+    </div></div>
+    <div class="card"><div class="card-body">
+      <h5 class="card-title">Çekimler</h5>
+      <table class="table table-sm align-middle"><tbody>
+      {% for w in withdrawals %}<tr><td>{{ w.created_at.strftime('%d.%m %H:%M') }}</td><td class="text-end">{{ w.amount|money(w.currency_code) }}</td><td>{{ badge(w.status)|safe }}</td>
+        <td>{% if w.status == 'REQUESTED' %}<a href="/topluluk/cekim/{{ w.withdrawal_id }}/dogrula" class="small">Kodu gir</a>{% endif %}</td></tr>
+      {% else %}<tr><td class="text-muted">Çekim yok.</td></tr>{% endfor %}
+      </tbody></table>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

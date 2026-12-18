@@ -1,0 +1,97 @@
+-- =====================================================================
+-- Demo verisi: tüzel kişilik, kurallar, örnek kurlar, kullanıcılar ve örnek işlemler.
+-- Kurlar ve oranlar ÖRNEKTİR; gerçek kurlar Finans → Kurlar ekranından TCMB'den alınır.
+-- Çalıştırma: python scripts/setup_db.py --demo
+-- =====================================================================
+SET search_path = magfi, public;
+
+-- Tüzel kişilik ve seri
+INSERT INTO legal_entity (legal_name, tax_number, registration_country_id, functional_currency)
+SELECT 'Magfi Teknoloji A.Ş.', '6080000000', jurisdiction_id, 'TRY' FROM jurisdiction WHERE iso_country_code = 'TR';
+INSERT INTO invoice_series (legal_entity_id, jurisdiction_id, document_kind, prefix)
+SELECT 1, jurisdiction_id, 'INVOICE', 'MGF' FROM jurisdiction WHERE iso_country_code = 'TR';
+INSERT INTO entity_jurisdiction_obligation (legal_entity_id, jurisdiction_id, einvoice_required, einvoice_format, valid_period)
+SELECT 1, jurisdiction_id, TRUE, 'UBL-TR', daterange('2024-01-01', NULL) FROM jurisdiction WHERE iso_country_code = 'TR';
+
+-- Kurallar (FR-06, FR-22, FR-57)
+INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate, base_method, liable_party, valid_period)
+SELECT 'TR-KDV', 1, jurisdiction_id, 'VAT', 'LINE', 'ANY', 0.20, 'NET', 'MAGFI', daterange('2023-07-10', NULL)
+  FROM jurisdiction WHERE iso_country_code = 'TR';
+INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate, base_method, liable_party, valid_period)
+SELECT 'TR-DHV', 1, jurisdiction_id, 'DST', 'PERIODIC', 'ANY', 0.075, 'PERIOD_REVENUE', 'MAGFI', daterange('2020-03-01', NULL)
+  FROM jurisdiction WHERE iso_country_code = 'TR';
+INSERT INTO commission_rule (segment, applies_to, rate, valid_period) VALUES
+ ('STANDARD', 'COMMUNITY_OWNER', 0.15, daterange('2025-01-01', NULL)),
+ ('PREMIUM',  'COMMUNITY_OWNER', 0.10, daterange('2025-01-01', NULL));
+INSERT INTO limit_fee_rule (currency_code, operation_type, min_amount, max_amount, fee_rate, fee_min, valid_period) VALUES
+ ('USD','TOPUP', 10, 50000, 0.02, 0.50, daterange('2025-01-01', NULL)),
+ ('EUR','TOPUP', 10, 50000, 0.02, 0.50, daterange('2025-01-01', NULL)),
+ ('TRY','TOPUP', 100, 2000000, 0.02, 10, daterange('2025-01-01', NULL)),
+ ('USD','WITHDRAWAL', 10, 20000, 0, 0, daterange('2025-01-01', NULL)),
+ ('TRY','WITHDRAWAL', 100, 1000000, 0, 0, daterange('2025-01-01', NULL)),
+ ('RON','WITHDRAWAL', 50, 100000, 0, 0, daterange('2025-01-01', NULL));
+
+-- Örnek TCMB kurları (bugünün tarihiyle; FR-66 içe aktarım fonksiyonu kullanılır)
+DO $$
+DECLARE j BIGINT; x XML;
+BEGIN
+  x := format($X$<Tarih_Date Tarih="%s" Date="%s" Bulten_No="ORNEK">
+  <Currency CurrencyCode="USD"><Unit>1</Unit><ForexBuying>42.8000</ForexBuying><ForexSelling>42.8800</ForexSelling></Currency>
+  <Currency CurrencyCode="EUR"><Unit>1</Unit><ForexBuying>50.1000</ForexBuying><ForexSelling>50.2000</ForexSelling></Currency>
+  <Currency CurrencyCode="GBP"><Unit>1</Unit><ForexBuying>57.3000</ForexBuying><ForexSelling>57.4000</ForexSelling></Currency>
+  <Currency CurrencyCode="SAR"><Unit>1</Unit><ForexBuying>11.4000</ForexBuying><ForexSelling>11.4300</ForexSelling></Currency>
+  <Currency CurrencyCode="RON"><Unit>1</Unit><ForexBuying>9.8500</ForexBuying><ForexSelling>9.9000</ForexSelling></Currency>
+</Tarih_Date>$X$, to_char(current_date - 1, 'DD.MM.YYYY'), to_char(current_date - 1, 'MM/DD/YYYY'))::xml;
+  INSERT INTO data_exchange_job (direction, job_type, file_format, file_name, file_hash)
+  VALUES ('IMPORT', 'FX_RATES_TCMB', 'XML', 'ornek_kurlar.xml', encode(digest(x::text, 'sha256'), 'hex')) RETURNING data_exchange_job_id INTO j;
+  PERFORM fn_import_tcmb_xml(j, x);
+END $$;
+
+-- Kullanıcılar (şifre: demo1234)
+SELECT fn_register_user('PLATFORM_ADMIN', 'admin', 'demo1234', 'Platform Yöneticisi', 'TR', 'B2C', 'admin@magfi.local');
+SELECT fn_register_user('FINANCE', 'finans', 'demo1234', 'Finans Ekibi', 'TR', 'B2C', 'finans@magfi.local');
+SELECT fn_register_user('ADVERTISER', 'reklamveren', 'demo1234', 'Kuzey Kahve A.Ş.', 'TR', 'B2B', 'pazarlama@kuzeykahve.local');
+SELECT fn_register_user('COMMUNITY_OWNER', 'topluluk', 'demo1234', 'Teknoloji Haberleri TR', 'TR', 'B2C', 'editor@teknohaber.local');
+SELECT fn_register_user('COMMUNITY_OWNER', 'bucharest', 'demo1234', 'Bucharest Tech Daily', 'RO', 'B2C', 'admin@bucharesttech.local');
+
+INSERT INTO community (owner_id, telegram_chat_id, title, country_id, currency_code)
+SELECT c.crm_account_id, v.chat, v.title, j.jurisdiction_id, j.reporting_currency
+  FROM (VALUES ('topluluk', -1001100000001, 'Teknoloji Haberleri'), ('topluluk', -1001100000002, 'Kripto Gündem'),
+               ('bucharest', -1001100000003, 'Bucharest Tech')) AS v(u, chat, title)
+  JOIN auth_identity a ON a.provider = 'PASSWORD' AND a.provider_user_id = v.u
+  JOIN crm_account c ON c.crm_account_id = a.crm_account_id
+  JOIN jurisdiction j ON j.jurisdiction_id = c.country_id;
+
+-- Dönemler: geçen ay kapalı, bu ay ve sonraki ay açık (FR-47)
+INSERT INTO accounting_period (legal_entity_id, period_type, period, status, closed_by, closed_at)
+SELECT 1, 'ACCOUNTING', daterange((date_trunc('month', current_date) - INTERVAL '1 month')::date, date_trunc('month', current_date)::date),
+       'CLOSED', (SELECT crm_account_id FROM crm_account WHERE role = 'FINANCE' LIMIT 1), now();
+INSERT INTO accounting_period (legal_entity_id, period_type, period)
+SELECT 1, 'ACCOUNTING', daterange(m::date, (m + INTERVAL '1 month')::date)
+  FROM generate_series(date_trunc('month', current_date), date_trunc('month', current_date) + INTERVAL '2 months', INTERVAL '1 month') m;
+
+-- Örnek işlemler: yükleme → kampanya → iki yayın ödemesi (TRY ve RON'a kur dönüşümüyle) → çekim (2FA ile)
+DO $$
+DECLARE adv BIGINT; own BIGINT; own2 BIGINT; w_usd BIGINT; t BIGINT; c BIGINT; cm1 BIGINT; cm3 BIGINT; w_try BIGINT; wd BIGINT; code TEXT; cp BIGINT;
+BEGIN
+  SELECT crm_account_id INTO adv FROM auth_identity WHERE provider_user_id = 'reklamveren';
+  SELECT crm_account_id INTO own FROM auth_identity WHERE provider_user_id = 'topluluk';
+  SELECT wallet_id INTO w_usd FROM wallet WHERE crm_account_id = adv AND currency_code = 'USD';
+  PERFORM set_config('magfi.actor_id', adv::text, true);
+  t := fn_topup_create('SEED', 'topup-1', w_usd, 5000, 'CARD', adv);
+  PERFORM fn_topup_confirm(t, 'PSP-SEED-0001', adv);
+  c := fn_campaign_create(adv, 'Kış Kampanyası 2026', 'USD', 3000, now(), now() + INTERVAL '30 days');
+  PERFORM fn_campaign_fund('SEED', 'fund-1', c, 2000, adv);
+  SELECT community_id INTO cm1 FROM community WHERE title = 'Teknoloji Haberleri';
+  SELECT community_id INTO cm3 FROM community WHERE title = 'Bucharest Tech';
+  PERFORM fn_campaign_payout('SEED', 'payout-1', c, cm1, 300, adv);
+  PERFORM fn_campaign_payout('SEED', 'payout-2', c, cm3, 150, adv);
+  SELECT wallet_id INTO w_try FROM wallet WHERE crm_account_id = own AND currency_code = 'TRY';
+  wd := fn_withdrawal_request('SEED', 'wd-1', w_try, 2500, 'TR33 0006 1005 1978 6457 8413 26', own);
+  SELECT contact_point_id INTO cp FROM contact_point WHERE crm_account_id = own AND is_verified LIMIT 1;
+  code := fn_issue_otp(own, 'WITHDRAWAL_2FA', 'WITHDRAWAL', wd, cp);
+  PERFORM fn_verify_otp(own, 'WITHDRAWAL_2FA', 'WITHDRAWAL', wd, code);
+  PERFORM fn_withdrawal_complete(wd, own);
+  UPDATE notification SET status = 'SENT', sent_at = now(), provider = 'SEED' WHERE status = 'QUEUED';
+END $$;
+REFRESH MATERIALIZED VIEW mv_tax_totals_monthly;

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Telegram ile giriş{% endblock %}
+{% block public %}
+<div class="auth"><section class="auth-hero"><a class="brand big" href="/"><img src="/static/logo.svg" alt=""> <span>magfi</span></a>
+<h2>Telegram ile giriş</h2><p>Şifre yazmadan, Telegram hesabınızın onayıyla girin.</p></section>
+<section class="auth-form"><div class="card shadow-sm"><div class="card-body p-4 text-center">
+  <i class="bi bi-telegram display-4 text-primary"></i>
+  <p class="mt-3">Aşağıdaki bağlantıyı açın ve botta <b>Başlat</b>'a basın.</p>
+  <a href="{{ link }}" target="_blank" class="btn btn-primary btn-lg w-100"><i class="bi bi-telegram"></i> Telegram'da onayla</a>
+  <div class="mt-3" hx-get="/giris/telegram/durum/{{ token }}" hx-trigger="load, every 2s"></div>
+  <p class="small text-muted mt-3 mb-0">Bağlantı 5 dakika geçerlidir. Telegram hesabınız önce Profil sayfasından Magfi hesabınıza bağlanmış olmalıdır.</p>
+  <a href="/giris" class="small">Şifreyle giriş</a>
+</div></div></section></div>
+{% endblock %}

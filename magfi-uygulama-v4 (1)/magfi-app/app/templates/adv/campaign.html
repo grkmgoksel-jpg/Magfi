@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{{ c.title }}{% endblock %}
+{% block heading %}{{ c.title }} {{ badge(c.status)|safe }}{% endblock %}
+{% block actions %}
+{% if c.status in ('ACTIVE','PAUSED') %}<form method="post" action="/reklamveren/kampanyalar/{{ c.campaign_id }}/durum" class="d-inline">
+<button name="status" value="{{ 'PAUSED' if c.status=='ACTIVE' else 'ACTIVE' }}" class="btn btn-outline-secondary">{{ 'Duraklat' if c.status=='ACTIVE' else 'Devam ettir' }}</button></form>{% endif %}
+{% endblock %}
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><div class="stat card"><div class="card-body"><div class="stat-label">Toplam bütçe</div><div class="stat-value">{{ c.budget_amount|money(c.currency_code) }}</div></div></div></div>
+  <div class="col-md-4"><div class="stat card"><div class="card-body"><div class="stat-label">Emanette bekleyen</div><div class="stat-value">{{ c.escrow|money(c.currency_code) }}</div></div></div></div>
+  <div class="col-md-4"><div class="stat card"><div class="card-body"><div class="stat-label">Cüzdanınız ({{ c.currency_code }})</div><div class="stat-value">{{ (wallet.available_balance if wallet else 0)|money(c.currency_code) }}</div></div></div></div>
+</div>
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card mb-4"><div class="card-body">
+      <h5 class="card-title"><i class="bi bi-safe"></i> Bütçe ayır</h5>
+      <p class="small text-muted">Tutar cüzdanınızdan kampanyanın emanet hesabına aktarılır; yayınlar onaylandıkça buradan ödenir.</p>
+      <form method="post" action="/reklamveren/kampanyalar/{{ c.campaign_id }}/butce" class="input-group">
+        <input type="hidden" name="idem" value="{{ idem }}">
+        <input name="amount" type="number" step="0.01" min="0.01" class="form-control" placeholder="Tutar" required>
+        <span class="input-group-text">{{ c.currency_code }}</span><button class="btn btn-primary">Aktar</button>
+      </form>
+    </div></div>
+    <div class="card"><div class="card-body">
+      <h5 class="card-title"><i class="bi bi-check2-circle"></i> Yayını onayla ve öde</h5>
+      <p class="small text-muted">Topluluktaki reklam yayınlandıktan sonra onaylayın. Komisyon, KDV ve kur dönüşümü otomatik hesaplanır.</p>
+      <form method="post" action="/reklamveren/kampanyalar/{{ c.campaign_id }}/yayin"
+            hx-post="/reklamveren/kampanyalar/{{ c.campaign_id }}/onizleme" hx-trigger="input changed delay:400ms from:input, change from:select" hx-target="#preview">
+        <input type="hidden" name="idem" value="{{ new_key() }}">
+        <div class="mb-2"><label class="form-label">Topluluk</label>
+          <select name="community_id" class="form-select">{% for cm in communities %}<option value="{{ cm.community_id }}">{{ cm.title }} — {{ cm.owner }} ({{ cm.country }}, {{ cm.currency_code }})</option>{% endfor %}</select></div>
+        <div class="mb-2"><label class="form-label">Yayın bedeli ({{ c.currency_code }})</label><input name="amount" type="number" step="0.01" min="0.01" class="form-control" required></div>
+        <div id="preview" class="mb-3"></div>
+        <button class="btn btn-success w-100" {{ 'disabled' if c.status != 'ACTIVE' }}>Onayla ve öde</button>
+      </form>
+    </div></div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card mb-4"><div class="card-body">
+      <h5 class="card-title">Yapılan ödemeler</h5>
+      <table class="table table-sm align-middle"><thead><tr><th>Tarih</th><th>Topluluk</th><th class="text-end">Tutar</th><th class="text-end">Komisyon</th><th class="text-end">Topluluğa geçen</th><th>Fatura</th></tr></thead><tbody>
+      {% for p in payouts %}<tr><td>{{ p.occurred_at.strftime('%d.%m %H:%M') }}</td><td>{{ p.community }}</td><td class="text-end">{{ p.amount|money(p.currency_code) }}</td>
+        <td class="text-end">%{{ (p.commission_rate*100)|round(0)|int if p.commission_rate else 0 }}</td>
+        <td class="text-end">{% if p.amount_local %}{{ p.amount_local|money(p.local_currency_code) }}<div class="small text-muted">kur {{ p.fx|money(None, 4) }}</div>{% else %}{{ (p.amount * (1 - (p.commission_rate or 0)))|money(p.currency_code) }}{% endif %}</td>
+        <td class="small">{{ p.invoice_number or '–' }}</td></tr>
+      {% else %}<tr><td colspan="6" class="text-muted">Henüz ödeme yok.</td></tr>{% endfor %}
+      </tbody></table>
+    </div></div>
+    <div class="card"><div class="card-body">
+      <h5 class="card-title">Emanet hesabı hareketleri <span class="small text-muted">(çift taraflı defter)</span></h5>
+      <table class="table table-sm"><thead><tr><th>Tarih</th><th>Kayıt</th><th class="text-end">Çıkan</th><th class="text-end">Giren</th></tr></thead><tbody>
+      {% for l in ledger %}<tr><td>{{ l.posted_at.strftime('%d.%m %H:%M') }}</td><td class="small">{{ l.description }}</td><td class="text-end">{{ l.debit|money if l.debit else '' }}</td><td class="text-end">{{ l.credit|money if l.credit else '' }}</td></tr>
+      {% else %}<tr><td colspan="4" class="text-muted">Hareket yok.</td></tr>{% endfor %}
+      </tbody></table>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

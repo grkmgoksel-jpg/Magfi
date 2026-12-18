@@ -1,0 +1,132 @@
+"""Topluluk sahibi paneli: kazançlar, topluluklar, 2FA'lı çekim, komisyon faturaları ve e-Fatura XML."""
+import uuid
+from decimal import Decimal
+
+from fastapi import APIRouter, Form, Request
+from fastapi.responses import HTMLResponse, Response
+
+from .. import db, notify
+from ..services import efatura, transfer
+from ..web import redirect, render, require
+
+router = APIRouter(prefix="/topluluk")
+ROLE = ("COMMUNITY_OWNER",)
+
+
+@router.get("", response_class=HTMLResponse)
+def dashboard(request: Request):
+    u = require(request, *ROLE)
+    wallets = db.query("SELECT * FROM wallet WHERE crm_account_id=%s ORDER BY currency_code", (u["id"],))
+    earnings = db.query("""SELECT f.occurred_at, f.amount, f.currency_code, f.amount_local, f.local_currency_code, f.commission_rate,
+                                  cm.title AS community, c.title AS campaign, adv.display_name AS advertiser
+                             FROM financial_transaction f JOIN community cm USING (community_id)
+                             JOIN campaign c USING (campaign_id) JOIN crm_account adv ON adv.crm_account_id = f.advertiser_id
+                            WHERE f.community_owner_id=%s AND f.transaction_type='PAYOUT' ORDER BY f.occurred_at DESC LIMIT 20""",
+                        (u["id"],))
+    communities = db.query("SELECT cm.*, (SELECT count(*) FROM financial_transaction f WHERE f.community_id=cm.community_id "
+                           "AND f.transaction_type='PAYOUT') AS posts FROM community cm WHERE owner_id=%s ORDER BY title", (u["id"],))
+    withdrawals = db.query("SELECT w.* FROM withdrawal w JOIN wallet USING (wallet_id) WHERE wallet.crm_account_id=%s "
+                           "ORDER BY w.created_at DESC LIMIT 10", (u["id"],))
+    return render(request, "owner/dashboard.html", wallets=wallets, earnings=earnings, communities=communities,
+                  withdrawals=withdrawals)
+
+
+@router.post("/topluluklar")
+def add_community(request: Request, title: str = Form(...), chat_id: int = Form(...)):
+    u = require(request, *ROLE)
+    db.run("community_add", lambda cur: cur.execute(
+        "INSERT INTO community (owner_id, telegram_chat_id, title, country_id, currency_code) VALUES (%s,%s,%s,%s,%s)",
+        (u["id"], chat_id, title.strip(), u["country_id"], u["reporting_currency"])), u["id"])
+    return redirect("/topluluk", "success", "Topluluk eklendi; reklamverenler artık bu topluluğu seçebilir.")
+
+
+# ---------- Çekim (FR-07, FR-09, FR-37, FR-65) ----------
+@router.get("/cekim", response_class=HTMLResponse)
+def withdraw_form(request: Request):
+    u = require(request, *ROLE)
+    wallets = db.query("SELECT * FROM wallet WHERE crm_account_id=%s ORDER BY currency_code", (u["id"],))
+    return render(request, "owner/withdraw.html", wallets=wallets, idem=uuid.uuid4().hex)
+
+
+@router.post("/cekim")
+def withdraw_request(request: Request, wallet_id: int = Form(...), amount: Decimal = Form(...), iban: str = Form(...),
+                     idem: str = Form(...)):
+    u = require(request, *ROLE)
+
+    def work(cur):
+        cur.execute("SELECT fn_withdrawal_request('WEB', %s, %s, %s, %s, %s) AS id", (idem, wallet_id, amount, iban, u["id"]))
+        wid = cur.fetchone()["id"]
+        cur.execute("SELECT is_new_bank_account, two_factor_verified_at FROM withdrawal WHERE withdrawal_id=%s", (wid,))
+        w = cur.fetchone()
+        code = notif = None
+        if w["is_new_bank_account"] and not w["two_factor_verified_at"]:
+            cur.execute("SELECT contact_point_id FROM contact_point WHERE crm_account_id=%s AND is_verified "
+                        "ORDER BY (channel='TELEGRAM') DESC LIMIT 1", (u["id"],))
+            cp = cur.fetchone()
+            if cp is None:
+                raise db.AppError("MG011", db.user_message("MG011"))
+            cur.execute("SELECT fn_issue_otp(%s, 'WITHDRAWAL_2FA', 'WITHDRAWAL', %s, %s) AS code", (u["id"], wid, cp["contact_point_id"]))
+            code = cur.fetchone()["code"]
+            cur.execute("SELECT notification_id FROM one_time_code WHERE related_id=%s AND purpose='WITHDRAWAL_2FA' "
+                        "AND consumed_at IS NULL", (wid,))
+            notif = cur.fetchone()["notification_id"]
+        return wid, code, notif
+    wid, code, notif = db.run("withdrawal_request", work, u["id"], idem)
+    if code:
+        notify.send_direct(notif, f"Magfi çekim doğrulama kodunuz: {code}. 5 dakika geçerlidir. Kimseyle paylaşmayın.")
+        return redirect(f"/topluluk/cekim/{wid}/dogrula", "info",
+                        "Bu IBAN'a ilk kez çekim yapıyorsunuz. Telegram veya e-posta ile gelen 6 haneli kodu girin.")
+    db.run("withdrawal_complete", lambda cur: cur.execute("SELECT fn_withdrawal_complete(%s,%s)", (wid, u["id"])), u["id"], str(wid))
+    return redirect("/topluluk", "success", "Çekim talebiniz işlendi ve banka hesabınıza gönderildi (test).")
+
+
+@router.get("/cekim/{wid}/dogrula", response_class=HTMLResponse)
+def withdraw_verify_form(request: Request, wid: int):
+    u = require(request, *ROLE)
+    w = db.one("SELECT w.* FROM withdrawal w JOIN wallet USING (wallet_id) WHERE w.withdrawal_id=%s AND wallet.crm_account_id=%s",
+               (wid, u["id"]))
+    if not w:
+        return redirect("/topluluk", "danger", "Çekim bulunamadı.")
+    return render(request, "owner/verify.html", w=w)
+
+
+@router.post("/cekim/{wid}/dogrula")
+def withdraw_verify(request: Request, wid: int, code: str = Form(...)):
+    u = require(request, *ROLE)
+    ok = db.run("otp_verify", lambda cur: cur.execute(
+        "SELECT fn_verify_otp(%s,'WITHDRAWAL_2FA','WITHDRAWAL',%s,%s) AS ok", (u["id"], wid, code.strip())).fetchone()["ok"],
+        u["id"], str(wid))
+    if not ok:
+        ref = db.log_error("MG008", "otp_verify", "hatalı kod", account=u["id"], request_ref=str(wid))
+        return redirect(f"/topluluk/cekim/{wid}/dogrula", "danger", f"{db.user_message('MG008')} (Hata ref: #{ref})")
+    db.run("withdrawal_complete", lambda cur: cur.execute("SELECT fn_withdrawal_complete(%s,%s)", (wid, u["id"])), u["id"], str(wid))
+    return redirect("/topluluk", "success", "Kod doğrulandı. Çekim banka hesabınıza gönderildi (test).")
+
+
+@router.post("/cekim/{wid}/iptal")
+def withdraw_cancel(request: Request, wid: int):
+    u = require(request, *ROLE)
+    db.run("withdrawal_cancel", lambda cur: cur.execute("SELECT fn_withdrawal_cancel(%s,%s)", (wid, u["id"])), u["id"], str(wid))
+    return redirect("/topluluk", "info", "Çekim iptal edildi; tutar kullanılabilir bakiyenize döndü.")
+
+
+# ---------- Faturalar ----------
+@router.get("/faturalar", response_class=HTMLResponse)
+def invoices(request: Request):
+    u = require(request, *ROLE)
+    rows = db.query("""SELECT i.*, q.status AS efatura_status, q.external_ref FROM invoice i
+                         LEFT JOIN external_compliance_queue q ON q.reference_type='INVOICE' AND q.reference_id=i.invoice_id
+                        WHERE i.counterparty_id=%s ORDER BY i.invoice_id DESC""", (u["id"],))
+    return render(request, "owner/invoices.html", rows=rows)
+
+
+@router.get("/faturalar/{iid}.xml")
+def invoice_xml(request: Request, iid: int):
+    u = require(request, *ROLE, "FINANCE", "PLATFORM_ADMIN")
+    inv = db.one("SELECT invoice_number, counterparty_id FROM invoice WHERE invoice_id=%s", (iid,))
+    if not inv or (u["role"] == "COMMUNITY_OWNER" and inv["counterparty_id"] != u["id"]):
+        return redirect("/topluluk/faturalar", "danger", "Fatura bulunamadı.")
+    xml = efatura.build_invoice_xml(iid)
+    transfer.log_export("EINVOICE_UBL_TR", f"{inv['invoice_number']}.xml", 1, u["id"])
+    return Response(xml, media_type="application/xml",
+                    headers={"Content-Disposition": f"attachment; filename={inv['invoice_number']}.xml"})

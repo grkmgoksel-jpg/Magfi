@@ -1,0 +1,141 @@
+# Magfi · Çok para birimli reklam pazaryeri
+
+Telegram topluluklarında reklam veren firmalarla topluluk sahiplerini buluşturan platformun finans uygulaması.
+Reklamveren istediği para biriminde bütçe yükler; topluluk sahibi kazancını kendi para biriminde, komisyonu ve
+vergisi kesilmiş olarak alır. Her kuruş çift taraflı kayıtla izlenir; iş kuralları PostgreSQL içinde çalışır.
+
+**Teknoloji:** PostgreSQL 16 (PL/pgSQL, pgcrypto, btree_gist) · Python 3.11+ · FastAPI · Jinja2 + HTMX · Bootstrap 5 · Telegram Bot API · SMTP (Mailpit) · openpyxl / lxml · Docker Compose
+
+---
+
+## 1. Çalıştırma
+
+### A) Docker ile (önerilen, tek komut)
+
+```bash
+docker compose up --build
+```
+
+| Adres | Ne |
+|---|---|
+| http://localhost:8000 | Uygulama |
+| http://localhost:8025 | Mailpit: gönderilen e-postalar (doğrulama kodları dahil) |
+
+İlk açılışta veritabanı kurulur ve demo verisi yüklenir. Sıfırdan başlamak için: `docker compose down -v`.
+
+### B) Docker olmadan
+
+Gerekenler: Python 3.11+, PostgreSQL 16.
+
+```bash
+createdb magfi                                  # veya pgAdmin'den "magfi" veritabanı
+cp .env.example .env                            # DB_ADMIN_PASSWORD'ü kendi postgres şifrenizle değiştirin
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python scripts/setup_db.py --demo               # şema + demo verisi
+uvicorn app.main:app --reload                   # http://localhost:8000
+```
+
+Veritabanını baştan kurmak için: `python scripts/setup_db.py --reset --demo`
+
+### Demo hesaplar (şifre: `demo1234`)
+
+| Kullanıcı | Rol | Ne görür |
+|---|---|---|
+| `reklamveren` | Reklamveren (Kuzey Kahve A.Ş., TR) | Cüzdanlar, bakiye yükleme, kampanyalar, yayın onayı |
+| `topluluk` | Topluluk sahibi (TR, TRY) | Kazançlar, para çekme (2FA), faturalar |
+| `bucharest` | Topluluk sahibi (Romanya, RON) | Kur dönüşümüyle gelen kazanç |
+| `finans` | Finans | Kurlar, kurallar, mutabakat, dönemler, raporlar |
+| `admin` | Platform yöneticisi | Finans paneli + şifresi çözülmüş denetim izi |
+
+---
+
+## 2. Telegram botu (bildirim, hesap bağlama, Telegram ile giriş)
+
+1. Telegram'da **@BotFather**'a `/newbot` yazın, bir ad ve `..._bot` ile biten kullanıcı adı verin.
+2. Verilen token'ı ve bot kullanıcı adını `.env`'e yazın:
+   ```
+   TELEGRAM_BOT_TOKEN=123456:ABC...
+   TELEGRAM_BOT_USERNAME=magfi_demo_bot
+   ```
+3. Uygulamayı yeniden başlatın. Bot, uygulamanın içinde çalışır (long polling); alan adı gerekmez.
+4. Uygulamada **Profil → Telegram'ı bağla** → açılan bağlantıda **Başlat**.
+5. Artık:
+   - bildirimler ve çekim doğrulama kodları Telegram'a gelir,
+   - botta `/bakiye` yazınca cüzdan bakiyeleri görünür,
+   - giriş ekranında **Telegram ile giriş** şifresiz girişi sağlar.
+
+Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (sunumda kodu buradan okuyabilirsiniz).
+
+---
+
+## 3. Sunum / video için demo akışı (≈ 6 dakika)
+
+1. **Giriş** (`reklamveren`). Yanlış şifreyle bir kez deneyin → "Kullanıcı adı veya şifre hatalı" (hata günlüğüne düşer).
+2. **Bakiye yükle** → 1.000 USD → test ödeme sayfası → *Ödemeyi onayla*. Özet'te bakiye ve %2 hizmet bedeli.
+3. **Kampanyalar** → "Bahar Kampanyası", 1.500 USD → **Bütçe ayır** 1.000 USD.
+4. **Yayını onayla ve öde** → "Bucharest Tech" seç, 200 yaz: komisyon, KDV ve USD→RON kuru canlı hesaplanır → *Onayla ve öde*.
+5. Çıkış → `topluluk` ile giriş → **Para çek** → yeni IBAN → doğrulama kodu (Telegram / Mailpit / Geliştirici gelen kutusu) → kod → çekim tamamlanır. **Faturalar** → e-Fatura XML indir.
+6. Çıkış → `finans`:
+   - **Kurlar** → *TCMB'den bugünün kurlarını çek* (veya örnek XML) → hatalı satır raporu.
+   - **Vergi ve komisyon** → TR-KDV için 2025 başlangıçlı yeni bir sürüm ekleyin → "geçerlilik tarihleri çakışıyor" (veritabanı reddeder).
+   - **Mutabakat** → *Örnek ekstre indir* → yükle → tutar farkı ve defterde olmayan satır yakalanır; cüzdan = defter kontrolleri yeşil.
+   - **Dönemler** → kapalı döneme kayıt eklenemez; gerekçesiz yeniden açma reddedilir.
+   - **Raporlar** → Excel'e aktar. **Hata günlüğü** → az önceki hatalar, kodları ve kullanıcıya gösterilen mesaj.
+7. `admin` → **Denetim izi**: kural değişikliğinin şifresi çözülmüş eski/yeni değeri.
+
+---
+
+## 4. Testler
+
+```bash
+python tests/smoke_test.py          # 50 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
+python tests/screenshots.py         # docs/ekran/*.png ekran görüntüleri (playwright gerekir)
+```
+
+Veritabanı birim testleri (önceki sürümden): `tests/db/` (S7, S9, S10, S12, S14, S15, S21, S28, S30–S32).
+
+---
+
+## 5. Proje yapısı
+
+```
+db/migrations/   001…099 şema, kısıtlar, tetikleyiciler, görünümler (v3.0) · 110 uygulama fonksiyonları (v4.0)
+db/seed/demo.sql demo verisi
+scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web)
+app/main.py      giriş, kayıt, profil, Telegram ile giriş
+app/routes/      advertiser.py · owner.py · finance.py
+app/services/    efatura.py (UBL-TR XML) · transfer.py (TCMB XML, PSP ekstresi, xlsx)
+app/notify.py    bildirim + e-Fatura outbox çalışanı
+app/telegram_bot.py  bot: hesap bağlama, /bakiye, Telegram ile giriş
+app/db.py        transaction, SERIALIZABLE + 3 kez yeniden deneme, SQLSTATE → Türkçe mesaj, hata günlüğü
+```
+
+## 6. Gereksinimlerin uygulamadaki karşılığı
+
+| Gereksinim | Nerede |
+|---|---|
+| Kullanıcı girişi (şifre, bcrypt) + 5 hatalı denemede 15 dk kilit | `fn_login`, Giriş ekranı |
+| FR-63 Telegram ile giriş / hesap bağlama | Profil → Telegram'ı bağla, Giriş → Telegram ile giriş, bot |
+| FR-64 bildirimler (Telegram, e-posta yedek) | `fn_notify`, `notify.py`, Bildirimler |
+| FR-65 / FR-37 çekimde tek kullanımlık kod | Para çek → doğrulama |
+| FR-01, FR-08, FR-57 yükleme, durum makinesi, limit ve bedel | Bakiye yükle, `fn_topup_*` |
+| FR-04, FR-05, FR-13 kampanya, emanet, idempotency | Kampanyalar, `fn_campaign_fund`, `fn_wallet_spend` |
+| FR-06, FR-15–17, FR-22 komisyon, kur, KDV | Yayını onayla, `fn_campaign_payout`, `fn_fx_rate` |
+| FR-43, FR-41, FR-67 boşluksuz fatura, e-Fatura outbox, XML | Faturalar, e-Fatura sayfası |
+| FR-66 TCMB XML, PSP ekstresi xlsx/csv | Kurlar, Mutabakat |
+| FR-39/40 raporlar + xlsx | Raporlar |
+| FR-47 / DR-26 dönem kilidi | Dönemler |
+| DR-05 çakışmayan kural sürümleri | Vergi ve komisyon |
+| DR-08 commit anında denge, DR-09 mutabakat | Mutabakat, Finans özeti |
+| NFR-04 değiştirilemez kayıt, kısıtlı DB kullanıcısı | `magfi_web` (magfi_app rolü), tetikleyiciler |
+| NFR-05 şifreli denetim izi | Denetim izi |
+| NFR-07 kişisel veri şifreleme | e-posta, IBAN, Telegram chat id (pgcrypto) |
+| NFR-14 VTYS hata yönetimi | `db.run`, `error_code`, Hata günlüğü |
+
+## 7. Sınırlar (dürüst not)
+
+- Ödeme sağlayıcısı ve banka transferi **test modundadır**; gerçek para hareketi yoktur.
+- e-Fatura XML'i UBL-TR yapısında **temel alanlarla** üretilir; GİB'e gerçek gönderim yapılmaz (kabul referansı `TEST-…`). Brezilya ve Romanya e-belgeleri tasarım aşamasındadır.
+- Prototipte tek tüzel kişilik (Magfi Teknoloji A.Ş., TR) ve Türkiye KDV kuralı uygulanır; diğer ülkelerin vergi hesaplamaları tasarım aşamasındadır.
+- Telegram ile giriş anahtarları tek sunucu için bellekte tutulur.

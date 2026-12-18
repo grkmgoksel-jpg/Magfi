@@ -1,0 +1,7 @@
+{% if flash %}
+<div class="alert alert-{{ flash[0] }} alert-dismissible fade show" role="alert">
+  <i class="bi {{ {'success':'bi-check-circle','danger':'bi-exclamation-octagon','warning':'bi-exclamation-triangle','info':'bi-info-circle'}[flash[0]] }} me-1"></i>
+  {{ flash[1] }}
+  <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+</div>
+{% endif %}

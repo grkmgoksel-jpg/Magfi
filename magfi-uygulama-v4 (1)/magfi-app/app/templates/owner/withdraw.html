@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Para çek{% endblock %}
+{% block heading %}Para çek{% endblock %}
+{% block content %}
+<div class="card" style="max-width:560px"><div class="card-body">
+  <form method="post">
+    <input type="hidden" name="idem" value="{{ idem }}">
+    <div class="mb-3"><label class="form-label">Cüzdan</label>
+      <select name="wallet_id" class="form-select">{% for w in wallets %}<option value="{{ w.wallet_id }}">{{ w.currency_code }} — kullanılabilir {{ w.available_balance|money }}</option>{% endfor %}</select></div>
+    <div class="mb-3"><label class="form-label">Tutar</label><input name="amount" type="number" step="0.01" min="0.01" class="form-control form-control-lg" required></div>
+    <div class="mb-3"><label class="form-label">IBAN</label><input name="iban" class="form-control" placeholder="TR00 0000 0000 0000 0000 0000 00" required></div>
+    <button class="btn btn-primary btn-lg w-100">Çekim talep et</button>
+  </form>
+  <p class="small text-muted mt-3 mb-0"><i class="bi bi-shield-lock"></i> Daha önce kullanılmamış bir IBAN'a çekimde Telegram veya e-postanıza 6 haneli kod gönderilir. Tutar, kod doğrulanana kadar bloke edilir. IBAN şifreli saklanır.</p>
+</div></div>
+{% endblock %}

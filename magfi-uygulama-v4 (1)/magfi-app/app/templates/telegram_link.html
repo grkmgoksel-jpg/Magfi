@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Telegram'ı bağla{% endblock %}
+{% block heading %}Telegram'ı bağla{% endblock %}
+{% block content %}
+<div class="card" style="max-width:640px"><div class="card-body">
+  {% if link %}
+    <p>Aşağıdaki bağlantıyı açın ve botta <b>Başlat</b>'a basın. Kod 15 dakika geçerlidir.</p>
+    <a href="{{ link }}" target="_blank" class="btn btn-primary btn-lg"><i class="bi bi-telegram"></i> Telegram'da aç</a>
+    <p class="small text-muted mt-3 mb-0">Bağlantı açılmazsa bota şunu yazın: <code>/start {{ token }}</code></p>
+  {% else %}
+    <div class="alert alert-warning">Bot ayarlı değil (<code>TELEGRAM_BOT_TOKEN</code>, <code>TELEGRAM_BOT_USERNAME</code>). README'deki adımlarla bot oluşturun.</div>
+    <p class="mb-0">Bağlantı kodunuz: <code>/start {{ token }}</code></p>
+  {% endif %}
+  <hr><a href="/profil">Profile dön</a>
+</div></div>
+{% endblock %}
