@@ -44,7 +44,9 @@ def pages(c, paths):
 
 # --- yanlış şifre ---
 c0 = httpx.Client(base_url=BASE, follow_redirects=False)
-r = c0.post("/giris", data={"username": "reklamveren", "password": "yanlis"})
+# Demo hesabı kullanılmaz: 15 dakikada 5 yanlış deneme hesabı kilitler, testi art arda çalıştırmak girişleri bozardı.
+# Var olmayan kullanıcıyla aynı mesaj gelmeli (mesaj kullanıcının var olup olmadığını ele vermez).
+r = c0.post("/giris", data={"username": f"yok_{uuid.uuid4().hex[:8]}", "password": "yanlis"})
 check("yanlış şifre reddedilir (MG013)", "hatal" in flash(r).lower(), flash(r))
 
 # --- reklamveren ---
