@@ -77,11 +77,16 @@ def main():
                              "kontrol edip tekrar deneyin.")
                 print("→ demo verisi")
                 with conn.transaction():
+                    # Uygulama açıksa otomatik kur çekimi aynı bülteni bizden önce yüklemiş olabilir; o zaman atla.
                     cur.execute("INSERT INTO magfi.data_exchange_job (direction, job_type, file_format, file_name, file_hash) "
                                 "VALUES ('IMPORT','FX_RATES_TCMB','XML','tcmb_kurulum.xml', %s) "
-                                "RETURNING data_exchange_job_id", (hashlib.sha256(xml).hexdigest(),))
-                    cur.execute("SELECT magfi.fn_import_tcmb_xml(%s, %s::xml)",
-                                (cur.fetchone()[0], xml.decode("utf-8", errors="replace")))
+                                "ON CONFLICT DO NOTHING RETURNING data_exchange_job_id", (hashlib.sha256(xml).hexdigest(),))
+                    job = cur.fetchone()
+                    if job:
+                        cur.execute("SELECT magfi.fn_import_tcmb_xml(%s, %s::xml)",
+                                    (job[0], xml.decode("utf-8", errors="replace")))
+                    else:
+                        print("  (bu TCMB bülteni zaten yüklü, atlandı)")
                     # TCMB'de olmayan para birimleri (ör. BRL) için ECB; demo işlemleri bunlara bağlı değil
                     try:
                         with conn.transaction():
