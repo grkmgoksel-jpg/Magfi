@@ -1,10 +1,21 @@
 # Magfi · Çok para birimli reklam pazaryeri
 
+[![Testler](https://github.com/grkmgoksel-jpg/Magfi/actions/workflows/testler.yml/badge.svg)](https://github.com/grkmgoksel-jpg/Magfi/actions/workflows/testler.yml)
+![Windows · macOS · Linux](https://img.shields.io/badge/sistem-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-4F46E5)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)
+
 Telegram topluluklarında reklam veren firmalarla topluluk sahiplerini buluşturan platformun finans uygulaması.
 Reklamveren istediği para biriminde bütçe yükler; topluluk sahibi kazancını kendi para biriminde, komisyonu ve
 vergisi kesilmiş olarak alır. Her kuruş çift taraflı kayıtla izlenir; iş kuralları PostgreSQL içinde çalışır.
 
 **Teknoloji:** PostgreSQL 16 (PL/pgSQL, pgcrypto, btree_gist) · Python 3.11+ · FastAPI · Jinja2 + HTMX · Bootstrap 5 · Telegram Bot API · SMTP (Mailpit) · openpyxl / lxml · Docker Compose
+
+**Arayüz:** telefonda açılır menü ve ekrana sığan tablolar · aydınlık / karanlık tema (işletim sisteminin
+tercihini izler) · son 6 ayın grafiği · kampanya bütçe çubuğu · işlemlerde tür / para birimi / tarih süzgeci ve
+sayfalama · köşede kaybolan işlem sonucu kutucukları · gönderilen formda "İşleniyor…" · boş listelerde yönlendirme.
+Dış CDN yok: Bootstrap, ikonlar ve HTMX uygulamayla birlikte gelir, internetsiz ağda da çalışır.
+
+<p align="center"><img src="docs/ekran/10_reklamveren_ozet.png" width="720" alt="Reklamveren özeti"></p>
 
 ---
 
@@ -103,7 +114,7 @@ Veritabanını baştan kurmak için: `python scripts/setup_db.py --reset --demo`
      hesabınız da o sohbetin kurucusu veya yöneticisi olmalıdır. Bot ayarlı değilse topluluk yalnız
      geliştirme modunda (`DEV_MODE=1`) "doğrulanmadı" uyarısıyla eklenir; üretimde reddedilir.
 
-Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (sunumda kodu buradan okuyabilirsiniz).
+Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (menüde **Geliştirici → Gelen kutusu**; sunumda kodu buradan okuyabilirsiniz).
 
 ---
 
@@ -113,7 +124,7 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 2. **Bakiye yükle** → 1.000 USD → test ödeme sayfası → *Ödemeyi onayla*. Özet'te bakiye ve %2 hizmet bedeli.
 3. **Kampanyalar** → "Bahar Kampanyası", 1.500 USD → **Bütçe ayır** 1.000 USD.
 4. **Yayını onayla ve öde** → "Bucharest Tech" seç, 200 yaz: komisyon, KDV ve USD→RON kuru canlı hesaplanır → *Onayla ve öde*.
-5. Çıkış → `topluluk` ile giriş → **Para çek** → yeni IBAN → doğrulama kodu (Telegram / Mailpit / Geliştirici gelen kutusu) → kod → çekim tamamlanır. **Faturalar** → e-Fatura XML indir.
+5. Çıkış → `topluluk` ile giriş → **Para çek** → yeni IBAN → doğrulama kodu (Telegram / Mailpit / Geliştirici → Gelen kutusu) → kod → çekim tamamlanır. **Faturalar** → e-Fatura XML indir.
 6. Çıkış → `finans`:
    - **Kurlar** → kurlar doğrudan TCMB'den gelir (otomatik; *TCMB'den şimdi çek* ile hemen) → tanımsız para birimleri için satır raporu.
    - **Vergi ve komisyon** → TR-KDV için 2025 başlangıçlı yeni bir sürüm ekleyin → "geçerlilik tarihleri çakışıyor" (veritabanı reddeder).
@@ -121,19 +132,28 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
    - **Dönemler** → kapalı döneme kayıt eklenemez; gerekçesiz yeniden açma reddedilir.
    - **Raporlar** → Excel'e aktar. **Hata günlüğü** → az önceki hatalar, kodları ve kullanıcıya gösterilen mesaj.
 7. `admin` → **Denetim izi**: kural değişikliğinin şifresi çözülmüş eski/yeni değeri.
+8. Arayüz: menünün altındaki düğmeyle **karanlık tema**; tarayıcıyı daraltın ya da telefondan açın → menü
+   soldan açılan panele dönüşür. `reklamveren` → **İşlemler** → yalnız "Yayın ödemesi" süzün, Excel'e aktarın.
 
 ---
 
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 59 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 62 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
 python tests/test_telegram_verify.py  # topluluk sahipliği doğrulaması (Telegram taklit edilir, sunucu gerekmez)
 python tests/test_fx_auto.py        # otomatik kur çekme takvimi ve tekrar deneme (ağ ve veritabanı gerekmez)
 python tests/screenshots.py         # docs/ekran/*.png ekran görüntüleri (playwright gerekir)
 ```
 
 Veritabanı birim testleri (önceki sürümden): `tests/db/` (S7, S9, S10, S12, S14, S15, S21, S28, S30–S32).
+
+**Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
+Windows, macOS ve Linux'ta Python 3.11 ve 3.13 ile; uçtan uca test (şema + demo verisi + 62 kontrol) Linux ve
+Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görünür.
+
+> Duman testi art arda çalıştırılabilir: yanlış şifre denemesi demo hesabıyla değil rastgele bir kullanıcı adıyla
+> yapılır, 15 dakikada 5 hatalı deneme kilidi demo hesaplarını etkilemez.
 
 ---
 
@@ -148,13 +168,15 @@ app/
   notify.py          bildirim + e-Fatura outbox çalışanı (+ otomatik kur)
   telegram_bot.py    bot: hesap bağlama, /bakiye, Telegram ile giriş, topluluk sahipliği doğrulama
   db.py              transaction, SERIALIZABLE + 3 kez yeniden deneme, SQLSTATE → Türkçe mesaj, hata günlüğü
-  templates/ static/ Jinja2 şablonları, Bootstrap/HTMX (çevrimdışı)
+  templates/ static/ Jinja2 şablonları, Bootstrap/HTMX (çevrimdışı), app.js (tema, kutucuklar, "İşleniyor…")
+  web.py             şablon yardımcıları, durum etiketleri, aylık grafik verisi
 db/
   migrations/        001…099 şema, kısıtlar, tetikleyiciler, görünümler · 110 uygulama fonksiyonları
                      120 ek para birimleri + ECB · 130 fn_payout_quote (ödeme hesabı tek yerde)
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
-tests/               duman testi, birim testleri, tests/db (VTYS testleri)
+tests/               duman testi, birim testleri, tests/db (VTYS testleri), screenshots.py
+.github/workflows/   testler.yml: Windows / macOS / Linux üzerinde otomatik testler
 docs/ekran/          ekran görüntüleri
 ```
 
