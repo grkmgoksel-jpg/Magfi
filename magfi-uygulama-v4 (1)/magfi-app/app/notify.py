@@ -43,10 +43,14 @@ def render(template, params):
         return TEMPLATES.get(template, template)
 
 
-def send(channel, address, text, subject="Magfi bildirimi"):
-    """Tek mesaj gönderir; sağlayıcı adını döndürür. Geliştirme modunda kopyası gelen kutusuna da düşer."""
+def send(channel, address, text, subject="Magfi bildirimi", account=None):
+    """Tek mesaj gönderir; sağlayıcı adını döndürür. Geliştirme modunda kopyası gelen kutusuna da düşer.
+
+    `account`: alıcının crm_account_id'si. Gelen kutusunda her kullanıcı yalnız kendi mesajlarını görür.
+    """
     if settings.dev_mode:
-        DEV_INBOX.appendleft({"time": time.strftime("%H:%M:%S"), "channel": channel, "to": address, "text": text})
+        DEV_INBOX.appendleft({"time": time.strftime("%H:%M:%S"), "channel": channel, "to": address, "text": text,
+                              "account": account})
     if channel == "TELEGRAM" and settings.telegram_bot_token:
         r = httpx.post(f"https://api.telegram.org/bot{settings.telegram_bot_token}/sendMessage",
                        json={"chat_id": address, "text": text}, timeout=10)
@@ -65,12 +69,12 @@ def send(channel, address, text, subject="Magfi bildirimi"):
 
 def send_direct(notification_id, text):
     """OTP gibi açık metni veritabanına yazılmayan mesajlar: uygulama aynı istekte gönderir."""
-    row = db.one("SELECT n.channel, fn_contact_address(n.contact_point_id) AS address FROM notification n "
+    row = db.one("SELECT n.channel, n.crm_account_id, fn_contact_address(n.contact_point_id) AS address FROM notification n "
                  "WHERE notification_id = %s", (notification_id,))
     if not row:
         return
     try:
-        provider = send(row["channel"], row["address"], text, "Magfi doğrulama kodu")
+        provider = send(row["channel"], row["address"], text, "Magfi doğrulama kodu", account=row["crm_account_id"])
         db.query("UPDATE notification SET status='SENT', sent_at=now(), provider=%s, attempts=attempts+1 WHERE notification_id=%s",
                  (provider, notification_id))
     except Exception as e:  # noqa: BLE001
@@ -79,14 +83,14 @@ def send_direct(notification_id, text):
 
 
 def process_notifications():
-    rows = db.query("""SELECT n.notification_id, n.channel, n.template_code, n.template_params, n.attempts,
+    rows = db.query("""SELECT n.notification_id, n.channel, n.template_code, n.template_params, n.attempts, n.crm_account_id,
                               fn_contact_address(n.contact_point_id) AS address
                          FROM notification n WHERE n.status = 'QUEUED' AND n.template_code NOT LIKE 'OTP_%'
                         ORDER BY n.created_at LIMIT 20""")
     for r in rows:
         text = render(r["template_code"], r["template_params"])
         try:
-            provider = send(r["channel"], r["address"], text)
+            provider = send(r["channel"], r["address"], text, account=r["crm_account_id"])
             db.query("UPDATE notification SET status='SENT', sent_at=now(), provider=%s, attempts=attempts+1 "
                      "WHERE notification_id=%s", (provider, r["notification_id"]))
         except Exception as e:  # noqa: BLE001

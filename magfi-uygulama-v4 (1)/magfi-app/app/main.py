@@ -204,10 +204,13 @@ def notifications(request: Request):
 
 @app.get("/gelistirici/gelen-kutusu", response_class=HTMLResponse)
 def dev_inbox(request: Request):
-    require(request)
+    user = require(request)
     if not settings.dev_mode:
         raise HTTPException(404, "Bulunamadı")
-    return render(request, "dev_inbox.html", rows=list(notify.DEV_INBOX))
+    # Doğrulama kodları da burada durur: herkes yalnız kendine gelen mesajı görür, tümünü yalnız yönetici görür.
+    show_all = user["role"] == "PLATFORM_ADMIN"
+    rows = [m for m in notify.DEV_INBOX if show_all or m.get("account") == user["id"]]
+    return render(request, "dev_inbox.html", rows=rows, show_all=show_all)
 
 
 @app.get("/saglik")

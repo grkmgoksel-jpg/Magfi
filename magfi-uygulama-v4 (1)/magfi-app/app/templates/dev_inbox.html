@@ -3,7 +3,8 @@
 {% block heading %}Geliştirici gelen kutusu{% endblock %}
 {% block actions %}<a href="" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-clockwise"></i> Yenile</a>{% endblock %}
 {% block content %}
-<div class="alert alert-info small">Telegram botu veya SMTP ayarlı değilken gönderilen mesajlar burada görünür (yalnız geliştirme modu, bellekte tutulur).</div>
+<div class="alert alert-info small">Telegram botu veya SMTP ayarlı değilken gönderilen mesajlar burada görünür (yalnız geliştirme modu, bellekte tutulur).
+{% if show_all %}Yönetici olarak tüm kullanıcıların mesajlarını görüyorsunuz.{% else %}Yalnız size gönderilen mesajlar gösterilir.{% endif %}</div>
 <div class="card"><div class="card-body p-0"><table class="table mb-0"><thead><tr><th>Saat</th><th>Kanal</th><th>Alıcı</th><th>Mesaj</th></tr></thead><tbody>
 {% for r in rows %}<tr><td>{{ r.time }}</td><td>{{ r.channel }}</td><td>{{ r.to }}</td><td>{{ r.text }}</td></tr>
 {% else %}<tr><td colspan="4" class="text-muted p-4">Mesaj yok.</td></tr>{% endfor %}

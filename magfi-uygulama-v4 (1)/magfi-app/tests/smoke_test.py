@@ -92,6 +92,7 @@ r = own.post(verify, data={"code": "000000"})
 check("yanlış kod reddedilir (MG008)", "hatalı" in flash(r).lower(), flash(r))
 inbox = own.get("/gelistirici/gelen-kutusu").text
 code = re.search(r"doğrulama kodunuz: (\d{6})", inbox).group(1)
+check("başka kullanıcı doğrulama kodunu göremez", code not in login("reklamveren").get("/gelistirici/gelen-kutusu").text)
 r = own.post(verify, data={"code": code})
 check("doğru kodla çekim tamamlandı", "gönderildi" in flash(r), flash(r))
 r = own.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "999999", "iban": iban, "idem": uuid.uuid4().hex})
