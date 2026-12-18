@@ -1,0 +1,84 @@
+# Her gönderimde ve çekme isteğinde testler üç işletim sisteminde çalışır.
+name: Testler
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: testler-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  birim:
+    name: Birim testleri (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Sözdizimi (tüm Python dosyaları)
+        run: python -m compileall -q app scripts tests
+      - name: Otomatik kur takvimi
+        run: python tests/test_fx_auto.py
+      - name: Telegram sahiplik doğrulaması
+        run: python tests/test_telegram_verify.py
+
+  uctan-uca:
+    name: Uçtan uca (${{ matrix.os }}, gerçek PostgreSQL)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      DB_NAME: magfi
+      DEV_MODE: "1"
+      FX_AUTO_FETCH: "0"   # sunucu kurları kendi çekmesin; kurulum zaten çeker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: PostgreSQL (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          docker run -d --name pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=magfi -p 5432:5432 postgres:16
+          for i in $(seq 1 30); do docker exec pg pg_isready -U postgres && break; sleep 1; done
+          echo "DB_ADMIN_PASSWORD=postgres" >> "$GITHUB_ENV"
+      - name: PostgreSQL (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # Windows çalıştırıcısında PostgreSQL kurulu gelir ama kapalıdır; postgres kullanıcısının parolası "root".
+          $svc = Get-Service -Name "postgresql*"
+          Set-Service -InputObject $svc -Status Running -StartupType Automatic
+          $env:PGPASSWORD = "root"
+          & "$env:PGBIN\createdb.exe" -U postgres magfi
+          "DB_ADMIN_PASSWORD=root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Veritabanını kur (şema + demo verisi, kurlar TCMB'den)
+        run: python scripts/setup_db.py --demo
+      - name: Sunucuyu başlat ve duman testini çalıştır
+        shell: bash
+        run: |
+          python -m uvicorn app.main:app --port 8000 > sunucu.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:8000/giris > /dev/null && break; sleep 1; done
+          python tests/smoke_test.py
+      - name: Sunucu günlüğü
+        if: failure()
+        shell: bash
+        run: cat sunucu.log || true
