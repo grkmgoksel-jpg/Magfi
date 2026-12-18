@@ -26,20 +26,52 @@ docker compose up --build
 > Döviz kurları sahte değildir: demo kurulumu ve uygulama kurları doğrudan TCMB'den çeker, bu yüzden
 > kurulum sırasında internet bağlantısı gerekir.
 
+Docker Desktop Windows, macOS (Intel ve Apple Silicon) ve Linux'ta aynı şekilde çalışır; başka bir şey kurmak gerekmez.
+
 ### B) Docker olmadan
 
-Gerekenler: Python 3.11+, PostgreSQL 16.
+Gerekenler: Python 3.11 veya üstü, PostgreSQL 16 veya üstü. Uygulama Windows, macOS ve Linux'ta
+aynı kodla çalışır; yalnız kurulum komutları farklıdır.
+
+**1. PostgreSQL'i kurun ve `magfi` veritabanını açın**
+
+| Sistem | Kurulum | Veritabanı |
+|---|---|---|
+| Windows | [postgresql.org/download/windows](https://www.postgresql.org/download/windows/) yükleyicisi (kurulumda bir `postgres` şifresi belirlersiniz) | pgAdmin'den "magfi" veritabanı ya da `"C:\Program Files\PostgreSQL\16\bin\createdb.exe" -U postgres magfi` |
+| macOS | `brew install postgresql@16 && brew services start postgresql@16` | `createdb magfi` |
+| Linux (Debian/Ubuntu) | `sudo apt install postgresql` | `sudo -u postgres createdb magfi` |
+
+**2. Uygulamayı kurun ve çalıştırın**
+
+macOS ve Linux:
 
 ```bash
-createdb magfi                                  # veya pgAdmin'den "magfi" veritabanı
-cp .env.example .env                            # DB_ADMIN_PASSWORD'ü kendi postgres şifrenizle değiştirin
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+cp .env.example .env                      # DB_ADMIN_PASSWORD'ü kendi postgres şifrenizle değiştirin
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
-python scripts/setup_db.py --demo               # şema + demo verisi
-uvicorn app.main:app --reload                   # http://localhost:8000
+python scripts/setup_db.py --demo         # şema + demo verisi
+uvicorn app.main:app --reload             # http://localhost:8000
+```
+
+Windows (PowerShell):
+
+```powershell
+Copy-Item .env.example .env               # DB_ADMIN_PASSWORD'ü kendi postgres şifrenizle değiştirin
+py -m venv .venv
+.venv\Scripts\Activate.ps1                # "betik çalıştırma devre dışı" derse: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+pip install -r requirements.txt
+python scripts\setup_db.py --demo
+uvicorn app.main:app --reload
 ```
 
 Veritabanını baştan kurmak için: `python scripts/setup_db.py --reset --demo`
+
+> **Linux'ta parola:** Debian/Ubuntu'da `postgres` kullanıcısının parolası yoktur. `.env` içindeki
+> `DB_ADMIN_PASSWORD` için bir kez `sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'yeni-sifre'"` çalıştırın.
+>
+> **Saat dilimi:** Kurlar İstanbul saatine göre hesaplanır. Windows'ta saat dilimi verisi işletim sisteminde
+> bulunmadığı için `requirements.txt` içindeki `tzdata` paketi gereklidir (pip ile otomatik kurulur).
 
 ### Demo hesaplar (şifre: `demo1234`)
 

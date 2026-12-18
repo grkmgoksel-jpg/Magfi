@@ -7,6 +7,11 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
+# Windows konsolu/borusu varsayılan olarak cp1252/cp1254 kullanır; '→' gibi karakterler çökme yaratmasın.
+for _s in (sys.stdout, sys.stderr):
+    if hasattr(_s, "reconfigure"):
+        _s.reconfigure(encoding="utf-8", errors="replace")
+
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000"
 OUT = pathlib.Path(__file__).resolve().parent.parent / "docs" / "ekran"
 OUT.mkdir(parents=True, exist_ok=True)

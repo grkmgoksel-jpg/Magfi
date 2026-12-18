@@ -20,6 +20,11 @@ from app.config import settings  # noqa: E402
 from app.services import fx_auto, transfer  # noqa: E402
 from psycopg.rows import dict_row  # noqa: E402
 
+# Windows konsolu/borusu varsayılan olarak cp1252/cp1254 kullanır; '→' gibi karakterler çökme yaratmasın.
+for _s in (sys.stdout, sys.stderr):
+    if hasattr(_s, "reconfigure"):
+        _s.reconfigure(encoding="utf-8", errors="replace")
+
 
 def main():
     ap = argparse.ArgumentParser()
