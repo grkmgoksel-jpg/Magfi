@@ -5,10 +5,10 @@ import uuid
 from decimal import Decimal
 
 from fastapi import HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from . import auth
+from . import auth, i18n
 from .config import settings
 
 import pathlib
@@ -19,8 +19,13 @@ templates = Jinja2Templates(directory=str(pathlib.Path(__file__).parent / "templ
 def money(v, cur=None, digits=2):
     if v is None:
         return "–"
-    s = f"{Decimal(v):,.{digits}f}".replace(",", "X").replace(".", ",").replace("X", ".")
-    return f"{s} {cur}" if cur else s
+    s = f"{Decimal(v):,.{digits}f}"
+    lang = i18n.current()
+    if lang == "tr":  # Türkçe: 1.234,56 — İngilizce ve Arapça arayüzde 1,234.56
+        s = s.replace(",", "X").replace(".", ",").replace("X", ".")
+    out = f"{s} {cur}" if cur else s
+    # Sağdan sola metin içinde "−123.45 USD" ters dönmesin: tutar soldan sağa yalıtılır (görünmez LRI…PDI)
+    return f"\u2066{out}\u2069" if i18n.direction(lang) == "rtl" else out
 
 
 STATUS_TR = {
@@ -63,7 +68,14 @@ def redirect(url, kind=None, msg=None):
 def render(request: Request, name: str, **ctx):
     raw = request.cookies.get("flash")
     fl = json.loads(urllib.parse.unquote(raw)) if raw else None
-    resp = templates.TemplateResponse(request, name, {"user": getattr(request.state, "user", None), "flash": fl, **ctx})
+    lang = i18n.pick(request)
+    i18n.CURRENT.set(lang)  # para biçimi gibi istek bağlamı olmayan yardımcılar dili buradan okur
+    page = templates.TemplateResponse(request, name, {"user": getattr(request.state, "user", None), "flash": fl,
+                                                      "lang": lang, "dir": i18n.direction(lang), "LANGS": i18n.LANGS,
+                                                      **ctx})
+    # Şablonlar Türkçe; seçilen dil farklıysa üretilen sayfa çevrilir (bkz. app/i18n).
+    body = i18n.translate_html(page.body.decode("utf-8"), lang)
+    resp = HTMLResponse(body, status_code=page.status_code)
     if raw:
         resp.delete_cookie("flash")
     return resp

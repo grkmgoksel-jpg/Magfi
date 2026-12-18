@@ -14,7 +14,7 @@
     setTimeout(function () {
       btn.dataset.label = btn.innerHTML;
       btn.disabled = true;
-      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> İşleniyor…';
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> ' + busyText();
     }, 0);
   });
   // Geri tuşuyla dönülünce (sayfa önbellekten gelir) düğmeler eski haline dönsün.
@@ -35,3 +35,9 @@
     });
   });
 })();
+
+// "İşleniyor…" metni sayfanın diline çevrilmiş olarak base.html'deki <template id="t-busy"> içinden gelir.
+function busyText() {
+  var t = document.getElementById('t-busy');
+  return t ? t.innerHTML : 'İşleniyor…';
+}

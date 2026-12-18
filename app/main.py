@@ -51,6 +51,8 @@ app.include_router(finance.router)
 @app.middleware("http")
 async def load_user(request: Request, call_next):
     request.state.user = None
+    from . import i18n
+    i18n.CURRENT.set(i18n.pick(request))  # rota içinde biçimlenen tutarlar (grafik, bildirim) da seçili dilde olsun
     if not request.url.path.startswith("/static") and request.url.path != "/saglik":
         try:
             # Senkron veritabanı sorgusu olay döngüsünü kilitlemesin: iş parçacığı havuzunda çalışır.
@@ -108,6 +110,19 @@ app.add_middleware(guard.InflightLimiter)
 
 
 # ---------------- Ortak sayfalar ----------------
+@app.get("/dil/{code}")
+def set_language(request: Request, code: str, geri: str = "/"):
+    """Arayüz dilini seçer (çerezde 1 yıl saklanır) ve kullanıcıyı bulunduğu sayfaya geri gönderir."""
+    from . import i18n
+    # Yalnız site içi yola dön (açık yönlendirme olmasın): "/..." ile başlamalı, "//" ya da "/\\" ile değil.
+    if not geri.startswith("/") or geri.startswith(("//", "/\\")):
+        geri = "/"
+    resp = RedirectResponse(geri, status_code=303)
+    if code in i18n.LANGS:
+        resp.set_cookie(i18n.COOKIE, code, max_age=365 * 24 * 3600, samesite="lax", httponly=True)
+    return resp
+
+
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request):
     user = request.state.user

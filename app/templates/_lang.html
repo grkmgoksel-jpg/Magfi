@@ -1,0 +1,8 @@
+{# Arayüz dili seçici. Dil adları kendi alfabesiyle yazılır; seçim çerezde saklanır (bkz. /dil/{kod}). #}
+{% set back = request.url.path ~ ('?' ~ request.url.query if request.url.query else '') %}
+<nav class="lang-switch{{ ' lang-switch-public' if public }}" aria-label="Arayüz dili">
+  {% for code, (name, d) in LANGS.items() %}
+  <a href="/dil/{{ code }}?geri={{ back|urlencode }}" lang="{{ code }}" dir="{{ d }}"
+     class="{{ 'active' if code == lang }}" {{ 'aria-current=true' if code == lang }}>{{ name }}</a>
+  {% endfor %}
+</nav>

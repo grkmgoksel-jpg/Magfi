@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr">
+<html lang="{{ lang }}" dir="{{ dir }}">
 <head>
   <meta charset="utf-8">
   <script>
@@ -13,7 +13,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Magfi{% endblock %} · Magfi</title>
   <link rel="icon" href="/static/logo.svg">
-  <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
+  {# Sağdan sola dillerde (Arapça) Bootstrap'in aynalanmış sürümü: scripts/make_rtl_css.py ile üretilir #}
+  <link href="/static/vendor/bootstrap{{ '.rtl' if dir == 'rtl' else '' }}.min.css" rel="stylesheet">
   <link href="/static/vendor/bootstrap-icons.min.css" rel="stylesheet">
   <link href="/static/style.css" rel="stylesheet">
   <script src="/static/vendor/htmx.min.js"></script>
@@ -64,11 +65,12 @@
       {% endif %}
     </nav>
     <form method="post" action="/cikis" class="mt-auto">
+      {% include "_lang.html" %}
       <button type="button" class="theme-toggle mb-3" data-theme-toggle aria-label="Temayı değiştir">
         <i class="bi bi-moon-stars theme-ico-dark"></i><i class="bi bi-sun theme-ico-light"></i>
         <span class="theme-ico-dark">Karanlık tema</span><span class="theme-ico-light">Aydınlık tema</span>
       </button>
-      <div class="small text-white-50 mb-2 text-truncate">{{ user.display_name }}</div>
+      <div class="small text-white-50 mb-2 text-truncate" dir="auto">{{ user.display_name }}</div>
       <button class="btn btn-sm btn-outline-light w-100"><i class="bi bi-box-arrow-right"></i> Çıkış</button>
     </form>
   </aside>
@@ -82,8 +84,10 @@
   </main>
 </div>
 {% else %}
+  <div class="lang-float position-fixed top-0 end-0 m-3">{% with public=True %}{% include "_lang.html" %}{% endwith %}</div>
   {% block public %}{% endblock %}
 {% endif %}
+<template id="t-busy">İşleniyor…</template>
 <script src="/static/vendor/bootstrap.bundle.min.js"></script>
 <script src="/static/app.js"></script>
 </body>

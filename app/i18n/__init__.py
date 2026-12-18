@@ -1,0 +1,161 @@
+"""Arayüz dili: Türkçe (asıl), İngilizce ve Arapça (sağdan sola).
+
+Şablonlar Türkçe yazılır. Sayfa üretildikten sonra metin düğümleri ve placeholder/title/aria-label
+öznitelikleri seçilen dilin kataloğundan (app/i18n/<dil>.json, anahtar = Türkçe metin) çevrilir.
+Böylece 40 şablonun her satırını ayrı ayrı sarmalamak gerekmez; yeni bir Türkçe metin eklendiğinde
+kataloğa da eklenmesi yeterlidir. Katalogda olmayan metin Türkçe kalır (sayfa asla bozulmaz).
+
+Katalogdaki anahtarlar:
+  - düz metin:            "Kampanyalar": "Campaigns"
+  - kalıp ({} = değişken): "Merhaba, {}": "Hello, {}"  — değişkenin kendisi de ayrıca çevrilmeye çalışılır.
+    Kelime sırası değişiyorsa hedefte {1}, {2} … kullanılır: "\"{}\" kampanyasına {} bütçe ayrıldı." → "{2} allocated to \"{1}\"."
+Ayrıca şu kalıplar kendiliğinden tanınır: "48.200 üye", "Ayrılmamış 300,00 USD", "Yayın bedeli (USD)",
+"Satır 5" ve " · ", " — ", " → " ile birleştirilmiş parçalar.
+
+Çevrilmeyen yerler: <script>, <style>, <textarea> içleri ve form değerleri (kullanıcı verisi).
+"""
+import contextvars
+import html
+import json
+import pathlib
+import re
+
+DEFAULT = "tr"
+# kod → (kendi dilinde adı, yazı yönü)
+LANGS = {"tr": ("Türkçe", "ltr"), "en": ("English", "ltr"), "ar": ("العربية", "rtl")}
+COOKIE = "lang"
+
+_DIR = pathlib.Path(__file__).parent
+
+
+def _load(code):
+    raw = json.loads((_DIR / f"{code}.json").read_text(encoding="utf-8"))
+    plain = {k: v for k, v in raw.items() if "{}" not in k}
+    patterns = []
+    for k, v in raw.items():
+        if "{}" in k:
+            rx = re.compile("^" + re.escape(k).replace(r"\{\}", "(.+?)") + "$", re.S)
+            patterns.append((rx, v))
+    # Uzun kalıp önce denensin (daha özgül olan kazansın)
+    patterns.sort(key=lambda p: -len(p[0].pattern))
+    return plain, patterns
+
+
+CATALOGS = {code: _load(code) for code in LANGS if code != DEFAULT}
+
+# Tek geçiş: atlanacak blok | metin düğümü | çevrilecek öznitelik
+_PAGE = re.compile(r"(?P<skip><(?P<tag>script|style)\b.*?</(?P=tag)\s*>)"
+                   r"|(?P<ta><textarea\b[^>]*>)(?P<tabody>.*?</textarea\s*>)"  # açılış etiketi çevrilir, içerik (veri) değil
+                   r"|>(?P<text>[^<>]+)(?=<)"
+                   r'|\b(?P<attr>placeholder|title|aria-label)="(?P<val>[^"]*)"', re.S | re.I)
+# Tutarlar sağdan sola sayfada görünmez yön işaretleriyle (U+2066…U+2069) sarılı gelebilir
+_ISO = "\u2066-\u2069"
+_NUM_PREFIX = re.compile(rf"([{_ISO}]*[\d.,%+\-−]+(?:\s+[A-Z]{{3}})?[{_ISO}]*\s+)(.+)", re.S)
+_NUM_SUFFIX = re.compile(rf"(.+?)(\s+[{_ISO}]*[\d.,%+\-−]+(?:\s+[A-Z]{{3}})?[{_ISO}]*)", re.S)
+_CUR_SUFFIX = re.compile(r"(.+?)(\s*\([A-Z]{3}\))", re.S)
+_EDGE = re.compile(r"^([\s·:—→,;]*)(.*?)([\s·:—→,;]*)$", re.S)
+_SEPS = (" · ", " — ", " → ", " − ")
+_ATTR = re.compile(r'\b(placeholder|title|aria-label)="([^"]*)"')
+_WS = re.compile(r"\s+")
+
+
+# O an üretilen sayfanın dili (web.render ayarlar). Sayfa dışı kullanımlarda (Excel, bildirim) Türkçe kalır.
+CURRENT: contextvars.ContextVar[str] = contextvars.ContextVar("magfi_lang", default=DEFAULT)
+
+
+def current() -> str:
+    return CURRENT.get()
+
+
+def pick(request) -> str:
+    """İstekteki dil: çerez, yoksa varsayılan Türkçe."""
+    code = request.cookies.get(COOKIE, DEFAULT)
+    return code if code in LANGS else DEFAULT
+
+
+def direction(code: str) -> str:
+    return LANGS.get(code, LANGS[DEFAULT])[1]
+
+
+def _lookup(cat, s, depth=0):
+    """Metni çevirir; çevrilemezse None."""
+    plain, patterns = cat
+    if s in plain:
+        return plain[s]
+    if depth > 3:
+        return None
+    for rx, target in patterns:
+        m = rx.match(s)
+        if m:
+            parts = [(_lookup(cat, g, depth + 1) or g) for g in m.groups()]
+            if cat is CATALOGS.get("ar"):
+                # Arapça cümle içindeki Latin değerler (şirket adı, tutar) yön karışıklığı yaratmasın: Unicode yalıtımı
+                parts = [f"\u2068{p}\u2069" for p in parts]
+            out = target
+            if re.search(r"\{\d\}", target):  # sıra değişen dillerde {1}, {2} … numaralı yer tutucu
+                for i, p in enumerate(parts, 1):
+                    out = out.replace("{%d}" % i, p)
+            else:
+                for p in parts:
+                    out = out.replace("{}", p, 1)
+            return out
+    for rx in (_NUM_PREFIX, _NUM_SUFFIX, _CUR_SUFFIX):
+        m = rx.fullmatch(s)
+        if m:
+            a, b = m.groups()
+            if rx is _NUM_PREFIX and b in plain:
+                return a + plain[b]
+            if rx is not _NUM_PREFIX and a in plain:
+                return plain[a] + b
+    m = _EDGE.match(s)  # "· serbest", "Durum:" gibi uçlarında noktalama olanlar
+    if m and (m.group(1) or m.group(3)) and m.group(2):
+        inner = _lookup(cat, m.group(2), depth + 1)
+        if inner is not None:
+            return m.group(1) + inner + m.group(3)
+    for sep in _SEPS:
+        if sep in s:
+            pieces = s.split(sep)
+            done = [_lookup(cat, p.strip(), depth + 1) if p.strip() else None for p in pieces]
+            if any(d is not None for d in done):
+                return sep.join(d if d is not None else p for d, p in zip(done, pieces))
+    return None
+
+
+def text(code: str, s: str) -> str:
+    """Tek bir metni çevirir; bulunamazsa olduğu gibi döner. Baştaki/sondaki boşluk korunur."""
+    cat = CATALOGS.get(code)
+    if not cat:
+        return s
+    core = _WS.sub(" ", s).strip()
+    if not core:
+        return s
+    out = _lookup(cat, core)
+    if out is None:
+        return s
+    return s[: len(s) - len(s.lstrip())] + out + s[len(s.rstrip()):]
+
+
+def translate_html(page: str, code: str) -> str:
+    if code not in CATALOGS:
+        return page
+
+    def sub(m):
+        if m.group("skip"):
+            return m.group(0)
+        if m.group("ta"):
+            return _ATTR.sub(lambda a: attr_sub(a.group(1), a.group(2)), m.group("ta")) + m.group("tabody")
+        if m.group("text") is not None:
+            raw = m.group("text")
+            if not raw.strip():
+                return m.group(0)
+            plain = html.unescape(raw)
+            done = text(code, plain)
+            return m.group(0) if done == plain else ">" + html.escape(done, quote=False)
+        return attr_sub(m.group("attr"), m.group("val"))
+
+    def attr_sub(name, val):
+        plain = html.unescape(val)
+        done = text(code, plain)
+        return f'{name}="{val}"' if done == plain else f'{name}="{html.escape(done)}"'
+
+    return _PAGE.sub(sub, page)
