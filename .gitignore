@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Yerel ayarlar ve gizli bilgiler (.env.example şablon olarak depoda kalır)
+.env
+!.env.example
+
+# Yerel PostgreSQL örneği ve günlükleri
+pgdata/
+*.log
+
+# Test / araç çıktıları
+.pytest_cache/
+.playwright/
+
+# Editör ve işletim sistemi
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
