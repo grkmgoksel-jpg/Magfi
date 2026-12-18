@@ -13,8 +13,17 @@
 <body>
 {% if user %}
 <div class="app">
-  <aside class="sidebar">
-    <a class="brand" href="/"><img src="/static/logo.svg" alt=""> <span>magfi</span></a>
+  <!-- Telefonda: üst çubuk + soldan açılan menü. Geniş ekranda menü sabit durur. -->
+  <header class="mobilebar d-lg-none">
+    <button class="btn btn-link text-white p-1" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Menüyü aç"><i class="bi bi-list fs-3"></i></button>
+    <a class="brand mb-0" href="/"><img src="/static/logo.svg" alt=""> <span>magfi</span></a>
+    <a href="/bildirimler" class="btn btn-link text-white p-1 ms-auto" aria-label="Bildirimler"><i class="bi bi-bell fs-5"></i></a>
+  </header>
+  <aside class="sidebar offcanvas-lg offcanvas-start" id="sidebar" tabindex="-1" aria-label="Menü">
+    <div class="d-flex align-items-center">
+      <a class="brand" href="/"><img src="/static/logo.svg" alt=""> <span>magfi</span></a>
+      <button type="button" class="btn-close btn-close-white ms-auto mb-3 d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Kapat"></button>
+    </div>
     <div class="role-chip">{{ ROLE_TR[user.role] }}</div>
     <nav>
       {% set p = request.url.path %}

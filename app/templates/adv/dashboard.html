@@ -16,9 +16,9 @@
 <div class="row g-4 align-items-start">
   <div class="col-xl-5"><div class="card"><div class="card-body">
     <h5 class="card-title">Kampanyalar <a href="/reklamveren/kampanyalar" class="link-more ms-auto">Tümü <i class="bi bi-arrow-right"></i></a></h5>
-    <table class="table table-sm align-middle"><thead><tr><th>Kampanya</th><th>Durum</th><th class="text-end">Emanet</th><th class="text-end">Harcanan</th></tr></thead><tbody>
+    <table class="table table-sm align-middle"><thead><tr><th>Kampanya</th><th>Durum</th><th class="text-end">Emanet</th><th class="text-end d-none d-sm-table-cell">Harcanan</th></tr></thead><tbody>
     {% for c in campaigns %}<tr><td><a href="/reklamveren/kampanyalar/{{ c.campaign_id }}">{{ c.title }}</a></td><td>{{ badge(c.status)|safe }}</td>
-      <td class="text-end">{{ c.escrow|money(c.currency_code) }}</td><td class="text-end">{{ c.spent|money(c.currency_code) }}</td></tr>
+      <td class="text-end">{{ c.escrow|money(c.currency_code) }}</td><td class="text-end d-none d-sm-table-cell">{{ c.spent|money(c.currency_code) }}</td></tr>
     {% else %}<tr><td colspan="4" class="text-muted">Henüz kampanya yok.</td></tr>{% endfor %}
     </tbody></table>
   </div></div></div>

@@ -5,7 +5,8 @@ body { background: var(--bg); color: var(--ink); font-family: Inter, "Segoe UI",
 a { color: var(--brand); }
 .nav-pills .nav-link.active { background: var(--brand); }
 .app { display: flex; min-height: 100vh; }
-.sidebar { width: 248px; background: #0F172A; color: #CBD5E1; padding: 22px 16px; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
+.sidebar { width: 248px; background: #0F172A; background-image: linear-gradient(#0F172A, #0F172A); color: #CBD5E1; padding: 22px 16px; display: flex; flex-direction: column; }
+@media (min-width: 992px) { .sidebar { position: sticky; top: 0; height: 100vh; flex-shrink: 0; } }
 .sidebar nav a { display: block; color: #CBD5E1; text-decoration: none; padding: 9px 12px; border-radius: 10px; margin-bottom: 2px; font-size: .94rem; }
 .sidebar nav a i { width: 22px; display: inline-block; }
 .sidebar nav a:hover { background: rgba(255,255,255,.06); color: #fff; }
@@ -39,7 +40,7 @@ a { color: var(--brand); }
 .auth-form { display: flex; align-items: center; justify-content: center; padding: 40px; }
 .auth-form .card { width: 100%; max-width: 440px; }
 .demo-box { background: #F1F5F9; border-radius: 10px; padding: 10px 12px; }
-@media (max-width: 900px) { .auth { grid-template-columns: 1fr; } .auth-hero { padding: 36px; } .sidebar { display: none; } .content { padding: 18px; } }
+@media (max-width: 900px) { .auth { grid-template-columns: 1fr; } .auth-hero { padding: 36px; } }
 .table td:first-child { white-space: nowrap; }
 
 /* ---- Düzen ve okunabilirlik ---- */
@@ -63,3 +64,18 @@ a { color: var(--brand); }
 /* Kenar menü: geliştirici bölümü ayrı ve soluk */
 .sidebar nav .nav-section { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: #64748B; padding: 14px 12px 6px; }
 .sidebar nav a.dev { color: #94A3B8; font-size: .88rem; }
+
+/* ---- Telefon ve tablet ---- */
+.mobilebar { position: sticky; top: 0; z-index: 1030; display: flex; align-items: center; gap: 8px; background: #0F172A; padding: 8px 12px; }
+.mobilebar .brand { font-size: 1.2rem; }
+.mobilebar .brand img { width: 28px; height: 28px; }
+@media (max-width: 991.98px) {
+  .app { flex-direction: column; }
+  .sidebar.offcanvas-lg { --bs-offcanvas-width: 280px; background: #0F172A; padding: 18px 16px; }
+  .content { padding: 18px 14px; }
+  .topbar h1 { font-size: 1.3rem; }
+  .topbar > div:last-child { display: flex; gap: 8px; flex-wrap: wrap; }
+  /* Geniş tablolar kartın içinde yana kayar, sayfayı taşırmaz */
+  .card-body { overflow-x: auto; }
+  .stat .stat-value { font-size: 1.35rem; }
+}

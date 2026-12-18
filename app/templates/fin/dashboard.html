@@ -25,9 +25,9 @@
   </div></div></div>
   <div class="col-xl-7"><div class="card"><div class="card-body">
     <h5 class="card-title">Son işlemler</h5>
-    <table class="table table-sm align-middle"><thead><tr><th>Zaman</th><th>Tür</th><th>Taraflar</th><th class="text-end">Tutar</th></tr></thead><tbody>
+    <table class="table table-sm align-middle"><thead><tr><th>Zaman</th><th>Tür</th><th class="d-none d-md-table-cell">Taraflar</th><th class="text-end">Tutar</th></tr></thead><tbody>
     {% for r in recent %}<tr><td>{{ r.occurred_at.strftime('%d.%m %H:%M') }}</td><td class="text-nowrap">{{ TXN_TR.get(r.transaction_type, r.transaction_type) }}</td>
-      <td class="small">{{ r.adv or '' }}{% if r.adv and r.own %} → {% endif %}{{ r.own or '' }}</td><td class="text-end">{{ r.amount|money(r.currency_code) }}</td></tr>{% endfor %}
+      <td class="small d-none d-md-table-cell">{{ r.adv or '' }}{% if r.adv and r.own %} → {% endif %}{{ r.own or '' }}</td><td class="text-end">{{ r.amount|money(r.currency_code) }}</td></tr>{% endfor %}
     </tbody></table>
   </div></div></div>
 </div>

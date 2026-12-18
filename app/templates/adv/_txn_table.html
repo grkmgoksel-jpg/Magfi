@@ -1,6 +1,8 @@
-<table class="table table-sm align-middle"><thead><tr><th>Tarih</th><th>İşlem</th><th>Ayrıntı</th><th class="text-end">Tutar</th></tr></thead><tbody>
-{% for t in txns %}<tr><td class="text-nowrap">{{ t.occurred_at.strftime('%d.%m.%Y %H:%M') }}</td><td class="text-nowrap">{{ TXN_TR.get(t.transaction_type, t.transaction_type) }}</td>
-<td class="small text-muted">{{ t.campaign or '' }}{% if t.community %} → {{ t.community }}{% endif %}</td>
+<table class="table table-sm align-middle"><thead><tr><th>Tarih</th><th>İşlem</th><th class="d-none d-md-table-cell">Ayrıntı</th><th class="text-end">Tutar</th></tr></thead><tbody>
+{% for t in txns %}<tr><td class="text-nowrap">{{ t.occurred_at.strftime('%d.%m.%Y') }}<span class="d-none d-sm-inline"> {{ t.occurred_at.strftime('%H:%M') }}</span></td>
+<td><span class="text-nowrap">{{ TXN_TR.get(t.transaction_type, t.transaction_type) }}</span>
+  {% if t.campaign %}<div class="small text-muted d-md-none">{{ t.campaign }}{% if t.community %} → {{ t.community }}{% endif %}</div>{% endif %}</td>
+<td class="small text-muted d-none d-md-table-cell">{{ t.campaign or '' }}{% if t.community %} → {{ t.community }}{% endif %}</td>
 <td class="text-end {{ 'text-success' if t.transaction_type=='TOPUP' else '' }}">{{ '+' if t.transaction_type=='TOPUP' else '−' }}{{ t.amount|money(t.currency_code) }}</td></tr>
 {% else %}<tr><td colspan="4" class="text-muted">İşlem yok.</td></tr>{% endfor %}
 </tbody></table>
