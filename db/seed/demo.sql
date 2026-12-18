@@ -48,6 +48,14 @@ SELECT c.crm_account_id, v.chat, v.title, j.jurisdiction_id, j.reporting_currenc
   JOIN crm_account c ON c.crm_account_id = a.crm_account_id
   JOIN jurisdiction j ON j.jurisdiction_id = c.country_id;
 
+-- Vitrin: reklamverenler bu topluluklara kampanya sayfasından teklif gönderebilir.
+UPDATE community SET is_listed = TRUE, category = v.cat, member_count = v.members, price_per_post = v.price, description = v.descr
+  FROM (VALUES ('Teknoloji Haberleri', 'Teknoloji', 48200, 2500, 'Günlük teknoloji haberleri ve ürün incelemeleri.'),
+               ('Kripto Gündem',       'Kripto ve finans', 21500, 1800, 'Piyasa özetleri ve kripto gündemi.'),
+               ('Bucharest Tech',      'Teknoloji', 12900, 300, 'Romanya teknoloji topluluğu (RO/EN).'))
+       AS v(title, cat, members, price, descr)
+ WHERE community.title = v.title;
+
 -- Dönemler: geçen ay kapalı, bu ay ve sonraki ay açık (FR-47)
 INSERT INTO accounting_period (legal_entity_id, period_type, period, status, closed_by, closed_at)
 SELECT 1, 'ACCOUNTING', daterange((date_trunc('month', current_date) - INTERVAL '1 month')::date, date_trunc('month', current_date)::date),
