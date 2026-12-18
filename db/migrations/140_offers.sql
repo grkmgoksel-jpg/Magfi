@@ -44,6 +44,14 @@ CREATE UNIQUE INDEX ad_offer_one_open ON ad_offer (campaign_id, community_id)
 CREATE INDEX ad_offer_community_ix ON ad_offer (community_id, status);
 CREATE INDEX ad_offer_campaign_ix  ON ad_offer (campaign_id, status);
 
+-- Teklif bildirimleri: bildirim türü listesine eklenmezse fn_notify kısıt hatasıyla teklifin kendisini de düşürür.
+ALTER TABLE notification DROP CONSTRAINT notification_template_code_check;
+ALTER TABLE notification ADD CONSTRAINT notification_template_code_check CHECK (template_code IN (
+    'OTP_WITHDRAWAL','OTP_CONTACT_VERIFY','WITHDRAWAL_STATUS','CHARGEBACK_NOTICE','WHT_CERT_OVERDUE',
+    'RESIDENCY_EXPIRING','REGISTRATION_DEADLINE','PERIOD_CLOSE_REMINDER','EXPORT_READY',
+    'TOPUP_CONFIRMED','CAMPAIGN_FUNDED','PAYOUT_RECEIVED','TELEGRAM_LINKED','WELCOME',
+    'OFFER_RECEIVED','OFFER_ACCEPTED','OFFER_REJECTED','OFFER_CANCELLED','OFFER_PUBLISHED'));
+
 GRANT SELECT, INSERT, UPDATE ON ad_offer TO magfi_app;
 GRANT SELECT ON ad_offer TO magfi_auditor, magfi_reporting;
 
