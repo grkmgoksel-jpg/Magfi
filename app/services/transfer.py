@@ -19,10 +19,23 @@ from ..config import settings
 
 
 # ---------------- TCMB ----------------
-def fetch_tcmb() -> bytes:
-    r = httpx.get(settings.tcmb_url, timeout=15)
-    r.raise_for_status()
-    return r.content
+def fetch_tcmb(attempts: int = 3) -> bytes:
+    """TCMB bültenini çeker. Geçici ağ hatalarında kısa aralıklarla yeniden dener; ikinci denemeden itibaren
+    IPv4'e zorlar (IPv6 yolu olmayan sunucularda "Network is unreachable" hatası görülebiliyor)."""
+    import time
+    last = None
+    for i in range(attempts):
+        try:
+            transport = httpx.HTTPTransport(local_address="0.0.0.0") if i else None
+            with httpx.Client(transport=transport, timeout=15) as c:
+                r = c.get(settings.tcmb_url)
+                r.raise_for_status()
+                return r.content
+        except (httpx.TransportError, httpx.HTTPStatusError) as e:
+            last = e
+            if i + 1 < attempts:
+                time.sleep(2 * (i + 1))
+    raise last
 
 
 def import_tcmb(xml_bytes: bytes, file_name: str, actor: int) -> int:

@@ -128,7 +128,10 @@ pages(fin, ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/donemler",
             "/finans/raporlar?r=komisyon", "/finans/raporlar?r=islemler", "/finans/e-belge", "/finans/hatalar", "/finans/denetim"])
 # Kurlar yalnız doğrudan TCMB'den: kurulum zaten bugünün bültenini çekti, tekrar çekmek yeni kayıt yazmaz.
 r = fin.post("/finans/kurlar/tcmb", data={"source": "online"})
-check("TCMB'den çek: aynı bülten ikinci kez yüklenmez", "zaten yüklü" in flash(r) or "yüklendi" in flash(r), flash(r))
+if "ulaşılamadı" in flash(r):
+    print("  ATLA  TCMB'den çek: TCMB'ye şu an ulaşılamıyor (ağ); hata kullanıcıya düzgün gösterildi")
+else:
+    check("TCMB'den çek: aynı bülten ikinci kez yüklenmez", "zaten yüklü" in flash(r) or "yüklendi" in flash(r), flash(r))
 for src in ("sample", "file"):
     r = fin.post("/finans/kurlar/tcmb", data={"source": src})
     check(f"'{src}' kaynağından kur yüklenemez", "Geçersiz kur kaynağı" in flash(r), flash(r))

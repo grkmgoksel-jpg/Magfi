@@ -30,6 +30,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--demo", action="store_true", help="demo verisini yükle")
     ap.add_argument("--reset", action="store_true", help="magfi şemasını silip yeniden kur")
+    ap.add_argument("--tcmb-xml", metavar="DOSYA",
+                    help="internetsiz ortam (ör. CI) için: kurları TCMB'den çekmek yerine bu TCMB bülteni dosyasından al")
     args = ap.parse_args()
 
     import time
@@ -76,7 +78,7 @@ def main():
                 # Örnek işlemler kur dönüşümü yapar; kurlar sahte değil, doğrudan TCMB'den gelir.
                 print("→ TCMB kurları")
                 try:
-                    xml = transfer.fetch_tcmb()
+                    xml = pathlib.Path(args.tcmb_xml).read_bytes() if args.tcmb_xml else transfer.fetch_tcmb()
                 except Exception as e:  # noqa: BLE001
                     sys.exit(f"TCMB'ye ulaşılamadı ({e}). Demo verisi gerçek kurlarla kurulur; internet bağlantısını "
                              "kontrol edip tekrar deneyin.")
