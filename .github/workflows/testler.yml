@@ -33,6 +33,8 @@ jobs:
         run: python tests/test_fx_auto.py
       - name: Telegram sahiplik doğrulaması
         run: python tests/test_telegram_verify.py
+      - name: Yük koruması (eşzamanlı istek sınırı, giriş sınırı)
+        run: python tests/test_guard.py
 
   uctan-uca:
     name: Uçtan uca (${{ matrix.os }}, gerçek PostgreSQL)
@@ -78,6 +80,8 @@ jobs:
           python -m uvicorn app.main:app --port 8000 > sunucu.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:8000/giris > /dev/null && break; sleep 1; done
           python tests/smoke_test.py
+          python tests/test_guard.py          # liderlik: sunucu kilidi tutarken başka süreç lider olmaz
+          python tests/load_test.py --users 100 --seconds 15
       - name: Sunucu günlüğü
         if: failure()
         shell: bash

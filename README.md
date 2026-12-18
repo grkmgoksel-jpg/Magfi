@@ -140,9 +140,11 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 62 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 63 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
 python tests/test_telegram_verify.py  # topluluk sahipliği doğrulaması (Telegram taklit edilir, sunucu gerekmez)
 python tests/test_fx_auto.py        # otomatik kur çekme takvimi ve tekrar deneme (ağ ve veritabanı gerekmez)
+python tests/test_guard.py          # yük koruması: eşzamanlı istek sınırı, giriş sınırı, tek lider
+python tests/load_test.py --users 300 --seconds 20   # yük testi (sunucu çalışırken)
 python tests/screenshots.py         # docs/ekran/*.png ekran görüntüleri (playwright gerekir)
 ```
 
@@ -157,7 +159,42 @@ Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görün
 
 ---
 
-## 5. Proje yapısı
+## 5. Çok kullanıcı ve yük altında dayanıklılık
+
+Uygulama yoğunlukta çökmez, kontrollü yavaşlar (`app/guard.py`):
+
+| Önlem | Ne yapar |
+|---|---|
+| Eşzamanlı istek sınırı (`MAX_INFLIGHT`, `QUEUE_WAIT`) | Aynı anda en fazla 48 istek işlenir; fazlası 3 sn sırada bekler, yer açılmazsa **503 + Retry-After** ile "Şu an çok yoğunuz" sayfası döner ve sayfa kendiliğinden yenilenir. Kuyruk sonsuz büyümez, bağlantılar reddedilmez, yük kalkınca sistem hemen normale döner. Yarım kalan işlem olmaz: para hareketleri tek transaction'dır. |
+| Veritabanı havuzu (`DB_POOL_MAX`, `DB_POOL_TIMEOUT`) | Havuz doluysa 500 hatası yerine yine 503. |
+| Sorgu zaman aşımı (`DB_STATEMENT_TIMEOUT_MS`) | Kaçak bir sorgu bağlantıyı tutup havuzu tüketemez. |
+| Giriş sınırı (`LOGIN_PER_MINUTE`) | IP başına dakikada 30 giriş denemesi, fazlası 429. Hesap başına 15 dakikada 5 hatalı deneme kilidi ayrıca vardır. |
+| Çoklu işçi süreci (`--workers` / `WEB_CONCURRENCY`) | Kapasite çekirdek sayısıyla büyür. Bildirim, e-Fatura, kur ve Telegram işleri PostgreSQL danışma kilidiyle seçilen **tek lider süreçte** çalışır; bildirimler çift gitmez, lider düşerse diğeri devralır. |
+| Olay döngüsü | Her istekteki oturum sorgusu iş parçacığı havuzunda çalışır; sunucunun tek olay döngüsünü kilitlemez. |
+| Sağlık kontrolü `GET /saglik` | Yük dengeleyici ve Docker için; veritabanına ulaşılamıyorsa 503. Docker imajında `HEALTHCHECK` tanımlı. |
+
+Üretimde çalıştırma (çekirdek sayısı kadar işçi):
+
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
+```
+
+Toplam veritabanı bağlantısı ≈ işçi sayısı × `DB_POOL_MAX`; PostgreSQL'in `max_connections` değerinin altında
+kalmalıdır (Docker Compose'da 200'e çıkarıldı). Daha fazla kapasite için aynı imaj birden çok makinede bir yük
+dengeleyicinin arkasında çalıştırılabilir; durum veritabanında tutulduğu için ek ayar gerekmez.
+
+**Ölçüm** (`tests/load_test.py`, tek bilgisayarda, sanal kullanıcılar 0,05–0,3 sn arayla istek atar):
+
+| Durum | Sonuç |
+|---|---|
+| Önce, 800 kullanıcı | 44 bağlantı reddedildi, ortalama yanıt 10 sn |
+| Sonra, 800 kullanıcı | reddedilen bağlantı 0, 500 hatası 0; fazlası düzgün "yoğunuz" sayfası (503) aldı |
+| Sonra, 2 işçi, 100 kullanıcı | 1.128 isteğin hepsi 200, yük sonrası ilk istek normal |
+
+Yük yokken sayfalar 7–53 ms'de açılır; işçi başına saniyede yaklaşık 40 sayfa işlenir. Gerçek kullanıcılar
+sayfalar arasında birkaç saniye geçirdiği için 4 işçi aynı anda yaklaşık 1.000–1.500 etkin kullanıcıya yeter.
+
+## 6. Proje yapısı
 
 ```
 app/
@@ -168,6 +205,7 @@ app/
   notify.py          bildirim + e-Fatura outbox çalışanı (+ otomatik kur)
   telegram_bot.py    bot: hesap bağlama, /bakiye, Telegram ile giriş, topluluk sahipliği doğrulama
   db.py              transaction, SERIALIZABLE + 3 kez yeniden deneme, SQLSTATE → Türkçe mesaj, hata günlüğü
+  guard.py           yük koruması: eşzamanlı istek sınırı, giriş sınırı, arka plan işleri için liderlik
   templates/ static/ Jinja2 şablonları, Bootstrap/HTMX (çevrimdışı), app.js (tema, kutucuklar, "İşleniyor…")
   web.py             şablon yardımcıları, durum etiketleri, aylık grafik verisi
 db/
@@ -180,7 +218,7 @@ tests/               duman testi, birim testleri, tests/db (VTYS testleri), scre
 docs/ekran/          ekran görüntüleri
 ```
 
-## 6. Gereksinimlerin uygulamadaki karşılığı
+## 7. Gereksinimlerin uygulamadaki karşılığı
 
 | Gereksinim | Nerede |
 |---|---|
@@ -204,7 +242,7 @@ docs/ekran/          ekran görüntüleri
 | NFR-07 kişisel veri şifreleme | e-posta, IBAN, Telegram chat id (pgcrypto) |
 | NFR-14 VTYS hata yönetimi | `db.run`, `error_code`, Hata günlüğü |
 
-## 7. Sınırlar (dürüst not)
+## 8. Sınırlar (dürüst not)
 
 - Ödeme sağlayıcısı ve banka transferi **test modundadır**; gerçek para hareketi yoktur.
 - e-Fatura XML'i UBL-TR yapısında **temel alanlarla** üretilir; GİB'e gerçek gönderim yapılmaz (kabul referansı `TEST-…`). Brezilya ve Romanya e-belgeleri tasarım aşamasındadır.

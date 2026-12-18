@@ -51,6 +51,8 @@ def pages(c, paths):
 c0 = httpx.Client(base_url=BASE, follow_redirects=False)
 # Demo hesabı kullanılmaz: 15 dakikada 5 yanlış deneme hesabı kilitler, testi art arda çalıştırmak girişleri bozardı.
 # Var olmayan kullanıcıyla aynı mesaj gelmeli (mesaj kullanıcının var olup olmadığını ele vermez).
+r = c0.get("/saglik")
+check("sağlık kontrolü (veritabanı erişilebilir)", r.status_code == 200 and r.json()["durum"] == "ok", r.text)
 r = c0.post("/giris", data={"username": f"yok_{uuid.uuid4().hex[:8]}", "password": "yanlis"})
 check("yanlış şifre reddedilir (MG013)", "hatal" in flash(r).lower(), flash(r))
 
