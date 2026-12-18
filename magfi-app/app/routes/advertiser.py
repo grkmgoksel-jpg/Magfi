@@ -194,35 +194,20 @@ def payout_preview(request: Request, cid: int, community_id: int = Form(...), am
             raise ValueError
     except Exception:  # noqa: BLE001
         return render(request, "adv/_preview.html", p=None, err=None)
+    if not db.one("SELECT 1 AS ok FROM campaign WHERE campaign_id=%s AND advertiser_id=%s", (cid, u["id"])):
+        return render(request, "adv/_preview.html", p=None, err=None)
+    # Gerçek ödemeyle (fn_campaign_payout) aynı fonksiyon: ekranda görülen tutar ödenecek tutardır.
+    # fn_fx_rate çapraz kur kaydı yazabileceği için işlem her durumda geri alınır.
     try:
         with db.pool.connection() as conn:
             cur = conn.cursor()
-            cur.execute("SELECT set_config('magfi.data_key', %s, true)", (db.settings.data_key,))
-            cur.execute("""SELECT c.currency_code AS cur, cm.currency_code AS local_cur,
-                                  COALESCE((SELECT r.rate FROM commission_rule r WHERE r.applies_to='COMMUNITY_OWNER'
-                                     AND r.segment=o.segment AND r.valid_period @> current_date AND r.volume_range @> %s::numeric
-                                     AND (r.jurisdiction_id IS NULL OR r.jurisdiction_id=cm.country_id)
-                                     ORDER BY r.jurisdiction_id NULLS LAST LIMIT 1), 0) AS rate,
-                                  COALESCE((SELECT t.rate FROM tax_rule t WHERE t.jurisdiction_id=(SELECT registration_country_id
-                                     FROM legal_entity WHERE legal_entity_id=fn_default_entity()) AND t.tax_type='VAT' AND t.tax_class='LINE'
-                                     AND t.valid_period @> current_date AND t.customer_status IN (o.b2b_status,'ANY') LIMIT 1), 0) AS vat
-                             FROM campaign c, community cm JOIN crm_account o ON o.crm_account_id=cm.owner_id
-                            WHERE c.campaign_id=%s AND c.advertiser_id=%s AND cm.community_id=%s""", (gross, cid, u["id"], community_id))
-            r = cur.fetchone()
-            fx = None
-            if r and r["cur"] != r["local_cur"]:
-                cur.execute("SELECT rate FROM fn_fx_rate(%s, %s)", (r["cur"], r["local_cur"]))
-                fx = cur.fetchone()["rate"]
+            cur.execute("SELECT * FROM fn_payout_quote(%s, %s, %s)", (cid, community_id, gross))
+            q = cur.fetchone()
             conn.rollback()
     except Exception as e:  # noqa: BLE001
         state = getattr(e, "sqlstate", None) or "XX000"
         return render(request, "adv/_preview.html", p=None, err=db.user_message(state))
-    if not r:
-        return render(request, "adv/_preview.html", p=None, err=None)
-    comm = round(gross * r["rate"], 2)
-    vat = round(comm * r["vat"] / (1 + r["vat"]), 2) if comm else Decimal(0)
-    share = gross - comm
-    p = {"gross": gross, "cur": r["cur"], "local_cur": r["local_cur"], "rate_pct": f"{r['rate'] * 100:.0f}",
-         "vat_pct": f"{r['vat'] * 100:.0f}", "comm": comm, "vat": vat, "fx": fx,
-         "share_local": round(share * fx, 2) if fx else share}
+    p = {"gross": gross, "cur": q["cur"], "local_cur": q["local_cur"],
+         "rate_pct": f"{(q['commission_rate'] or 0) * 100:.0f}", "vat_pct": f"{(q['vat_rate'] or 0) * 100:.0f}",
+         "comm": q["commission"], "vat": q["vat"], "fx": q["fx_rate"], "share_local": q["share_local"]}
     return render(request, "adv/_preview.html", p=p, err=None)

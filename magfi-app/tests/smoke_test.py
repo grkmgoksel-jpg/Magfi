@@ -68,10 +68,13 @@ r = adv.post(f"/reklamveren/kampanyalar/{cid}/butce", data={"amount": "500", "id
 check("bütçe emanete aktarıldı", "aktarıldı" in flash(r), flash(r))
 page = adv.get(f"/reklamveren/kampanyalar/{cid}").text
 community = re.search(r'<option value="(\d+)">Teknoloji Haberleri', page).group(1)
-r = adv.post(f"/reklamveren/kampanyalar/{cid}/onizleme", data={"community_id": community, "amount": "100"})
+r = adv.post(f"/reklamveren/kampanyalar/{cid}/onizleme", data={"community_id": community, "amount": "123.45"})
 check("HTMX önizleme (komisyon, KDV, kur)", "Topluluk sahibine" in r.text and "TRY" in r.text, r.text[:300])
-r = adv.post(f"/reklamveren/kampanyalar/{cid}/yayin", data={"community_id": community, "amount": "100", "idem": uuid.uuid4().hex})
+preview_share = re.search(r"Topluluk sahibine geçecek</span><b[^>]*>([^<]+)</b>", r.text).group(1).strip()
+r = adv.post(f"/reklamveren/kampanyalar/{cid}/yayin", data={"community_id": community, "amount": "123.45", "idem": uuid.uuid4().hex})
 check("yayın ödemesi (USD → TRY)", "ödeme yapıldı" in flash(r), flash(r))
+paid = adv.get(f"/reklamveren/kampanyalar/{cid}").text.split("Yapılan ödemeler")[1]
+check("önizlemedeki tutar ödenen tutarla aynı (fn_payout_quote)", preview_share in paid, f"önizleme {preview_share}")
 r = adv.post(f"/reklamveren/kampanyalar/{cid}/yayin", data={"community_id": community, "amount": "99999", "idem": uuid.uuid4().hex})
 check("emanet yetersiz → MG014 mesajı", "yeterli" in flash(r), flash(r))
 r = adv.get("/reklamveren/islemler.xlsx")
