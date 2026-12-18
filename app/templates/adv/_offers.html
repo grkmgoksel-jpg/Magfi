@@ -37,20 +37,34 @@
   </div>
 </div>
 
-<div class="card mb-4"><div class="card-body">
-  <h5 class="card-title"><i class="bi bi-shop"></i> Topluluk vitrini <span class="card-sub">teklif alan topluluklar</span></h5>
+<div class="card mb-4" id="vitrin"><div class="card-body">
+  <h5 class="card-title"><i class="bi bi-shop"></i> Topluluk vitrini <span class="card-sub">{% if mf.active %}{{ market|length }} sonuç{% else %}{{ market|length }} topluluk teklif alıyor{% endif %}</span></h5>
+  <form method="get" action="#vitrin" class="row g-2 align-items-end mb-3" data-no-busy>
+    <div class="col-6 col-md-3"><label class="form-label small mb-1" for="f-kat">Kategori</label>
+      <select id="f-kat" name="kat" class="form-select form-select-sm" onchange="this.form.submit()"><option value="">Tümü</option>
+      {% for k in mf.categories %}<option {{ 'selected' if mf.kat == k }}>{{ k }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-3"><label class="form-label small mb-1" for="f-ulke">Ülke</label>
+      <select id="f-ulke" name="ulke" class="form-select form-select-sm" onchange="this.form.submit()"><option value="">Tümü</option>
+      {% for code, name in mf.countries %}<option value="{{ code }}" {{ 'selected' if mf.ulke == code }}>{{ name }}</option>{% endfor %}</select></div>
+    <div class="col-8 col-md-4"><label class="form-label small mb-1" for="f-sirala">Sırala</label>
+      <select id="f-sirala" name="sirala" class="form-select form-select-sm" onchange="this.form.submit()">
+      {% for k, v in mf.sorts.items() %}<option value="{{ k }}" {{ 'selected' if mf.sirala == k }}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="col-4 col-md-2 d-flex gap-1"><button class="btn btn-sm btn-outline-primary flex-fill">Uygula</button>
+      {% if mf.active %}<a href="?#vitrin" class="btn btn-sm btn-link px-1" title="Süzgeçleri temizle"><i class="bi bi-x-lg"></i></a>{% endif %}</div>
+  </form>
   {% if not c.ad_text %}<div class="alert alert-info small py-2">Teklif göndermeden önce yukarıya reklam metnini ekleyin.</div>{% endif %}
   <div class="row g-3">
   {% for m in market %}
     <div class="col-md-6 col-xl-4"><div class="border rounded p-3 h-100 d-flex flex-column market-card">
       <div class="d-flex justify-content-between align-items-start mb-1">
         <div class="fw-semibold"><i class="bi bi-telegram text-primary"></i> {{ m.title }}</div>
-        {% if m.category %}<span class="badge text-bg-light border">{{ m.category }}</span>{% endif %}
+        {% if m.category %}<span class="badge bg-body-secondary text-body-secondary border fw-normal">{{ m.category }}</span>{% endif %}
       </div>
       <div class="small text-muted mb-2">{{ m.country }}{% if m.member_count %} · {{ '{:,}'.format(m.member_count).replace(',', '.') }} üye{% endif %} · {{ m.posts }} yayın</div>
       {% if m.description %}<p class="small mb-2">{{ m.description }}</p>{% endif %}
       <div class="mt-auto">
-        <div class="small mb-2">Gönderi başı <b>{{ m.price_per_post|money(m.currency_code) }}</b></div>
+        <div class="small mb-2">Gönderi başı <b>{{ m.price_per_post|money(m.currency_code) }}</b>
+          {% if m.currency_code != c.currency_code and m.price_est is not none %}<span class="text-muted" title="Son TCMB kuruyla yaklaşık; ödemede kesin kur kullanılır">≈ {{ m.price_est|money(c.currency_code) }}</span>{% endif %}</div>
         {% if m.community_id in open_ids %}
           <div class="small text-muted"><i class="bi bi-hourglass-split"></i> Açık teklifiniz var</div>
         {% elif c.status == 'ACTIVE' and c.ad_text %}
@@ -64,7 +78,7 @@
       </div>
     </div></div>
   {% else %}
-    <div class="col-12 text-muted small">Şu an vitrinde topluluk yok.</div>
+    <div class="col-12 text-muted small">{% if mf.active %}Bu süzgeçlere uyan topluluk yok. <a href="?#vitrin">Süzgeçleri temizle</a>{% else %}Şu an vitrinde topluluk yok.{% endif %}</div>
   {% endfor %}
   </div>
 </div></div>

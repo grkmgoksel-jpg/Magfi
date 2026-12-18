@@ -137,6 +137,57 @@ def campaign_create(request: Request, title: str = Form(...), currency: str = Fo
     return redirect(f"/reklamveren/kampanyalar/{cid}", "success", "Kampanya oluşturuldu. Şimdi bütçe ayırarak yayına alın.")
 
 
+MARKET_SORTS = {"uye": "Üye sayısı (çoktan aza)", "fiyat": "Fiyat (ucuzdan pahalıya)",
+                "fiyat_azalan": "Fiyat (pahalıdan ucuza)", "yayin": "En çok yayın yapan"}
+
+
+def _storefront(request: Request, currency: str):
+    """Vitrindeki toplulukları süzgeç ve sıralamayla döndürür.
+
+    Fiyatlar topluluğun para biriminde; sıralama ve "≈" gösterimi için kampanyanın para birimine son TCMB
+    kuruyla yaklaşık çevrilir (yalnız okuma: kur tablosuna yazmaz, ödeme anındaki kesin hesap değişmez).
+    """
+    q = request.query_params
+    f = {"kat": q.get("kat", "").strip(), "ulke": q.get("ulke", "").strip().upper(),
+         "sirala": q.get("sirala", "uye") if q.get("sirala") in MARKET_SORTS else "uye"}
+    where, args = ["cm.is_active", "cm.is_listed"], []
+    if f["kat"]:
+        where.append("cm.category = %s"); args.append(f["kat"])
+    if f["ulke"]:
+        where.append("j.iso_country_code = %s"); args.append(f["ulke"])
+    rows = db.query(f"""SELECT cm.community_id, cm.title, cm.category, cm.member_count, cm.price_per_post, cm.currency_code,
+                               cm.description, j.name AS country,
+                               (SELECT count(*) FROM financial_transaction ft WHERE ft.community_id = cm.community_id
+                                   AND ft.transaction_type = 'PAYOUT') AS posts
+                          FROM community cm JOIN jurisdiction j ON j.jurisdiction_id = cm.country_id
+                         WHERE {' AND '.join(where)}""", args)
+    try_rates = {r["base_currency"]: r["rate"] for r in db.query(
+        """SELECT DISTINCT ON (base_currency) base_currency, rate FROM fx_rate
+            WHERE quote_currency = 'TRY' AND rate_type = 'BUY' AND review_status = 'ACCEPTED'
+            ORDER BY base_currency, valid_from DESC""")}
+    try_rates["TRY"] = Decimal(1)
+    for r in rows:
+        if r["currency_code"] == currency:
+            r["price_est"] = r["price_per_post"]
+        elif r["currency_code"] in try_rates and currency in try_rates:
+            r["price_est"] = r["price_per_post"] * try_rates[r["currency_code"]] / try_rates[currency]
+        else:
+            r["price_est"] = None
+    big = Decimal("1e30")
+    key = {"uye": lambda r: (-(r["member_count"] or 0), r["title"]),
+           "fiyat": lambda r: (r["price_est"] if r["price_est"] is not None else big, r["title"]),
+           "fiyat_azalan": lambda r: (-(r["price_est"] if r["price_est"] is not None else -big), r["title"]),
+           "yayin": lambda r: (-r["posts"], r["title"])}[f["sirala"]]
+    rows.sort(key=key)
+    opts = db.query("""SELECT DISTINCT cm.category, j.iso_country_code, j.name FROM community cm
+                         JOIN jurisdiction j ON j.jurisdiction_id = cm.country_id WHERE cm.is_active AND cm.is_listed""")
+    f["categories"] = sorted({o["category"] for o in opts if o["category"]})
+    f["countries"] = sorted({(o["iso_country_code"], o["name"]) for o in opts}, key=lambda x: x[1])
+    f["sorts"] = MARKET_SORTS
+    f["active"] = bool(f["kat"] or f["ulke"])
+    return rows, f
+
+
 @router.get("/kampanyalar/{cid}", response_class=HTMLResponse)
 def campaign_detail(request: Request, cid: int):
     u = require(request, *ROLE)
@@ -174,15 +225,10 @@ def campaign_detail(request: Request, cid: int):
                            FROM ad_offer o JOIN community cm USING (community_id)
                           WHERE o.campaign_id=%s ORDER BY (o.status = 'PUBLISHED') DESC, o.created_at DESC""", (cid,))
     open_ids = {o["community_id"] for o in offers if o["status"] in ("PENDING", "ACCEPTED", "PUBLISHED")}
-    market = db.query("""SELECT cm.community_id, cm.title, cm.category, cm.member_count, cm.price_per_post, cm.currency_code,
-                                cm.description, j.name AS country,
-                                (SELECT count(*) FROM financial_transaction f WHERE f.community_id = cm.community_id
-                                    AND f.transaction_type = 'PAYOUT') AS posts
-                           FROM community cm JOIN jurisdiction j ON j.jurisdiction_id = cm.country_id
-                          WHERE cm.is_active AND cm.is_listed ORDER BY cm.member_count DESC NULLS LAST, cm.title""")
+    market, market_filter = _storefront(request, c["currency_code"])
     committed = db.one("SELECT fn_campaign_committed(%s) AS v", (cid,))["v"]
     return render(request, "adv/campaign.html", c=c, communities=communities, payouts=payouts, ledger=ledger,
-                  wallet=wallet, idem=uuid.uuid4().hex, offers=offers, market=market, open_ids=open_ids,
+                  wallet=wallet, idem=uuid.uuid4().hex, offers=offers, market=market, open_ids=open_ids, mf=market_filter,
                   committed=committed, free_escrow=(c["escrow"] or 0) - committed)
 
 
