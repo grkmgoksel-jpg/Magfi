@@ -2,6 +2,14 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8">
+  <script>
+    // Tema sayfa çizilmeden seçilsin (beyaz parlama olmasın): kayıtlı seçim, yoksa işletim sisteminin tercihi.
+    (function () {
+      var t = localStorage.getItem('magfi-theme');
+      if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-bs-theme', t);
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Magfi{% endblock %} · Magfi</title>
   <link rel="icon" href="/static/logo.svg">
@@ -56,6 +64,10 @@
       {% endif %}
     </nav>
     <form method="post" action="/cikis" class="mt-auto">
+      <button type="button" class="theme-toggle mb-3" data-theme-toggle aria-label="Temayı değiştir">
+        <i class="bi bi-moon-stars theme-ico-dark"></i><i class="bi bi-sun theme-ico-light"></i>
+        <span class="theme-ico-dark">Karanlık tema</span><span class="theme-ico-light">Aydınlık tema</span>
+      </button>
       <div class="small text-white-50 mb-2 text-truncate">{{ user.display_name }}</div>
       <button class="btn btn-sm btn-outline-light w-100"><i class="bi bi-box-arrow-right"></i> Çıkış</button>
     </form>

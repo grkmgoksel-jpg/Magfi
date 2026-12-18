@@ -25,4 +25,13 @@
   // htmx istekleri sürerken hedef alanı soluklaştır.
   document.addEventListener('htmx:beforeRequest', function (e) { e.detail.target && e.detail.target.classList.add('is-loading'); });
   document.addEventListener('htmx:afterRequest', function (e) { e.detail.target && e.detail.target.classList.remove('is-loading'); });
+
+  // Tema düğmesi: seçim tarayıcıda saklanır.
+  document.querySelectorAll('[data-theme-toggle]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      const next = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-bs-theme', next);
+      localStorage.setItem('magfi-theme', next);
+    });
+  });
 })();

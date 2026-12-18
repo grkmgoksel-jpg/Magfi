@@ -120,3 +120,25 @@ a { color: var(--brand); }
 .mc-col[data-tip]:hover::after, .mc-col[data-tip]:focus-visible::after {
   content: attr(data-tip); position: absolute; bottom: calc(100% - 14px); left: 50%; transform: translateX(-50%);
   background: #0F172A; color: #fff; font-size: .75rem; padding: 4px 8px; border-radius: 6px; white-space: nowrap; z-index: 5; pointer-events: none; }
+
+/* ---- Karanlık tema ---- */
+.theme-toggle { display: flex; align-items: center; gap: 8px; width: 100%; background: rgba(255,255,255,.06); border: 0; color: #CBD5E1; font-size: .85rem; padding: 7px 12px; border-radius: 10px; }
+.theme-toggle:hover { background: rgba(255,255,255,.12); color: #fff; }
+[data-bs-theme=light] .theme-ico-light, [data-bs-theme=dark] .theme-ico-dark { display: none; }
+[data-bs-theme=dark] { --bg: #0B1120; --ink: #E2E8F0; --muted: #94A3B8; --chart-1: #818CF8; }
+[data-bs-theme=dark] body { background: var(--bg); color: var(--ink); }
+[data-bs-theme=dark] .card { background: #111827; border-color: #1F2937; }
+[data-bs-theme=dark] .sidebar, [data-bs-theme=dark] .mobilebar { background: #060A14; background-image: linear-gradient(#060A14, #060A14); border-right: 1px solid #1F2937; }
+[data-bs-theme=dark] a:not(.btn):not(.brand) { color: #A5B4FC; }
+[data-bs-theme=dark] .brand { color: #fff; }
+[data-bs-theme=dark] .sidebar nav a { color: #CBD5E1; }
+[data-bs-theme=dark] .btn-outline-primary { --bs-btn-color: #A5B4FC; --bs-btn-border-color: #6366F1; }
+[data-bs-theme=dark] .preview, [data-bs-theme=dark] .demo-box { background: #1E293B; }
+[data-bs-theme=dark] .app-toast { background: #1E293B; color: var(--ink); }
+[data-bs-theme=dark] .budget-bar, [data-bs-theme=dark] .bb-free { background: #334155; }
+[data-bs-theme=dark] .mini-chart { border-bottom-color: #334155; }
+[data-bs-theme=dark] .mc-bar.is-zero { background: #475569; }
+[data-bs-theme=dark] .mc-col[data-tip]:hover::after, [data-bs-theme=dark] .mc-col[data-tip]:focus-visible::after { background: #E2E8F0; color: #0F172A; }
+[data-bs-theme=dark] .list-group-item { background: transparent; }
+[data-bs-theme=dark] .auth-form .card { background: #111827; }
+[data-bs-theme=dark] .text-success { color: #4ADE80 !important; } [data-bs-theme=dark] .text-danger { color: #F87171 !important; }
