@@ -2,6 +2,7 @@
 {% block title %}Finans{% endblock %}
 {% block heading %}Finans özeti{% endblock %}
 {% block content %}
+{% include "fin/_fx_warning.html" %}
 <div class="row g-3 mb-4">
   <div class="col-md-3"><div class="stat card"><div class="card-body"><div class="stat-label">Reklamveren / topluluk sahibi</div><div class="stat-value">{{ stats.advertisers }} / {{ stats.owners }}</div><div class="small text-muted">{{ stats.communities }} topluluk · {{ stats.campaigns }} aktif kampanya</div></div></div></div>
   <div class="col-md-3"><div class="stat card {{ 'border-success' if recon.wallet + recon.escrow + recon.journal == 0 else 'border-danger' }}"><div class="card-body"><div class="stat-label">Defter mutabakatı</div>

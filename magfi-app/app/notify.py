@@ -19,6 +19,7 @@ import httpx
 
 from . import db
 from .config import settings
+from .services import fx_auto
 
 log = logging.getLogger("magfi.notify")
 DEV_INBOX = deque(maxlen=200)   # geliştirme modunda gönderilen mesajlar (OTP dahil)
@@ -127,6 +128,7 @@ def worker(stop: threading.Event):
         try:
             process_notifications()
             process_outbox()
+            fx_auto.maybe_fetch()
         except Exception:  # noqa: BLE001
             log.exception("çalışan hatası")
         stop.wait(3)

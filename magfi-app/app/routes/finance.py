@@ -7,7 +7,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from .. import db
 from ..config import settings
-from ..services import transfer
+from ..services import fx_auto, transfer
 from ..web import redirect, render, require
 
 router = APIRouter(prefix="/finans")
@@ -42,7 +42,8 @@ def dashboard(request: Request):
     recent = db.query("""SELECT f.occurred_at, f.transaction_type, f.amount, f.currency_code, a.display_name AS adv, o.display_name AS own
                            FROM financial_transaction f LEFT JOIN crm_account a ON a.crm_account_id=f.advertiser_id
                            LEFT JOIN crm_account o ON o.crm_account_id=f.community_owner_id ORDER BY f.occurred_at DESC LIMIT 10""")
-    return render(request, "fin/dashboard.html", kpi=kpi, balances=balances, stats=stats, recon=_recon_counts(), recent=recent)
+    return render(request, "fin/dashboard.html", kpi=kpi, balances=balances, stats=stats, recon=_recon_counts(), recent=recent,
+                  fx=fx_auto.staleness())
 
 
 # ---------- Kurlar (FR-15–17, FR-53, FR-66) ----------
@@ -56,7 +57,7 @@ def rates(request: Request):
                                    'code', e.sqlstate, 'msg', e.message) ORDER BY e.row_no) FROM data_exchange_error e
                                    WHERE e.data_exchange_job_id=j.data_exchange_job_id) AS errors
                          FROM data_exchange_job j WHERE job_type='FX_RATES_TCMB' ORDER BY data_exchange_job_id DESC LIMIT 8""")
-    return render(request, "fin/rates.html", latest=latest, jobs=jobs)
+    return render(request, "fin/rates.html", latest=latest, jobs=jobs, fx=fx_auto.staleness())
 
 
 @router.post("/kurlar/tcmb")

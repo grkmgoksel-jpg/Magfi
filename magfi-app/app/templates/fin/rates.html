@@ -2,6 +2,7 @@
 {% block title %}Kurlar{% endblock %}
 {% block heading %}Döviz kurları{% endblock %}
 {% block content %}
+{% include "fin/_fx_warning.html" %}
 <div class="row g-4">
 <div class="col-lg-5"><div class="card"><div class="card-body">
   <h5 class="card-title">TCMB kurlarını içe aktar <span class="small text-muted">(XML)</span></h5>
@@ -11,6 +12,7 @@
     <div class="input-group"><input type="file" name="file" accept=".xml" class="form-control"><button name="source" value="file" class="btn btn-outline-secondary">Dosyadan yükle</button></div>
   </form>
   <p class="small text-muted mt-3 mb-0">Aynı dosya iki kez alınamaz. Hatalı satır işi durdurmaz, aşağıda satır numarasıyla raporlanır. Bir önceki kurdan %5'ten fazla sapan kur <b>manuel incelemeye</b> düşer ve kullanılmaz. 72 saatten eski kurla dönüşüm yapılmaz.</p>
+  <p class="small text-muted mt-2 mb-0"><i class="bi bi-clock-history"></i> {% if settings.fx_auto_fetch %}<b>Otomatik çekim açık:</b> iş günleri 15:45'ten sonra ve uygulama açılırken TCMB'den kendiliğinden çekilir; aynı bülten iki kez yüklenmez.{% else %}Otomatik çekim kapalı (<code>FX_AUTO_FETCH=0</code>).{% endif %}</p>
 </div></div></div>
 <div class="col-lg-7"><div class="card"><div class="card-body">
   <h5 class="card-title">Güncel kurlar</h5>

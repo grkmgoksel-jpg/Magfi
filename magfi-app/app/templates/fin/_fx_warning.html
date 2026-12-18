@@ -1,0 +1,10 @@
+{% if fx and fx.warn %}
+<div class="alert alert-warning d-flex align-items-center gap-2">
+  <i class="bi bi-exclamation-triangle"></i>
+  <div>{% if fx.latest %}<b>Kurların süresi doluyor:</b> en yeni TCMB kuru {{ fx.latest.strftime('%d.%m.%Y %H:%M') }} tarihli,
+    {{ fx.hours_left }} saat sonra kullanılamaz olacak. Süresi dolunca farklı para birimli yayın ödemeleri durur.
+    {% else %}<b>Kullanılabilir TCMB kuru yok:</b> farklı para birimli yayın ödemeleri yapılamaz.{% endif %}
+    {% if settings.fx_auto_fetch %}Otomatik çekim açık; sorun sürüyorsa <a href="/finans/hatalar">hata günlüğüne</a> bakın veya{% else %}Otomatik çekim kapalı;{% endif %}
+    <a href="/finans/kurlar">Kurlar</a> sayfasından elle çekin.</div>
+</div>
+{% endif %}

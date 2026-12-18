@@ -94,6 +94,7 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 ```bash
 python tests/smoke_test.py          # 50 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
 python tests/test_telegram_verify.py  # topluluk sahipliği doğrulaması (Telegram taklit edilir, sunucu gerekmez)
+python tests/test_fx_auto.py        # otomatik kur çekme takvimi ve tekrar deneme (ağ ve veritabanı gerekmez)
 python tests/screenshots.py         # docs/ekran/*.png ekran görüntüleri (playwright gerekir)
 ```
 
@@ -128,6 +129,7 @@ app/db.py        transaction, SERIALIZABLE + 3 kez yeniden deneme, SQLSTATE → 
 | FR-06, FR-15–17, FR-22 komisyon, kur, KDV | Yayını onayla, `fn_campaign_payout`, `fn_fx_rate` |
 | FR-43, FR-41, FR-67 boşluksuz fatura, e-Fatura outbox, XML | Faturalar, e-Fatura sayfası |
 | FR-66 TCMB XML, PSP ekstresi xlsx/csv | Kurlar, Mutabakat |
+| Kurların otomatik güncellenmesi (iş günleri 15:45 sonrası, saatlik yeniden deneme, süre dolmadan uyarı) | `services/fx_auto.py`, Finans özeti, Kurlar |
 | FR-39/40 raporlar + xlsx | Raporlar |
 | FR-47 / DR-26 dönem kilidi | Dönemler |
 | DR-05 çakışmayan kural sürümleri | Vergi ve komisyon |
