@@ -17,13 +17,43 @@ def _wallets(uid):
     return db.query("SELECT * FROM wallet WHERE crm_account_id=%s ORDER BY currency_code <> 'USD', currency_code", (uid,))
 
 
-def _transactions(uid, limit=50):
-    return db.query("""SELECT f.transaction_id, f.occurred_at, f.transaction_type, f.amount, f.currency_code, f.status,
+def _transactions(uid, limit=50, offset=0, f=None):
+    """Reklamverenin işlemleri, yeniden eskiye. f: _txn_filters() çıktısı (tür, para birimi, tarih aralığı)."""
+    where, args = ["f.advertiser_id = %s"], [uid]
+    f = f or {}
+    if f.get("tur"):
+        where.append("f.transaction_type = %s"); args.append(f["tur"])
+    if f.get("para"):
+        where.append("f.currency_code = %s"); args.append(f["para"])
+    if f.get("bas"):
+        where.append("f.occurred_at >= %s::date"); args.append(f["bas"])
+    if f.get("bit"):
+        where.append("f.occurred_at < %s::date + 1"); args.append(f["bit"])
+    return db.query(f"""SELECT f.transaction_id, f.occurred_at, f.transaction_type, f.amount, f.currency_code, f.status,
                               c.title AS campaign, cm.title AS community
                          FROM financial_transaction f
                          LEFT JOIN campaign c ON c.campaign_id = f.campaign_id
                          LEFT JOIN community cm ON cm.community_id = f.community_id
-                        WHERE f.advertiser_id = %s ORDER BY f.occurred_at DESC LIMIT %s""", (uid, limit))
+                        WHERE {" AND ".join(where)}
+                        ORDER BY f.occurred_at DESC, f.transaction_id DESC LIMIT %s OFFSET %s""", (*args, limit, offset))
+
+
+TXN_TYPES = ("TOPUP", "SPEND", "PAYOUT", "REFUND", "FEE")
+PAGE_SIZE = 25
+
+
+def _txn_filters(request: Request):
+    """Adres satırındaki filtreleri doğrular; geçersiz değerleri yok sayar (SQL'e yalnız bilinen değerler gider)."""
+    import datetime as dt
+    q = request.query_params
+    f = {"tur": q.get("tur") if q.get("tur") in TXN_TYPES else "",
+         "para": q.get("para", "") if len(q.get("para", "")) == 3 and q.get("para", "").isalpha() else ""}
+    for k in ("bas", "bit"):
+        try:
+            f[k] = dt.date.fromisoformat(q.get(k, "")).isoformat()
+        except ValueError:
+            f[k] = ""
+    return f
 
 
 @router.get("", response_class=HTMLResponse)
@@ -169,13 +199,21 @@ def campaign_status(request: Request, cid: int, status: str = Form(...)):
 @router.get("/islemler", response_class=HTMLResponse)
 def transactions(request: Request):
     u = require(request, *ROLE)
-    return render(request, "adv/transactions.html", txns=_transactions(u["id"], 200))
+    f = _txn_filters(request)
+    try:
+        page = max(1, int(request.query_params.get("sayfa", "1")))
+    except ValueError:
+        page = 1
+    rows = _transactions(u["id"], PAGE_SIZE + 1, (page - 1) * PAGE_SIZE, f)  # bir fazlası: sonraki sayfa var mı?
+    qs = "&".join(f"{k}={v}" for k, v in f.items() if v)
+    return render(request, "adv/transactions.html", txns=rows[:PAGE_SIZE], f=f, page=page, has_next=len(rows) > PAGE_SIZE,
+                  qs=qs, types=TXN_TYPES, currencies=[w["currency_code"] for w in _wallets(u["id"])])
 
 
 @router.get("/islemler.xlsx")
 def transactions_xlsx(request: Request):
     u = require(request, *ROLE)
-    rows = _transactions(u["id"], 10000)
+    rows = _transactions(u["id"], 10000, 0, _txn_filters(request))
     data = transfer.to_xlsx("Islemler", [("occurred_at", "Tarih"), ("transaction_type", "Tür"), ("amount", "Tutar"),
                                          ("currency_code", "Para birimi"), ("campaign", "Kampanya"), ("community", "Topluluk")],
                             [{**r, "occurred_at": r["occurred_at"].replace(tzinfo=None)} for r in rows])

@@ -79,6 +79,13 @@ r = adv.post(f"/reklamveren/kampanyalar/{cid}/yayin", data={"community_id": comm
 check("emanet yetersiz → MG014 mesajı", "yeterli" in flash(r), flash(r))
 r = adv.get("/reklamveren/islemler.xlsx")
 check("işlemler xlsx", r.status_code == 200 and r.content[:2] == b"PK")
+r = adv.get("/reklamveren/islemler?tur=PAYOUT")
+body = r.text.split("<tbody>")[1]
+check("işlemler süzgeci (yalnız yayın ödemeleri)", "Yayın ödemesi" in body and "Bakiye yükleme" not in body)
+r = adv.get("/reklamveren/islemler?tur=x';--&para=1&bas=hatali&sayfa=abc")
+check("işlemler: geçersiz süzgeç değerleri yok sayılır", r.status_code == 200 and "Bakiye yükleme" in r.text.split("<tbody>")[1])
+r = adv.get("/reklamveren/islemler?bit=2000-01-01")
+check("işlemler: tarih aralığı boşsa boş durum mesajı", "uyan işlem yok" in r.text)
 r = adv.get("/finans")
 check("reklamveren finans paneline giremez (403)", r.status_code == 200 and "erişim yetkiniz yok" in r.text)
 

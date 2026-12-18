@@ -4,5 +4,5 @@
   {% if t.campaign %}<div class="small text-muted d-md-none">{{ t.campaign }}{% if t.community %} → {{ t.community }}{% endif %}</div>{% endif %}</td>
 <td class="small text-muted d-none d-md-table-cell">{{ t.campaign or '' }}{% if t.community %} → {{ t.community }}{% endif %}</td>
 <td class="text-end {{ 'text-success' if t.transaction_type=='TOPUP' else '' }}">{{ '+' if t.transaction_type=='TOPUP' else '−' }}{{ t.amount|money(t.currency_code) }}</td></tr>
-{% else %}<tr><td colspan="4" class="text-muted">İşlem yok.</td></tr>{% endfor %}
+{% else %}<tr><td colspan="4" class="text-muted py-4 text-center">{% if qs is defined and qs %}Bu süzgeçlere uyan işlem yok.{% else %}Henüz işlem yok. Bakiye yükleyerek başlayabilirsiniz.{% endif %}</td></tr>{% endfor %}
 </tbody></table>

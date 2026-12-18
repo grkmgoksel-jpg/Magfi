@@ -1,5 +1,28 @@
 {% extends "base.html" %}
 {% block title %}İşlemler{% endblock %}
 {% block heading %}İşlemler{% endblock %}
-{% block actions %}<a href="/reklamveren/islemler.xlsx" class="btn btn-outline-success"><i class="bi bi-file-earmark-excel"></i> Excel'e aktar</a>{% endblock %}
-{% block content %}<div class="card"><div class="card-body">{% include "adv/_txn_table.html" %}</div></div>{% endblock %}
+{% block actions %}<a href="/reklamveren/islemler.xlsx{{ '?' ~ qs if qs }}" class="btn btn-outline-success"><i class="bi bi-file-earmark-excel"></i> Excel'e aktar</a>{% endblock %}
+{% block content %}
+<div class="card"><div class="card-body">
+  <form method="get" class="row g-2 align-items-end mb-3 filter-bar" data-no-busy>
+    <div class="col-6 col-md-3"><label class="form-label small mb-1">İşlem türü</label>
+      <select name="tur" class="form-select form-select-sm"><option value="">Tümü</option>
+        {% for t in types %}<option value="{{ t }}" {{ 'selected' if f.tur == t }}>{{ TXN_TR[t] }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><label class="form-label small mb-1">Para birimi</label>
+      <select name="para" class="form-select form-select-sm"><option value="">Tümü</option>
+        {% for c in currencies %}<option {{ 'selected' if f.para == c }}>{{ c }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><label class="form-label small mb-1">Başlangıç</label><input type="date" name="bas" value="{{ f.bas }}" class="form-control form-control-sm"></div>
+    <div class="col-6 col-md-2"><label class="form-label small mb-1">Bitiş</label><input type="date" name="bit" value="{{ f.bit }}" class="form-control form-control-sm"></div>
+    <div class="col-12 col-md-3 d-flex gap-2"><button class="btn btn-sm btn-primary flex-fill"><i class="bi bi-funnel"></i> Süz</button>
+      {% if qs %}<a href="/reklamveren/islemler" class="btn btn-sm btn-outline-secondary flex-fill">Temizle</a>{% endif %}</div>
+  </form>
+  {% include "adv/_txn_table.html" %}
+  {% if page > 1 or has_next %}
+  <nav class="d-flex justify-content-between align-items-center mt-2" aria-label="Sayfalar">
+    {% if page > 1 %}<a class="btn btn-sm btn-outline-secondary" href="?{{ qs ~ '&' if qs }}sayfa={{ page - 1 }}"><i class="bi bi-chevron-left"></i> Daha yeni</a>{% else %}<span></span>{% endif %}
+    <span class="small text-muted">Sayfa {{ page }}</span>
+    {% if has_next %}<a class="btn btn-sm btn-outline-secondary" href="?{{ qs ~ '&' if qs }}sayfa={{ page + 1 }}">Daha eski <i class="bi bi-chevron-right"></i></a>{% else %}<span></span>{% endif %}
+  </nav>
+  {% endif %}
+</div></div>
+{% endblock %}
