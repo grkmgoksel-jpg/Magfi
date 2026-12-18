@@ -6,6 +6,7 @@ Kullanım:
     python scripts/setup_db.py --reset --demo   # şemayı silip baştan kurar (DİKKAT)
 """
 import argparse
+import hashlib
 import os
 import pathlib
 import sys
@@ -16,6 +17,7 @@ from psycopg import sql
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from app.config import settings  # noqa: E402
+from app.services import transfer  # noqa: E402
 
 
 def main():
@@ -65,8 +67,20 @@ def main():
             if cur.fetchone()[0] > 0:
                 print("Demo verisi zaten yüklü, atlandı. Baştan kurmak için: --reset --demo")
             else:
+                # Örnek işlemler kur dönüşümü yapar; kurlar sahte değil, doğrudan TCMB'den gelir.
+                print("→ TCMB kurları")
+                try:
+                    xml = transfer.fetch_tcmb()
+                except Exception as e:  # noqa: BLE001
+                    sys.exit(f"TCMB'ye ulaşılamadı ({e}). Demo verisi gerçek kurlarla kurulur; internet bağlantısını "
+                             "kontrol edip tekrar deneyin.")
                 print("→ demo verisi")
                 with conn.transaction():
+                    cur.execute("INSERT INTO magfi.data_exchange_job (direction, job_type, file_format, file_name, file_hash) "
+                                "VALUES ('IMPORT','FX_RATES_TCMB','XML','tcmb_kurulum.xml', %s) "
+                                "RETURNING data_exchange_job_id", (hashlib.sha256(xml).hexdigest(),))
+                    cur.execute("SELECT magfi.fn_import_tcmb_xml(%s, %s::xml)",
+                                (cur.fetchone()[0], xml.decode("utf-8", errors="replace")))
                     cur.execute((ROOT / "db" / "seed" / "demo.sql").read_text(encoding="utf-8"))
     print("Veritabanı hazır.")
 

@@ -23,6 +23,9 @@ docker compose up --build
 
 İlk açılışta veritabanı kurulur ve demo verisi yüklenir. Sıfırdan başlamak için: `docker compose down -v`.
 
+> Döviz kurları sahte değildir: demo kurulumu ve uygulama kurları doğrudan TCMB'den çeker, bu yüzden
+> kurulum sırasında internet bağlantısı gerekir.
+
 ### B) Docker olmadan
 
 Gerekenler: Python 3.11+, PostgreSQL 16.
@@ -80,7 +83,7 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 4. **Yayını onayla ve öde** → "Bucharest Tech" seç, 200 yaz: komisyon, KDV ve USD→RON kuru canlı hesaplanır → *Onayla ve öde*.
 5. Çıkış → `topluluk` ile giriş → **Para çek** → yeni IBAN → doğrulama kodu (Telegram / Mailpit / Geliştirici gelen kutusu) → kod → çekim tamamlanır. **Faturalar** → e-Fatura XML indir.
 6. Çıkış → `finans`:
-   - **Kurlar** → *TCMB'den bugünün kurlarını çek* (veya örnek XML) → hatalı satır raporu.
+   - **Kurlar** → kurlar doğrudan TCMB'den gelir (otomatik; *TCMB'den şimdi çek* ile hemen) → tanımsız para birimleri için satır raporu.
    - **Vergi ve komisyon** → TR-KDV için 2025 başlangıçlı yeni bir sürüm ekleyin → "geçerlilik tarihleri çakışıyor" (veritabanı reddeder).
    - **Mutabakat** → *Örnek ekstre indir* → yükle → tutar farkı ve defterde olmayan satır yakalanır; cüzdan = defter kontrolleri yeşil.
    - **Dönemler** → kapalı döneme kayıt eklenemez; gerekçesiz yeniden açma reddedilir.

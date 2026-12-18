@@ -49,8 +49,11 @@ def latest_tcmb_date() -> dt.date | None:
     return r["v"].astimezone(TZ).date() if r and r["v"] else None
 
 
-def fetch_and_import() -> str:
-    """TCMB'den çeker; bülten yeniyse içe aktarır. Sonucu açıklayan kısa metin döndürür."""
+def fetch_and_import(actor=None) -> str:
+    """TCMB'den çeker; bülten yeniyse içe aktarır. Sonucu açıklayan kısa metin döndürür.
+
+    `actor` verilirse (Kurlar sayfasındaki buton) iş o kullanıcı adına, verilmezse otomatik olarak kaydedilir.
+    """
     content = transfer.fetch_tcmb()
     d = bulletin_date(content)
     if d is None:
@@ -58,7 +61,7 @@ def fetch_and_import() -> str:
     have = latest_tcmb_date()
     if have and d <= have:
         return f"{d:%d.%m.%Y} bülteni zaten yüklü"
-    job = transfer.import_tcmb(content, f"tcmb_{d:%Y%m%d}_otomatik.xml", None)
+    job = transfer.import_tcmb(content, f"tcmb_{d:%Y%m%d}_{'elle' if actor else 'otomatik'}.xml", actor)
     j = db.one("SELECT ok_rows, error_rows FROM data_exchange_job WHERE data_exchange_job_id=%s", (job,))
     return f"{d:%d.%m.%Y} bülteni yüklendi: {j['ok_rows']} kur, {j['error_rows']} hatalı satır"
 

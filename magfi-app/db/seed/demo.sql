@@ -1,6 +1,6 @@
 -- =====================================================================
--- Demo verisi: tüzel kişilik, kurallar, örnek kurlar, kullanıcılar ve örnek işlemler.
--- Kurlar ve oranlar ÖRNEKTİR; gerçek kurlar Finans → Kurlar ekranından TCMB'den alınır.
+-- Demo verisi: tüzel kişilik, kurallar, kullanıcılar ve örnek işlemler.
+-- Vergi/komisyon oranları ÖRNEKTİR. Kurlar gerçektir: setup_db.py --demo önce TCMB'den çeker.
 -- Çalıştırma: python scripts/setup_db.py --demo
 -- =====================================================================
 SET search_path = magfi, public;
@@ -31,21 +31,7 @@ INSERT INTO limit_fee_rule (currency_code, operation_type, min_amount, max_amoun
  ('TRY','WITHDRAWAL', 100, 1000000, 0, 0, daterange('2025-01-01', NULL)),
  ('RON','WITHDRAWAL', 50, 100000, 0, 0, daterange('2025-01-01', NULL));
 
--- Örnek TCMB kurları (bugünün tarihiyle; FR-66 içe aktarım fonksiyonu kullanılır)
-DO $$
-DECLARE j BIGINT; x XML;
-BEGIN
-  x := format($X$<Tarih_Date Tarih="%s" Date="%s" Bulten_No="ORNEK">
-  <Currency CurrencyCode="USD"><Unit>1</Unit><ForexBuying>42.8000</ForexBuying><ForexSelling>42.8800</ForexSelling></Currency>
-  <Currency CurrencyCode="EUR"><Unit>1</Unit><ForexBuying>50.1000</ForexBuying><ForexSelling>50.2000</ForexSelling></Currency>
-  <Currency CurrencyCode="GBP"><Unit>1</Unit><ForexBuying>57.3000</ForexBuying><ForexSelling>57.4000</ForexSelling></Currency>
-  <Currency CurrencyCode="SAR"><Unit>1</Unit><ForexBuying>11.4000</ForexBuying><ForexSelling>11.4300</ForexSelling></Currency>
-  <Currency CurrencyCode="RON"><Unit>1</Unit><ForexBuying>9.8500</ForexBuying><ForexSelling>9.9000</ForexSelling></Currency>
-</Tarih_Date>$X$, to_char(current_date - 1, 'DD.MM.YYYY'), to_char(current_date - 1, 'MM/DD/YYYY'))::xml;
-  INSERT INTO data_exchange_job (direction, job_type, file_format, file_name, file_hash)
-  VALUES ('IMPORT', 'FX_RATES_TCMB', 'XML', 'ornek_kurlar.xml', encode(digest(x::text, 'sha256'), 'hex')) RETURNING data_exchange_job_id INTO j;
-  PERFORM fn_import_tcmb_xml(j, x);
-END $$;
+-- Kurlar burada yazılmaz: scripts/setup_db.py --demo bu dosyayı çalıştırmadan önce TCMB'den gerçek kurları çeker.
 
 -- Kullanıcılar (şifre: demo1234)
 SELECT fn_register_user('PLATFORM_ADMIN', 'admin', 'demo1234', 'Platform Yöneticisi', 'TR', 'B2C', 'admin@magfi.local');

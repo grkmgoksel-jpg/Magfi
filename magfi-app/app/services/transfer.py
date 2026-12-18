@@ -38,21 +38,6 @@ def import_tcmb(xml_bytes: bytes, file_name: str, actor: int) -> int:
     return db.run("tcmb_import", work, actor, file_name)
 
 
-def sample_tcmb_xml() -> bytes:
-    """İnternet yoksa demo için bugünün tarihli örnek dosya."""
-    d = date.today()
-    return f"""<?xml version="1.0" encoding="UTF-8"?>
-<Tarih_Date Tarih="{d:%d.%m.%Y}" Date="{d:%m/%d/%Y}" Bulten_No="ORNEK-{d:%Y%m%d}">
-  <Currency CurrencyCode="USD"><Unit>1</Unit><ForexBuying>42.9100</ForexBuying><ForexSelling>42.9900</ForexSelling></Currency>
-  <Currency CurrencyCode="EUR"><Unit>1</Unit><ForexBuying>50.2500</ForexBuying><ForexSelling>50.3400</ForexSelling></Currency>
-  <Currency CurrencyCode="GBP"><Unit>1</Unit><ForexBuying>57.4000</ForexBuying><ForexSelling>57.5100</ForexSelling></Currency>
-  <Currency CurrencyCode="SAR"><Unit>1</Unit><ForexBuying>11.4300</ForexBuying><ForexSelling>11.4600</ForexSelling></Currency>
-  <Currency CurrencyCode="RON"><Unit>1</Unit><ForexBuying>9.8700</ForexBuying><ForexSelling>9.9200</ForexSelling></Currency>
-  <Currency CurrencyCode="QAR"><Unit>1</Unit><ForexBuying>11.7800</ForexBuying><ForexSelling>11.8200</ForexSelling></Currency>
-  <Currency CurrencyCode="XDR"><Unit>1</Unit><ForexBuying></ForexBuying><ForexSelling></ForexSelling></Currency>
-</Tarih_Date>""".encode()
-
-
 # ---------------- PSP / banka ekstresi ----------------
 COLUMNS = ["psp_reference", "amount", "currency", "value_date"]
 

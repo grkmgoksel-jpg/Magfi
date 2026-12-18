@@ -61,24 +61,19 @@ def rates(request: Request):
 
 
 @router.post("/kurlar/tcmb")
-async def rates_import(request: Request, source: str = Form(...), file: UploadFile = File(None)):
+def rates_import(request: Request, source: str = Form("online")):
+    """Kurlar yalnız doğrudan TCMB'den alınır; dosya veya örnek kur yüklenemez."""
     u = require(request, *WRITE)
-    if source == "online":
-        try:
-            content, name = transfer.fetch_tcmb(), f"tcmb_{dt.date.today():%Y%m%d}.xml"
-        except Exception as e:  # noqa: BLE001
-            ref = db.log_error("MG007", "tcmb_fetch", str(e), account=u["id"], handling="ALERT")
-            return redirect("/finans/kurlar", "danger", f"TCMB'ye ulaşılamadı; dosya yükleyin veya örnek dosyayı kullanın. (Hata ref: #{ref})")
-    elif source == "sample":
-        content, name = transfer.sample_tcmb_xml(), f"ornek_tcmb_{dt.datetime.now():%Y%m%d_%H%M%S}.xml"
-    else:
-        if not file or not file.filename:
-            return redirect("/finans/kurlar", "warning", "Dosya seçin.")
-        content, name = await file.read(), file.filename
-    job = transfer.import_tcmb(content, name, u["id"])
-    j = db.one("SELECT status, ok_rows, error_rows FROM data_exchange_job WHERE data_exchange_job_id=%s", (job,))
-    kind = "success" if j["error_rows"] == 0 else "warning"
-    return redirect("/finans/kurlar", kind, f"{j['ok_rows']} kur yüklendi, {j['error_rows']} hatalı satır raporlandı.")
+    if source != "online":
+        return redirect("/finans/kurlar", "danger", "Geçersiz kur kaynağı: kurlar yalnız TCMB'den çekilir.")
+    try:
+        result = fx_auto.fetch_and_import(u["id"])
+    except db.AppError:
+        raise
+    except Exception as e:  # noqa: BLE001
+        ref = db.log_error("MG007", "tcmb_fetch", str(e), account=u["id"], handling="ALERT")
+        return redirect("/finans/kurlar", "danger", f"TCMB'ye ulaşılamadı, biraz sonra tekrar deneyin. (Hata ref: #{ref})")
+    return redirect("/finans/kurlar", "info" if "zaten" in result else "success", result + ".")
 
 
 # ---------- Kurallar (FR-06, FR-22, FR-23, DR-05) ----------

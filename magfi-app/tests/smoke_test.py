@@ -107,8 +107,15 @@ check("e-Fatura XML (UBL-TR)", r.status_code == 200 and b"TEMELFATURA" in r.cont
 fin = login("finans")
 pages(fin, ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/donemler", "/finans/mutabakat", "/finans/raporlar",
             "/finans/raporlar?r=komisyon", "/finans/raporlar?r=islemler", "/finans/e-belge", "/finans/hatalar", "/finans/denetim"])
-r = fin.post("/finans/kurlar/tcmb", data={"source": "sample"})
-check("örnek TCMB XML içe aktarımı (hatalı satır raporuyla)", "kur yüklendi" in flash(r), flash(r))
+# Kurlar yalnız doğrudan TCMB'den: kurulum zaten bugünün bültenini çekti, tekrar çekmek yeni kayıt yazmaz.
+r = fin.post("/finans/kurlar/tcmb", data={"source": "online"})
+check("TCMB'den çek: aynı bülten ikinci kez yüklenmez", "zaten yüklü" in flash(r) or "yüklendi" in flash(r), flash(r))
+for src in ("sample", "file"):
+    r = fin.post("/finans/kurlar/tcmb", data={"source": src})
+    check(f"'{src}' kaynağından kur yüklenemez", "Geçersiz kur kaynağı" in flash(r), flash(r))
+rates_page = fin.get("/finans/kurlar").text
+check("Kurlar sayfasında örnek XML / dosya yükleme yok", "Örnek XML" not in rates_page and 'type="file"' not in rates_page)
+check("demo kurları TCMB'den geldi (sahte kur yok)", "ornek_kurlar.xml" not in rates_page and "tcmb_kurulum.xml" in rates_page)
 r = fin.post("/finans/kurallar/vergi", data={"rule_code": "TR-KDV", "jurisdiction_id": "1", "tax_type": "VAT", "tax_class": "LINE",
                                               "customer_status": "ANY", "rate": "18", "valid_from": "2025-01-01", "valid_to": ""})
 check("çakışan vergi kuralı reddedilir (23P01)", "çakışıyor" in flash(r), flash(r))
