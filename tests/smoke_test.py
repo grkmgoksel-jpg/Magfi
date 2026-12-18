@@ -179,6 +179,79 @@ adm = login("admin")
 r = adm.get("/finans/denetim")
 check("yönetici denetim izinde şifre çözülmüş değeri görür", "tax_rule" in r.text and "{" in r.text)
 
+# ---------- Reklam teklifi: vitrin → teklif → kabul → yayın → ödeme ----------
+def vitrin_id(page, title):
+    card = page.split(f"bi-telegram text-primary\"></i> {title}</div>", 1)
+    m = re.search(r'name="community_id" value="(\d+)"', card[1]) if len(card) > 1 else None
+    return m.group(1) if m else None
+
+def offer_row(page, community):
+    """Kampanya sayfasındaki teklif tablosunda topluluğun satırı (durum rozeti ve teklif no)."""
+    for row in page.split('id="teklifler"', 1)[-1].split('id="vitrin"', 1)[0].split("<tr>"):
+        if f"<td>{community}<" in row:
+            return row
+    return ""
+
+page = adv.get(f"/reklamveren/kampanyalar/{cid}").text
+check("teklif: reklam metni yokken vitrinde teklif formu çıkmaz", vitrin_id(page, "Teknoloji Haberleri") is None)
+r = adv.post(f"/reklamveren/kampanyalar/{cid}/icerik", data={"ad_text": "kısa", "ad_url": ""})
+check("teklif: 10 karakterden kısa reklam metni reddedilir", "10 ile 1000" in flash(r), flash(r))
+r = adv.post(f"/reklamveren/kampanyalar/{cid}/icerik",
+             data={"ad_text": "Duman testi reklamı: kahvede kış indirimi başladı.", "ad_url": "https://ornek.example/kis"})
+check("teklif: reklam içeriği kaydedilir", "kaydedildi" in flash(r), flash(r))
+page = adv.get(f"/reklamveren/kampanyalar/{cid}").text
+tek = vitrin_id(page, "Teknoloji Haberleri")
+check("teklif: vitrinde teklif formu çıkar", tek is not None)
+r = adv.post(f"/reklamveren/kampanyalar/{cid}/teklif", data={"community_id": tek, "amount": "999999"})
+check("teklif: emanetten büyük teklif reddedilir (MG014)", "yeterli" in flash(r), flash(r))
+r = adv.post(f"/reklamveren/kampanyalar/{cid}/teklif", data={"community_id": tek, "amount": "100"})
+check("teklif: gönderilir", "Teklif gönderildi" in flash(r), flash(r))
+r = adv.post(f"/reklamveren/kampanyalar/{cid}/teklif", data={"community_id": tek, "amount": "50"})
+check("teklif: aynı topluluğa ikinci açık teklif reddedilir (MG023)", "zaten açık" in flash(r), flash(r))
+page = adv.get(f"/reklamveren/kampanyalar/{cid}").text
+row = offer_row(page, "Teknoloji Haberleri")
+oid = (re.search(r"/teklifler/(\d+)/", row) or [None, None])[1]
+check("teklif: reklamverende 'Bekliyor' görünür, emanette ayrılmış sayılır",
+      "Bekliyor" in row and oid and "açık tekliflere ayrılan 100,00 USD" in page, row[:300])
+r = adv.post(f"/reklamveren/teklifler/{oid}/ode", data={"idem": uuid.uuid4().hex})
+check("teklif: yayınlanmadan ödeme yapılamaz (MG020)", "aşamada" in flash(r), flash(r))
+
+own2 = login("topluluk")
+t = own2.get("/topluluk").text
+check("teklif: topluluk sahibi teklifi ve reklam metnini görür",
+      f"/topluluk/teklifler/{oid}/karar" in t and "kahvede kış indirimi" in t)
+other = login("bucharest")
+r = other.post(f"/topluluk/teklifler/{oid}/karar", data={"accept": "1"})
+check("teklif: başkasının teklifine karar verilemez (MG018)", "yetkiniz yok" in flash(r), flash(r))
+r = own2.post(f"/topluluk/teklifler/{oid}/karar", data={"accept": "1"})
+check("teklif: kabul edilir", "kabul edildi" in flash(r), flash(r))
+r = own2.post(f"/topluluk/teklifler/{oid}/yayin", data={"post_url": "https://example.com/x"})
+check("teklif: t.me dışı gönderi bağlantısı reddedilir", "t.me" in flash(r), flash(r))
+before = own2.get("/topluluk/cekim").text
+r = own2.post(f"/topluluk/teklifler/{oid}/yayin", data={"post_url": "https://t.me/teknohaber/4242"})
+check("teklif: yayın bildirilir", "Yayın bildirildi" in flash(r), flash(r))
+page = adv.get(f"/reklamveren/kampanyalar/{cid}").text
+row = offer_row(page, "Teknoloji Haberleri")
+check("teklif: reklamveren gönderi bağlantısını ve 'Onayla ve öde'yi görür",
+      "https://t.me/teknohaber/4242" in row and f"/teklifler/{oid}/ode" in row, row[:300])
+idem = uuid.uuid4().hex
+r = adv.post(f"/reklamveren/teklifler/{oid}/ode", data={"idem": idem})
+check("teklif: onaylanıp ödenir", "Yayın onaylandı" in flash(r), flash(r))
+r = adv.post(f"/reklamveren/teklifler/{oid}/ode", data={"idem": uuid.uuid4().hex})
+check("teklif: ikinci kez ödenmez", "aşamada" in flash(r), flash(r))
+page = adv.get(f"/reklamveren/kampanyalar/{cid}").text
+check("teklif: durum 'Ödendi', ödeme listesinde ve emanetten düştü",
+      "Ödendi" in offer_row(page, "Teknoloji Haberleri") and "açık tekliflere ayrılan 0,00 USD" in page
+      and page.split("Yapılan ödemeler")[1].count("Teknoloji Haberleri") >= 2)
+check("teklif: topluluk sahibinin bakiyesi arttı", own2.get("/topluluk/cekim").text != before)
+r = adv.post(f"/reklamveren/kampanyalar/{cid}/teklif", data={"community_id": tek, "amount": "10"})
+check("teklif: ödendikten sonra aynı topluluğa yeni teklif verilebilir", "Teklif gönderildi" in flash(r), flash(r))
+page = adv.get(f"/reklamveren/kampanyalar/{cid}").text
+oid2 = (re.search(r"/teklifler/(\d+)/iptal", page) or [None, None])[1]
+r = adv.post(f"/reklamveren/teklifler/{oid2}/iptal")
+check("teklif: geri çekilir, tutar serbest kalır",
+      "geri çekildi" in flash(r) and "açık tekliflere ayrılan 0,00 USD" in adv.get(f"/reklamveren/kampanyalar/{cid}").text)
+
 # ---------- Arayüz dili ----------
 lc = login("reklamveren")
 r = lc.get("/dil/ar?geri=/reklamveren/kampanyalar")
