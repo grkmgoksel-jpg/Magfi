@@ -95,7 +95,7 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 50 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 59 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
 python tests/test_telegram_verify.py  # topluluk sahipliği doğrulaması (Telegram taklit edilir, sunucu gerekmez)
 python tests/test_fx_auto.py        # otomatik kur çekme takvimi ve tekrar deneme (ağ ve veritabanı gerekmez)
 python tests/screenshots.py         # docs/ekran/*.png ekran görüntüleri (playwright gerekir)
@@ -108,15 +108,22 @@ Veritabanı birim testleri (önceki sürümden): `tests/db/` (S7, S9, S10, S12, 
 ## 5. Proje yapısı
 
 ```
-db/migrations/   001…099 şema, kısıtlar, tetikleyiciler, görünümler (v3.0) · 110 uygulama fonksiyonları (v4.0)
-db/seed/demo.sql demo verisi
-scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web)
-app/main.py      giriş, kayıt, profil, Telegram ile giriş
-app/routes/      advertiser.py · owner.py · finance.py
-app/services/    efatura.py (UBL-TR XML) · transfer.py (TCMB XML, PSP ekstresi, xlsx)
-app/notify.py    bildirim + e-Fatura outbox çalışanı
-app/telegram_bot.py  bot: hesap bağlama, /bakiye, Telegram ile giriş
-app/db.py        transaction, SERIALIZABLE + 3 kez yeniden deneme, SQLSTATE → Türkçe mesaj, hata günlüğü
+app/
+  main.py            giriş, kayıt, profil, Telegram ile giriş
+  routes/            advertiser.py · owner.py · finance.py
+  services/          efatura.py (UBL-TR XML) · transfer.py (TCMB XML, PSP ekstresi, xlsx)
+                     fx_auto.py (TCMB + ECB kurlarının otomatik çekilmesi)
+  notify.py          bildirim + e-Fatura outbox çalışanı (+ otomatik kur)
+  telegram_bot.py    bot: hesap bağlama, /bakiye, Telegram ile giriş, topluluk sahipliği doğrulama
+  db.py              transaction, SERIALIZABLE + 3 kez yeniden deneme, SQLSTATE → Türkçe mesaj, hata günlüğü
+  templates/ static/ Jinja2 şablonları, Bootstrap/HTMX (çevrimdışı)
+db/
+  migrations/        001…099 şema, kısıtlar, tetikleyiciler, görünümler · 110 uygulama fonksiyonları
+                     120 ek para birimleri + ECB · 130 fn_payout_quote (ödeme hesabı tek yerde)
+  seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
+scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
+tests/               duman testi, birim testleri, tests/db (VTYS testleri)
+docs/ekran/          ekran görüntüleri
 ```
 
 ## 6. Gereksinimlerin uygulamadaki karşılığı
@@ -129,10 +136,11 @@ app/db.py        transaction, SERIALIZABLE + 3 kez yeniden deneme, SQLSTATE → 
 | FR-65 / FR-37 çekimde tek kullanımlık kod | Para çek → doğrulama |
 | FR-01, FR-08, FR-57 yükleme, durum makinesi, limit ve bedel | Bakiye yükle, `fn_topup_*` |
 | FR-04, FR-05, FR-13 kampanya, emanet, idempotency | Kampanyalar, `fn_campaign_fund`, `fn_wallet_spend` |
-| FR-06, FR-15–17, FR-22 komisyon, kur, KDV | Yayını onayla, `fn_campaign_payout`, `fn_fx_rate` |
+| FR-06, FR-15–17, FR-22 komisyon, kur, KDV | Yayını onayla, `fn_payout_quote` (önizleme ve ödeme aynı hesap), `fn_campaign_payout`, `fn_fx_rate` |
 | FR-43, FR-41, FR-67 boşluksuz fatura, e-Fatura outbox, XML | Faturalar, e-Fatura sayfası |
 | FR-66 TCMB XML, PSP ekstresi xlsx/csv | Kurlar, Mutabakat |
 | Kurların otomatik güncellenmesi (iş günleri 15:45 sonrası, saatlik yeniden deneme, süre dolmadan uyarı) | `services/fx_auto.py`, Finans özeti, Kurlar |
+| TCMB'nin yayımlamadığı para birimleri (ör. BRL): ECB referans kuru × TCMB EUR/TRY | `services/fx_auto.py`, migration 120 |
 | FR-39/40 raporlar + xlsx | Raporlar |
 | FR-47 / DR-26 dönem kilidi | Dönemler |
 | DR-05 çakışmayan kural sürümleri | Vergi ve komisyon |

@@ -1,0 +1,8 @@
+# Depoda tüm metin dosyaları LF satır sonuyla saklanır (Windows'ta çalışanlar için de aynı).
+* text=auto eol=lf
+
+# İkili dosyalar
+*.png binary
+*.woff binary
+*.woff2 binary
+*.xlsx binary
