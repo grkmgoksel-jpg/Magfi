@@ -12,7 +12,8 @@ vergisi kesilmiş olarak alır. Her kuruş çift taraflı kayıtla izlenir; iş 
 
 **Arayüz:** telefonda açılır menü ve ekrana sığan tablolar · aydınlık / karanlık tema (işletim sisteminin
 tercihini izler) · son 6 ayın grafiği · kampanya bütçe çubuğu · işlemlerde tür / para birimi / tarih süzgeci ve
-sayfalama · köşede kaybolan işlem sonucu kutucukları · gönderilen formda "İşleniyor…" · boş listelerde yönlendirme.
+sayfalama · köşede kaybolan işlem sonucu kutucukları · gönderilen formda "İşleniyor…" · boş listelerde yönlendirme ·
+**üç dil: Türkçe, İngilizce ve Arapça** (Arapçada sayfa sağdan sola döner; menüdeki seçici ile değiştirilir).
 Dış CDN yok: Bootstrap, ikonlar ve HTMX uygulamayla birlikte gelir, internetsiz ağda da çalışır.
 
 <p align="center"><img src="docs/ekran/10_reklamveren_ozet.png" width="720" alt="Reklamveren özeti"></p>
@@ -140,7 +141,8 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 68 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 76 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
+python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpları, sağdan sola CSS (sunucu gerekmez)
 python tests/test_telegram_verify.py  # topluluk sahipliği doğrulaması (Telegram taklit edilir, sunucu gerekmez)
 python tests/test_fx_auto.py        # otomatik kur çekme takvimi ve tekrar deneme (ağ ve veritabanı gerekmez)
 python tests/test_guard.py          # yük koruması: eşzamanlı istek sınırı, giriş sınırı, tek lider
@@ -151,7 +153,7 @@ python tests/screenshots.py         # docs/ekran/*.png ekran görüntüleri (pla
 Veritabanı birim testleri (önceki sürümden): `tests/db/` (S7, S9, S10, S12, S14, S15, S21, S28, S30–S32).
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
-Windows, macOS ve Linux'ta Python 3.11 ve 3.13 ile; uçtan uca test (şema + demo verisi + 62 kontrol) Linux ve
+Windows, macOS ve Linux'ta Python 3.11 ve 3.13 ile; uçtan uca test (şema + demo verisi + 76 kontrol) Linux ve
 Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görünür.
 
 > Duman testi art arda çalıştırılabilir: yanlış şifre denemesi demo hesabıyla değil rastgele bir kullanıcı adıyla
@@ -159,7 +161,27 @@ Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görün
 
 ---
 
-## 5. Çok kullanıcı ve yük altında dayanıklılık
+## 5. Arayüz dili (Türkçe · English · العربية)
+
+Menünün altındaki (giriş ekranında sağ üstteki) seçiciyle dil değiştirilir; seçim tarayıcıda bir yıl saklanır.
+
+- **Nasıl çalışır:** şablonlar Türkçe yazılır. Sayfa üretildikten sonra metinler `app/i18n/<dil>.json`
+  kataloğundan çevrilir; anahtar Türkçe metnin kendisidir. Katalogda olmayan metin Türkçe kalır, sayfa bozulmaz.
+  Kullanıcı verisi (kampanya, topluluk, şirket adları; form değerleri) çevrilmez.
+- **Değişken içeren metinler:** `"Merhaba, {}": "Hello, {}"` gibi kalıplar; kelime sırası farklı dillerde
+  `{1}`, `{2}` kullanılır. "48.200 üye", "Ayrılmamış 300,00 USD", "Yayın bedeli (USD)" gibi sayı ve para birimi
+  içeren metinler kendiliğinden tanınır.
+- **Arapça (sağdan sola):** `<html dir="rtl">`, Bootstrap'in aynalanmış sürümü (`scripts/make_rtl_css.py`
+  projedeki Bootstrap'ten üretir, internet gerekmez), yön bildiren simgeler aynalanır. Tutarlar ve sayılar
+  Arapça metnin içinde de soldan sağa okunur (Unicode yön yalıtımı); Latin harfli adlar cümleyi bozmaz.
+- **Biçim:** Türkçede `1.234,56`, İngilizce ve Arapçada `1,234.56`. Veritabanı hata mesajları, bildirimler ve
+  rapor başlıkları da çevrilir. Telegram/e-posta bildirimleri şimdilik Türkçe gönderilir.
+- **Yeni metin eklerken:** Türkçe metni şablona yazın, aynı metni `en.json` ve `ar.json`'a ekleyin;
+  `python tests/test_i18n.py` iki kataloğun aynı anahtarlara sahip olduğunu denetler.
+
+---
+
+## 6. Çok kullanıcı ve yük altında dayanıklılık
 
 Uygulama yoğunlukta çökmez, kontrollü yavaşlar (`app/guard.py`):
 
@@ -194,7 +216,7 @@ dengeleyicinin arkasında çalıştırılabilir; durum veritabanında tutulduğu
 Yük yokken sayfalar 7–53 ms'de açılır; işçi başına saniyede yaklaşık 40 sayfa işlenir. Gerçek kullanıcılar
 sayfalar arasında birkaç saniye geçirdiği için 4 işçi aynı anda yaklaşık 1.000–1.500 etkin kullanıcıya yeter.
 
-## 6. Proje yapısı
+## 7. Proje yapısı
 
 ```
 app/
@@ -208,17 +230,19 @@ app/
   guard.py           yük koruması: eşzamanlı istek sınırı, giriş sınırı, arka plan işleri için liderlik
   templates/ static/ Jinja2 şablonları, Bootstrap/HTMX (çevrimdışı), app.js (tema, kutucuklar, "İşleniyor…")
   web.py             şablon yardımcıları, durum etiketleri, aylık grafik verisi
+  i18n/              arayüz dili: en.json, ar.json (anahtar = Türkçe metin) ve sayfa çevirici
 db/
   migrations/        001…099 şema, kısıtlar, tetikleyiciler, görünümler · 110 uygulama fonksiyonları
                      120 ek para birimleri + ECB · 130 fn_payout_quote (ödeme hesabı tek yerde)
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
+scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
 tests/               duman testi, birim testleri, tests/db (VTYS testleri), screenshots.py
 .github/workflows/   testler.yml: Windows / macOS / Linux üzerinde otomatik testler
 docs/ekran/          ekran görüntüleri
 ```
 
-## 7. Gereksinimlerin uygulamadaki karşılığı
+## 8. Gereksinimlerin uygulamadaki karşılığı
 
 | Gereksinim | Nerede |
 |---|---|
@@ -242,7 +266,7 @@ docs/ekran/          ekran görüntüleri
 | NFR-07 kişisel veri şifreleme | e-posta, IBAN, Telegram chat id (pgcrypto) |
 | NFR-14 VTYS hata yönetimi | `db.run`, `error_code`, Hata günlüğü |
 
-## 8. Sınırlar (dürüst not)
+## 9. Sınırlar (dürüst not)
 
 - Ödeme sağlayıcısı ve banka transferi **test modundadır**; gerçek para hareketi yoktur.
 - e-Fatura XML'i UBL-TR yapısında **temel alanlarla** üretilir; GİB'e gerçek gönderim yapılmaz (kabul referansı `TEST-…`). Brezilya ve Romanya e-belgeleri tasarım aşamasındadır.

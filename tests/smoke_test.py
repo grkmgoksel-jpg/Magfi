@@ -179,6 +179,27 @@ adm = login("admin")
 r = adm.get("/finans/denetim")
 check("yönetici denetim izinde şifre çözülmüş değeri görür", "tax_rule" in r.text and "{" in r.text)
 
+# ---------- Arayüz dili ----------
+lc = login("reklamveren")
+r = lc.get("/dil/ar?geri=/reklamveren/kampanyalar")
+check("dil seçimi: çerez yazılır, aynı sayfaya dönülür",
+      r.status_code == 303 and r.headers["location"] == "/reklamveren/kampanyalar" and "lang=ar" in r.headers.get("set-cookie", ""))
+lc.cookies.set("lang", "ar")
+t = lc.get("/reklamveren/kampanyalar").text
+check("Arapça: sayfa sağdan sola ve RTL Bootstrap ile gelir",
+      '<html lang="ar" dir="rtl">' in t and "bootstrap.rtl.min.css" in t)
+check("Arapça: menü ve başlıklar çevrilir", "الحملات" in t and "نظرة عامة" in t and re.search(r">\s*Kampanyalar\s*<", t) is None)
+lc.cookies.set("lang", "en")
+t = lc.get("/reklamveren").text
+check("İngilizce: soldan sağa, menü çevrilir, tutarlar 1,234.56 biçiminde",
+      '<html lang="en" dir="ltr">' in t and re.search(r">\s*Campaigns\s*<", t) is not None and re.search(r"\d,\d{3}\.\d{2} USD", t) is not None)
+r = lc.get("/dil/tr?geri=//kotu.example/x")
+check("dil seçimi site dışına yönlendirmez", r.headers.get("location") == "/")
+r = lc.get("/dil/xx?geri=/reklamveren")
+check("bilinmeyen dil kodu çerez yazmaz", "lang=" not in r.headers.get("set-cookie", ""))
+lc.cookies.set("lang", "tr")
+check("Türkçe varsayılan", '<html lang="tr" dir="ltr">' in lc.get("/reklamveren").text)
+
 ok = sum(1 for _, v in results if v)
 print(f"\n{ok}/{len(results)} kontrol geçti")
 sys.exit(0 if ok == len(results) else 1)

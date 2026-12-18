@@ -35,6 +35,8 @@ jobs:
         run: python tests/test_telegram_verify.py
       - name: Yük koruması (eşzamanlı istek sınırı, giriş sınırı)
         run: python tests/test_guard.py
+      - name: Arayüz dili (çeviri kataloğu, sağdan sola CSS)
+        run: python tests/test_i18n.py
 
   uctan-uca:
     name: Uçtan uca (${{ matrix.os }}, gerçek PostgreSQL)
