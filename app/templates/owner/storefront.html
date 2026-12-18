@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ cm.title }} · Vitrin{% endblock %}
+{% block heading %}{{ cm.title }} <span class="card-sub">vitrin bilgileri</span>{% endblock %}
+{% block content %}
+<div class="card" style="max-width:640px"><div class="card-body">
+  <p class="small text-muted">Vitrine çıkan topluluklar reklamverenlerin kampanya sayfasında görünür ve doğrudan teklif alır.</p>
+  <form method="post" action="/topluluk/topluluklar/{{ cm.community_id }}/vitrin" class="row g-3">
+    <div class="col-md-6"><label class="form-label">Kategori</label>
+      <select name="category" class="form-select"><option value="">Seçin</option>
+      {% for k in categories %}<option {{ 'selected' if cm.category == k }}>{{ k }}</option>{% endfor %}</select></div>
+    <div class="col-md-6"><label class="form-label">Üye sayısı</label>
+      <input name="member_count" type="number" min="0" class="form-control" value="{{ cm.member_count or '' }}"></div>
+    <div class="col-md-6"><label class="form-label">Gönderi başı fiyat ({{ cm.currency_code }})</label>
+      <input name="price_per_post" type="number" step="0.01" min="0.01" class="form-control" value="{{ cm.price_per_post or '' }}"></div>
+    <div class="col-12"><label class="form-label">Kısa tanıtım</label>
+      <textarea name="description" class="form-control" rows="3" maxlength="500">{{ cm.description or '' }}</textarea></div>
+    <div class="col-12 form-check form-switch ms-2">
+      <input class="form-check-input" type="checkbox" role="switch" id="is_listed" name="is_listed" value="1" {{ 'checked' if cm.is_listed }}>
+      <label class="form-check-label" for="is_listed">Vitrinde göster ve teklif al</label></div>
+    <div class="col-12 d-flex gap-2"><button class="btn btn-primary">Kaydet</button><a href="/topluluk" class="btn btn-outline-secondary">Vazgeç</a></div>
+  </form>
+</div></div>
+{% endblock %}

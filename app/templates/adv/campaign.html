@@ -15,6 +15,7 @@
   <div class="d-flex justify-content-between small mb-2"><span class="fw-semibold">Bütçe kullanımı</span><span class="text-muted">{{ c.budget_amount|money(c.currency_code) }}</span></div>
   {% with legend=True %}{% include "adv/_budget_bar.html" %}{% endwith %}
 </div></div>
+{% include "adv/_offers.html" %}
 <div class="row g-4">
   <div class="col-lg-5">
     <div class="card mb-4"><div class="card-body">
@@ -27,8 +28,8 @@
       </form>
     </div></div>
     <div class="card"><div class="card-body">
-      <h5 class="card-title"><i class="bi bi-check2-circle"></i> Yayını onayla ve öde</h5>
-      <p class="small text-muted">Topluluktaki reklam yayınlandıktan sonra onaylayın. Komisyon, KDV ve kur dönüşümü otomatik hesaplanır.</p>
+      <h5 class="card-title"><i class="bi bi-check2-circle"></i> Doğrudan ödeme</h5>
+      <p class="small text-muted">Teklif kullanmadan anlaştığınız bir yayını buradan ödeyin. Komisyon, KDV ve kur dönüşümü otomatik hesaplanır.</p>
       <form id="payout-form" method="post" action="/reklamveren/kampanyalar/{{ c.campaign_id }}/yayin"
             hx-post="/reklamveren/kampanyalar/{{ c.campaign_id }}/onizleme" hx-trigger="input changed delay:400ms from:input, change from:select" hx-target="#preview">
         <input type="hidden" name="idem" value="{{ new_key() }}">

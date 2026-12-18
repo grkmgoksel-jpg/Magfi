@@ -1,0 +1,70 @@
+{# Kampanya sayfası: reklam içeriği, gönderilen teklifler ve topluluk vitrini #}
+<div class="row g-4 mb-4" id="teklifler">
+  <div class="col-lg-5">
+    <div class="card h-100"><div class="card-body">
+      <h5 class="card-title"><i class="bi bi-megaphone"></i> Reklam içeriği</h5>
+      <p class="small text-muted">Teklif gönderdiğiniz topluluk sahibi bu metni görür ve kanalında yayınlar.</p>
+      <form method="post" action="/reklamveren/kampanyalar/{{ c.campaign_id }}/icerik">
+        <textarea name="ad_text" class="form-control mb-2" rows="5" minlength="10" maxlength="1000" required
+                  placeholder="Ör. Kış indirimi başladı: tüm ürünlerde %30…">{{ c.ad_text or '' }}</textarea>
+        <input name="ad_url" type="url" class="form-control mb-2" placeholder="https://… (isteğe bağlı bağlantı)" value="{{ c.ad_url or '' }}">
+        <button class="btn btn-outline-primary">Kaydet</button>
+      </form>
+    </div></div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card h-100"><div class="card-body">
+      <h5 class="card-title"><i class="bi bi-envelope-paper"></i> Teklifler
+        <span class="card-sub">açık tekliflere ayrılan {{ committed|money(c.currency_code) }} · serbest {{ free_escrow|money(c.currency_code) }}</span></h5>
+      <table class="table table-sm align-middle"><thead><tr><th>Topluluk</th><th class="text-end">Tutar</th><th>Durum</th><th class="text-end"></th></tr></thead><tbody>
+      {% for o in offers %}<tr>
+        <td>{{ o.community }}<div class="small text-muted">{{ o.created_at.strftime('%d.%m %H:%M') }}</div></td>
+        <td class="text-end">{{ o.amount|money(c.currency_code) }}</td>
+        <td>{{ badge(o.status)|safe }}{% if o.post_url %}<div class="small"><a href="{{ o.post_url }}" target="_blank" rel="noopener">gönderiyi aç <i class="bi bi-box-arrow-up-right"></i></a></div>{% endif %}</td>
+        <td class="text-end text-nowrap">
+          {% if o.status == 'PUBLISHED' %}
+          <form method="post" action="/reklamveren/teklifler/{{ o.offer_id }}/ode" class="d-inline"
+                onsubmit="return confirm('{{ o.community }} topluluğuna {{ o.amount|money(c.currency_code) }} ödenecek. Bu işlem geri alınamaz. Onaylıyor musunuz?')">
+            <input type="hidden" name="idem" value="{{ new_key() }}"><button class="btn btn-sm btn-success">Onayla ve öde</button></form>
+          {% elif o.status in ('PENDING','ACCEPTED') %}
+          <form method="post" action="/reklamveren/teklifler/{{ o.offer_id }}/iptal" class="d-inline">
+            <button class="btn btn-sm btn-outline-secondary">Geri çek</button></form>
+          {% endif %}
+        </td></tr>
+      {% else %}{% with cols=4, icon='bi-envelope-paper', text='Henüz teklif yok', hint='Aşağıdaki vitrinden bir topluluk seçip teklif gönderin.', href='', action='' %}{% include "_empty.html" %}{% endwith %}{% endfor %}
+      </tbody></table>
+    </div></div>
+  </div>
+</div>
+
+<div class="card mb-4"><div class="card-body">
+  <h5 class="card-title"><i class="bi bi-shop"></i> Topluluk vitrini <span class="card-sub">teklif alan topluluklar</span></h5>
+  {% if not c.ad_text %}<div class="alert alert-info small py-2">Teklif göndermeden önce yukarıya reklam metnini ekleyin.</div>{% endif %}
+  <div class="row g-3">
+  {% for m in market %}
+    <div class="col-md-6 col-xl-4"><div class="border rounded p-3 h-100 d-flex flex-column market-card">
+      <div class="d-flex justify-content-between align-items-start mb-1">
+        <div class="fw-semibold"><i class="bi bi-telegram text-primary"></i> {{ m.title }}</div>
+        {% if m.category %}<span class="badge text-bg-light border">{{ m.category }}</span>{% endif %}
+      </div>
+      <div class="small text-muted mb-2">{{ m.country }}{% if m.member_count %} · {{ '{:,}'.format(m.member_count).replace(',', '.') }} üye{% endif %} · {{ m.posts }} yayın</div>
+      {% if m.description %}<p class="small mb-2">{{ m.description }}</p>{% endif %}
+      <div class="mt-auto">
+        <div class="small mb-2">Gönderi başı <b>{{ m.price_per_post|money(m.currency_code) }}</b></div>
+        {% if m.community_id in open_ids %}
+          <div class="small text-muted"><i class="bi bi-hourglass-split"></i> Açık teklifiniz var</div>
+        {% elif c.status == 'ACTIVE' and c.ad_text %}
+        <form method="post" action="/reklamveren/kampanyalar/{{ c.campaign_id }}/teklif" class="input-group input-group-sm">
+          <input type="hidden" name="community_id" value="{{ m.community_id }}">
+          <input name="amount" type="number" step="0.01" min="0.01" class="form-control" required aria-label="Teklif tutarı"
+                 value="{{ m.price_per_post if m.currency_code == c.currency_code else '' }}" placeholder="Tutar">
+          <span class="input-group-text">{{ c.currency_code }}</span><button class="btn btn-primary">Teklif ver</button>
+        </form>
+        {% endif %}
+      </div>
+    </div></div>
+  {% else %}
+    <div class="col-12 text-muted small">Şu an vitrinde topluluk yok.</div>
+  {% endfor %}
+  </div>
+</div></div>

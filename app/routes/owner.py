@@ -1,4 +1,5 @@
 """Topluluk sahibi paneli: kazançlar, topluluklar, 2FA'lı çekim, komisyon faturaları ve e-Fatura XML."""
+import re
 import uuid
 from decimal import Decimal
 
@@ -33,8 +34,73 @@ def dashboard(request: Request):
                                  sum(COALESCE(amount_local, amount * (1 - COALESCE(commission_rate, 0)))) AS v
                             FROM financial_transaction WHERE community_owner_id=%s AND transaction_type='PAYOUT'
                              AND COALESCE(local_currency_code, currency_code)=%s AND occurred_at >= date_trunc('month', now()) - INTERVAL '5 months' GROUP BY 1""", (u["id"], cur))
+    offers = db.query("""SELECT o.*, cm.title AS community, c.title AS campaign, c.currency_code, c.ad_text, c.ad_url,
+                                adv.display_name AS advertiser
+                           FROM ad_offer o JOIN community cm USING (community_id) JOIN campaign c USING (campaign_id)
+                           JOIN crm_account adv ON adv.crm_account_id = c.advertiser_id
+                          WHERE cm.owner_id=%s AND (o.status IN ('PENDING','ACCEPTED','PUBLISHED')
+                                OR o.decided_at > now() - INTERVAL '7 days' OR o.paid_at > now() - INTERVAL '7 days')
+                          ORDER BY CASE o.status WHEN 'PENDING' THEN 0 WHEN 'ACCEPTED' THEN 1 WHEN 'PUBLISHED' THEN 2 ELSE 3 END,
+                                   o.created_at DESC LIMIT 30""", (u["id"],))
     return render(request, "owner/dashboard.html", wallets=wallets, earnings=earnings, communities=communities,
-                  withdrawals=withdrawals, chart=monthly_chart(f"Aylık kazanç ({cur})", monthly, cur))
+                  withdrawals=withdrawals, chart=monthly_chart(f"Aylık kazanç ({cur})", monthly, cur), offers=offers)
+
+
+# ---------- Vitrin ve teklifler ----------
+CATEGORIES = ["Teknoloji", "Kripto ve finans", "Haber", "Oyun", "Eğitim", "Yaşam ve moda", "Spor", "Yemek", "Seyahat", "Diğer"]
+
+
+@router.get("/topluluklar/{cmid}/vitrin", response_class=HTMLResponse)
+def storefront_form(request: Request, cmid: int):
+    u = require(request, *ROLE)
+    cm = db.one("SELECT * FROM community WHERE community_id=%s AND owner_id=%s", (cmid, u["id"]))
+    if not cm:
+        return redirect("/topluluk", "danger", "Topluluk bulunamadı.")
+    return render(request, "owner/storefront.html", cm=cm, categories=CATEGORIES)
+
+
+@router.post("/topluluklar/{cmid}/vitrin")
+def storefront_save(request: Request, cmid: int, category: str = Form(""), member_count: str = Form(""),
+                    price_per_post: str = Form(""), description: str = Form(""), is_listed: str = Form("")):
+    u = require(request, *ROLE)
+    back = f"/topluluk/topluluklar/{cmid}/vitrin"
+    try:
+        members = int(member_count) if member_count.strip() else None
+        price = Decimal(price_per_post.replace(",", ".")) if price_per_post.strip() else None
+    except (ValueError, ArithmeticError):
+        return redirect(back, "warning", "Üye sayısı ve fiyat sayı olmalı.")
+    if members is not None and members < 0 or price is not None and price <= 0:
+        return redirect(back, "warning", "Üye sayısı negatif, fiyat sıfır olamaz.")
+    listed = is_listed == "1"
+    if listed and price is None:
+        return redirect(back, "warning", "Vitrine çıkmak için gönderi başı fiyat girin.")
+    db.run("storefront_save", lambda cur: cur.execute(
+        """UPDATE community SET category=%s, member_count=%s, price_per_post=%s, description=%s, is_listed=%s
+            WHERE community_id=%s AND owner_id=%s""",
+        (category if category in CATEGORIES else None, members, price, description.strip()[:500] or None, listed,
+         cmid, u["id"])), u["id"], serializable=False)
+    return redirect("/topluluk", "success", "Vitrin bilgileri kaydedildi." + (" Topluluk artık teklif alıyor." if listed else ""))
+
+
+@router.post("/teklifler/{oid}/karar")
+def offer_decide(request: Request, oid: int, accept: str = Form(...)):
+    u = require(request, *ROLE)
+    ok = accept == "1"
+    db.run("offer_decide", lambda cur: cur.execute("SELECT fn_offer_decide(%s, %s, %s)", (oid, ok, u["id"])), u["id"])
+    return redirect("/topluluk#teklifler", "success" if ok else "info",
+                    "Teklif kabul edildi. Reklamı yayınlayınca gönderi bağlantısını girin." if ok else "Teklif reddedildi.")
+
+
+@router.post("/teklifler/{oid}/yayin")
+def offer_publish(request: Request, oid: int, post_url: str = Form(...)):
+    u = require(request, *ROLE)
+    post_url = post_url.strip()
+    if not re.fullmatch(r"https://t\.me/\S+", post_url):
+        return redirect("/topluluk#teklifler", "warning",
+                        "Gönderi bağlantısı https://t.me/kanal/123 biçiminde olmalı (Telegram'da gönderiye uzun basıp "
+                        "\"Bağlantıyı kopyala\").")
+    db.run("offer_publish", lambda cur: cur.execute("SELECT fn_offer_publish(%s, %s, %s)", (oid, post_url, u["id"])), u["id"])
+    return redirect("/topluluk#teklifler", "success", "Yayın bildirildi; reklamveren onaylayınca ödeme cüzdanınıza geçer.")
 
 
 @router.post("/topluluklar")

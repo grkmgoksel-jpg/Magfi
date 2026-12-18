@@ -32,6 +32,11 @@ TEMPLATES = {
     "TELEGRAM_LINKED": "Telegram hesabınız Magfi'ye bağlandı. Bildirimler artık buraya gelecek.",
     "WELCOME": "Magfi'ye hoş geldiniz.",
     "EXPORT_READY": "Raporunuz hazır.",
+    "OFFER_RECEIVED": "{community} için yeni reklam teklifi: \"{campaign}\", {amount} {currency}. Magfi'de kabul edip yayınlayabilirsiniz.",
+    "OFFER_ACCEPTED": "{community}, \"{campaign}\" teklifinizi kabul etti; reklam yayınlanınca haber vereceğiz.",
+    "OFFER_REJECTED": "{community}, \"{campaign}\" teklifinizi reddetti. Tutar emanette kullanılabilir kaldı.",
+    "OFFER_CANCELLED": "\"{campaign}\" kampanyasının {community} teklifi reklamveren tarafından geri çekildi.",
+    "OFFER_PUBLISHED": "{community}, \"{campaign}\" reklamını yayınladı: {url} — kontrol edip ödemeyi onaylayın.",
 }
 
 

@@ -33,11 +33,13 @@
   </div></div>
   </div>
   <div class="col-xl-5">
+    {% include "owner/_offers.html" %}
     <div class="card mb-4"><div class="card-body">
       <h5 class="card-title">Topluluklarım
         <button class="btn btn-sm btn-outline-primary ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#add-community" aria-expanded="false"><i class="bi bi-plus-lg"></i> Ekle</button></h5>
       <ul class="list-group list-group-flush">
-      {% for c in communities %}<li class="list-group-item d-flex justify-content-between"><span><i class="bi bi-telegram text-primary"></i> {{ c.title }}</span><span class="small text-muted">{{ c.currency_code }} · {{ c.posts }} yayın</span></li>
+      {% for c in communities %}<li class="list-group-item d-flex justify-content-between"><span><i class="bi bi-telegram text-primary"></i> {{ c.title }}</span><span class="small text-muted text-end">{{ c.currency_code }} · {{ c.posts }} yayın{% if c.is_listed %} · <span class="text-success">vitrinde</span>{% endif %}
+        <a href="/topluluk/topluluklar/{{ c.community_id }}/vitrin" class="ms-2">Vitrin</a></span></li>
       {% else %}<li class="list-group-item text-muted">Topluluk yok.</li>{% endfor %}
       </ul>
       <form method="post" action="/topluluk/topluluklar" id="add-community" class="collapse row g-2 border-top pt-3 mt-1">

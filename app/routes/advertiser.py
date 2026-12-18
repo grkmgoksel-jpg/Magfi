@@ -170,8 +170,66 @@ def campaign_detail(request: Request, cid: int):
                            LEFT JOIN community cm ON cm.community_id = f.community_id
                           WHERE l.account_id = %s ORDER BY je.posted_at DESC, l.line_no""", (c["account_id"],))
     wallet = db.one("SELECT * FROM wallet WHERE crm_account_id=%s AND currency_code=%s", (u["id"], c["currency_code"]))
+    offers = db.query("""SELECT o.*, cm.title AS community, cm.currency_code AS community_currency
+                           FROM ad_offer o JOIN community cm USING (community_id)
+                          WHERE o.campaign_id=%s ORDER BY (o.status = 'PUBLISHED') DESC, o.created_at DESC""", (cid,))
+    open_ids = {o["community_id"] for o in offers if o["status"] in ("PENDING", "ACCEPTED", "PUBLISHED")}
+    market = db.query("""SELECT cm.community_id, cm.title, cm.category, cm.member_count, cm.price_per_post, cm.currency_code,
+                                cm.description, j.name AS country,
+                                (SELECT count(*) FROM financial_transaction f WHERE f.community_id = cm.community_id
+                                    AND f.transaction_type = 'PAYOUT') AS posts
+                           FROM community cm JOIN jurisdiction j ON j.jurisdiction_id = cm.country_id
+                          WHERE cm.is_active AND cm.is_listed ORDER BY cm.member_count DESC NULLS LAST, cm.title""")
+    committed = db.one("SELECT fn_campaign_committed(%s) AS v", (cid,))["v"]
     return render(request, "adv/campaign.html", c=c, communities=communities, payouts=payouts, ledger=ledger,
-                  wallet=wallet, idem=uuid.uuid4().hex)
+                  wallet=wallet, idem=uuid.uuid4().hex, offers=offers, market=market, open_ids=open_ids,
+                  committed=committed, free_escrow=(c["escrow"] or 0) - committed)
+
+
+@router.post("/kampanyalar/{cid}/icerik")
+def campaign_content(request: Request, cid: int, ad_text: str = Form(...), ad_url: str = Form("")):
+    u = require(request, *ROLE)
+    ad_text, ad_url = ad_text.strip(), ad_url.strip()
+    if not (10 <= len(ad_text) <= 1000):
+        return redirect(f"/reklamveren/kampanyalar/{cid}", "warning", "Reklam metni 10 ile 1000 karakter arasında olmalı.")
+    if ad_url and not ad_url.startswith(("http://", "https://")):
+        return redirect(f"/reklamveren/kampanyalar/{cid}", "warning", "Bağlantı http:// ya da https:// ile başlamalı.")
+    db.run("campaign_content", lambda cur: cur.execute(
+        "UPDATE campaign SET ad_text=%s, ad_url=%s WHERE campaign_id=%s AND advertiser_id=%s",
+        (ad_text, ad_url or None, cid, u["id"])), u["id"], serializable=False)
+    return redirect(f"/reklamveren/kampanyalar/{cid}", "success", "Reklam içeriği kaydedildi.")
+
+
+@router.post("/kampanyalar/{cid}/teklif")
+def offer_create(request: Request, cid: int, community_id: int = Form(...), amount: Decimal = Form(...), note: str = Form("")):
+    u = require(request, *ROLE)
+    db.run("offer_create", lambda cur: cur.execute("SELECT fn_offer_create(%s, %s, %s, %s, %s)",
+                                                   (cid, community_id, amount, note[:300], u["id"])), u["id"])
+    return redirect(f"/reklamveren/kampanyalar/{cid}#teklifler", "success",
+                    "Teklif gönderildi; topluluk sahibi kabul edince haber vereceğiz.")
+
+
+@router.post("/teklifler/{oid}/iptal")
+def offer_cancel(request: Request, oid: int):
+    u = require(request, *ROLE)
+    cid = db.one("SELECT o.campaign_id FROM ad_offer o JOIN campaign c USING (campaign_id) "
+                 "WHERE o.offer_id=%s AND c.advertiser_id=%s", (oid, u["id"]))
+    if not cid:
+        return redirect("/reklamveren/kampanyalar", "danger", "Teklif bulunamadı.")
+    db.run("offer_cancel", lambda cur: cur.execute("SELECT fn_offer_cancel(%s, %s)", (oid, u["id"])), u["id"])
+    return redirect(f"/reklamveren/kampanyalar/{cid['campaign_id']}#teklifler", "info", "Teklif geri çekildi.")
+
+
+@router.post("/teklifler/{oid}/ode")
+def offer_pay(request: Request, oid: int, idem: str = Form(...)):
+    u = require(request, *ROLE)
+    cid = db.one("SELECT o.campaign_id FROM ad_offer o JOIN campaign c USING (campaign_id) "
+                 "WHERE o.offer_id=%s AND c.advertiser_id=%s", (oid, u["id"]))
+    if not cid:
+        return redirect("/reklamveren/kampanyalar", "danger", "Teklif bulunamadı.")
+    db.run("offer_pay", lambda cur: cur.execute("SELECT fn_offer_pay(%s, %s, %s)", (oid, idem, u["id"])), u["id"], idem)
+    return redirect(f"/reklamveren/kampanyalar/{cid['campaign_id']}#teklifler", "success",
+                    "Yayın onaylandı: topluluk sahibine ödeme yapıldı, komisyon faturası kesildi.")
 
 
 @router.post("/kampanyalar/{cid}/butce")

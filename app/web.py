@@ -34,6 +34,7 @@ STATUS_TR = {
     "AMOUNT_MISMATCH": ("Tutar farkı", "danger"), "MISSING_IN_LEDGER": ("Defterde yok", "danger"),
     "DUPLICATE": ("Mükerrer", "warning"), "COMPLETED_WITH_ERRORS": ("Hatalı satırlarla tamamlandı", "warning"),
     "RUNNING": ("Çalışıyor", "info"), "REFUNDED_FULL": ("İade edildi", "secondary"), "POSTED": ("Kaydedildi", "success"),
+    "PUBLISHED": ("Yayınlandı · onay bekliyor", "info"), "PAID": ("Ödendi", "success"),
 }
 TXN_TR = {"TOPUP": "Bakiye yükleme", "SPEND": "Kampanya bütçesi", "PAYOUT": "Yayın ödemesi", "WITHDRAWAL": "Çekim",
           "REFUND": "İade", "CHARGEBACK": "Ters ibraz", "ADJUSTMENT": "Düzeltme", "FEE": "Hizmet bedeli"}
