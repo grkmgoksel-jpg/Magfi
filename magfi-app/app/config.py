@@ -42,6 +42,8 @@ class Settings:
     tcmb_url = os.getenv("TCMB_URL", "https://www.tcmb.gov.tr/kurlar/today.xml")
     # İş günleri 15:45'ten sonra ve açılışta TCMB kurlarını kendiliğinden çeker (services/fx_auto.py)
     fx_auto_fetch = os.getenv("FX_AUTO_FETCH", "1") == "1"
+    # TCMB'nin yayımlamadığı para birimleri (ör. BRL) için ECB referans kurları; anahtar gerekmez
+    ecb_url = os.getenv("ECB_URL", "https://api.frankfurter.dev/v1/latest")
 
     @property
     def admin_dsn(self):

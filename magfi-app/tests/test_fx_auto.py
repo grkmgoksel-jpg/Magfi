@@ -38,14 +38,15 @@ check("XML'den tarih okunur", fx_auto.bulletin_date(b'<Tarih_Date Tarih="17.12.2
 check("tarihsiz yanıt → None", fx_auto.bulletin_date(b"<html>bakim</html>") is None)
 
 # --- Ne zaman çekilir? (veritabanı ve ağ taklit) ---
-calls, errors = [], []
+calls, errors, ecb_calls = [], [], []
 fx_auto.db.log_error = lambda *a, **k: errors.append(a)
 fx_auto.fetch_and_import = lambda: calls.append(1) or "ok"
+fx_auto._ecb_tick = lambda: ecb_calls.append(1)
 fx_auto.settings.fx_auto_fetch = True
 
 
 def run(have, now):
-    fx_auto._last_attempt = 0.0
+    fx_auto._last_attempt = fx_auto._last_ecb_check = 0.0
     fx_auto.latest_tcmb_date = lambda: have
     calls.clear()
     fx_auto.maybe_fetch(now)
@@ -57,7 +58,15 @@ check("bugünkü bülten eksikse (16:00) çeker", run(dt.date(2026, 12, 17), at(
 check("15:45'ten önce dünkü yeterli", run(dt.date(2026, 12, 17), at(2026, 12, 18, 15, 0)) == 0)
 check("hiç kur yoksa çeker", run(None, at(2026, 12, 19, 12, 0)) == 1)
 
-fx_auto._last_attempt = 0.0
+ecb_calls.clear()
+run(dt.date(2026, 12, 18), at(2026, 12, 18, 16, 0))
+fx_auto.maybe_fetch(at(2026, 12, 18, 16, 1))
+check("TCMB güncelken ECB tamamlayıcısı kontrol edilir, saatte en fazla bir kez", len(ecb_calls) == 1, len(ecb_calls))
+ecb_calls.clear()
+run(dt.date(2026, 12, 17), at(2026, 12, 18, 16, 0))
+check("TCMB eskiyse ECB ayrıca çağrılmaz (TCMB çekimi içinde yapılır)", len(ecb_calls) == 0, len(ecb_calls))
+
+fx_auto._last_attempt = fx_auto._last_ecb_check = 0.0
 fx_auto.latest_tcmb_date = lambda: dt.date(2026, 12, 17)
 calls.clear()
 fx_auto.maybe_fetch(at(2026, 12, 18, 16, 0))

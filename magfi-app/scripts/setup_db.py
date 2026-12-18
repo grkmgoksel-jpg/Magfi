@@ -17,7 +17,8 @@ from psycopg import sql
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from app.config import settings  # noqa: E402
-from app.services import transfer  # noqa: E402
+from app.services import fx_auto, transfer  # noqa: E402
+from psycopg.rows import dict_row  # noqa: E402
 
 
 def main():
@@ -81,6 +82,12 @@ def main():
                                 "RETURNING data_exchange_job_id", (hashlib.sha256(xml).hexdigest(),))
                     cur.execute("SELECT magfi.fn_import_tcmb_xml(%s, %s::xml)",
                                 (cur.fetchone()[0], xml.decode("utf-8", errors="replace")))
+                    # TCMB'de olmayan para birimleri (ör. BRL) için ECB; demo işlemleri bunlara bağlı değil
+                    try:
+                        with conn.transaction():
+                            print("→ ECB kurları:", fx_auto.import_ecb(conn.cursor(row_factory=dict_row)) or "gerek yok")
+                    except Exception as e:  # noqa: BLE001
+                        print(f"! ECB kurları alınamadı ({e}); uygulama açılınca yeniden denenecek.")
                     cur.execute((ROOT / "db" / "seed" / "demo.sql").read_text(encoding="utf-8"))
     print("Veritabanı hazır.")
 

@@ -116,6 +116,7 @@ for src in ("sample", "file"):
 rates_page = fin.get("/finans/kurlar").text
 check("Kurlar sayfasında örnek XML / dosya yükleme yok", "Örnek XML" not in rates_page and 'type="file"' not in rates_page)
 check("demo kurları TCMB'den geldi (sahte kur yok)", "ornek_kurlar.xml" not in rates_page and "tcmb_kurulum.xml" in rates_page)
+check("TCMB'de olmayan BRL kuru ECB'den geldi", re.search(r"BRL/TRY.*?ECB", rates_page, re.S) is not None)
 r = fin.post("/finans/kurallar/vergi", data={"rule_code": "TR-KDV", "jurisdiction_id": "1", "tax_type": "VAT", "tax_class": "LINE",
                                               "customer_status": "ANY", "rate": "18", "valid_from": "2025-01-01", "valid_to": ""})
 check("çakışan vergi kuralı reddedilir (23P01)", "çakışıyor" in flash(r), flash(r))
