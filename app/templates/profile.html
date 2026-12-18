@@ -10,7 +10,7 @@
       <h6 class="mt-4">İletişim kanalları</h6>
       <table class="table table-sm"><tbody>
       {% for c in contacts %}<tr><td><i class="bi {{ 'bi-telegram' if c.channel=='TELEGRAM' else 'bi-envelope' }}"></i> {{ 'Telegram' if c.channel=='TELEGRAM' else 'E-posta' }}</td>
-        <td>{{ c.address }}</td><td>{% if c.is_verified %}<span class="badge text-bg-success">Doğrulandı</span>{% endif %}</td></tr>
+        <td class="text-break">{{ c.address }}</td><td>{% if c.is_verified %}<span class="badge text-bg-success">Doğrulandı</span>{% endif %}</td></tr>
       {% else %}<tr><td class="text-muted">Kayıtlı kanal yok.</td></tr>{% endfor %}
       </tbody></table>
       <p class="small text-muted mb-0">Adresler veritabanında şifreli tutulur (pgcrypto).</p>
@@ -31,8 +31,8 @@
   <div class="col-12">
     <div class="card"><div class="card-body">
       <h5 class="card-title">Açık oturumlar</h5>
-      <table class="table table-sm mb-0"><thead><tr><th>Başlangıç</th><th>Bitiş</th><th>IP</th><th></th></tr></thead><tbody>
-      {% for s in sessions %}<tr><td>{{ s.created_at.strftime('%d.%m.%Y %H:%M') }}</td><td>{{ s.expires_at.strftime('%d.%m.%Y %H:%M') }}</td><td>{{ s.client_ip or '–' }}</td>
+      <table class="table table-sm mb-0"><thead><tr><th>Başlangıç</th><th class="d-none d-md-table-cell">Bitiş</th><th>IP</th><th></th></tr></thead><tbody>
+      {% for s in sessions %}<tr><td>{{ s.created_at.strftime('%d.%m.%Y %H:%M') }}</td><td class="d-none d-md-table-cell">{{ s.expires_at.strftime('%d.%m.%Y %H:%M') }}</td><td>{{ s.client_ip or '–' }}</td>
         <td>{% if s.current %}<span class="badge text-bg-primary">Bu oturum</span>{% endif %}</td></tr>{% endfor %}
       </tbody></table>
       <p class="small text-muted mt-2 mb-0">Oturum anahtarının yalnız SHA-256 özeti saklanır.</p>

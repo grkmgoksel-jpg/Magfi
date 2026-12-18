@@ -91,3 +91,8 @@ a { color: var(--brand); }
 .toast-info    { border-left-color: var(--brand) !important; } .toast-info .toast-icon { color: var(--brand); }
 .is-loading { opacity: .5; transition: opacity .15s; }
 .topbar h1 .badge { font-size: .75rem; font-weight: 600; vertical-align: middle; margin-left: 6px; }
+@media (max-width: 575.98px) {
+  .table { font-size: .875rem; }
+  .table > :not(caption) > * > * { padding-left: .3rem; padding-right: .3rem; }
+}
+.table td.text-end > div.small { white-space: normal; }
