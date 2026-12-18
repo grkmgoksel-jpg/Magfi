@@ -1,0 +1,16 @@
+{# Tek serilik aylık çubuk grafik (renk tek: marka). chart = web.monthly_chart(...).
+   Üzerine gelince/odaklanınca değer görünür; son ayın değeri doğrudan yazılı; ekran okuyucu için tablo. #}
+<div class="mini-chart" aria-hidden="true">
+  {% for p in chart.points %}
+  <div class="mc-col" tabindex="0" data-tip="{{ p.label }}: {{ p.display }}">
+    <div class="mc-bar-wrap">
+      {% if loop.last and p.value > 0 %}<div class="mc-label">{{ p.display }}</div>{% endif %}
+      <div class="mc-bar {{ 'is-zero' if p.value == 0 }}" style="height: {{ [p.pct, 0]|max }}%"></div>
+    </div>
+    <div class="mc-x">{{ p.label }}</div>
+  </div>
+  {% endfor %}
+</div>
+{% if chart.empty %}<div class="small text-muted text-center mt-n2">Son 6 ayda kayıt yok.</div>{% endif %}
+<table class="visually-hidden"><caption>{{ chart.title }}</caption><thead><tr><th>Ay</th><th>Değer</th></tr></thead>
+  <tbody>{% for p in chart.points %}<tr><td>{{ p.label }}</td><td>{{ p.display }}</td></tr>{% endfor %}</tbody></table>

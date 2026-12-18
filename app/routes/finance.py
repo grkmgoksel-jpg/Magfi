@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse, Response
 from .. import db
 from ..config import settings
 from ..services import fx_auto, transfer
-from ..web import redirect, render, require
+from ..web import monthly_chart, redirect, render, require
 
 router = APIRouter(prefix="/finans")
 ROLE = ("FINANCE", "PLATFORM_ADMIN", "AUDITOR")
@@ -42,8 +42,10 @@ def dashboard(request: Request):
     recent = db.query("""SELECT f.occurred_at, f.transaction_type, f.amount, f.currency_code, a.display_name AS adv, o.display_name AS own
                            FROM financial_transaction f LEFT JOIN crm_account a ON a.crm_account_id=f.advertiser_id
                            LEFT JOIN crm_account o ON o.crm_account_id=f.community_owner_id ORDER BY f.occurred_at DESC LIMIT 10""")
+    monthly = db.query("""SELECT date_trunc('month', occurred_at) AS m, count(*) AS v FROM financial_transaction
+                           WHERE occurred_at >= date_trunc('month', now()) - INTERVAL '5 months' GROUP BY 1""")
     return render(request, "fin/dashboard.html", kpi=kpi, balances=balances, stats=stats, recon=_recon_counts(), recent=recent,
-                  fx=fx_auto.staleness())
+                  fx=fx_auto.staleness(), chart=monthly_chart("Aylık işlem sayısı", monthly, "işlem", digits=0))
 
 
 # ---------- Kurlar (FR-15–17, FR-53, FR-66) ----------

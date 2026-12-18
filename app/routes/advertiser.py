@@ -7,7 +7,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from .. import db
 from ..services import transfer
-from ..web import redirect, render, require
+from ..web import monthly_chart, redirect, render, require
 
 router = APIRouter(prefix="/reklamveren")
 ROLE = ("ADVERTISER",)
@@ -64,8 +64,13 @@ def dashboard(request: Request):
                                              AND f.transaction_type='PAYOUT'),0) AS spent
                               FROM campaign c JOIN escrow_account e USING (campaign_id)
                              WHERE c.advertiser_id=%s ORDER BY c.campaign_id DESC LIMIT 5""", (u["id"],))
-    return render(request, "adv/dashboard.html", wallets=_wallets(u["id"]), campaigns=campaigns,
-                  txns=_transactions(u["id"], 8))
+    wallets = _wallets(u["id"])
+    cur = wallets[0]["currency_code"] if wallets else "USD"
+    spend = db.query("""SELECT date_trunc('month', occurred_at) AS m, sum(amount) AS v FROM financial_transaction
+                         WHERE advertiser_id=%s AND transaction_type='PAYOUT' AND currency_code=%s
+                           AND occurred_at >= date_trunc('month', now()) - INTERVAL '5 months' GROUP BY 1""", (u["id"], cur))
+    return render(request, "adv/dashboard.html", wallets=wallets, campaigns=campaigns, txns=_transactions(u["id"], 8),
+                  chart=monthly_chart(f"Aylık yayın harcaması ({cur})", spend, cur))
 
 
 # ---------- Bakiye yükleme ----------

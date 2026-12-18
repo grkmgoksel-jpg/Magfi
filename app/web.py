@@ -80,3 +80,28 @@ def require(request: Request, *roles):
     if roles and user["role"] not in roles:
         raise HTTPException(403, "Bu sayfaya erişim yetkiniz yok.")
     return user
+
+
+# ---------- Aylık grafik ----------
+TR_MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
+
+
+def monthly_chart(title, rows, unit=None, months=6, digits=2):
+    """rows: [{"m": ayın ilk günü (date/datetime), "v": değer}] → _bar_chart.html için son `months` ay (boş aylar 0)."""
+    import datetime as dt
+    today = dt.date.today().replace(day=1)
+    keys = []
+    y, mo = today.year, today.month
+    for _ in range(months):
+        keys.append((y, mo))
+        y, mo = (y, mo - 1) if mo > 1 else (y - 1, 12)
+    keys.reverse()
+    got = {(r["m"].year, r["m"].month): Decimal(r["v"] or 0) for r in rows}
+    top = max([got.get(k, Decimal(0)) for k in keys] + [Decimal(0)])
+    points = []
+    for k in keys:
+        v = got.get(k, Decimal(0))
+        points.append({"label": f"{TR_MONTHS[k[1] - 1]} {str(k[0])[2:]}", "value": v,
+                       "display": money(v, unit, digits) if digits else f"{int(v)}{' ' + unit if unit else ''}",
+                       "pct": float(v / top * 100) if top else 0})
+    return {"title": title, "points": points, "empty": top == 0, "unit": unit}

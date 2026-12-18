@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse, Response
 from .. import db, notify, telegram_bot
 from ..config import settings
 from ..services import efatura, transfer
-from ..web import redirect, render, require
+from ..web import monthly_chart, redirect, render, require
 
 router = APIRouter(prefix="/topluluk")
 ROLE = ("COMMUNITY_OWNER",)
@@ -28,8 +28,13 @@ def dashboard(request: Request):
                            "AND f.transaction_type='PAYOUT') AS posts FROM community cm WHERE owner_id=%s ORDER BY title", (u["id"],))
     withdrawals = db.query("SELECT w.* FROM withdrawal w JOIN wallet USING (wallet_id) WHERE wallet.crm_account_id=%s "
                            "ORDER BY w.created_at DESC LIMIT 10", (u["id"],))
+    cur = wallets[0]["currency_code"] if wallets else "TRY"
+    monthly = db.query("""SELECT date_trunc('month', occurred_at) AS m,
+                                 sum(COALESCE(amount_local, amount * (1 - COALESCE(commission_rate, 0)))) AS v
+                            FROM financial_transaction WHERE community_owner_id=%s AND transaction_type='PAYOUT'
+                             AND COALESCE(local_currency_code, currency_code)=%s AND occurred_at >= date_trunc('month', now()) - INTERVAL '5 months' GROUP BY 1""", (u["id"], cur))
     return render(request, "owner/dashboard.html", wallets=wallets, earnings=earnings, communities=communities,
-                  withdrawals=withdrawals)
+                  withdrawals=withdrawals, chart=monthly_chart(f"Aylık kazanç ({cur})", monthly, cur))
 
 
 @router.post("/topluluklar")
