@@ -23,6 +23,7 @@ stop = threading.Event()
 
 @asynccontextmanager
 async def lifespan(app):
+    settings.check_production()
     db.pool.open()
     threading.Thread(target=notify.worker, args=(stop,), daemon=True, name="notify").start()
     if settings.telegram_bot_token:

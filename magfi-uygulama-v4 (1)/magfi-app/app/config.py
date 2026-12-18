@@ -52,4 +52,27 @@ class Settings:
                 f"user={self.app_db_user} password={self.app_db_password}")
 
 
+    def check_production(self):
+        """DEV_MODE=0 iken geliştirme varsayılanlarıyla açılmayı reddeder.
+
+        Varsayılan anahtarlar herkesin bildiği değerlerdir; bunlarla şifrelenen IBAN, e-posta ve denetim izi
+        fiilen şifresiz sayılır. Dikkat: dolu bir veritabanında anahtarı değiştirmek eski kayıtları okunamaz yapar.
+        """
+        if self.dev_mode:
+            return
+        problems = []
+        for name, value, default in (("MAGFI_AUDIT_KEY", self.audit_key, "dev-audit-key-degistirin"),
+                                     ("MAGFI_DATA_KEY", self.data_key, "dev-data-key-degistirin"),
+                                     ("APP_DB_PASSWORD", self.app_db_password, "magfi_web_dev")):
+            if value == default:
+                problems.append(f"{name} geliştirme varsayılanında")
+            elif len(value) < 16:
+                problems.append(f"{name} en az 16 karakter olmalı")
+        if self.audit_key == self.data_key:
+            problems.append("MAGFI_AUDIT_KEY ile MAGFI_DATA_KEY aynı olmamalı")
+        if problems:
+            raise RuntimeError("Üretim modunda (DEV_MODE=0) güvensiz ayar: " + "; ".join(problems)
+                               + ". Rastgele değer için: python -c \"import secrets; print(secrets.token_urlsafe(32))\"")
+
+
 settings = Settings()
