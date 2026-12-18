@@ -1,0 +1,10 @@
+{# Boş durum: tablo satırı olarak ikon, kısa açıklama ve isteğe bağlı eylem. Kullanım:
+   {% with cols=4, icon='bi-megaphone', text='...', hint='...', href='/..', action='...' %}{% include "_empty.html" %}{% endwith %} #}
+<tr class="empty-row"><td colspan="{{ cols }}">
+  <div class="empty-state">
+    <i class="bi {{ icon }}"></i>
+    <div class="fw-semibold">{{ text }}</div>
+    {% if hint %}<div class="small text-muted">{{ hint }}</div>{% endif %}
+    {% if href %}<a href="{{ href }}" class="btn btn-sm btn-outline-primary mt-2">{{ action }}</a>{% endif %}
+  </div>
+</td></tr>

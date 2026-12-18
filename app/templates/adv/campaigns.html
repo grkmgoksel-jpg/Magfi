@@ -5,9 +5,9 @@
 <div class="row g-4">
 <div class="col-lg-8"><div class="card"><div class="card-body">
   <table class="table align-middle"><thead><tr><th>Kampanya</th><th>Durum</th><th class="text-end d-none d-sm-table-cell">Bütçe</th><th class="text-end d-none d-md-table-cell">Ayrılan</th><th class="text-end d-none d-md-table-cell">Harcanan</th><th class="text-end">Emanet</th></tr></thead><tbody>
-  {% for c in rows %}<tr><td><a href="/reklamveren/kampanyalar/{{ c.campaign_id }}" class="fw-semibold">{{ c.title }}</a></td><td>{{ badge(c.status)|safe }}</td>
+  {% for c in rows %}<tr><td><a href="/reklamveren/kampanyalar/{{ c.campaign_id }}" class="fw-semibold">{{ c.title }}</a>{% include "adv/_budget_bar.html" %}</td><td>{{ badge(c.status)|safe }}</td>
     <td class="text-end d-none d-sm-table-cell">{{ c.budget_amount|money(c.currency_code) }}</td><td class="text-end d-none d-md-table-cell">{{ c.funded|money }}</td><td class="text-end d-none d-md-table-cell">{{ c.spent|money }}</td><td class="text-end">{{ c.escrow|money(c.currency_code) }}</td></tr>
-  {% else %}<tr><td colspan="6" class="text-muted">Henüz kampanya yok.</td></tr>{% endfor %}
+  {% else %}{% with cols=6, icon='bi-megaphone', text='Henüz kampanya yok', hint='Sağdaki formdan ilk kampanyanızı oluşturun.', href='', action='' %}{% include "_empty.html" %}{% endwith %}{% endfor %}
   </tbody></table>
 </div></div></div>
 <div class="col-lg-4"><div class="card"><div class="card-body">

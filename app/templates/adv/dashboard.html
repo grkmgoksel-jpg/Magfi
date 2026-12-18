@@ -19,7 +19,7 @@
     <table class="table table-sm align-middle"><thead><tr><th>Kampanya</th><th>Durum</th><th class="text-end">Emanet</th><th class="text-end d-none d-sm-table-cell">Harcanan</th></tr></thead><tbody>
     {% for c in campaigns %}<tr><td><a href="/reklamveren/kampanyalar/{{ c.campaign_id }}">{{ c.title }}</a></td><td>{{ badge(c.status)|safe }}</td>
       <td class="text-end">{{ c.escrow|money(c.currency_code) }}</td><td class="text-end d-none d-sm-table-cell">{{ c.spent|money(c.currency_code) }}</td></tr>
-    {% else %}<tr><td colspan="4" class="text-muted">Henüz kampanya yok.</td></tr>{% endfor %}
+    {% else %}{% with cols=4, icon='bi-megaphone', text='Henüz kampanya yok', hint='Bütçe belirleyip topluluklarda reklam yayınlatın.', href='/reklamveren/kampanyalar', action='Kampanya aç' %}{% include "_empty.html" %}{% endwith %}{% endfor %}
     </tbody></table>
   </div></div></div>
   <div class="col-xl-7"><div class="card"><div class="card-body">

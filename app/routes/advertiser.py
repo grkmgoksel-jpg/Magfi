@@ -135,7 +135,9 @@ def campaign_create(request: Request, title: str = Form(...), currency: str = Fo
 @router.get("/kampanyalar/{cid}", response_class=HTMLResponse)
 def campaign_detail(request: Request, cid: int):
     u = require(request, *ROLE)
-    c = db.one("SELECT c.*, e.balance AS escrow, e.account_id FROM campaign c JOIN escrow_account e USING (campaign_id) "
+    c = db.one("SELECT c.*, e.balance AS escrow, e.account_id, "
+               "COALESCE((SELECT sum(amount) FROM financial_transaction f WHERE f.campaign_id=c.campaign_id "
+               "AND f.transaction_type='PAYOUT'),0) AS spent FROM campaign c JOIN escrow_account e USING (campaign_id) "
                "WHERE c.campaign_id=%s AND c.advertiser_id=%s", (cid, u["id"]))
     if not c:
         return redirect("/reklamveren/kampanyalar", "danger", "Kampanya bulunamadı.")

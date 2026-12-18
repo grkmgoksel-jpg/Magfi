@@ -23,7 +23,7 @@
     {% for e in earnings %}<tr><td class="d-none d-sm-table-cell">{{ e.occurred_at.strftime('%d.%m %H:%M') }}</td><td class="fw-semibold d-none d-md-table-cell">{{ e.community }}</td><td class="small"><div class="fw-semibold d-md-none">{{ e.community }} <span class="fw-normal text-muted d-sm-none">· {{ e.occurred_at.strftime('%d.%m %H:%M') }}</span></div>{{ e.advertiser }}<br><span class="text-muted">{{ e.campaign }}</span></td>
       <td class="text-end text-success">+{{ (e.amount_local if e.amount_local else e.amount*(1-(e.commission_rate or 0)))|money(e.local_currency_code or e.currency_code) }}
         <div class="small text-muted">{{ e.amount|money(e.currency_code) }} − %{{ ((e.commission_rate or 0)*100)|round(0)|int }} komisyon</div></td></tr>
-    {% else %}<tr><td colspan="4" class="text-muted">Henüz kazanç yok.</td></tr>{% endfor %}
+    {% else %}{% with cols=4, icon='bi-cash-coin', text='Henüz kazanç yok', hint='Topluluğunuzda yayınlanan reklamların ödemeleri burada görünür.', href='', action='' %}{% include "_empty.html" %}{% endwith %}{% endfor %}
     </tbody></table>
   </div></div></div>
   <div class="col-xl-5">
@@ -47,7 +47,7 @@
       <table class="table table-sm align-middle"><tbody>
       {% for w in withdrawals %}<tr><td>{{ w.created_at.strftime('%d.%m %H:%M') }}</td><td class="text-end">{{ w.amount|money(w.currency_code) }}</td><td class="text-end">{{ badge(w.status)|safe }}</td>
         <td>{% if w.status == 'REQUESTED' %}<a href="/topluluk/cekim/{{ w.withdrawal_id }}/dogrula" class="small">Kodu gir</a>{% endif %}</td></tr>
-      {% else %}<tr><td class="text-muted">Çekim yok.</td></tr>{% endfor %}
+      {% else %}{% with cols=4, icon='bi-bank', text='Henüz çekim yok', hint='Kazancınızı "Para çek" ile banka hesabınıza aktarabilirsiniz.', href='', action='' %}{% include "_empty.html" %}{% endwith %}{% endfor %}
       </tbody></table>
     </div></div>
   </div>

@@ -96,3 +96,13 @@ a { color: var(--brand); }
   .table > :not(caption) > * > * { padding-left: .3rem; padding-right: .3rem; }
 }
 .table td.text-end > div.small { white-space: normal; }
+
+/* ---- Boş durumlar ve bütçe çubuğu ---- */
+.table tr.empty-row td { border-bottom: 0; }
+.empty-state { text-align: center; padding: 22px 8px; color: var(--ink); }
+.empty-state > i { font-size: 1.7rem; color: #A5B4FC; display: block; margin-bottom: 6px; }
+.budget-bar { display: flex; height: 8px; border-radius: 999px; background: #E2E8F0; overflow: hidden; min-width: 90px; }
+.budget-bar > div { height: 100%; }
+.bb-spent { background: #16A34A; } .bb-escrow { background: var(--brand); } .bb-free { background: #E2E8F0; }
+.budget-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.budget-legend .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 3px; }

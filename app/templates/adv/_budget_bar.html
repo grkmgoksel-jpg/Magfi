@@ -1,0 +1,14 @@
+{# Kampanya bütçesinin dağılımı: harcanan / emanette bekleyen / henüz ayrılmamış. c: budget_amount, spent, escrow #}
+{% set b = c.budget_amount or 0 %}
+{% if b > 0 %}
+{% set sp = [((c.spent or 0) / b * 100)|float, 100]|min %}
+{% set es = [((c.escrow or 0) / b * 100)|float, 100 - sp]|min %}
+<div class="budget-bar" role="img" aria-label="Bütçenin %{{ sp|round|int }} harcandı, %{{ es|round|int }} emanette">
+  <div class="bb-spent" style="width: {{ sp }}%"></div><div class="bb-escrow" style="width: {{ es }}%"></div>
+</div>
+{% if legend %}<div class="budget-legend small text-muted mt-2">
+  <span><i class="dot bb-spent"></i> Harcanan {{ (c.spent or 0)|money(c.currency_code) }}</span>
+  <span><i class="dot bb-escrow"></i> Emanette {{ (c.escrow or 0)|money(c.currency_code) }}</span>
+  <span><i class="dot bb-free"></i> Ayrılmamış {{ [b - (c.spent or 0) - (c.escrow or 0), 0]|max|money(c.currency_code) }}</span>
+</div>{% endif %}
+{% endif %}
