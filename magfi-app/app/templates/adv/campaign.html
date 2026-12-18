@@ -89,7 +89,7 @@
     <div class="card"><div class="card-body">
       <h5 class="card-title">Emanet hesabı hareketleri <span class="small text-muted">(çift taraflı defter)</span></h5>
       <table class="table table-sm"><thead><tr><th>Tarih</th><th>Kayıt</th><th class="text-end">Çıkan</th><th class="text-end">Giren</th></tr></thead><tbody>
-      {% for l in ledger %}<tr><td>{{ l.posted_at.strftime('%d.%m %H:%M') }}</td><td class="small">{{ l.description }}</td><td class="text-end">{{ l.debit|money if l.debit else '' }}</td><td class="text-end">{{ l.credit|money if l.credit else '' }}</td></tr>
+      {% for l in ledger %}<tr><td>{{ l.posted_at.strftime('%d.%m %H:%M') }}</td><td class="small" title="{{ l.description }}">{{ l.label }}</td><td class="text-end">{{ l.debit|money if l.debit else '' }}</td><td class="text-end">{{ l.credit|money if l.credit else '' }}</td></tr>
       {% else %}<tr><td colspan="4" class="text-muted">Hareket yok.</td></tr>{% endfor %}
       </tbody></table>
     </div></div>

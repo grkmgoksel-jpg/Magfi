@@ -120,8 +120,17 @@ def campaign_detail(request: Request, cid: int):
                             LEFT JOIN invoice_line il ON il.transaction_id = f.transaction_id AND il.transaction_occurred_at = f.occurred_at
                             LEFT JOIN invoice i ON i.invoice_id = il.invoice_id
                            WHERE f.campaign_id=%s AND f.transaction_type='PAYOUT' ORDER BY f.occurred_at DESC""", (cid,))
-    ledger = db.query("""SELECT je.posted_at, je.entry_type, je.description, l.debit, l.credit, l.currency_code
+    # Defter açıklamaları "kampanya 1 → topluluk 3" gibi numara içerir ve kayıtlar değiştirilemez.
+    # Okunur etiketi gösterirken kaynak işlemden isimleri alırız; asıl açıklama `description`da kalır.
+    ledger = db.query("""SELECT je.posted_at, je.entry_type, je.description, l.debit, l.credit, l.currency_code,
+                                CASE je.entry_type
+                                     WHEN 'PAYOUT' THEN 'Yayın ödemesi → ' || COALESCE(cm.title, 'topluluk')
+                                     WHEN 'SPEND'  THEN 'Cüzdandan bütçe aktarımı'
+                                     ELSE je.description END AS label
                            FROM ledger_line l JOIN journal_entry je USING (journal_entry_id)
+                           LEFT JOIN financial_transaction f ON f.transaction_id = je.source_transaction_id
+                                                            AND f.occurred_at = je.source_transaction_at
+                           LEFT JOIN community cm ON cm.community_id = f.community_id
                           WHERE l.account_id = %s ORDER BY je.posted_at DESC, l.line_no""", (c["account_id"],))
     wallet = db.one("SELECT * FROM wallet WHERE crm_account_id=%s AND currency_code=%s", (u["id"], c["currency_code"]))
     return render(request, "adv/campaign.html", c=c, communities=communities, payouts=payouts, ledger=ledger,
