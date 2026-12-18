@@ -11,7 +11,7 @@
     <td class="text-end">%{{ (t.rate*100)|round(2) }}</td><td class="small">{{ t.valid_period.lower.strftime('%d.%m.%Y') }} → {{ t.valid_period.upper.strftime('%d.%m.%Y') if t.valid_period.upper else 'süresiz' }}</td>
     <td>{% if not t.valid_period.upper and user.role != 'AUDITOR' %}<form method="post" action="/finans/kurallar/vergi/{{ t.tax_rule_id }}/bitir" class="d-flex gap-1"><input type="date" name="end_date" class="form-control form-control-sm" required><button class="btn btn-sm btn-outline-secondary">Bitir</button></form>{% endif %}</td></tr>{% endfor %}
   </tbody></table>
-  <h5 class="card-title mt-4">Komisyon kuralları <span class="small text-muted">(topluluk sahibine ödemeden kesilir)</span></h5>
+  <h5 class="card-title mt-4">Komisyon kuralları <span class="card-sub">topluluk sahibine ödemeden kesilir</span></h5>
   <table class="table table-sm"><thead><tr><th>Segment</th><th>Ülke</th><th class="text-end">Oran</th><th>Geçerlilik</th></tr></thead><tbody>
   {% for c in comm %}<tr><td>{{ c.segment }}</td><td>{{ c.iso_country_code or 'Tümü' }}</td><td class="text-end">%{{ (c.rate*100)|round(2) }}</td><td class="small">{{ c.valid_period.lower.strftime('%d.%m.%Y') }} → {{ c.valid_period.upper.strftime('%d.%m.%Y') if c.valid_period.upper else 'süresiz' }}</td></tr>{% endfor %}
   </tbody></table>

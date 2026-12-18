@@ -6,26 +6,26 @@
 {% block content %}
 <div class="row g-3 mb-4">
   {% for w in wallets %}
-  <div class="col-md-4"><div class="stat card"><div class="card-body">
+  <div class="col-sm-6 col-lg"><div class="stat card"><div class="card-body">
     <div class="stat-label">{{ w.currency_code }} cüzdanı</div>
     <div class="stat-value">{{ w.available_balance|money(w.currency_code) }}</div>
     <div class="small text-muted">Blokeli {{ w.held_balance|money }}</div>
   </div></div></div>
   {% endfor %}
 </div>
-<div class="row g-4">
-  <div class="col-lg-6"><div class="card h-100"><div class="card-body">
-    <h5 class="card-title">Kampanyalar</h5>
+<div class="row g-4 align-items-start">
+  <div class="col-xl-5"><div class="card"><div class="card-body">
+    <h5 class="card-title">Kampanyalar <a href="/reklamveren/kampanyalar" class="link-more ms-auto">Tümü <i class="bi bi-arrow-right"></i></a></h5>
     <table class="table table-sm align-middle"><thead><tr><th>Kampanya</th><th>Durum</th><th class="text-end">Emanet</th><th class="text-end">Harcanan</th></tr></thead><tbody>
     {% for c in campaigns %}<tr><td><a href="/reklamveren/kampanyalar/{{ c.campaign_id }}">{{ c.title }}</a></td><td>{{ badge(c.status)|safe }}</td>
       <td class="text-end">{{ c.escrow|money(c.currency_code) }}</td><td class="text-end">{{ c.spent|money(c.currency_code) }}</td></tr>
     {% else %}<tr><td colspan="4" class="text-muted">Henüz kampanya yok.</td></tr>{% endfor %}
     </tbody></table>
   </div></div></div>
-  <div class="col-lg-6"><div class="card h-100"><div class="card-body">
+  <div class="col-xl-7"><div class="card"><div class="card-body">
     <h5 class="card-title">Son işlemler</h5>
     {% include "adv/_txn_table.html" %}
-    <a href="/reklamveren/islemler" class="small">Tüm işlemler →</a>
+    <a href="/reklamveren/islemler" class="link-more">Tüm işlemler <i class="bi bi-arrow-right"></i></a>
   </div></div></div>
 </div>
 {% endblock %}

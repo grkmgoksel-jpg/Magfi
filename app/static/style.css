@@ -41,3 +41,25 @@ a { color: var(--brand); }
 .demo-box { background: #F1F5F9; border-radius: 10px; padding: 10px 12px; }
 @media (max-width: 900px) { .auth { grid-template-columns: 1fr; } .auth-hero { padding: 36px; } .sidebar { display: none; } .content { padding: 18px; } }
 .table td:first-child { white-space: nowrap; }
+
+/* ---- Düzen ve okunabilirlik ---- */
+/* Tutar sütunları: tek satır, rakamlar alt alta hizalı */
+.table th { white-space: nowrap; }
+.table td.text-end, .table th.text-end, .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stat .stat-value { font-variant-numeric: tabular-nums; }
+.table > :not(caption) > * > * { padding-top: .55rem; padding-bottom: .55rem; }
+.table tbody tr:last-child td { border-bottom: 0; }
+/* Tablo içi bağlantılar: altı çizili değil, kalın */
+.table a { text-decoration: none; font-weight: 600; }
+.table a:hover { text-decoration: underline; }
+.link-more { display: inline-flex; align-items: center; gap: 4px; font-size: .875rem; font-weight: 600; text-decoration: none; }
+.link-more:hover { text-decoration: underline; }
+/* İstatistik kartları: aynı sıradakiler eşit yükseklikte */
+.stat { height: 100%; }
+.stat .card-body { display: flex; flex-direction: column; }
+.stat .stat-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-title { display: flex; align-items: center; gap: 8px; }
+.card-title .card-sub { font-size: .8rem; font-weight: 500; color: var(--muted); }
+/* Kenar menü: geliştirici bölümü ayrı ve soluk */
+.sidebar nav .nav-section { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: #64748B; padding: 14px 12px 6px; }
+.sidebar nav a.dev { color: #94A3B8; font-size: .88rem; }

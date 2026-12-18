@@ -41,7 +41,10 @@
       <hr>
       <a href="/bildirimler" class="{{ 'active' if 'bildirim' in p }}"><i class="bi bi-bell"></i> Bildirimler</a>
       <a href="/profil" class="{{ 'active' if 'profil' in p }}"><i class="bi bi-person-circle"></i> Profil</a>
-      {% if settings.dev_mode %}<a href="/gelistirici/gelen-kutusu" class="{{ 'active' if 'gelistirici' in p }}"><i class="bi bi-inbox"></i> Geliştirici gelen kutusu</a>{% endif %}
+      {% if settings.dev_mode %}
+      <div class="nav-section">Geliştirici</div>
+      <a href="/gelistirici/gelen-kutusu" class="dev {{ 'active' if 'gelistirici' in p }}"><i class="bi bi-inbox"></i> Gelen kutusu</a>
+      {% endif %}
     </nav>
     <form method="post" action="/cikis" class="mt-auto">
       <div class="small text-white-50 mb-2 text-truncate">{{ user.display_name }}</div>
