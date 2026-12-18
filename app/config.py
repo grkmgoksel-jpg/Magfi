@@ -45,6 +45,15 @@ class Settings:
     # TCMB'nin yayımlamadığı para birimleri (ör. BRL) için ECB referans kurları; anahtar gerekmez
     ecb_url = os.getenv("ECB_URL", "https://api.frankfurter.dev/v1/latest")
 
+    # Yük altında dayanıklılık (bkz. app/guard.py). İşçi başına değerlerdir: toplam veritabanı bağlantısı
+    # ≈ işçi sayısı × DB_POOL_MAX olur ve PostgreSQL'in max_connections değerinin (varsayılan 100) altında kalmalıdır.
+    db_pool_max = int(os.getenv("DB_POOL_MAX", "20"))
+    db_pool_timeout = float(os.getenv("DB_POOL_TIMEOUT", "5"))          # havuzda boş bağlantı bekleme (sn)
+    db_statement_timeout_ms = int(os.getenv("DB_STATEMENT_TIMEOUT_MS", "15000"))  # kaçak sorgu sınırı
+    max_inflight = int(os.getenv("MAX_INFLIGHT", "48"))                  # aynı anda işlenen istek
+    queue_wait = float(os.getenv("QUEUE_WAIT", "3"))                     # sıra bekleme; aşılırsa 503
+    login_per_minute = int(os.getenv("LOGIN_PER_MINUTE", "30"))          # IP başına giriş denemesi
+
     @property
     def admin_dsn(self):
         return (f"host={self.db_host} port={self.db_port} dbname={self.db_name} "

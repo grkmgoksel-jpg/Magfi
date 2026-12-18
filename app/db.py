@@ -16,8 +16,12 @@ from psycopg_pool import ConnectionPool
 from .config import settings
 
 log = logging.getLogger("magfi.db")
-pool = ConnectionPool(settings.app_dsn, min_size=1, max_size=10, open=False,
-                      kwargs={"row_factory": dict_row, "options": "-c search_path=magfi,public"})
+# Havuz doluysa istek en fazla db_pool_timeout saniye bekler, sonra PoolTimeout → kullanıcıya 503 "yoğunuz" (guard.py).
+# statement_timeout: tek bir yavaş sorgu bağlantıyı sonsuza dek tutup havuzu tüketemesin.
+pool = ConnectionPool(settings.app_dsn, min_size=2, max_size=settings.db_pool_max, timeout=settings.db_pool_timeout,
+                      open=False, name="magfi",
+                      kwargs={"row_factory": dict_row,
+                              "options": f"-c search_path=magfi,public -c statement_timeout={settings.db_statement_timeout_ms}"})
 
 RETRYABLE = {"40001", "40P01", "55P03"}
 

@@ -7,12 +7,15 @@ import pathlib
 import threading
 from contextlib import asynccontextmanager
 
+import psycopg
+import psycopg_pool
 from fastapi import FastAPI, Form, Request
 from fastapi.exceptions import HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 
-from . import auth, db, notify, telegram_bot
+from . import auth, db, guard, notify, telegram_bot
 from .config import settings
 from .routes import advertiser, finance, owner
 from .web import Redirect, redirect, render, require
@@ -25,9 +28,14 @@ stop = threading.Event()
 async def lifespan(app):
     settings.check_production()
     db.pool.open()
-    threading.Thread(target=notify.worker, args=(stop,), daemon=True, name="notify").start()
-    if settings.telegram_bot_token:
-        threading.Thread(target=telegram_bot.poller, args=(stop,), daemon=True, name="telegram").start()
+
+    def start_jobs(job_stop):
+        # Birden çok işçi süreci olsa da bildirim, e-Fatura, kur ve Telegram yalnız lider süreçte çalışır (guard.py).
+        threading.Thread(target=notify.worker, args=(job_stop,), daemon=True, name="notify").start()
+        if settings.telegram_bot_token:
+            threading.Thread(target=telegram_bot.poller, args=(job_stop,), daemon=True, name="telegram").start()
+
+    threading.Thread(target=guard.run_as_leader, args=(stop, start_jobs), daemon=True, name="leader").start()
     yield
     stop.set()
     db.pool.close()
@@ -43,12 +51,27 @@ app.include_router(finance.router)
 @app.middleware("http")
 async def load_user(request: Request, call_next):
     request.state.user = None
-    if not request.url.path.startswith("/static"):
+    if not request.url.path.startswith("/static") and request.url.path != "/saglik":
         try:
-            request.state.user = auth.current_user(request)
+            # Senkron veritabanı sorgusu olay döngüsünü kilitlemesin: iş parçacığı havuzunda çalışır.
+            request.state.user = await run_in_threadpool(auth.current_user, request)
+        except (psycopg_pool.PoolTimeout, psycopg.OperationalError):
+            return _busy()
         except Exception:  # noqa: BLE001
             logging.exception("oturum okunamadı")
     return await call_next(request)
+
+
+def _busy():
+    return HTMLResponse(guard.BUSY_HTML.format(retry=3), status_code=503, headers={"Retry-After": "3", "Cache-Control": "no-store"})
+
+
+@app.exception_handler(psycopg_pool.PoolTimeout)
+@app.exception_handler(psycopg.OperationalError)
+async def _db_busy(request: Request, exc):
+    # Havuz dolu ya da veritabanına ulaşılamıyor: 500 yerine kullanıcıya "yoğunuz, tekrar deneyin".
+    logging.getLogger("magfi").warning("veritabanı meşgul/erişilemez: %s", type(exc).__name__)
+    return _busy()
 
 
 @app.exception_handler(Redirect)
@@ -65,6 +88,23 @@ async def _app_error(request: Request, exc: db.AppError):
 @app.exception_handler(HTTPException)
 async def _http_error(request: Request, exc: HTTPException):
     return render(request, "error.html", code=exc.status_code, message=exc.detail)
+
+
+@app.get("/saglik")
+def health():
+    """Yük dengeleyici ve Docker için sağlık kontrolü: veritabanına ulaşılıyorsa 200, ulaşılamıyorsa 503."""
+    try:
+        with db.pool.connection(timeout=2) as conn:
+            conn.execute("SELECT 1")
+        st = db.pool.get_stats()
+        return {"durum": "ok", "havuz": {"boyut": st.get("pool_size"), "bos": st.get("pool_available"),
+                                         "bekleyen": st.get("requests_waiting", 0)}}
+    except Exception:  # noqa: BLE001
+        return JSONResponse({"durum": "veritabani_yok"}, status_code=503)
+
+
+# Dış katman: aynı anda işlenen istek sınırı ve giriş denemesi sınırı (en son eklenen en dışta çalışır).
+app.add_middleware(guard.InflightLimiter)
 
 
 # ---------------- Ortak sayfalar ----------------
