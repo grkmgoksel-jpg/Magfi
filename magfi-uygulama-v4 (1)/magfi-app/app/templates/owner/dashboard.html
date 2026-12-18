@@ -36,6 +36,7 @@
       <form method="post" action="/topluluk/topluluklar" class="row g-2">
         <div class="col-7"><input name="title" class="form-control form-control-sm" placeholder="Kanal / grup adı" required></div>
         <div class="col-5"><input name="chat_id" type="number" class="form-control form-control-sm" placeholder="Telegram chat id" required></div>
+        {% if settings.telegram_bot_token %}<div class="col-12 small text-muted">Önce @{{ settings.telegram_bot_username }} botunu grubunuza/kanalınıza yönetici olarak ekleyin; sahipliğiniz Telegram'dan doğrulanır.</div>{% endif %}
         <div class="col-12"><button class="btn btn-sm btn-outline-primary w-100">Topluluk ekle</button></div>
       </form>
     </div></div>

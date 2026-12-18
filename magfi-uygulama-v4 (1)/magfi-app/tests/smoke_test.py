@@ -82,6 +82,8 @@ check("reklamveren finans paneline giremez (403)", r.status_code == 200 and "eri
 # --- topluluk sahibi ---
 own = login("topluluk")
 pages(own, ["/topluluk", "/topluluk/cekim", "/topluluk/faturalar"])
+r = own.post("/topluluk/topluluklar", data={"title": "Duman Testi Grubu", "chat_id": str(-10**12 - uuid.uuid4().int % 10**9)})
+check("bot yokken (geliştirme) topluluk uyarıyla eklenir", "doğrulanmadı" in flash(r), flash(r))
 page = own.get("/topluluk/cekim").text
 wallet = re.search(r'<option value="(\d+)">TRY', page).group(1)
 iban = "TR12 0001 0012 3456 " + str(uuid.uuid4().int)[:14]

@@ -63,7 +63,10 @@ Veritabanını baştan kurmak için: `python scripts/setup_db.py --reset --demo`
 5. Artık:
    - bildirimler ve çekim doğrulama kodları Telegram'a gelir,
    - botta `/bakiye` yazınca cüzdan bakiyeleri görünür,
-   - giriş ekranında **Telegram ile giriş** şifresiz girişi sağlar.
+   - giriş ekranında **Telegram ile giriş** şifresiz girişi sağlar,
+   - topluluk eklerken sahiplik doğrulanır: bot gruba/kanala yönetici olarak eklenmiş, bağlı Telegram
+     hesabınız da o sohbetin kurucusu veya yöneticisi olmalıdır. Bot ayarlı değilse topluluk yalnız
+     geliştirme modunda (`DEV_MODE=1`) "doğrulanmadı" uyarısıyla eklenir; üretimde reddedilir.
 
 Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (sunumda kodu buradan okuyabilirsiniz).
 
@@ -90,6 +93,7 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 
 ```bash
 python tests/smoke_test.py          # 50 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
+python tests/test_telegram_verify.py  # topluluk sahipliği doğrulaması (Telegram taklit edilir, sunucu gerekmez)
 python tests/screenshots.py         # docs/ekran/*.png ekran görüntüleri (playwright gerekir)
 ```
 

@@ -35,6 +35,32 @@ def _call(method, **params):
     return r.json()
 
 
+class ChatCheckError(Exception):
+    """Topluluk sahipliği doğrulanamadı; mesaj kullanıcıya gösterilir."""
+
+
+def verify_chat_admin(chat_id, telegram_user_id):
+    """Telegram grubunun/kanalının gerçekten bu kullanıcıya ait olduğunu doğrular; sohbetin gerçek adını döndürür.
+
+    Şartlar: bot sohbete eklenmiş olmalı (kanallarda yönetici olarak) ve kullanıcı sohbetin
+    kurucusu ya da yöneticisi olmalı. Böylece kimse başkasının grubunu kendi topluluğu diye ekleyemez.
+    """
+    try:
+        chat = _call("getChat", chat_id=chat_id)["result"]
+    except httpx.HTTPStatusError:
+        raise ChatCheckError(f"Bot bu sohbete erişemiyor. @{settings.telegram_bot_username} botunu grubunuza/kanalınıza "
+                             "yönetici olarak ekleyip tekrar deneyin.") from None
+    if chat.get("type") == "private":
+        raise ChatCheckError("Bu bir kişisel sohbet; topluluk olarak yalnız grup veya kanal eklenebilir.")
+    try:
+        member = _call("getChatMember", chat_id=chat_id, user_id=int(telegram_user_id))["result"]
+    except httpx.HTTPStatusError:
+        raise ChatCheckError("Sohbetteki yetkiniz okunamadı. Botu yönetici yapıp tekrar deneyin.") from None
+    if member.get("status") not in ("creator", "administrator"):
+        raise ChatCheckError("Bu sohbetin kurucusu veya yöneticisi değilsiniz; yalnız kendi topluluğunuzu ekleyebilirsiniz.")
+    return chat.get("title") or str(chat_id)
+
+
 def reply(chat_id, text):
     try:
         _call("sendMessage", chat_id=chat_id, text=text)

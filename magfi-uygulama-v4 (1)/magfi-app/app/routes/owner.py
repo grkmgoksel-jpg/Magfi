@@ -5,7 +5,8 @@ from decimal import Decimal
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, Response
 
-from .. import db, notify
+from .. import db, notify, telegram_bot
+from ..config import settings
 from ..services import efatura, transfer
 from ..web import redirect, render, require
 
@@ -34,10 +35,27 @@ def dashboard(request: Request):
 @router.post("/topluluklar")
 def add_community(request: Request, title: str = Form(...), chat_id: int = Form(...)):
     u = require(request, *ROLE)
+    title, note = title.strip(), ""
+    if settings.telegram_bot_token:
+        # Sahiplik kontrolü: kullanıcının bağlı Telegram hesabı sohbetin kurucusu/yöneticisi olmalı.
+        tg = db.one("SELECT provider_user_id FROM auth_identity WHERE crm_account_id=%s AND provider='TELEGRAM' AND is_active",
+                    (u["id"],))
+        if not tg:
+            return redirect("/profil", "warning", "Topluluk eklemeden önce Telegram hesabınızı bağlayın (Profil → Telegram'ı bağla).")
+        try:
+            title = telegram_bot.verify_chat_admin(chat_id, tg["provider_user_id"])
+        except telegram_bot.ChatCheckError as e:
+            db.log_error("MG018", "community_add", str(e), account=u["id"], request_ref=str(chat_id))
+            return redirect("/topluluk", "danger", str(e))
+    elif settings.dev_mode:
+        note = " Telegram botu ayarlı olmadığı için sahiplik doğrulanmadı (yalnız geliştirme modunda izin verilir)."
+    else:
+        return redirect("/topluluk", "danger", "Topluluk sahipliği doğrulanamıyor: Telegram botu ayarlı değil. Yöneticiye başvurun.")
     db.run("community_add", lambda cur: cur.execute(
         "INSERT INTO community (owner_id, telegram_chat_id, title, country_id, currency_code) VALUES (%s,%s,%s,%s,%s)",
-        (u["id"], chat_id, title.strip(), u["country_id"], u["reporting_currency"])), u["id"])
-    return redirect("/topluluk", "success", "Topluluk eklendi; reklamverenler artık bu topluluğu seçebilir.")
+        (u["id"], chat_id, title, u["country_id"], u["reporting_currency"])), u["id"])
+    return redirect("/topluluk", "warning" if note else "success",
+                    "Topluluk eklendi; reklamverenler artık bu topluluğu seçebilir." + note)
 
 
 # ---------- Çekim (FR-07, FR-09, FR-37, FR-65) ----------
