@@ -119,11 +119,13 @@ check("demo kurları TCMB'den geldi (sahte kur yok)", "ornek_kurlar.xml" not in 
 r = fin.post("/finans/kurallar/vergi", data={"rule_code": "TR-KDV", "jurisdiction_id": "1", "tax_type": "VAT", "tax_class": "LINE",
                                               "customer_status": "ANY", "rate": "18", "valid_from": "2025-01-01", "valid_to": ""})
 check("çakışan vergi kuralı reddedilir (23P01)", "çakışıyor" in flash(r), flash(r))
-r = fin.get("/finans/mutabakat/ornek-ekstre.xlsx")
-check("örnek ekstre indirildi", r.content[:2] == b"PK")
-r = fin.post("/finans/mutabakat/ekstre", files={"file": ("ekstre.xlsx", r.content)})
+statement = fin.get("/finans/mutabakat/ornek-ekstre.xlsx").content
+check("örnek ekstre indirildi", statement[:2] == b"PK")
+r = fin.post("/finans/mutabakat/ekstre", files={"file": ("ekstre.xlsx", statement)})
 check("PSP ekstresi yüklendi ve karşılaştırıldı", "Ekstre işlendi" in flash(r), flash(r))
-r = fin.post("/finans/mutabakat/ekstre", files={"file": ("ekstre.xlsx", fin.get("/finans/mutabakat/ornek-ekstre.xlsx").content)})
+# Aynı dosyanın baytları tekrar yüklenir. Örneği yeniden indirmek olmaz: xlsx içinde saniyelik oluşturulma
+# zamanı var, iki indirme farklı saniyeye denk gelirse dosya özeti değişir ve test rastgele kırılır.
+r = fin.post("/finans/mutabakat/ekstre", files={"file": ("ekstre.xlsx", statement)})
 check("aynı ekstre ikinci kez reddedilir (23505)", "zaten" in flash(r), flash(r))
 r = fin.get("/finans/raporlar/vergi.xlsx")
 check("vergi raporu xlsx", r.content[:2] == b"PK")
