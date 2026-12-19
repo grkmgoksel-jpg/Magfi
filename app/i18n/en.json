@@ -775,5 +775,17 @@
 "{} bülteni zaten yüklü. Piyasa kurları güncel.": "The {} bulletin is already loaded. Market rates are up to date.",
 "Magfi bildirimi": "Magfi notification",
 "Magfi doğrulama kodu": "Magfi verification code",
-"Magfi çekim doğrulama kodunuz: {}. 5 dakika geçerlidir. Kimseyle paylaşmayın.": "Your Magfi withdrawal verification code: {}. Valid for 5 minutes. Do not share it with anyone."
+"Magfi çekim doğrulama kodunuz: {}. 5 dakika geçerlidir. Kimseyle paylaşmayın.": "Your Magfi withdrawal verification code: {}. Valid for 5 minutes. Do not share it with anyone.",
+"Reklamı bu bağlantıyla paylaşın: tıklamalar sayılır ve reklamverenin sitesine yönlenir.": "Share the ad with this link: clicks are counted and sent to the advertiser's site.",
+"Bot gönderiyi görünce yayın kendiliğinden bildirilir; bağlantıyı aşağıya yapıştırmanıza gerek kalmaz.": "When the bot sees the post, publication is reported automatically; you don't need to paste the link below.",
+"bot doğruladı": "verified by bot",
+"Bot doğruladı": "Verified by bot",
+"Magfi botu gönderiyi toplulukta gördü": "The Magfi bot saw the post in the community",
+"{} tıklama · {} tekil": "{} clicks · {} unique",
+"Bağlantı bulunamadı.": "Link not found.",
+"✅ Kabul et": "✅ Accept",
+"❌ Reddet": "❌ Reject",
+"✅ Teklif kabul edildi.": "✅ Offer accepted.",
+"Teklif reddedildi.": "Offer rejected.",
+"Bu Telegram hesabı bir Magfi hesabına bağlı değil.": "This Telegram account is not linked to a Magfi account."
 }

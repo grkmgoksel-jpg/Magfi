@@ -3,6 +3,7 @@
 Çalıştırma:  uvicorn app.main:app --reload
 """
 import logging
+import re
 import pathlib
 import threading
 from contextlib import asynccontextmanager
@@ -164,6 +165,29 @@ def country_language(request: Request, resp, account_id: int):
                  "JOIN jurisdiction j ON j.jurisdiction_id = c.country_id WHERE c.crm_account_id=%s", (account_id,))
     if row and row["code"] in i18n.LANGS:
         resp.set_cookie(i18n.COOKIE, row["code"], max_age=365 * 24 * 3600, samesite="lax", httponly=True)
+
+
+# Bağlantı önizlemesi yapan botlar ve tarayıcı dışı istemciler tıklama sayılmaz (yönlendirme yine yapılır).
+_NOT_HUMAN = re.compile(r"bot|crawl|spider|preview|facebookexternalhit|whatsapp|slack|discord|curl|wget|python|httpx", re.I)
+
+
+@app.get("/r/{token}")
+def ad_redirect(request: Request, token: str):
+    """Reklam takip bağlantısı: tıklamayı sayar ve reklamverenin adresine yönlendirir.
+
+    Kişisel veri saklanmaz: ziyaretçi, günle değişen tuzlu bir özetle (gün + IP + tarayıcı + gizli anahtar) ayırt
+    edilir; aynı kişinin aynı gün tekrar tıklaması tekil sayımda bir kez görünür."""
+    import datetime as dt
+    import hashlib
+    if not re.fullmatch(r"[0-9a-f]{18}", token):
+        raise HTTPException(404, "Bağlantı bulunamadı.")
+    ua = request.headers.get("user-agent", "")
+    ip = request.client.host if request.client else ""
+    visitor = hashlib.sha256(f"{dt.date.today()}|{ip}|{ua}|{settings.data_key}".encode()).hexdigest()
+    row = db.one("SELECT fn_ad_click(%s, %s, %s) AS url", (token, visitor, bool(ua) and not _NOT_HUMAN.search(ua)))
+    if not row or not row["url"]:
+        raise HTTPException(404, "Bağlantı bulunamadı.")
+    return RedirectResponse(row["url"], status_code=302, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
 
 
 @app.get("/", response_class=HTMLResponse)

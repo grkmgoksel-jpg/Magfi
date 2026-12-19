@@ -37,7 +37,8 @@ def dashboard(request: Request):
                             FROM financial_transaction WHERE community_owner_id=%s AND transaction_type='PAYOUT' AND status='POSTED'
                              AND COALESCE(local_currency_code, currency_code)=%s AND occurred_at >= date_trunc('month', now()) - INTERVAL '5 months' GROUP BY 1""", (u["id"], cur))
     offers = db.query("""SELECT o.*, cm.title AS community, c.title AS campaign, c.currency_code, c.ad_text, c.ad_url,
-                                adv.display_name AS advertiser, replace(p.post_url_example, '{id}', cm.external_id) AS url_example
+                                adv.display_name AS advertiser, replace(p.post_url_example, '{id}', cm.external_id) AS url_example,
+                                cm.platform_code
                            FROM ad_offer o JOIN community cm USING (community_id) JOIN platform p USING (platform_code) JOIN campaign c USING (campaign_id)
                            JOIN crm_account adv ON adv.crm_account_id = c.advertiser_id
                           WHERE cm.owner_id=%s AND (o.status IN ('PENDING','ACCEPTED','PUBLISHED')

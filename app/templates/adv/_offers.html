@@ -21,7 +21,9 @@
         <td>{{ o.community }}<div class="small text-muted">{{ o.created_at|dm }}</div>
           {% if o.note %}<div class="small fst-italic text-body-secondary offer-note"><i class="bi bi-chat-left-text"></i> <bdi dir="auto">{{ o.note }}</bdi></div>{% endif %}</td>
         <td class="text-end">{{ o.amount|money(c.currency_code) }}</td>
-        <td>{{ badge(o.status)|safe }}{% if o.post_url %}<div class="small"><a href="{{ o.post_url }}" target="_blank" rel="noopener">gönderiyi aç <i class="bi bi-box-arrow-up-right"></i></a></div>{% endif %}</td>
+        <td>{{ badge(o.status)|safe }}{% if o.post_url %}<div class="small"><a href="{{ o.post_url }}" target="_blank" rel="noopener">gönderiyi aç <i class="bi bi-box-arrow-up-right"></i></a></div>{% endif %}
+          {% if o.post_verified_at %}<div class="small text-success" title="Magfi botu gönderiyi toplulukta gördü"><i class="bi bi-patch-check"></i> Bot doğruladı</div>{% endif %}
+          {% if o.status in ('PUBLISHED','PAID') and c.ad_url %}<div class="small text-muted offer-clicks"><i class="bi bi-cursor"></i> {{ o.clicks }} tıklama · {{ o.visitors }} tekil</div>{% endif %}</td>
         <td class="text-end text-nowrap">
           {% if o.status == 'PUBLISHED' %}
           <form method="post" action="/reklamveren/teklifler/{{ o.offer_id }}/ode" class="d-inline"

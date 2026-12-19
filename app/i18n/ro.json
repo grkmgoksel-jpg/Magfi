@@ -775,5 +775,17 @@
 "{} bülteni zaten yüklü. Piyasa kurları güncel.": "Buletinul din {} este deja încărcat. Cursurile de piață sunt la zi.",
 "Magfi bildirimi": "Notificare Magfi",
 "Magfi doğrulama kodu": "Cod de verificare Magfi",
-"Magfi çekim doğrulama kodunuz: {}. 5 dakika geçerlidir. Kimseyle paylaşmayın.": "Codul tău Magfi de verificare a retragerii: {}. Valabil 5 minute. Nu îl împărtăși nimănui."
+"Magfi çekim doğrulama kodunuz: {}. 5 dakika geçerlidir. Kimseyle paylaşmayın.": "Codul tău Magfi de verificare a retragerii: {}. Valabil 5 minute. Nu îl împărtăși nimănui.",
+"Reklamı bu bağlantıyla paylaşın: tıklamalar sayılır ve reklamverenin sitesine yönlenir.": "Distribuie reclama cu acest link: clicurile sunt numărate și duc pe site-ul advertiserului.",
+"Bot gönderiyi görünce yayın kendiliğinden bildirilir; bağlantıyı aşağıya yapıştırmanıza gerek kalmaz.": "Când botul vede postarea, publicarea este raportată automat; nu trebuie să lipești linkul mai jos.",
+"bot doğruladı": "verificat de bot",
+"Bot doğruladı": "Verificat de bot",
+"Magfi botu gönderiyi toplulukta gördü": "Botul Magfi a văzut postarea în comunitate",
+"{} tıklama · {} tekil": "{} clicuri · {} unice",
+"Bağlantı bulunamadı.": "Linkul nu a fost găsit.",
+"✅ Kabul et": "✅ Acceptă",
+"❌ Reddet": "❌ Respinge",
+"✅ Teklif kabul edildi.": "✅ Oferta a fost acceptată.",
+"Teklif reddedildi.": "Oferta a fost respinsă.",
+"Bu Telegram hesabı bir Magfi hesabına bağlı değil.": "Acest cont Telegram nu este legat de un cont Magfi."
 }

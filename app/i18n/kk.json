@@ -775,5 +775,17 @@
 "{} bülteni zaten yüklü. Piyasa kurları güncel.": "{} бюллетені жүктеліп қойған. Нарық бағамдары жаңартылған.",
 "Magfi bildirimi": "Magfi хабарламасы",
 "Magfi doğrulama kodu": "Magfi растау коды",
-"Magfi çekim doğrulama kodunuz: {}. 5 dakika geçerlidir. Kimseyle paylaşmayın.": "Magfi қаражат шығаруды растау кодыңыз: {}. 5 минут жарамды. Ешкімге бермеңіз."
+"Magfi çekim doğrulama kodunuz: {}. 5 dakika geçerlidir. Kimseyle paylaşmayın.": "Magfi қаражат шығаруды растау кодыңыз: {}. 5 минут жарамды. Ешкімге бермеңіз.",
+"Reklamı bu bağlantıyla paylaşın: tıklamalar sayılır ve reklamverenin sitesine yönlenir.": "Жарнаманы осы сілтемемен бөлісіңіз: басулар саналады және жарнама берушінің сайтына бағытталады.",
+"Bot gönderiyi görünce yayın kendiliğinden bildirilir; bağlantıyı aşağıya yapıştırmanıza gerek kalmaz.": "Бот жазбаны көргенде жариялау өздігінен хабарланады; сілтемені төменге қоюдың қажеті жоқ.",
+"bot doğruladı": "бот растады",
+"Bot doğruladı": "Бот растады",
+"Magfi botu gönderiyi toplulukta gördü": "Magfi боты жазбаны қауымдастықта көрді",
+"{} tıklama · {} tekil": "{} басу · {} бірегей",
+"Bağlantı bulunamadı.": "Сілтеме табылмады.",
+"✅ Kabul et": "✅ Қабылдау",
+"❌ Reddet": "❌ Бас тарту",
+"✅ Teklif kabul edildi.": "✅ Ұсыныс қабылданды.",
+"Teklif reddedildi.": "Ұсыныстан бас тартылды.",
+"Bu Telegram hesabı bir Magfi hesabına bağlı değil.": "Бұл Telegram аккаунты Magfi аккаунтына байланбаған."
 }

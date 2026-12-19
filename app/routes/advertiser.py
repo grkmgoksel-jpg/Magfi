@@ -226,7 +226,9 @@ def campaign_detail(request: Request, cid: int):
                            LEFT JOIN community cm ON cm.community_id = f.community_id
                           WHERE l.account_id = %s ORDER BY je.posted_at DESC, l.line_no""", (c["account_id"],))
     wallet = db.one("SELECT * FROM wallet WHERE crm_account_id=%s AND currency_code=%s", (u["id"], c["currency_code"]))
-    offers = db.query("""SELECT o.*, cm.title AS community, cm.currency_code AS community_currency
+    offers = db.query("""SELECT o.*, cm.title AS community, cm.currency_code AS community_currency,
+                                (SELECT count(*) FROM ad_click k WHERE k.offer_id = o.offer_id) AS clicks,
+                                (SELECT count(DISTINCT k.visitor_hash) FROM ad_click k WHERE k.offer_id = o.offer_id) AS visitors
                            FROM ad_offer o JOIN community cm USING (community_id)
                           WHERE o.campaign_id=%s ORDER BY (o.status = 'PUBLISHED') DESC, o.created_at DESC""", (cid,))
     open_ids = {o["community_id"] for o in offers if o["status"] in ("PENDING", "ACCEPTED", "PUBLISHED")}

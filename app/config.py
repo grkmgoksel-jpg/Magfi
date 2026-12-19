@@ -35,6 +35,8 @@ class Settings:
     telegram_bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "")
     telegram_bot_username = os.getenv("TELEGRAM_BOT_USERNAME", "")
     telegram_login_widget = os.getenv("TELEGRAM_LOGIN_WIDGET", "0") == "1"
+    # Dışarıdan erişilen adres: reklam takip bağlantıları (/r/<kod>) bununla verilir
+    public_url = os.getenv("PUBLIC_URL", "http://localhost:8000").rstrip("/")
     # E-posta (isteğe bağlı): geliştirmede Mailpit
     smtp_host = os.getenv("SMTP_HOST", "")
     smtp_port = int(os.getenv("SMTP_PORT", "1025"))

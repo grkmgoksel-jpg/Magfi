@@ -775,5 +775,17 @@
 "{} bülteni zaten yüklü. Piyasa kurları güncel.": "O boletim de {} já está carregado. As cotações de mercado estão atualizadas.",
 "Magfi bildirimi": "Notificação da Magfi",
 "Magfi doğrulama kodu": "Código de verificação da Magfi",
-"Magfi çekim doğrulama kodunuz: {}. 5 dakika geçerlidir. Kimseyle paylaşmayın.": "Seu código de verificação de saque da Magfi: {}. Válido por 5 minutos. Não o compartilhe com ninguém."
+"Magfi çekim doğrulama kodunuz: {}. 5 dakika geçerlidir. Kimseyle paylaşmayın.": "Seu código de verificação de saque da Magfi: {}. Válido por 5 minutos. Não o compartilhe com ninguém.",
+"Reklamı bu bağlantıyla paylaşın: tıklamalar sayılır ve reklamverenin sitesine yönlenir.": "Compartilhe o anúncio com este link: os cliques são contados e levam ao site do anunciante.",
+"Bot gönderiyi görünce yayın kendiliğinden bildirilir; bağlantıyı aşağıya yapıştırmanıza gerek kalmaz.": "Quando o bot vir a publicação, ela será informada automaticamente; não é preciso colar o link abaixo.",
+"bot doğruladı": "verificado pelo bot",
+"Bot doğruladı": "Verificado pelo bot",
+"Magfi botu gönderiyi toplulukta gördü": "O bot da Magfi viu a publicação na comunidade",
+"{} tıklama · {} tekil": "{} cliques · {} únicos",
+"Bağlantı bulunamadı.": "Link não encontrado.",
+"✅ Kabul et": "✅ Aceitar",
+"❌ Reddet": "❌ Recusar",
+"✅ Teklif kabul edildi.": "✅ Oferta aceita.",
+"Teklif reddedildi.": "Oferta recusada.",
+"Bu Telegram hesabı bir Magfi hesabına bağlı değil.": "Esta conta do Telegram não está vinculada a uma conta Magfi."
 }
