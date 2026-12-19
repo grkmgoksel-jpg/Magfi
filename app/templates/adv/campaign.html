@@ -66,7 +66,7 @@
         const amount = Number(form.elements['amount'].value);
         document.getElementById('payout-confirm-community').textContent = sel.options[sel.selectedIndex].text.split(' — ')[0];
         document.getElementById('payout-confirm-amount').textContent =
-          amount.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' {{ c.currency_code }}';
+          amount.toLocaleString('{{ locale }}', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' {{ c.currency_code }}';
         const preview = document.getElementById('preview').innerHTML.trim();
         document.getElementById('payout-confirm-preview').innerHTML = preview ||
           '<div class="small text-muted">Komisyon ve kur dökümü henüz hesaplanmadı; ödeme yine de aynı kurallarla yapılır.</div>';

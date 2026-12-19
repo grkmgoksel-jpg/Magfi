@@ -1,8 +1,13 @@
 {# Arayüz dili seçici. Dil adları kendi alfabesiyle yazılır; seçim çerezde saklanır (bkz. /dil/{kod}). #}
 {% set back = request.url.path ~ ('?' ~ request.url.query if request.url.query else '') %}
-<nav class="lang-switch{{ ' lang-switch-public' if public }}" aria-label="Arayüz dili">
-  {% for code, (name, d) in LANGS.items() %}
-  <a href="/dil/{{ code }}?geri={{ back|urlencode }}" lang="{{ code }}" dir="{{ d }}"
-     class="{{ 'active' if code == lang }}" {{ 'aria-current=true' if code == lang }}>{{ name }}</a>
-  {% endfor %}
-</nav>
+<div class="lang-switch {{ 'dropdown lang-switch-public' if public else 'dropup' }}">
+  <button type="button" class="lang-btn dropdown-toggle" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false">
+    <i class="bi bi-translate"></i> <span class="visually-hidden">Arayüz dili</span> <span lang="{{ lang }}">{{ LANGS[lang][0] }}</span>
+  </button>
+  <ul class="dropdown-menu{{ ' dropdown-menu-end' if public }}">
+    {% for code, (name, d) in LANGS.items() %}
+    <li><a href="/dil/{{ code }}?geri={{ back|urlencode }}" lang="{{ code }}" dir="{{ d }}"
+       class="dropdown-item{{ ' active' if code == lang }}" {{ 'aria-current=true' if code == lang }}>{{ name }}</a></li>
+    {% endfor %}
+  </ul>
+</div>

@@ -1,4 +1,4 @@
-"""Arayüz dili: Türkçe (asıl), İngilizce ve Arapça (sağdan sola).
+"""Arayüz dili: Türkçe (asıl), faaliyet gösterilen ülkelerin dilleri ve İngilizce. Arapça sağdan soladır.
 
 Şablonlar Türkçe yazılır. Sayfa üretildikten sonra metin düğümleri ve placeholder/title/aria-label
 öznitelikleri seçilen dilin kataloğundan (app/i18n/<dil>.json, anahtar = Türkçe metin) çevrilir.
@@ -22,7 +22,11 @@ import re
 
 DEFAULT = "tr"
 # kod → (kendi dilinde adı, yazı yönü)
-LANGS = {"tr": ("Türkçe", "ltr"), "en": ("English", "ltr"), "ar": ("العربية", "rtl")}
+LANGS = {"tr": ("Türkçe", "ltr"), "en": ("English", "ltr"), "es": ("Español", "ltr"), "pt": ("Português", "ltr"),
+         "ro": ("Română", "ltr"), "kk": ("Қазақша", "ltr"), "ar": ("العربية", "rtl")}
+# kod → (tarayıcı yereli, binlik ayracı, ondalık ayracı). Meksika İspanyolcası nokta ondalık kullanır; Kazakçada binlik bölünmez boşluktur.
+FORMATS = {"tr": ("tr-TR", ".", ","), "en": ("en-US", ",", "."), "es": ("es-MX", ",", "."), "pt": ("pt-BR", ".", ","),
+           "ro": ("ro-RO", ".", ","), "kk": ("kk-KZ", "\u00a0", ","), "ar": ("en-US", ",", ".")}
 COOKIE = "lang"
 
 _DIR = pathlib.Path(__file__).parent
@@ -50,13 +54,13 @@ _PAGE = re.compile(r"(?P<skip><(?P<tag>script|style)\b.*?</(?P=tag)\s*>)"
                    r'|\b(?P<attr>placeholder|title|aria-label)="(?P<val>[^"]*)"', re.S | re.I)
 # Tutarlar sağdan sola sayfada görünmez yön işaretleriyle (U+2066…U+2069) sarılı gelebilir
 _ISO = "\u2066-\u2069"
-_NUM_PREFIX = re.compile(rf"([{_ISO}]*[\d.,%+\-−]+(?:\s+[A-Z]{{3}})?[{_ISO}]*\s+)(.+)", re.S)
-_NUM_SUFFIX = re.compile(rf"(.+?)(\s+[{_ISO}]*[\d.,%+\-−]+(?:\s+[A-Z]{{3}})?[{_ISO}]*)", re.S)
+_NUM_PREFIX = re.compile(rf"([{_ISO}]*[\d.,%+\-−\u00a0]*[\d.,%+\-−](?:\s+[A-Z]{{3}})?[{_ISO}]*\s+)(.+)", re.S)
+_NUM_SUFFIX = re.compile(rf"(.+?)(\s+[{_ISO}]*[\d.,%+\-−][\d.,%+\-−\u00a0]*(?:\s+[A-Z]{{3}})?[{_ISO}]*)", re.S)
 _CUR_SUFFIX = re.compile(r"(.+?)(\s*\([A-Z]{3}\))", re.S)
 _EDGE = re.compile(r"^([\s·:—→,;]*)(.*?)([\s·:—→,;]*)$", re.S)
 _SEPS = (" · ", " — ", " → ", " − ")
 _ATTR = re.compile(r'\b(placeholder|title|aria-label)="([^"]*)"')
-_WS = re.compile(r"\s+")
+_WS = re.compile(r"[^\S\u00a0]+")  # sayıların içindeki bölünmez boşluk korunur
 
 
 # O an üretilen sayfanın dili (web.render ayarlar). Sayfa dışı kullanımlarda (Excel, bildirim) Türkçe kalır.
@@ -65,6 +69,12 @@ CURRENT: contextvars.ContextVar[str] = contextvars.ContextVar("magfi_lang", defa
 
 def current() -> str:
     return CURRENT.get()
+
+
+def number(v, digits=0, code=None) -> str:
+    """Sayıyı dilin binlik ve ondalık ayracıyla yazar (kod verilmezse o anki sayfanın dili)."""
+    _, group, point = FORMATS[code or current()]
+    return f"{v:,.{digits}f}".translate({ord(","): group, ord("."): point})
 
 
 def pick(request) -> str:

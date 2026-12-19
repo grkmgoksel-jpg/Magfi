@@ -64,7 +64,7 @@
         <div class="fw-semibold"><i class="bi bi-{{ m.platform_code|lower }} text-primary" title="{{ m.platform }}"></i> {{ m.title }}</div>
         {% if m.category %}<span class="badge bg-body-secondary text-body-secondary border fw-normal">{{ m.category }}</span>{% endif %}
       </div>
-      <div class="small text-muted mb-2">{{ m.country }}{% if m.member_count %} · {{ '{:,}'.format(m.member_count).replace(',', '.') }} üye{% endif %} · {{ m.posts }} yayın</div>
+      <div class="small text-muted mb-2">{{ m.country }}{% if m.member_count %} · {{ m.member_count|num }} üye{% endif %} · {{ m.posts }} yayın</div>
       {% if m.description %}<p class="small mb-2">{{ m.description }}</p>{% endif %}
       <div class="mt-auto">
         <div class="small mb-2">Gönderi başı <b>{{ m.price_per_post|money(m.currency_code) }}</b>

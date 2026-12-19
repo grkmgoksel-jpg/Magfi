@@ -153,15 +153,16 @@ a { color: var(--brand); }
 }
 
 /* ---------- Dil seçici ve sağdan sola (Arapça) ---------- */
-.lang-switch { display: flex; gap: 2px; padding: 3px; margin-bottom: 10px; border-radius: 10px; background: rgba(255,255,255,.06); }
-.lang-switch a { flex: 1; text-align: center; padding: 5px 4px; border-radius: 8px; font-size: .8rem; color: #CBD5E1; text-decoration: none; white-space: nowrap; }
-.lang-switch a:hover { color: #fff; background: rgba(255,255,255,.08); }
-.lang-switch a.active { background: rgba(99,102,241,.35); color: #fff; font-weight: 600; }
+.lang-switch { margin-bottom: 10px; }
+.lang-btn { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 12px; border: 0; border-radius: 10px; background: rgba(255,255,255,.06); color: #CBD5E1; font-size: .85rem; }
+.lang-btn::after { margin-inline-start: auto; }
+.lang-btn:hover, .lang-btn.show { color: #fff; background: rgba(255,255,255,.12); }
+.lang-switch .dropdown-item { color: var(--bs-body-color); }
+.lang-switch .dropdown-item.active { color: #fff; background: var(--brand); }
 .lang-float { z-index: 1030; }
-.lang-switch-public { margin: 0; background: rgba(15,23,42,.55); backdrop-filter: blur(6px); }
-[data-bs-theme=light] .lang-switch-public { background: rgba(255,255,255,.9); box-shadow: 0 2px 10px rgba(15,23,42,.12); }
-[data-bs-theme=light] .lang-switch-public a { color: #334155; }
-[data-bs-theme=light] .lang-switch-public a.active { color: #fff; background: var(--brand); }
+.lang-switch-public { margin: 0; }
+.lang-switch-public .lang-btn { background: rgba(15,23,42,.75); backdrop-filter: blur(6px); }
+[data-bs-theme=light] .lang-switch-public .lang-btn { color: #334155; background: rgba(255,255,255,.9); box-shadow: 0 2px 10px rgba(15,23,42,.12); }
 /* Arapça için sistem yazı tipleri (Windows: Segoe UI / Tahoma, macOS: Geeza Pro, Linux: Noto) */
 [dir=rtl] body { font-family: "Segoe UI", Tahoma, "Geeza Pro", "Noto Sans Arabic", "Noto Naskh Arabic", system-ui, sans-serif; }
 /* Yön bildiren simgeler sağdan sola düzende aynalanır */

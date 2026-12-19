@@ -27,14 +27,18 @@ def check(name, cond, info=""):
 # ---------- Kataloglar ----------
 en = json.loads((ROOT / "app/i18n/en.json").read_text(encoding="utf-8"))
 ar = json.loads((ROOT / "app/i18n/ar.json").read_text(encoding="utf-8"))
-check("İngilizce ve Arapça kataloglar aynı anahtarlara sahip", set(en) == set(ar), set(en) ^ set(ar))
-for name, cat in (("en", en), ("ar", ar)):
+for name in i18n.CATALOGS:
+    cat = json.loads((ROOT / f"app/i18n/{name}.json").read_text(encoding="utf-8"))
+    check(f"{name}: İngilizce katalogla aynı anahtarlara sahip", set(cat) == set(en), list(set(en) ^ set(cat))[:3])
     bad = [k for k, v in cat.items() if k.count("{}") != max(v.count("{}"), len(re.findall(r"\{\d\}", v)))]
     check(f"{name}: kalıplardaki yer tutucu sayısı eşleşiyor", not bad, bad[:3])
     empty = [k for k, v in cat.items() if not v.strip()]
     check(f"{name}: boş çeviri yok", not empty, empty[:3])
 arabic = re.compile(r"[\u0600-\u06FF]")
 latin_only = [k for k, v in ar.items() if not arabic.search(v) and re.search(r"[a-zçğıöşü]{4}", v)]
+kk = json.loads((ROOT / "app/i18n/kk.json").read_text(encoding="utf-8"))
+no_cyrillic = [k for k, v in kk.items() if not re.search(r"[\u0400-\u04FF]", v) and re.search(r"[a-zçğıöşü]{4}", v)]
+check("kk: çeviriler Kiril alfabesiyle yazılmış", len(no_cyrillic) < 10, no_cyrillic[:5])
 check("ar: çeviriler Arap alfabesiyle yazılmış", len(latin_only) < 10, latin_only[:5])
 
 # ---------- Metin çevirisi ----------
@@ -52,6 +56,13 @@ check("kalıpta kelime sırası değişebilir ({1}, {2})",
 check("Arapça kalıpta Latin değer yön yalıtımıyla sarılır", "\u2068Ayşe\u2069" in i18n.text("ar", "Merhaba, Ayşe"))
 check("hata referansı eki çevrilir",
       i18n.text("en", "Kampanya aktif değil. (Hata ref: #42)") == "The campaign is not active. (Error ref: #42)")
+
+check("her dilin sayı biçimi tanımlı", set(i18n.FORMATS) == set(i18n.LANGS))
+check("sayı biçimi dile göre", [i18n.number(1234567.5, 2, c) for c in ("tr", "en", "es", "pt", "ro", "kk")]
+      == ["1.234.567,50", "1,234,567.50", "1,234,567.50", "1.234.567,50", "1.234.567,50", "1\u00a0234\u00a0567,50"])
+check("kk: bölünmez boşluklu sayı korunarak çevrilir",
+      i18n.text("kk", "48\u00a0200 üye") == "48\u00a0200 мүше" and i18n.text("kk", "Ayrılmamış 1\u00a0300,00 KZT") == "Бөлінбеген 1\u00a0300,00 KZT")
+check("es: kalıpta sıra değişir", i18n.text("es", '"Kış" kampanyasına 20 USD bütçe ayrıldı.') == 'Se asignaron 20 USD a la campaña "Kış".')
 
 # ---------- Sayfa çevirisi ----------
 page = ('<title>Kampanyalar · Magfi</title><a title="Kapat" aria-label="Menü">Özet</a>'
