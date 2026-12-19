@@ -14,7 +14,7 @@
 <div class="card"><div class="card-body">
   <div class="d-flex justify-content-between align-items-center mb-3"><h5 class="card-title mb-0">PSP / banka ekstresi yükle <span class="card-sub">xlsx veya csv</span></h5>
     <a href="/finans/mutabakat/ornek-ekstre.xlsx" class="btn btn-sm btn-outline-success"><i class="bi bi-file-earmark-excel"></i> Örnek ekstre indir</a></div>
-  {% if user.role != 'AUDITOR' %}<form method="post" action="/finans/mutabakat/ekstre" enctype="multipart/form-data" class="input-group mb-3">
+  {% if can_write %}<form method="post" action="/finans/mutabakat/ekstre" enctype="multipart/form-data" class="input-group mb-3">
     <input type="file" name="file" accept=".xlsx,.csv" class="form-control" required><button class="btn btn-primary">Yükle ve karşılaştır</button></form>{% endif %}
   <p class="small text-muted">Sütunlar: <code>psp_reference, amount, currency, value_date</code>. Her satır defterdeki yüklemeyle karşılaştırılır: eşleşti, tutar farkı, defterde yok, mükerrer.</p>
   {% include "fin/_jobs.html" %}

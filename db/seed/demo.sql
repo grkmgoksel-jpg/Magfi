@@ -92,7 +92,7 @@ SELECT c.crm_account_id, v.chat::text, v.title, j.jurisdiction_id, j.reporting_c
   JOIN crm_account c ON c.crm_account_id = a.crm_account_id
   JOIN jurisdiction j ON j.jurisdiction_id = c.country_id;
 
--- WhatsApp kanalları: biri kodla doğrulanmış, biri finans ekibinin onayını bekliyor (bağlantılar örnektir).
+-- WhatsApp kanalları: biri kodla doğrulanmış, biri yöneticinin onayını bekliyor (bağlantılar örnektir).
 DO $$ DECLARE own BIGINT; fin BIGINT; BEGIN
   SELECT crm_account_id INTO own FROM auth_identity WHERE provider_user_id = 'mexico';
   SELECT crm_account_id INTO fin FROM auth_identity WHERE provider_user_id = 'finans';

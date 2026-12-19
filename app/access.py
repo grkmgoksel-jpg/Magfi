@@ -1,0 +1,61 @@
+"""Hangi rol hangi sayfayı görür: menü ve erişim izni aynı tablodan üretilir.
+
+Bir sayfanın menüde görünüp açılmaması ya da menüde gizliyken adresinden açılabilmesi mümkün değildir.
+read: sayfayı açabilen roller; write: sayfadaki işlemleri (POST) yapabilen roller. Denetçi hiçbir yerde write değildir;
+yönetici her finans sayfasını görür ama kur, kural, dönem ve ekstre işlemlerini yalnız finans yapar (görevler ayrılığı).
+"""
+from typing import NamedTuple
+
+ADV, OWN, FIN, ADM, AUD = "ADVERTISER", "COMMUNITY_OWNER", "FINANCE", "PLATFORM_ADMIN", "AUDITOR"
+
+
+class Page(NamedTuple):
+    path: str
+    label: str
+    icon: str
+    read: tuple
+    write: tuple = ()
+    also: tuple = ()   # bu ön eklerle başlayan adreslerde de menü öğesi seçili görünür
+
+
+PAGES = (
+    Page("/reklamveren", "Özet", "grid", (ADV,), (ADV,)),
+    Page("/reklamveren/bakiye-yukle", "Bakiye yükle", "wallet2", (ADV,), (ADV,), ("/reklamveren/odeme",)),
+    Page("/reklamveren/kampanyalar", "Kampanyalar", "megaphone", (ADV,), (ADV,)),
+    Page("/reklamveren/islemler", "İşlemler", "receipt", (ADV,), (ADV,)),
+
+    Page("/topluluk", "Özet", "grid", (OWN,), (OWN,)),
+    Page("/topluluk/cekim", "Para çek", "bank", (OWN,), (OWN,)),
+    Page("/topluluk/faturalar", "Faturalar", "file-earmark-text", (OWN,), (OWN,)),
+
+    Page("/yonetim", "Özet", "speedometer2", (ADM,)),
+    Page("/yonetim/topluluklar", "Topluluk doğrulama", "patch-check", (ADM,), (ADM,)),
+
+    Page("/finans", "Finans özeti", "speedometer2", (FIN, ADM, AUD)),
+    Page("/finans/kurlar", "Kurlar", "currency-exchange", (FIN, ADM, AUD), (FIN,)),
+    Page("/finans/kurallar", "Vergi ve komisyon", "sliders", (FIN, ADM, AUD), (FIN,)),
+    Page("/finans/yevmiye", "Yevmiye", "journal-text", (FIN, ADM, AUD), (FIN, ADM)),   # FR-25: düzeltmeyi yönetici de yapar
+    Page("/finans/mutabakat", "Mutabakat", "check2-square", (FIN, ADM, AUD), (FIN,)),
+    Page("/finans/donemler", "Dönemler", "calendar-check", (FIN, ADM, AUD), (FIN,)),
+    Page("/finans/raporlar", "Raporlar", "bar-chart", (FIN, ADM, AUD)),
+    Page("/finans/e-belge", "e-Fatura", "send-check", (FIN, ADM, AUD)),
+
+    Page("/yonetim/hatalar", "Hata günlüğü", "bug", (ADM,)),
+    Page("/yonetim/denetim", "Denetim izi", "shield-check", (ADM, AUD)),
+)
+_BY_PATH = {p.path: p for p in PAGES}
+
+
+def menu(role: str) -> list[Page]:
+    return [p for p in PAGES if role in p.read]
+
+
+def can(role: str, path: str, write: bool = False) -> bool:
+    page = _BY_PATH[path]  # tanımsız sayfa sessizce açık kalmasın: KeyError
+    return role in (page.write if write else page.read)
+
+
+def active(path: str) -> str:
+    """Açık adresin menüdeki karşılığı: en uzun eşleşen sayfa."""
+    hits = [(len(pre), p.path) for p in PAGES for pre in (p.path, *p.also) if path == pre or path.startswith(pre + "/")]
+    return max(hits)[1] if hits else ""

@@ -14,10 +14,10 @@
     </div>
     <div class="d-flex flex-wrap gap-2 align-items-center mt-3">
       <a href="{{ c.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">Kanalı aç <i class="bi bi-box-arrow-up-right"></i></a>
-      {% if user.role != 'AUDITOR' %}
-      <form method="post" action="/finans/topluluklar/{{ c.community_id }}/karar"><input type="hidden" name="approve" value="1">
+      {% if can_write %}
+      <form method="post" action="/yonetim/topluluklar/{{ c.community_id }}/karar"><input type="hidden" name="approve" value="1">
         <button class="btn btn-sm btn-success">Kod var, onayla</button></form>
-      <form method="post" action="/finans/topluluklar/{{ c.community_id }}/karar" class="d-flex gap-2 flex-grow-1 review-reject"><input type="hidden" name="approve" value="0">
+      <form method="post" action="/yonetim/topluluklar/{{ c.community_id }}/karar" class="d-flex gap-2 flex-grow-1 review-reject"><input type="hidden" name="approve" value="0">
         <input name="note" class="form-control form-control-sm" placeholder="Ret gerekçesi" aria-label="Ret gerekçesi" maxlength="300" required>
         <button class="btn btn-sm btn-outline-danger">Reddet</button></form>
       {% endif %}

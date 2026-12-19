@@ -15,7 +15,7 @@ from .config import settings
 
 COOKIE = "magfi_session"
 ROLE_HOME = {"ADVERTISER": "/reklamveren", "COMMUNITY_OWNER": "/topluluk",
-             "FINANCE": "/finans", "PLATFORM_ADMIN": "/finans", "AUDITOR": "/finans"}
+             "FINANCE": "/finans", "PLATFORM_ADMIN": "/yonetim", "AUDITOR": "/finans"}
 ROLE_TR = {"ADVERTISER": "Reklamveren", "COMMUNITY_OWNER": "Topluluk sahibi", "FINANCE": "Finans",
            "PLATFORM_ADMIN": "Yönetici", "AUDITOR": "Denetçi"}
 

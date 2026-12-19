@@ -71,7 +71,7 @@
 <div class="col-xl-4 d-flex flex-column gap-4">
   <div class="card"><div class="card-body">
     <h5 class="card-title">TCMB'den güncelle</h5>
-    {% if user.role != 'AUDITOR' %}<form method="post" action="/finans/kurlar/tcmb" class="d-grid">
+    {% if can_write %}<form method="post" action="/finans/kurlar/tcmb" class="d-grid">
       <button name="source" value="online" class="btn btn-primary"><i class="bi bi-cloud-download"></i> TCMB'den şimdi çek</button>
     </form>{% endif %}
     <p class="small mt-3 mb-2">{% if settings.fx_auto_fetch %}<i class="bi bi-clock-history text-success"></i> <b>Otomatik çekim açık:</b> iş günleri 15:45'ten sonra ve uygulama açılırken kendiliğinden çekilir.{% else %}<i class="bi bi-pause-circle text-muted"></i> Otomatik çekim kapalı (<code>FX_AUTO_FETCH=0</code>).{% endif %}</p>

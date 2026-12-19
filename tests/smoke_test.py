@@ -146,7 +146,7 @@ check("e-Fatura XML (UBL-TR)", r.status_code == 200 and b"TEMELFATURA" in r.cont
 # --- finans ---
 fin = login("finans")
 pages(fin, ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/yevmiye", "/finans/donemler", "/finans/mutabakat", "/finans/raporlar",
-            "/finans/raporlar?r=komisyon", "/finans/raporlar?r=islemler", "/finans/e-belge", "/finans/hatalar", "/finans/denetim"])
+            "/finans/raporlar?r=komisyon", "/finans/raporlar?r=islemler", "/finans/e-belge"])
 # Kurlar yalnız doğrudan TCMB'den: kurulum zaten bugünün bültenini çekti, tekrar çekmek yeni kayıt yazmaz.
 r = fin.post("/finans/kurlar/tcmb", data={"source": "online"})
 if "ulaşılamadı" in flash(r):
@@ -184,7 +184,7 @@ page = fin.get("/finans/mutabakat").text
 check("defter mutabakatı tutarlı", page.count("bi-check-circle") >= 3)
 
 adm = login("admin")
-r = adm.get("/finans/denetim")
+r = adm.get("/yonetim/denetim")
 check("yönetici denetim izinde şifre çözülmüş değeri görür", "tax_rule" in r.text and "{" in r.text)
 
 # ---------- Reklam teklifi: vitrin → teklif → kabul → yayın → ödeme ----------
@@ -313,14 +313,38 @@ check("yevmiye: geçersiz süzgeç hata vermez", fin.get("/finans/yevmiye?no=x&s
 # ---------- Denetçi: her şeyi okur, hiçbir şeyi değiştiremez ----------
 aud = login("denetci")
 FIN_PAGES = ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/yevmiye", "/finans/donemler", "/finans/mutabakat",
-             "/finans/raporlar", "/finans/topluluklar", "/finans/e-belge", "/finans/hatalar", "/finans/denetim"]
+             "/finans/raporlar", "/finans/e-belge", "/yonetim/denetim"]
 pages(aud, FIN_PAGES)
 check("denetçi: hiçbir finans sayfasında yazma formu görmez",
       all('method="post" action="/finans' not in aud.get(p).text for p in FIN_PAGES))
+
+# ---------- Her rol yalnız kendi alanını görür (menü = erişim) ----------
+AREAS = {
+    "reklamveren": (adv, ["/reklamveren", "/reklamveren/bakiye-yukle", "/reklamveren/kampanyalar", "/reklamveren/islemler"]),
+    "topluluk": (own, ["/topluluk", "/topluluk/cekim", "/topluluk/faturalar"]),
+    "finans": (fin, FIN_PAGES[:-1]),
+    "denetci": (aud, FIN_PAGES),
+    "admin": (adm, ["/yonetim", "/yonetim/topluluklar", "/yonetim/hatalar", *FIN_PAGES]),
+}
+EVERY = sorted({p for _, ps in AREAS.values() for p in ps})
+for name, (c, mine) in AREAS.items():
+    nav = re.findall(r'<a href="(/[^"]+)"', c.get(mine[0]).text.split("<nav>")[1].split("<hr>")[0])
+    check(f"{name}: menüde yalnız kendi sayfaları var", sorted(nav) == sorted(mine), nav)
+    codes = {p: c.get(p).status_code for p in EVERY}
+    check(f"{name}: kendi sayfaları açılır, diğerleri adresten de açılmaz (403)",
+          all(code == (200 if p in mine else 403) for p, code in codes.items()), codes)
+    check(f"{name}: giriş kendi özetine götürür", c.get("/").headers["location"] == mine[0], c.get("/").headers["location"])
+check("yönetici kural, kur ve dönem değiştiremez (403)",
+      all(adm.post(p, data=d).status_code == 403 for p, d in (("/finans/kurlar/tcmb", {"source": "online"}), ("/finans/donemler/1/kapat", {}),
+          ("/finans/kurallar/komisyon", {"segment": "X", "rate": "1", "valid_from": "2030-01-01"}))))
+check("finans topluluk onaylayamaz (403)", fin.post("/yonetim/topluluklar/1/karar", data={"approve": "1"}).status_code == 403)
+check("yönetici yalnız yevmiyede işlem yapar, diğer finans sayfalarını okur",
+      all('method="post" action="/finans' not in adm.get(p).text for p in FIN_PAGES if p != "/finans/yevmiye"))
+check("yönetici yevmiyede düzeltme formunu görür", "/finans/yevmiye/duzeltme" in adm.get("/finans/yevmiye").text)
 opened = re.search(r"/finans/donemler/(\d+)/kapat", fin.get("/finans/donemler").text).group(1)
 for name, path, data in (("dönem kapatma", f"/finans/donemler/{opened}/kapat", {}),
                          ("ters kayıt", "/finans/yevmiye/1/ters", {"reason": "x"}),
-                         ("topluluk onayı", "/finans/topluluklar/1/karar", {"approve": "1"}),
+                         ("topluluk onayı", "/yonetim/topluluklar/1/karar", {"approve": "1"}),
                          ("kur çekme", "/finans/kurlar/tcmb", {"source": "online"})):
     r = aud.post(path, data=data)
     check(f"denetçi: {name} engellenir (403)", r.status_code == 403, r.status_code)
@@ -379,18 +403,18 @@ def whatsapp_add():
     name, link = f"Canal {uuid.uuid4().hex[:8]}", f"https://whatsapp.com/channel/0029{uuid.uuid4().hex[:18]}"
     r = mx.post("/topluluk/topluluklar", data={"platform": "WHATSAPP", "title": name, "ref": link})
     check("WhatsApp: başvuru alınır", "Başvurunuz alındı" in flash(r), flash(r))
-    card = fin.get("/finans/topluluklar").text.split(f"<b>{name}</b>")[1]
-    return name, link, re.search(r"/finans/topluluklar/(\d+)/karar", card).group(1)
+    card = adm.get("/yonetim/topluluklar").text.split(f"<b>{name}</b>")[1]
+    return name, link, re.search(r"/yonetim/topluluklar/(\d+)/karar", card).group(1)
 
 
 name, link, cm = whatsapp_add()
 check("WhatsApp: onaylanmadan reklamverene görünmez", name not in adv.get(f"/reklamveren/kampanyalar/{cid}").text)
 r = mx.get(f"/topluluk/topluluklar/{cm}/vitrin")
 check("WhatsApp: onaylanmadan vitrine çıkarılamaz", "bulunamadı" in flash(r), flash(r))
-r = fin.post(f"/finans/topluluklar/{cm}/karar", data={"approve": "0", "note": " "})
+r = adm.post(f"/yonetim/topluluklar/{cm}/karar", data={"approve": "0", "note": " "})
 check("WhatsApp: gerekçesiz ret olmaz", "Geçersiz" in flash(r), flash(r))
-r = fin.post(f"/finans/topluluklar/{cm}/karar", data={"approve": "1"})
-check("WhatsApp: finans onaylar", "onaylandı" in flash(r), flash(r))
+r = adm.post(f"/yonetim/topluluklar/{cm}/karar", data={"approve": "1"})
+check("WhatsApp: yönetici onaylar", "onaylandı" in flash(r), flash(r))
 check("WhatsApp: sahibine bildirim gider", f"{name} doğrulandı" in mx.get("/bildirimler").text)
 r = mx.post(f"/topluluk/topluluklar/{cm}/vitrin", data={"price_per_post": "500", "is_listed": "1"})
 r = adv.post(f"/reklamveren/kampanyalar/{cid}/teklif", data={"community_id": cm, "amount": "20"})
@@ -414,7 +438,7 @@ else:
 # Test tekrar çalışınca vitrin sayımı bozulmasın
 mx.post(f"/topluluk/topluluklar/{cm}/vitrin", data={"price_per_post": "500"})
 name, link, cm = whatsapp_add()
-r = fin.post(f"/finans/topluluklar/{cm}/karar", data={"approve": "0", "note": "Kod açıklamada yok"})
+r = adm.post(f"/yonetim/topluluklar/{cm}/karar", data={"approve": "0", "note": "Kod açıklamada yok"})
 check("WhatsApp: gerekçeyle reddedilir, sahibi gerekçeyi görür",
       "reddedildi" in flash(r) and "Kod açıklamada yok" in mx.get("/topluluk").text, flash(r))
 check("kayıt ve giriş sayfaları Meksika'yı listeler",

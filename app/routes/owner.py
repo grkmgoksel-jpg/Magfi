@@ -116,7 +116,7 @@ def add_community(request: Request, title: str = Form(...), ref: str = Form(...)
     if not p:
         return redirect("/topluluk", "danger", "Geçersiz platform.")
     if p["ownership_check"] == "CODE":
-        # Botla doğrulanamayan platform (WhatsApp): kod üretilir, finans ekibi kanala bakıp onaylar.
+        # Botla doğrulanamayan platform (WhatsApp): kod üretilir, yönetici kanala bakıp onaylar.
         db.run("community_add", lambda cur: cur.execute("SELECT fn_community_add(%s,%s,%s,%s)", (platform, ref, title, u["id"])), u["id"])
         return redirect("/topluluk#topluluklar", "info",
                         "Başvurunuz alındı. Listede görünen kodu kanal açıklamanıza ekleyin; kontrol edilince topluluk açılır.")
@@ -228,7 +228,7 @@ def invoices(request: Request):
 
 @router.get("/faturalar/{iid}.xml")
 def invoice_xml(request: Request, iid: int):
-    u = require(request, *ROLE, "FINANCE", "PLATFORM_ADMIN")
+    u = require(request, *ROLE, "FINANCE", "PLATFORM_ADMIN", "AUDITOR")
     inv = db.one("SELECT invoice_number, counterparty_id FROM invoice WHERE invoice_id=%s", (iid,))
     if not inv or (u["role"] == "COMMUNITY_OWNER" and inv["counterparty_id"] != u["id"]):
         return redirect("/topluluk/faturalar", "danger", "Fatura bulunamadı.")

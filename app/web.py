@@ -8,7 +8,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from . import auth, i18n
+from . import access, auth, i18n
 from .config import settings
 
 import pathlib
@@ -63,6 +63,7 @@ templates.env.filters["percent"] = percent
 # Vergi türü → ekranda görünen ad; listede olmayan tür (ISS, PIS, COFINS …) kendi koduyla görünür
 TAX_TR = {"VAT": "KDV", "WHT": "Stopaj", "DST": "DHV"}
 templates.env.globals["TAX_TR"] = TAX_TR
+templates.env.globals.update(menu=access.menu, menu_active=access.active)
 templates.env.globals.update(badge=badge, ROLE_TR=auth.ROLE_TR, TXN_TR=TXN_TR, settings=settings,
                              new_key=lambda: uuid.uuid4().hex)
 
@@ -85,6 +86,7 @@ def render(request: Request, name: str, **ctx):
     page = templates.TemplateResponse(request, name, {"user": getattr(request.state, "user", None), "flash": fl,
                                                       "lang": lang, "dir": i18n.direction(lang), "LANGS": i18n.LANGS,
                                                       "locale": i18n.FORMATS[lang][0],
+                                                      "can_write": getattr(request.state, "can_write", False),
                                                       **ctx})
     # Şablonlar Türkçe; seçilen dil farklıysa üretilen sayfa çevrilir (bkz. app/i18n).
     body = i18n.translate_html(page.body.decode("utf-8"), lang)
@@ -105,6 +107,15 @@ def require(request: Request, *roles):
         raise Redirect("/giris")
     if roles and user["role"] not in roles:
         raise HTTPException(403, "Bu sayfaya erişim yetkiniz yok.")
+    return user
+
+
+def require_page(request: Request, page: str, write: bool = False):
+    """Sayfanın iznini access.PAGES tablosundan denetler; şablon yazma izni için can_write görür."""
+    user = require(request)
+    if not access.can(user["role"], page, write):
+        raise HTTPException(403, "Bu sayfaya erişim yetkiniz yok.")
+    request.state.can_write = access.can(user["role"], page, write=True)
     return user
 
 

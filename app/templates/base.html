@@ -36,28 +36,9 @@
     <div class="role-chip">{{ ROLE_TR[user.role] }}</div>
     <nav>
       {% set p = request.url.path %}
-      {% if user.role == 'ADVERTISER' %}
-        <a href="/reklamveren" class="{{ 'active' if p == '/reklamveren' }}"><i class="bi bi-grid"></i> Özet</a>
-        <a href="/reklamveren/bakiye-yukle" class="{{ 'active' if 'bakiye' in p or 'odeme' in p }}"><i class="bi bi-wallet2"></i> Bakiye yükle</a>
-        <a href="/reklamveren/kampanyalar" class="{{ 'active' if 'kampanya' in p }}"><i class="bi bi-megaphone"></i> Kampanyalar</a>
-        <a href="/reklamveren/islemler" class="{{ 'active' if 'islemler' in p }}"><i class="bi bi-receipt"></i> İşlemler</a>
-      {% elif user.role == 'COMMUNITY_OWNER' %}
-        <a href="/topluluk" class="{{ 'active' if p == '/topluluk' }}"><i class="bi bi-grid"></i> Özet</a>
-        <a href="/topluluk/cekim" class="{{ 'active' if 'cekim' in p }}"><i class="bi bi-bank"></i> Para çek</a>
-        <a href="/topluluk/faturalar" class="{{ 'active' if 'fatura' in p }}"><i class="bi bi-file-earmark-text"></i> Faturalar</a>
-      {% else %}
-        <a href="/finans" class="{{ 'active' if p == '/finans' }}"><i class="bi bi-speedometer2"></i> Özet</a>
-        <a href="/finans/kurlar" class="{{ 'active' if 'kurlar' in p }}"><i class="bi bi-currency-exchange"></i> Kurlar</a>
-        <a href="/finans/kurallar" class="{{ 'active' if 'kurallar' in p }}"><i class="bi bi-sliders"></i> Vergi ve komisyon</a>
-        <a href="/finans/yevmiye" class="{{ 'active' if 'yevmiye' in p }}"><i class="bi bi-journal-text"></i> Yevmiye</a>
-        <a href="/finans/mutabakat" class="{{ 'active' if 'mutabakat' in p }}"><i class="bi bi-check2-square"></i> Mutabakat</a>
-        <a href="/finans/donemler" class="{{ 'active' if 'donem' in p }}"><i class="bi bi-calendar-check"></i> Dönemler</a>
-        <a href="/finans/raporlar" class="{{ 'active' if 'rapor' in p }}"><i class="bi bi-bar-chart"></i> Raporlar</a>
-        <a href="/finans/topluluklar" class="{{ 'active' if 'topluluklar' in p }}"><i class="bi bi-patch-check"></i> Topluluk doğrulama</a>
-        <a href="/finans/e-belge" class="{{ 'active' if 'e-belge' in p }}"><i class="bi bi-send-check"></i> e-Fatura</a>
-        <a href="/finans/hatalar" class="{{ 'active' if 'hata' in p }}"><i class="bi bi-bug"></i> Hata günlüğü</a>
-        <a href="/finans/denetim" class="{{ 'active' if 'denetim' in p }}"><i class="bi bi-shield-check"></i> Denetim izi</a>
-      {% endif %}
+      {% set here = menu_active(p) %}
+      {% for m in menu(user.role) %}<a href="{{ m.path }}" class="{{ 'active' if m.path == here }}"><i class="bi bi-{{ m.icon }}"></i> {{ m.label }}</a>
+      {% endfor %}
       <hr>
       <a href="/bildirimler" class="{{ 'active' if 'bildirim' in p }}"><i class="bi bi-bell"></i> Bildirimler</a>
       <a href="/profil" class="{{ 'active' if 'profil' in p }}"><i class="bi bi-person-circle"></i> Profil</a>

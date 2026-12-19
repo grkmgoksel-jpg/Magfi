@@ -2,7 +2,6 @@
 {% block title %}Yevmiye{% endblock %}
 {% block heading %}Yevmiye defteri{% endblock %}
 {% block content %}
-{% set can_write = user.role != 'AUDITOR' %}
 <div class="alert alert-light border small"><i class="bi bi-journal-text"></i> Kayıtlar değiştirilemez ve silinemez. Hatalı kayıt, borç ve alacağı yer değiştirmiş bir ters kayıtla düzeltilir; özgün kayıt defterde kalır.</div>
 <div class="row g-4">
 <div class="{{ 'col-xl-8' if can_write else 'col-12' }}"><div class="card"><div class="card-body">

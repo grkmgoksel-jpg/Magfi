@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Yönetim{% endblock %}
+{% block heading %}Yönetim özeti{% endblock %}
+{% block content %}
+{% if stats.pending %}<div class="alert alert-warning d-flex align-items-center gap-2"><i class="bi bi-patch-question"></i> <span>{{ stats.pending }} topluluk doğrulama bekliyor</span> <a href="/yonetim/topluluklar" class="ms-auto">İncele</a></div>{% endif %}
+<div class="row g-3 mb-4">
+  {% for label, value in (('Reklamveren', stats.advertisers), ('Topluluk sahibi', stats.owners), ('Topluluklar', stats.communities), ('Aktif kampanya', stats.campaigns)) %}
+  <div class="col-sm-6 col-xl-3"><div class="stat card"><div class="card-body"><div class="stat-label">{{ label }}</div><div class="stat-value">{{ value }}</div></div></div></div>{% endfor %}
+</div>
+<div class="row g-4 align-items-start">
+  <div class="col-xl-6"><div class="card"><div class="card-body">
+    <h5 class="card-title">Son kayıt olanlar</h5>
+    <table class="table table-sm align-middle mb-0"><thead><tr><th>Ad</th><th>Rol</th><th>Ülke</th></tr></thead><tbody>
+    {% for u in users %}<tr><td><bdi dir="auto">{{ u.display_name }}</bdi></td><td>{{ ROLE_TR[u.role] }}</td><td>{{ u.country }} <span class="small text-muted">{{ u.b2b_status }}</span></td></tr>{% endfor %}
+    </tbody></table>
+  </div></div></div>
+  <div class="col-xl-6"><div class="card"><div class="card-body">
+    <h5 class="card-title">Son 24 saat hata <span class="card-sub">{{ stats.errors24 }}</span></h5>
+    <table class="table table-sm align-middle mb-0"><tbody>
+    {% for e in errors %}<tr><td><code>{{ e.sqlstate }}</code></td><td class="small">{{ e.name or '' }}</td><td class="text-end">{{ e.occurrences }}</td></tr>
+    {% else %}<tr><td class="text-muted small">Hata yok.</td></tr>{% endfor %}
+    </tbody></table>
+    <a class="link-more" href="/yonetim/hatalar">Hata günlüğü <i class="bi bi-arrow-right"></i></a>
+  </div></div></div>
+</div>
+{% endblock %}

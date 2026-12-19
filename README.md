@@ -93,9 +93,11 @@ Veritabanını baştan kurmak için: `python scripts/setup_db.py --reset --demo`
 | `topluluk` | Topluluk sahibi (TR, TRY) | Kazançlar, para çekme (2FA), faturalar |
 | `bucharest` | Topluluk sahibi (Romanya, RON) | Kur dönüşümüyle gelen kazanç |
 | `mexico` | Topluluk sahibi (Meksika, MXN) | WhatsApp kanalı, kodla doğrulama, CLABE ile çekim |
-| `finans` | Finans | Kurlar, kurallar, mutabakat, dönemler, raporlar, topluluk doğrulama |
-| `admin` | Platform yöneticisi | Finans paneli + şifresi çözülmüş denetim izi |
-| `denetci` | Denetçi (salt okunur) | Tüm finans ekranları ve denetim izi; hiçbir kaydı değiştiremez (403) |
+| `finans` | Finans | Kurlar, vergi ve komisyon, yevmiye, mutabakat, dönemler, raporlar, e-Fatura |
+| `admin` | Platform yöneticisi | Yönetim özeti, topluluk doğrulama, hata günlüğü, denetim izi ve tüm finans ekranları (yevmiye düzeltmesi dışında salt okunur) |
+| `denetci` | Denetçi (salt okunur) | Finans ekranları ve denetim izi; hiçbir kaydı değiştiremez (403) |
+
+Her rol yalnız kendi alanını görür. Menü ve erişim izni aynı tablodan (`app/access.py`) gelir; başka rolün sayfası adresi yazılarak da açılmaz (403).
 
 ---
 
@@ -239,7 +241,8 @@ sayfalar arasında birkaç saniye geçirdiği için 4 işçi aynı anda yaklaş�
 ```
 app/
   main.py            giriş, kayıt, profil, Telegram ile giriş
-  routes/            advertiser.py · owner.py · finance.py
+  routes/            advertiser.py · owner.py · finance.py · admin.py
+  access.py          rol → sayfa tablosu (menü ve erişim izni buradan)
   services/          efatura.py (UBL-TR XML + ubl_tr_*.xsd doğrulaması) · transfer.py (TCMB XML, PSP ekstresi, xlsx)
                      fx_auto.py (TCMB + ECB kurlarının otomatik çekilmesi)
   notify.py          bildirim + e-Fatura outbox çalışanı (+ otomatik kur)
@@ -289,7 +292,7 @@ docs/ekran/          ekran görüntüleri
 | FR-28 KDV numarası doğrulaması (AB VIES) | Profil (Romanya, B2B topluluk sahibi), `services/vies.py` |
 | DHV: aylık hasılat, 20 milyon TL eşiği | Raporlar → DHV hesabı, `v_periodic_tax` |
 | S8 yeni ülke kod değişmeden, yalnız veriyle eklenir | migration 170, `tests/db/15_regions_platforms.sql` |
-| WhatsApp kanalı: kod + finans onayıyla sahiplik doğrulama | Finans → Topluluk doğrulama, `fn_community_add`, `fn_community_review` |
+| WhatsApp kanalı: kod + yönetici onayıyla sahiplik doğrulama | Yönetim → Topluluk doğrulama, `fn_community_add`, `fn_community_review` |
 | Ülkeye göre banka hesabı (IBAN, denetim haneli CLABE) | Para çek, `bank_account_format`, `fn_bank_account_ok` |
 | NFR-02 para birimine göre yuvarlama (JPY 0, USD 2, KWD 3 hane) | `fn_round_money`, `fn_payout_quote` |
 | DR-17 aylık bölümleme | `tests/db/20_explain_partition.sql` |
@@ -308,7 +311,7 @@ docs/ekran/          ekran görüntüleri
 - Prototipte tek tüzel kişilik (Magfi Teknoloji A.Ş., TR) vardır. Vergi, topluluğun ülkesine göre seçilir; oranlar gereksinim raporundan (Meksika hariç, raporda yok) alınmış **örnek** değerlerdir ve canlı kullanımdan önce mali müşavirle doğrulanmalıdır.
 - Stopajı Magfi yalnız Türkiye ve Suudi Arabistan'da keser (varsayım; *Vergi ve komisyon* sayfasından ülke bazında değiştirilir). Türkiye'de B2B hesap tam mükellef kurum sayılır (%0); şahıs şirketi ayrımı yoktur. Kazakistan stopajı için %10–15 aralığının üst sınırı tanımlıdır.
 - DHV raporu hesap gösterir, beyan veya defter kaydı oluşturmaz; eşik yalnız Türkiye'deki hasılata göre denetlenir (dünya geneli eşiği yoktur). Meksika CFDI e-faturası ve Meksika stopajı yoktur.
-- WhatsApp'ta yalnız **kanallar** desteklenir; sahiplik botla değil, kanal açıklamasındaki kodu finans ekibinin görmesiyle doğrulanır. WhatsApp üzerinden bildirim ve giriş yoktur. Gönderi bağlantısı biçimi gerçek bir kanalla doğrulanmalıdır.
+- WhatsApp'ta yalnız **kanallar** desteklenir; sahiplik botla değil, kanal açıklamasındaki kodu yöneticinin görmesiyle doğrulanır. WhatsApp üzerinden bildirim ve giriş yoktur. Gönderi bağlantısı biçimi gerçek bir kanalla doğrulanmalıdır.
 - Yayın ödemesi ters çevrildiğinde defter, bakiye ve vergi satırı düzelir; kesilmiş komisyon faturası için iade faturası (credit note) otomatik düzenlenmez. Çekim kayıtları ters çevrilemez, kendi iptal akışını kullanır.
 - Saklama süreleri ve yasal dayanakları örnektir; canlı kullanımdan önce hukuken doğrulanmalıdır.
 - Telegram ile giriş anahtarları tek sunucu için bellekte tutulur.
