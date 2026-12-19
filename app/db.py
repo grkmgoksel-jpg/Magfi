@@ -19,11 +19,28 @@ from .config import settings
 log = logging.getLogger("magfi.db")
 # Havuz doluysa istek en fazla db_pool_timeout saniye bekler, sonra PoolTimeout → kullanıcıya 503 "yoğunuz" (guard.py).
 # statement_timeout: tek bir yavaş sorgu bağlantıyı sonsuza dek tutup havuzu tüketemesin.
+# Aylık bölümlere ayrılmış tablolar ve ısıtmada kullanılan (indeksli) sütun. Yeni bir bağlantıda bu tablolara giden
+# ilk sorgu bütün bölümlerin meta verisini ve istatistiklerini yükler (~50 ms); bunu bağlantı açılırken yaparız.
+WARM_TABLES = {"financial_transaction": "campaign_id", "ledger_line": "account_id", "tax_line": "transaction_id"}
+# Sorgu bir bağlantıda ilk çalıştırmada sunucuda hazırlanır (psycopg varsayılanı 5. çalıştırma) ve PostgreSQL genel planı
+# (generic plan) baştan kullanır. Varsayılan "auto" kipinde bölümlü tablolarda her çalıştırma yeniden planlanıyor;
+# planlama (~6 ms) sorgunun kendisinden (~0,6 ms) on kat uzun. Ay bölümü budaması genel planda da çalışır
+# (çalışma anında, "Subplans Removed"). Ölçüm ve gerekçe: tests/test_perf.py.
+PREPARE_THRESHOLD = 0
+PREPARED_MAX = 300      # bağlantı başına hazır tutulan sorgu sayısı; uygulamadaki farklı sorgular bunun altında
+PLAN_CACHE_MODE = "force_generic_plan"
+
+
 def _configure(conn):
-    """Yeni bağlantı açılınca bir kez çalışır: denetim ve veri anahtarları oturum boyunca geçerli olur.
-    Böylece her transaction başında anahtarları yeniden yazan ek bir sorguya gerek kalmaz."""
-    conn.execute("SELECT set_config('magfi.audit_key', %s, false), set_config('magfi.data_key', %s, false)",
-                 (settings.audit_key, settings.data_key))
+    """Yeni bağlantı açılınca bir kez, havuzun arka plan iş parçacığında çalışır (kullanıcı beklemez):
+    - denetim ve veri anahtarları oturum boyunca geçerli olur; her transaction başında yeniden yazılmaz,
+    - bölümlü tabloların meta verisi önceden yüklenir (EXPLAIN yalnız planlar, veri okumaz),
+    - hazırlanan sorgular ilk çalıştırmadan itibaren genel planı kullanır."""
+    conn.prepare_threshold, conn.prepared_max = PREPARE_THRESHOLD, PREPARED_MAX
+    conn.execute("SELECT set_config('magfi.audit_key', %s, false), set_config('magfi.data_key', %s, false), "
+                 "set_config('plan_cache_mode', %s, false)", (settings.audit_key, settings.data_key, PLAN_CACHE_MODE))
+    for table, column in WARM_TABLES.items():
+        conn.execute(f"EXPLAIN SELECT 1 FROM {table} WHERE {column} = 0")
     conn.commit()
 
 

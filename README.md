@@ -228,6 +228,7 @@ Uygulama yoğunlukta çökmez, kontrollü yavaşlar (`app/guard.py`):
 | Olay döngüsü | Her istekteki oturum sorgusu iş parçacığı havuzunda çalışır; sunucunun tek olay döngüsünü kilitlemez. |
 | Statik dosyalar | Adresler içerik özetiyle sürümlenir (`?v=…`); tarayıcı bir yıl önbellekte tutar, dosya değişince adres de değişir. Sayfa, CSS ve JS gzip ile sıkıştırılır (Bootstrap CSS 227 KB → ~31 KB). |
 | Veritabanı gidiş-dönüşü | Denetim/şifreleme anahtarları bağlantı açılırken bir kez yazılır. Kullanıcısız okumalar autocommit çalışır: BEGIN/COMMIT yok, bağlantı yalnız sorgu süresince tutulur. Finans özetindeki mutabakat sayımı 30 sn önbellekte (mutabakat sayfası hep canlı). Hata mesajları önbellekte. |
+| Sorgu planı (bölümlü tablolar) | İşlem, defter ve vergi tabloları 37 aylık bölüme ayrılı; PostgreSQL bunlarda her sorguyu yeniden planlarken (~6 ms) sorgunun kendisi ~0,6 ms sürüyordu. Sorgular ilk çalıştırmada hazırlanır ve genel plan (`plan_cache_mode = force_generic_plan`) kullanılır; ay budaması çalışma anında yine yapılır. Yeni bağlantı açılırken bölümlerin meta verisi arka planda yüklenir (ilk sorgu ~50 ms → ~7 ms). Reklamveren, kampanya, topluluk ve sahip sütunlarında indeks var (migration 250). Sayfalar 30–55 ms'den 6–17 ms'ye indi. |
 | Dış servis bekleme | "TCMB'den şimdi çek" en çok 12 sn bekler; süre kalmazsa ECB tamamlayıcısı otomatik çekime bırakılır. |
 | Sağlık kontrolü `GET /saglik` | Yük dengeleyici ve Docker için; veritabanına ulaşılamıyorsa 503. Docker imajında `HEALTHCHECK` tanımlı. |
 
@@ -279,6 +280,7 @@ db/
                      220 piyasa kuru (Frankfurter API) ve TCMB kurunun süresi dolunca yedek kur
                      230 kullanıcının seçtiği arayüz dili (bildirimler bu dille gider)
                      240 reklam tıklama takibi (/r/<kod>) ve gönderinin bot tarafından doğrulanması
+                     250 işlem tablosunda reklamveren, kampanya, topluluk ve sahip indeksleri
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)

@@ -117,9 +117,21 @@ class Conn:
 conn = Conn()
 db._configure(conn)
 check("bağlantı açılınca anahtarlar oturum boyunca yazılır ve işlem kapatılır",
-      len(conn.sql) == 1 and "audit_key" in conn.sql[0][0] and "data_key" in conn.sql[0][0]
-      and "false" in conn.sql[0][0] and conn.committed, conn.sql)
+      "audit_key" in conn.sql[0][0] and "data_key" in conn.sql[0][0] and "false" in conn.sql[0][0] and conn.committed, conn.sql)
+check("anahtarlar ve plan kipi tek sorguda yazılır (ek gidiş-dönüş yok)",
+      "plan_cache_mode" in conn.sql[0][0] and "force_generic_plan" in conn.sql[0][1], conn.sql[0])
 check("havuz bu ayarlayıcıyı kullanır", db.pool._configure is db._configure)
+check("sorgular ilk çalıştırmada hazırlanır, bağlantı başına yeterince hazır sorgu tutulur",
+      conn.prepare_threshold == 0 and conn.prepared_max >= 200, (getattr(conn, "prepare_threshold", None), getattr(conn, "prepared_max", None)))
+warm = [q for q, _ in conn.sql if q.startswith("EXPLAIN")]
+check("bölümlü üç tablo bağlantı açılırken ısıtılır, veri okunmadan (EXPLAIN)",
+      sorted(db.WARM_TABLES) == ["financial_transaction", "ledger_line", "tax_line"] and len(warm) == 3, warm)
+# ctid gibi sistem sütunuyla ısıtma istatistikleri yüklemiyor (ölçüldü: ilk sorgu yine ~50 ms); gerçek sütun gerekir.
+check("ısıtma gerçek, indeksli sütunla yapılır (ctid değil)",
+      all("ctid" not in q and f"{c} = 0" in q for q, c in zip(warm, db.WARM_TABLES.values())), warm)
+mig = (ROOT / "db/migrations/250_transaction_indexes.sql").read_text(encoding="utf-8")
+check("ekranların süzdüğü sütunlarda indeks var (reklamveren, kampanya, sahip, topluluk)",
+      all(f"financial_transaction ({c}, occurred_at)" in mig for c in ("advertiser_id", "campaign_id", "community_owner_id", "community_id")))
 
 calls = []
 real_one = db.one
