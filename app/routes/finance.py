@@ -49,17 +49,48 @@ def dashboard(request: Request):
 
 
 # ---------- Kurlar (FR-15–17, FR-53, FR-66) ----------
+# Kurlar sayfasında Türkçe arayüzde gösterilen ve aramada eşleşen Türkçe para birimi adları.
+CURRENCY_TR = {"AED": "BAE Dirhemi", "AUD": "Avustralya Doları", "AZN": "Azerbaycan Manatı", "BRL": "Brezilya Reali",
+               "CAD": "Kanada Doları", "CHF": "İsviçre Frangı", "CNY": "Çin Yuanı", "DKK": "Danimarka Kronu", "EUR": "Euro",
+               "GBP": "İngiliz Sterlini", "JPY": "Japon Yeni", "KRW": "Güney Kore Wonu", "KWD": "Kuveyt Dinarı",
+               "KZT": "Kazakistan Tengesi", "NOK": "Norveç Kronu", "PKR": "Pakistan Rupisi", "QAR": "Katar Riyali",
+               "RON": "Rumen Leyi", "RUB": "Rus Rublesi", "SAR": "Suudi Arabistan Riyali", "SEK": "İsveç Kronu",
+               "USD": "ABD Doları", "TRY": "Türk Lirası"}
+
 @router.get("/kurlar", response_class=HTMLResponse)
 def rates(request: Request):
     require(request, *ROLE)
-    latest = db.query("""SELECT DISTINCT ON (r.base_currency, r.quote_currency, r.rate_type) r.*, p.provider_code
-                           FROM fx_rate r JOIN fx_provider p USING (fx_provider_id)
-                          ORDER BY r.base_currency, r.quote_currency, r.rate_type, r.valid_from DESC""")
+    # Her kur çifti tek satır: güncel alış/satış, bir önceki bültenin alışı (değişim için), kaynak ve inceleme durumu.
+    pairs = db.query("""WITH r AS (
+                          SELECT r.*, p.provider_code, row_number() OVER (PARTITION BY r.base_currency, r.quote_currency, r.rate_type
+                                                                          ORDER BY r.valid_from DESC) AS n
+                            FROM fx_rate r JOIN fx_provider p USING (fx_provider_id))
+                        SELECT r.base_currency, r.quote_currency, c.name,
+                               max(r.rate) FILTER (WHERE r.rate_type='BUY' AND n=1)  AS buy,
+                               max(r.rate) FILTER (WHERE r.rate_type='SELL' AND n=1) AS sell,
+                               max(r.rate) FILTER (WHERE r.rate_type='BUY' AND n=2)  AS prev_buy,
+                               max(r.provider_code) FILTER (WHERE n=1) AS provider_code,
+                               max(r.valid_from) FILTER (WHERE n=1) AS valid_from,
+                               max(r.review_status) FILTER (WHERE n=1 AND r.review_status <> 'ACCEPTED') AS review_status
+                          FROM r LEFT JOIN currency c ON c.currency_code = r.base_currency
+                         WHERE r.rate_type IN ('BUY','SELL') AND n <= 2
+                         GROUP BY r.base_currency, r.quote_currency, c.name
+                         ORDER BY r.base_currency, r.quote_currency""")
+    cross = db.query("""SELECT DISTINCT ON (r.base_currency, r.quote_currency) r.*, p.provider_code
+                          FROM fx_rate r JOIN fx_provider p USING (fx_provider_id)
+                         WHERE r.rate_type NOT IN ('BUY','SELL')
+                         ORDER BY r.base_currency, r.quote_currency, r.valid_from DESC""")
     jobs = db.query("""SELECT j.*, (SELECT json_agg(json_build_object('row', e.row_no, 'field', e.field_name, 'value', e.raw_value,
                                    'code', e.sqlstate, 'msg', e.message) ORDER BY e.row_no) FROM data_exchange_error e
                                    WHERE e.data_exchange_job_id=j.data_exchange_job_id) AS errors
                          FROM data_exchange_job j WHERE job_type='FX_RATES_TCMB' ORDER BY data_exchange_job_id DESC LIMIT 8""")
-    return render(request, "fin/rates.html", latest=latest, jobs=jobs, fx=fx_auto.staleness())
+    fx = fx_auto.staleness()
+    summary = {"count": len(pairs), "pending": sum(1 for r in pairs if r["review_status"]),
+               "sources": sorted({r["provider_code"] for r in pairs if r["provider_code"]}),
+               "bulletin": max((r["valid_from"] for r in pairs if r["provider_code"] == "TCMB"), default=None)}
+    for r in pairs:
+        r["name_tr"] = CURRENCY_TR.get(r["base_currency"])
+    return render(request, "fin/rates.html", pairs=pairs, cross=cross, jobs=jobs, fx=fx, summary=summary)
 
 
 @router.post("/kurlar/tcmb")

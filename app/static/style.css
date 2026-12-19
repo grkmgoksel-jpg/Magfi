@@ -173,3 +173,14 @@ a { color: var(--brand); }
 [dir=rtl] .stat-value { text-align: right; }
 [dir=rtl] input[type=number], [dir=rtl] input[type=url], [dir=rtl] input[type=email] { direction: ltr; }
 [dir=rtl] input[type=number], [dir=rtl] input[type=url], [dir=rtl] input[type=email] { text-align: right; }
+
+/* Kurlar sayfası */
+.rates-search { max-width: 220px; }
+.rates-table .cur-code { font-weight: 700; letter-spacing: .02em; }
+.rates-table .cur-name { max-width: 180px; }
+.rates-table td.num, .rates-table th.text-end { white-space: nowrap; }
+.rates-table td.num { font-variant-numeric: tabular-nums; direction: ltr; }
+.rules-list { list-style: none; padding: 0; display: grid; gap: 6px; }
+.rules-list li { display: flex; gap: 8px; align-items: baseline; }
+.rules-list i { color: var(--bs-primary); flex: none; }
+@media (max-width: 575.98px) { .rates-search { max-width: none; flex: 1 1 100%; } }

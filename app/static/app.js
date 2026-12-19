@@ -41,3 +41,19 @@ function busyText() {
   var t = document.getElementById('t-busy');
   return t ? t.innerHTML : 'İşleniyor…';
 }
+
+// Tablo içi arama: <input data-filter="#tablo"> yazıldıkça satırların data-filter-text değerine göre süzer.
+document.addEventListener('input', function (e) {
+  var el = e.target;
+  if (!el.matches || !el.matches('input[data-filter]')) return;
+  var table = document.querySelector(el.getAttribute('data-filter'));
+  if (!table) return;
+  var q = el.value.trim().toLocaleLowerCase(), shown = 0;
+  table.querySelectorAll('tbody tr[data-filter-text]').forEach(function (tr) {
+    var hit = !q || tr.getAttribute('data-filter-text').toLocaleLowerCase().indexOf(q) !== -1;
+    tr.classList.toggle('d-none', !hit);
+    if (hit) shown++;
+  });
+  var empty = table.querySelector('.filter-empty');
+  if (empty) empty.classList.toggle('d-none', shown > 0);
+});

@@ -2,24 +2,98 @@
 {% block title %}Kurlar{% endblock %}
 {% block heading %}Döviz kurları{% endblock %}
 {% block content %}
+{% macro pct(v) %}{% if lang == 'tr' %}%{{ v|money(None, 2) }}{% else %}{{ v|money(None, 2) }}%{% endif %}{% endmacro %}
+{% set has_prev = pairs|selectattr('prev_buy')|list|length > 0 %}
 {% include "fin/_fx_warning.html" %}
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3"><div class="stat card"><div class="card-body">
+    <div class="stat-label">Son TCMB bülteni</div>
+    <div class="stat-value">{{ summary.bulletin.strftime('%d.%m.%Y') if summary.bulletin else '–' }}</div>
+    <div class="small text-muted">{% if summary.bulletin %}saat {{ summary.bulletin.strftime('%H:%M') }} itibarıyla geçerli{% else %}henüz kur çekilmedi{% endif %}</div>
+  </div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="stat card"><div class="card-body">
+    <div class="stat-label">Para birimi sayısı</div>
+    <div class="stat-value">{{ summary.count }}</div>
+    <div class="small text-muted">Kaynak: {{ summary.sources|join(', ') or '–' }}</div>
+  </div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="stat card {{ 'border-danger' if fx.warn else 'border-success' }}"><div class="card-body">
+    <div class="stat-label">Kur geçerliliği</div>
+    <div class="stat-value">{% if fx.latest and not fx.warn %}<span class="text-success"><i class="bi bi-check-circle"></i> Güncel</span>{% elif fx.latest %}<span class="text-danger">{{ fx.hours_left }} saat</span>{% else %}<span class="text-danger">Yok</span>{% endif %}</div>
+    <div class="small text-muted">{% if fx.latest %}{{ fx.hours_left }} saat daha kullanılabilir{% else %}dönüşüm yapılamaz{% endif %}</div>
+  </div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="stat card {{ 'border-danger' if summary.pending else '' }}"><div class="card-body">
+    <div class="stat-label">Manuel inceleme</div>
+    <div class="stat-value">{{ summary.pending }}</div>
+    <div class="small text-muted">%5'ten fazla sapan kur kullanılmaz</div>
+  </div></div></div>
+</div>
+
 <div class="row g-4">
-<div class="col-lg-5"><div class="card"><div class="card-body">
-  <h5 class="card-title">TCMB kurları</h5>
-  <form method="post" action="/finans/kurlar/tcmb" class="d-grid gap-2">
-    <button name="source" value="online" class="btn btn-primary"><i class="bi bi-cloud-download"></i> TCMB'den şimdi çek</button>
-  </form>
-  <p class="small text-muted mt-3 mb-0">Kurlar yalnız doğrudan TCMB'den alınır. Aynı bülten iki kez yüklenmez. Sistemde tanımlı olmayan para birimleri işi durdurmaz, aşağıda satır numarasıyla raporlanır. Bir önceki kurdan %5'ten fazla sapan kur <b>manuel incelemeye</b> düşer ve kullanılmaz. 72 saatten eski kurla dönüşüm yapılmaz.</p>
-  <p class="small text-muted mt-2 mb-0"><i class="bi bi-clock-history"></i> {% if settings.fx_auto_fetch %}<b>Otomatik çekim açık:</b> iş günleri 15:45'ten sonra ve uygulama açılırken TCMB'den kendiliğinden çekilir; aynı bülten iki kez yüklenmez.{% else %}Otomatik çekim kapalı (<code>FX_AUTO_FETCH=0</code>).{% endif %}</p>
+<div class="col-xl-8"><div class="card"><div class="card-body">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <h5 class="card-title mb-0 me-auto">Güncel kurlar <span class="card-sub">1 birim = TRY</span></h5>
+    <div class="input-group input-group-sm rates-search">
+      <span class="input-group-text"><i class="bi bi-search"></i></span>
+      <input type="search" class="form-control" placeholder="Para birimi ara" aria-label="Para birimi ara" data-filter="#rates-table">
+    </div>
+  </div>
+  <div class="table-responsive">
+  <table class="table table-sm table-hover align-middle mb-0 rates-table" id="rates-table">
+    <thead><tr><th>Para birimi</th><th class="text-end">Alış</th><th class="text-end">Satış</th>
+      <th class="text-end d-none d-md-table-cell" title="Satış ile alış arasındaki fark">Makas</th>
+      {% if has_prev %}<th class="text-end" title="Bir önceki bültenin alış kuruna göre">Değişim</th>{% endif %}
+      <th class="d-none d-lg-table-cell">Kaynak</th><th class="text-end d-none d-sm-table-cell">Durum</th></tr></thead>
+    <tbody>
+    {% for r in pairs %}
+    {% set chg = ((r.buy - r.prev_buy) / r.prev_buy * 100) if r.buy and r.prev_buy else None %}
+    <tr data-filter-text="{{ r.base_currency }} {{ r.name or '' }} {{ r.name_tr or '' }}">
+      <td><span class="cur-code">{{ r.base_currency }}</span>{% if r.quote_currency != 'TRY' %}<span class="text-muted">/{{ r.quote_currency }}</span>{% endif %}
+        <div class="small text-muted text-truncate cur-name">{{ (r.name_tr if lang == 'tr' and r.name_tr else r.name) or '' }}</div></td>
+      <td class="text-end num">{{ r.buy|money(None, 4) if r.buy else '–' }}</td>
+      <td class="text-end num">{{ r.sell|money(None, 4) if r.sell else '–' }}</td>
+      <td class="text-end num small text-muted d-none d-md-table-cell">{% if r.buy and r.sell %}{{ pct((r.sell - r.buy) / r.buy * 100) }}{% else %}–{% endif %}</td>
+      {% if has_prev %}      <td class="text-end num small">{% if chg is none %}<span class="text-muted">–</span>
+        {% elif chg > 0 %}<span class="text-success"><i class="bi bi-caret-up-fill"></i> {{ pct(chg) }}</span>
+        {% elif chg < 0 %}<span class="text-danger"><i class="bi bi-caret-down-fill"></i> {{ pct(-chg) }}</span>
+        {% else %}<span class="text-muted">{{ pct(0) }}</span>{% endif %}</td>{% endif %}
+      <td class="small d-none d-lg-table-cell"><span class="badge bg-body-secondary text-body">{{ r.provider_code }}</span>
+        <div class="text-muted">{{ r.valid_from.strftime('%d.%m %H:%M') }}</div></td>
+      <td class="text-end d-none d-sm-table-cell">{% if r.review_status %}{{ badge(r.review_status)|safe }}{% else %}<span class="text-success small"><i class="bi bi-check2"></i> Kullanımda</span>{% endif %}</td>
+    </tr>
+    {% else %}{% with cols=7, icon='bi-currency-exchange', text='Henüz kur yok', hint="Sağdaki düğmeyle TCMB'den çekin.", href='', action='' %}{% include "_empty.html" %}{% endwith %}
+    {% endfor %}
+    <tr class="filter-empty d-none"><td colspan="7" class="text-center text-muted py-4">Aramayla eşleşen para birimi yok.</td></tr>
+    </tbody>
+  </table>
+  </div>
 </div></div></div>
-<div class="col-lg-7"><div class="card"><div class="card-body">
-  <h5 class="card-title">Güncel kurlar</h5>
-  <table class="table table-sm align-middle"><thead><tr><th>Kur</th><th>Tür</th><th class="text-end">Değer</th><th>Kaynak</th><th>Geçerlilik</th><th>Durum</th></tr></thead><tbody>
-  {% for r in latest %}<tr><td>{{ r.base_currency }}/{{ r.quote_currency }}</td><td class="small">{{ {'BUY':'Alış','SELL':'Satış','REFERENCE':'Çapraz'}.get(r.rate_type, r.rate_type) }}</td>
-    <td class="text-end">{{ r.rate|money(None, 4) }}</td><td class="small">{{ r.provider_code }}</td><td class="small">{{ r.valid_from.strftime('%d.%m.%Y %H:%M') }}</td>
-    <td>{% if r.review_status != 'ACCEPTED' %}{{ badge(r.review_status)|safe }}{% else %}<span class="badge text-bg-light">Kullanımda</span>{% endif %}</td></tr>{% endfor %}
-  </tbody></table>
-</div></div></div>
-<div class="col-12"><div class="card"><div class="card-body"><h5 class="card-title">Aktarım geçmişi</h5>{% include "fin/_jobs.html" %}</div></div></div>
+
+<div class="col-xl-4 d-flex flex-column gap-4">
+  <div class="card"><div class="card-body">
+    <h5 class="card-title">TCMB'den güncelle</h5>
+    <form method="post" action="/finans/kurlar/tcmb" class="d-grid">
+      <button name="source" value="online" class="btn btn-primary"><i class="bi bi-cloud-download"></i> TCMB'den şimdi çek</button>
+    </form>
+    <p class="small mt-3 mb-2">{% if settings.fx_auto_fetch %}<i class="bi bi-clock-history text-success"></i> <b>Otomatik çekim açık:</b> iş günleri 15:45'ten sonra ve uygulama açılırken kendiliğinden çekilir.{% else %}<i class="bi bi-pause-circle text-muted"></i> Otomatik çekim kapalı (<code>FX_AUTO_FETCH=0</code>).{% endif %}</p>
+    <ul class="rules-list small text-muted mb-0">
+      <li><i class="bi bi-bank"></i> <span>Kurlar yalnız doğrudan TCMB'den alınır.</span></li>
+      <li><i class="bi bi-files"></i> <span>Aynı bülten iki kez yüklenmez.</span></li>
+      <li><i class="bi bi-exclamation-diamond"></i> <span>Bir önceki kurdan %5'ten fazla sapan kur <b>manuel incelemeye</b> düşer ve kullanılmaz.</span></li>
+      <li><i class="bi bi-hourglass-split"></i> <span>72 saatten eski kurla dönüşüm yapılmaz.</span></li>
+      <li><i class="bi bi-list-check"></i> <span>Tanımsız para birimleri işi durdurmaz; aktarım geçmişinde satır numarasıyla raporlanır.</span></li>
+    </ul>
+  </div></div>
+  {% if cross %}
+  <div class="card"><div class="card-body">
+    <h5 class="card-title">Çapraz kurlar <span class="card-sub">TRY üzerinden hesaplanan</span></h5>
+    <table class="table table-sm align-middle mb-0"><tbody>
+    {% for r in cross %}<tr><td><span class="cur-code">{{ r.base_currency }}</span><span class="text-muted">/{{ r.quote_currency }}</span></td>
+      <td class="text-end num">{{ r.rate|money(None, 4) }}</td><td class="text-end small text-muted">{{ r.valid_from.strftime('%d.%m %H:%M') }}</td></tr>{% endfor %}
+    </tbody></table>
+  </div></div>
+  {% endif %}
+</div>
+
+<div class="col-12"><div class="card"><div class="card-body"><h5 class="card-title">Aktarım geçmişi</h5><div class="table-responsive">{% include "fin/_jobs.html" %}</div></div></div></div>
 </div>
 {% endblock %}
