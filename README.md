@@ -94,6 +94,7 @@ Veritabanını baştan kurmak için: `python scripts/setup_db.py --reset --demo`
 | `bucharest` | Topluluk sahibi (Romanya, RON) | Kur dönüşümüyle gelen kazanç |
 | `finans` | Finans | Kurlar, kurallar, mutabakat, dönemler, raporlar |
 | `admin` | Platform yöneticisi | Finans paneli + şifresi çözülmüş denetim izi |
+| `denetci` | Denetçi (salt okunur) | Tüm finans ekranları ve denetim izi; hiçbir kaydı değiştiremez (403) |
 
 ---
 
@@ -129,6 +130,7 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 6. Çıkış → `finans`:
    - **Kurlar** → kurlar doğrudan TCMB'den gelir (otomatik; *TCMB'den şimdi çek* ile hemen) → tanımsız para birimleri için satır raporu.
    - **Vergi ve komisyon** → TR-KDV için 2025 başlangıçlı yeni bir sürüm ekleyin → "geçerlilik tarihleri çakışıyor" (veritabanı reddeder).
+   - **Yevmiye** → bir kaydı gerekçeyle ters çevirin; *Manuel düzeltme*yi `admin` şifresiyle onaylatın.
    - **Mutabakat** → *Örnek ekstre indir* → yükle → tutar farkı ve defterde olmayan satır yakalanır; cüzdan = defter kontrolleri yeşil.
    - **Dönemler** → kapalı döneme kayıt eklenemez; gerekçesiz yeniden açma reddedilir.
    - **Raporlar** → Excel'e aktar. **Hata günlüğü** → az önceki hatalar, kodları ve kullanıcıya gösterilen mesaj.
@@ -141,19 +143,29 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 101 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 132 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
 python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpları, sağdan sola CSS (sunucu gerekmez)
 python tests/test_telegram_verify.py  # topluluk sahipliği doğrulaması (Telegram taklit edilir, sunucu gerekmez)
 python tests/test_fx_auto.py        # otomatik kur çekme takvimi ve tekrar deneme (ağ ve veritabanı gerekmez)
+python tests/test_efatura_xsd.py    # e-Fatura XSD doğrulaması (sunucu ve veritabanı gerekmez)
 python tests/test_guard.py          # yük koruması: eşzamanlı istek sınırı, giriş sınırı, tek lider
 python tests/load_test.py --users 300 --seconds 20   # yük testi (sunucu çalışırken)
 python tests/screenshots.py         # docs/ekran/*.png ekran görüntüleri (playwright gerekir)
 ```
 
-Veritabanı birim testleri (önceki sürümden): `tests/db/` (S7, S9, S10, S12, S14, S15, S21, S28, S30–S32).
+Veritabanı birim testleri: `tests/db/` (S7, S10, S12, S14, S15, S21, S28, S30–S32, 150-*). Demo verisi olmayan **boş** bir
+veritabanında, migration'lardan sonra sırayla çalıştırılır:
+
+```bash
+createdb -U postgres magfi_test
+DB_NAME=magfi_test python scripts/setup_db.py      # --demo olmadan (PowerShell: $env:DB_NAME='magfi_test')
+psql -U postgres -d magfi_test -f tests/db/00_fixture.sql
+psql -U postgres -d magfi_test -f tests/db/10_tests.sql
+psql -U postgres -d magfi_test -f tests/db/20_explain_partition.sql   # EXPLAIN ANALYZE: yalnız ilgili ay bölümü taranır
+```
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
-Windows, macOS ve Linux'ta Python 3.11 ve 3.13 ile; uçtan uca test (şema + demo verisi + 101 kontrol) Linux ve
+Windows, macOS ve Linux'ta Python 3.11 ve 3.13 ile; uçtan uca test (şema + demo verisi + 132 kontrol) Linux ve
 Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görünür.
 
 > Duman testi art arda çalıştırılabilir: yanlış şifre denemesi demo hesabıyla değil rastgele bir kullanıcı adıyla
@@ -222,7 +234,7 @@ sayfalar arasında birkaç saniye geçirdiği için 4 işçi aynı anda yaklaş�
 app/
   main.py            giriş, kayıt, profil, Telegram ile giriş
   routes/            advertiser.py · owner.py · finance.py
-  services/          efatura.py (UBL-TR XML) · transfer.py (TCMB XML, PSP ekstresi, xlsx)
+  services/          efatura.py (UBL-TR XML + ubl_tr_*.xsd doğrulaması) · transfer.py (TCMB XML, PSP ekstresi, xlsx)
                      fx_auto.py (TCMB + ECB kurlarının otomatik çekilmesi)
   notify.py          bildirim + e-Fatura outbox çalışanı (+ otomatik kur)
   telegram_bot.py    bot: hesap bağlama, /bakiye, Telegram ile giriş, topluluk sahipliği doğrulama
@@ -234,6 +246,7 @@ app/
 db/
   migrations/        001…099 şema, kısıtlar, tetikleyiciler, görünümler · 110 uygulama fonksiyonları
                      120 ek para birimleri + ECB · 130 fn_payout_quote (ödeme hesabı tek yerde)
+                     150 saklı yordamlar (ters kayıt, düzeltme) + para birimine göre yuvarlama
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
@@ -258,6 +271,11 @@ docs/ekran/          ekran görüntüleri
 | Kurların otomatik güncellenmesi (iş günleri 15:45 sonrası, saatlik yeniden deneme, süre dolmadan uyarı) | `services/fx_auto.py`, Finans özeti, Kurlar |
 | TCMB'nin yayımlamadığı para birimleri (ör. BRL): ECB referans kuru × TCMB EUR/TRY | `services/fx_auto.py`, migration 120 |
 | FR-39/40 raporlar + xlsx | Raporlar |
+| FR-11 ters kayıt | Yevmiye, `CALL sp_reverse_journal_entry` |
+| FR-12, FR-55 çift onaylı manuel düzeltme | Yevmiye, `CALL sp_create_manual_adjustment` |
+| FR-44 / DR-19 yasal saklama süreleri (5 ülke × 5 kayıt türü, örnek değerler) | `retention_policy`, `db/seed/demo.sql` |
+| NFR-02 para birimine göre yuvarlama (JPY 0, USD 2, KWD 3 hane) | `fn_round_money`, `fn_payout_quote` |
+| DR-17 aylık bölümleme | `tests/db/20_explain_partition.sql` |
 | FR-47 / DR-26 dönem kilidi | Dönemler |
 | DR-05 çakışmayan kural sürümleri | Vergi ve komisyon |
 | DR-08 commit anında denge, DR-09 mutabakat | Mutabakat, Finans özeti |
@@ -269,6 +287,8 @@ docs/ekran/          ekran görüntüleri
 ## 9. Sınırlar (dürüst not)
 
 - Ödeme sağlayıcısı ve banka transferi **test modundadır**; gerçek para hareketi yoktur.
-- e-Fatura XML'i UBL-TR yapısında **temel alanlarla** üretilir; GİB'e gerçek gönderim yapılmaz (kabul referansı `TEST-…`). Brezilya ve Romanya e-belgeleri tasarım aşamasındadır.
+- e-Fatura XML'i UBL-TR yapısında **temel alanlarla** üretilir ve bu alanları kapsayan yerel XSD ile doğrulanır (resmî GİB şema paketi değildir); GİB'e gerçek gönderim yapılmaz (kabul referansı `TEST-…`). Brezilya ve Romanya e-belgeleri tasarım aşamasındadır.
 - Prototipte tek tüzel kişilik (Magfi Teknoloji A.Ş., TR) ve Türkiye KDV kuralı uygulanır; diğer ülkelerin vergi hesaplamaları tasarım aşamasındadır.
+- Yayın ödemesi ters çevrildiğinde defter, bakiye ve vergi satırı düzelir; kesilmiş komisyon faturası için iade faturası (credit note) otomatik düzenlenmez. Çekim kayıtları ters çevrilemez, kendi iptal akışını kullanır.
+- Saklama süreleri ve yasal dayanakları örnektir; canlı kullanımdan önce hukuken doğrulanmalıdır.
 - Telegram ile giriş anahtarları tek sunucu için bellekte tutulur.

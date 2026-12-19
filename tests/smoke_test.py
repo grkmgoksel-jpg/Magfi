@@ -112,7 +112,7 @@ check("işlemler: geçersiz süzgeç değerleri yok sayılır", r.status_code ==
 r = adv.get("/reklamveren/islemler?bit=2000-01-01")
 check("işlemler: tarih aralığı boşsa boş durum mesajı", "uyan işlem yok" in r.text)
 r = adv.get("/finans")
-check("reklamveren finans paneline giremez (403)", r.status_code == 200 and "erişim yetkiniz yok" in r.text)
+check("reklamveren finans paneline giremez (403)", r.status_code == 403 and "erişim yetkiniz yok" in r.text)
 
 # --- topluluk sahibi ---
 own = login("topluluk")
@@ -140,7 +140,7 @@ check("e-Fatura XML (UBL-TR)", r.status_code == 200 and b"TEMELFATURA" in r.cont
 
 # --- finans ---
 fin = login("finans")
-pages(fin, ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/donemler", "/finans/mutabakat", "/finans/raporlar",
+pages(fin, ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/yevmiye", "/finans/donemler", "/finans/mutabakat", "/finans/raporlar",
             "/finans/raporlar?r=komisyon", "/finans/raporlar?r=islemler", "/finans/e-belge", "/finans/hatalar", "/finans/denetim"])
 # Kurlar yalnız doğrudan TCMB'den: kurulum zaten bugünün bültenini çekti, tekrar çekmek yeni kayıt yazmaz.
 r = fin.post("/finans/kurlar/tcmb", data={"source": "online"})
@@ -257,6 +257,68 @@ oid2 = (re.search(r"/teklifler/(\d+)/iptal", page) or [None, None])[1]
 r = adv.post(f"/reklamveren/teklifler/{oid2}/iptal")
 check("teklif: geri çekilir, tutar serbest kalır",
       "geri çekildi" in flash(r) and "açık tekliflere ayrılan 0,00 USD" in adv.get(f"/reklamveren/kampanyalar/{cid}").text)
+
+# ---------- Yevmiye: ters kayıt ve çift onaylı düzeltme ----------
+def recon_ok():
+    return fin.get("/finans/mutabakat").text.count("bi-check-circle") >= 3
+
+def entry_no(r):
+    """Sonuç mesajındaki son kayıt numarası."""
+    return (re.findall(r"#(\d+)", flash(r)) or ["0"])[-1]
+
+def account(code):
+    return re.search(rf'<option value="(\d+)">{re.escape(code)}[ <]', fin.get("/finans/yevmiye").text).group(1)
+
+def adjust(client=None, **over):
+    data = {"debit_account": debit, "credit_account": credit, "amount": "12.50", "reason": "Duman testi düzeltmesi",
+            "ticket": "OPS-1", "checker": "admin", "checker_password": "demo1234", "idem": uuid.uuid4().hex, **over}
+    return (client or fin).post("/finans/yevmiye/duzeltme", data=data)
+
+wid = re.search(r">W(\d+)-USD-AVL[ <]", fin.get("/finans/yevmiye").text).group(1)
+credit, debit = account(f"W{wid}-USD-AVL"), account("SYS-FEE_INCOME-USD")
+r = adjust(checker="finans")
+check("düzeltme: hazırlayan kendisi onaylayamaz (MG027)", "farklı bir finans" in flash(r), flash(r))
+r = adjust(checker="reklamveren")
+check("düzeltme: finans dışı kullanıcı onaylayamaz (MG027)", "farklı bir finans" in flash(r), flash(r))
+r = adjust(checker=f"yok_{uuid.uuid4().hex[:8]}")
+check("düzeltme: onaylayanın şifresi doğrulanır (MG013)", "hatalı" in flash(r), flash(r))
+same = uuid.uuid4().hex
+r = adjust(idem=same)
+eid = entry_no(r)
+check("düzeltme: ikinci kullanıcının onayıyla kaydedilir", "Düzeltme kaydı" in flash(r), flash(r))
+check("düzeltme: aynı form iki kez → tek kayıt", entry_no(adjust(idem=same)) == eid)
+t = fin.get(f"/finans/yevmiye?no={eid}").text
+check("yevmiye: hazırlayan, onaylayan ve bilet görünür", "Finans Ekibi" in t and "Platform Yöneticisi" in t and "OPS-1" in t)
+check("düzeltme sonrası mutabakat tutarlı", recon_ok())
+r = fin.post(f"/finans/yevmiye/{eid}/ters", data={"reason": " "})
+check("ters kayıt: gerekçesiz reddedilir", "Geçersiz" in flash(r), flash(r))
+r = fin.post(f"/finans/yevmiye/{eid}/ters", data={"reason": "Duman testi"})
+check("ters kayıt oluşturulur (CALL sp_reverse_journal_entry)", "ters kayıtla düzeltildi" in flash(r), flash(r))
+r = fin.post(f"/finans/yevmiye/{eid}/ters", data={"reason": "Duman testi"})
+check("ters kayıt: ikinci kez reddedilir (MG024)", "daha önce ters" in flash(r), flash(r))
+# Kur dönüşümlü ve KDV'li ödemenin ters kaydı: emanet, cüzdan ve vergi birlikte geri alınır
+r = adv.post(f"/reklamveren/kampanyalar/{cid}/yayin", data={"community_id": tek, "amount": "20", "idem": uuid.uuid4().hex})
+pay = re.search(r'id="kayit-(\d+)"', fin.get("/finans/yevmiye").text).group(1)
+r = fin.post(f"/finans/yevmiye/{pay}/ters", data={"reason": "Yanlış topluluk"})
+check("ters kayıt: yayın ödemesi geri alınır", "ters kayıtla düzeltildi" in flash(r), flash(r))
+check("ters kayıt sonrası mutabakat tutarlı", recon_ok())
+check("ters çevrilen ödeme reklamverende işaretlenir", "Ters çevrildi" in adv.get("/reklamveren/islemler?tur=PAYOUT").text)
+check("yevmiye: geçersiz süzgeç hata vermez", fin.get("/finans/yevmiye?no=x&sayfa=-1").status_code == 200)
+
+# ---------- Denetçi: her şeyi okur, hiçbir şeyi değiştiremez ----------
+aud = login("denetci")
+FIN_PAGES = ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/yevmiye", "/finans/donemler", "/finans/mutabakat",
+             "/finans/raporlar", "/finans/e-belge", "/finans/hatalar", "/finans/denetim"]
+pages(aud, FIN_PAGES)
+check("denetçi: hiçbir finans sayfasında yazma formu görmez",
+      all('method="post" action="/finans' not in aud.get(p).text for p in FIN_PAGES))
+opened = re.search(r"/finans/donemler/(\d+)/kapat", fin.get("/finans/donemler").text).group(1)
+for name, path, data in (("dönem kapatma", f"/finans/donemler/{opened}/kapat", {}),
+                         ("ters kayıt", "/finans/yevmiye/1/ters", {"reason": "x"}),
+                         ("kur çekme", "/finans/kurlar/tcmb", {"source": "online"})):
+    r = aud.post(path, data=data)
+    check(f"denetçi: {name} engellenir (403)", r.status_code == 403, r.status_code)
+check("denetçi: düzeltme engellenir (403)", adjust(aud).status_code == 403)
 
 # ---------- Arayüz dili ----------
 lc = login("reklamveren")
