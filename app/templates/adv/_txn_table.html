@@ -1,5 +1,5 @@
 <table class="table table-sm align-middle"><thead><tr><th>Tarih</th><th>İşlem</th><th class="d-none d-md-table-cell">Ayrıntı</th><th class="text-end">Tutar</th></tr></thead><tbody>
-{% for t in txns %}<tr><td class="text-nowrap">{{ t.occurred_at.strftime('%d.%m.%Y') }}<span class="d-none d-sm-inline"> {{ t.occurred_at.strftime('%H:%M') }}</span></td>
+{% for t in txns %}<tr><td class="text-nowrap">{{ t.occurred_at|d }}<span class="d-none d-sm-inline"> {{ t.occurred_at.strftime('%H:%M') }}</span></td>
 <td><span class="text-nowrap">{{ TXN_TR.get(t.transaction_type, t.transaction_type) }}</span>{% if t.status == 'REVERSED' %} {{ badge(t.status)|safe }}{% endif %}
   {% if t.campaign %}<div class="small text-muted d-md-none">{{ t.campaign }}{% if t.community %} → {{ t.community }}{% endif %}</div>{% endif %}</td>
 <td class="small text-muted d-none d-md-table-cell">{{ t.campaign or '' }}{% if t.community %} → {{ t.community }}{% endif %}</td>

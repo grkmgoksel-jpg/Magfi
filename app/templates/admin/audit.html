@@ -5,7 +5,7 @@
 <div class="alert alert-light border small"><i class="bi bi-shield-lock"></i> Kural ve dönem tablolarındaki her değişiklik eski ve yeni değeriyle <b>şifreli</b> yazılır; bu tablo yalnız eklemeye açıktır, değiştirilemez ve silinemez.</div>
 <div class="card"><div class="card-body">
 <table class="table table-sm align-middle"><thead><tr><th>#</th><th>Zaman</th><th>Tablo</th><th>Kayıt</th><th>İşlem</th><th>Kim</th><th>Gerekçe</th><th>Yeni değer</th></tr></thead><tbody>
-{% for a in rows %}<tr><td>{{ a.audit_log_id }}</td><td class="small text-nowrap">{{ a.changed_at.strftime('%d.%m %H:%M') }}</td><td>{{ a.table_name }}</td><td>{{ a.record_id }}</td><td>{{ a.action }}</td>
+{% for a in rows %}<tr><td>{{ a.audit_log_id }}</td><td class="small text-nowrap">{{ a.changed_at|dm }}</td><td>{{ a.table_name }}</td><td>{{ a.record_id }}</td><td>{{ a.action }}</td>
 <td class="small">{{ a.display_name or 'sistem' }}</td><td class="small">{{ a.reason or '' }}</td><td><code class="small d-inline-block text-truncate" style="max-width:340px">{{ a.new_value or '' }}</code></td></tr>{% endfor %}
 </tbody></table></div></div>
 {% endblock %}

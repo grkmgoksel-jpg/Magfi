@@ -84,7 +84,7 @@
     <div class="card mb-4"><div class="card-body">
       <h5 class="card-title">Yapılan ödemeler</h5>
       <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th class="d-none d-sm-table-cell">Tarih</th><th>Topluluk</th><th class="text-end">Tutar</th><th class="text-end d-none d-md-table-cell">Komisyon</th><th class="text-end">Topluluğa geçen</th><th class="d-none d-md-table-cell">Fatura</th></tr></thead><tbody>
-      {% for p in payouts %}<tr><td class="d-none d-sm-table-cell">{{ p.occurred_at.strftime('%d.%m %H:%M') }}</td><td>{{ p.community }}<div class="small text-muted d-sm-none">{{ p.occurred_at.strftime('%d.%m %H:%M') }}</div></td><td class="text-end">{{ p.amount|money(p.currency_code) }}</td>
+      {% for p in payouts %}<tr><td class="d-none d-sm-table-cell">{{ p.occurred_at|dm }}</td><td>{{ p.community }}<div class="small text-muted d-sm-none">{{ p.occurred_at|dm }}</div></td><td class="text-end">{{ p.amount|money(p.currency_code) }}</td>
         <td class="text-end d-none d-md-table-cell">%{{ (p.commission_rate*100)|round(0)|int if p.commission_rate else 0 }}</td>
         <td class="text-end">{% if p.amount_local %}{{ p.amount_local|money(p.local_currency_code) }}<div class="small text-muted">kur {{ p.fx|money(None, 4) }}</div>{% else %}{{ (p.amount * (1 - (p.commission_rate or 0)) - p.withholding_amount)|money(p.currency_code) }}{% endif %}</td>
         <td class="small d-none d-md-table-cell text-break">{{ p.invoice_number or '–' }}</td></tr>
@@ -94,7 +94,7 @@
     <div class="card"><div class="card-body">
       <h5 class="card-title">Emanet hesabı hareketleri <span class="card-sub">çift taraflı defter</span></h5>
       <table class="table table-sm"><thead><tr><th>Tarih</th><th>Kayıt</th><th class="text-end">Çıkan</th><th class="text-end">Giren</th></tr></thead><tbody>
-      {% for l in ledger %}<tr><td>{{ l.posted_at.strftime('%d.%m %H:%M') }}</td><td class="small" title="{{ l.description }}">{{ l.label }}</td><td class="text-end">{{ l.debit|money if l.debit else '' }}</td><td class="text-end">{{ l.credit|money if l.credit else '' }}</td></tr>
+      {% for l in ledger %}<tr><td>{{ l.posted_at|dm }}</td><td class="small" title="{{ l.description }}">{{ l.label }}</td><td class="text-end">{{ l.debit|money if l.debit else '' }}</td><td class="text-end">{{ l.credit|money if l.credit else '' }}</td></tr>
       {% else %}{% with cols=4, icon='bi-safe', text='Emanette hareket yok', hint='Bütçe ayırdığınızda burada görünür.', href='', action='' %}{% include "_empty.html" %}{% endwith %}{% endfor %}
       </tbody></table>
     </div></div>

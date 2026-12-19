@@ -6,7 +6,7 @@
 <ul class="nav nav-pills mb-3">{% for k, v in reports.items() %}<li class="nav-item"><a class="nav-link {{ 'active' if k == current }}" href="?r={{ k }}">{{ v[0] }}</a></li>{% endfor %}</ul>
 <div class="card"><div class="card-body">
 <table class="table table-sm align-middle"><thead><tr>{% for c in cols %}<th>{{ c[1] }}</th>{% endfor %}</tr></thead><tbody>
-{% for r in rows %}<tr>{% for c in cols %}{% set v = r[c[0]] %}<td>{% if v is number and v is not integer %}{{ v|money }}{% elif v is not none and v.strftime is defined %}{{ v.strftime('%d.%m.%Y') }}{% else %}{{ v if v is not none else '' }}{% endif %}</td>{% endfor %}</tr>
+{% for r in rows %}<tr>{% for c in cols %}{% set v = r[c[0]] %}<td>{% if v is number and v is not integer %}{{ v|money }}{% elif v is not none and v.strftime is defined %}{{ v|d }}{% else %}{{ v if v is not none else '' }}{% endif %}</td>{% endfor %}</tr>
 {% else %}<tr><td colspan="{{ cols|length }}" class="text-muted">Veri yok.</td></tr>{% endfor %}
 </tbody></table></div></div>
 {% endblock %}

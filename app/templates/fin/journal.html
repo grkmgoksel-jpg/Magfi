@@ -15,7 +15,7 @@
   {% for e in rows %}<tbody class="border-top" id="kayit-{{ e.journal_entry_id }}">
     {% for l in e.lines %}<tr>
       {% if loop.first %}<td rowspan="{{ e.lines|length }}" class="fw-semibold align-top">{{ e.journal_entry_id }}</td>
-      <td rowspan="{{ e.lines|length }}" class="small text-nowrap align-top">{{ e.entry_date.strftime('%d.%m.%Y') }}</td>
+      <td rowspan="{{ e.lines|length }}" class="small text-nowrap align-top">{{ e.entry_date|d }}</td>
       <td rowspan="{{ e.lines|length }}" class="small align-top">
         <div class="fw-semibold">{{ ENTRY_TR.get(e.entry_type, e.entry_type) }}</div>
         <div class="text-muted">{{ e.description or '' }}</div>

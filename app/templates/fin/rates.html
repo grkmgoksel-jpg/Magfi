@@ -8,12 +8,12 @@
 <div class="row g-3 mb-4">
   <div class="col-sm-6 col-xl-3"><div class="stat card"><div class="card-body">
     <div class="stat-label">Son TCMB bülteni</div>
-    <div class="stat-value">{{ summary.bulletin.strftime('%d.%m.%Y') if summary.bulletin else '–' }}</div>
+    <div class="stat-value">{{ summary.bulletin|d if summary.bulletin else '–' }}</div>
     <div class="small text-muted">{% if summary.bulletin %}saat {{ summary.bulletin.strftime('%H:%M') }} itibarıyla geçerli{% else %}henüz kur çekilmedi{% endif %}</div>
   </div></div></div>
   <div class="col-sm-6 col-xl-3"><div class="stat card"><div class="card-body">
     <div class="stat-label">Piyasa kuru</div>
-    <div class="stat-value">{{ fx.market_at.strftime('%d.%m %H:%M') if fx.market_at else '–' }}</div>
+    <div class="stat-value">{{ fx.market_at|dm if fx.market_at else '–' }}</div>
     <div class="small text-muted">{% if fx.market_at %}her saat denetlenir, hafta sonu dahil{% else %}henüz kur çekilmedi{% endif %}</div>
   </div></div></div>
   <div class="col-sm-6 col-xl-3"><div class="stat card {{ 'border-danger' if fx.warn else 'border-success' }}"><div class="card-body">
@@ -59,7 +59,7 @@
         {% elif chg < 0 %}<span class="text-danger"><i class="bi bi-caret-down-fill"></i> {{ pct(-chg) }}</span>
         {% else %}<span class="text-muted">{{ pct(0) }}</span>{% endif %}</td>{% endif %}
       <td class="small d-none d-lg-table-cell"><span class="badge bg-body-secondary text-body">{{ r.provider_code }}</span>
-        <div class="text-muted">{{ r.valid_from.strftime('%d.%m %H:%M') }}</div></td>
+        <div class="text-muted">{{ r.valid_from|dm }}</div></td>
       <td class="text-end d-none d-sm-table-cell">{% if r.review_status %}{{ badge(r.review_status)|safe }}{% else %}<span class="text-success small"><i class="bi bi-check2"></i> Kullanımda</span>{% endif %}</td>
     </tr>
     {% else %}{% with cols=8, icon='bi-currency-exchange', text='Henüz kur yok', hint="Sağdaki düğmeyle çekin.", href='', action='' %}{% include "_empty.html" %}{% endwith %}
@@ -91,7 +91,7 @@
     <h5 class="card-title">Çapraz kurlar <span class="card-sub">TRY üzerinden hesaplanan</span></h5>
     <table class="table table-sm align-middle mb-0"><tbody>
     {% for r in cross %}<tr><td><span class="cur-code">{{ r.base_currency }}</span><span class="text-muted">/{{ r.quote_currency }}</span></td>
-      <td class="text-end num">{{ r.rate|money(None, 4) }}</td><td class="text-end small text-muted">{{ r.valid_from.strftime('%d.%m %H:%M') }}</td></tr>{% endfor %}
+      <td class="text-end num">{{ r.rate|money(None, 4) }}</td><td class="text-end small text-muted">{{ r.valid_from|dm }}</td></tr>{% endfor %}
     </tbody></table>
   </div></div>
   {% endif %}

@@ -20,7 +20,7 @@
     <div class="card h-100"><div class="card-body">
       <h5 class="card-title"><i class="bi bi-telegram text-primary"></i> Telegram</h5>
       {% if tg %}
-        <p>Bağlı hesap: <b>@{{ tg.provider_username or 'kullanıcı' }}</b> · {{ tg.linked_at.strftime('%d.%m.%Y %H:%M') }}</p>
+        <p>Bağlı hesap: <b>@{{ tg.provider_username or 'kullanıcı' }}</b> · {{ tg.linked_at|dt }}</p>
         <p class="small text-muted">Bildirimler ve doğrulama kodları Telegram'a gelir. Botta <code>/bakiye</code> yazarak bakiyenizi görebilirsiniz.</p>
       {% else %}
         <p>Telegram'ı bağlayın: bildirimler ve çekim kodları Telegram'a gelsin, botta <code>/bakiye</code> ile bakiyenizi görün.</p>
@@ -43,7 +43,7 @@
     <div class="card"><div class="card-body">
       <h5 class="card-title">Açık oturumlar</h5>
       <table class="table table-sm mb-0"><thead><tr><th>Başlangıç</th><th class="d-none d-md-table-cell">Bitiş</th><th>IP</th><th></th></tr></thead><tbody>
-      {% for s in sessions %}<tr><td>{{ s.created_at.strftime('%d.%m.%Y %H:%M') }}</td><td class="d-none d-md-table-cell">{{ s.expires_at.strftime('%d.%m.%Y %H:%M') }}</td><td>{{ s.client_ip or '–' }}</td>
+      {% for s in sessions %}<tr><td>{{ s.created_at|dt }}</td><td class="d-none d-md-table-cell">{{ s.expires_at|dt }}</td><td>{{ s.client_ip or '–' }}</td>
         <td>{% if s.current %}<span class="badge text-bg-primary">Bu oturum</span>{% endif %}</td></tr>{% endfor %}
       </tbody></table>
       <p class="small text-muted mt-2 mb-0">Oturum anahtarının yalnız SHA-256 özeti saklanır.</p>

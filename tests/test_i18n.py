@@ -105,5 +105,50 @@ fresh = make_rtl_css.convert(src)
 check("bootstrap.rtl.min.css güncel (scripts/make_rtl_css.py ile yeniden üretin)",
       committed.split("*/", 2)[-1].strip() == fresh.split("*/", 1)[-1].strip())
 
+# ---------- Tarih biçimleri ----------
+import datetime as _dt  # noqa: E402
+when = _dt.datetime(2026, 12, 19, 14, 5)
+want = {"tr": "19.12.2026", "ro": "19.12.2026", "kk": "19.12.2026", "en": "19 Dec 2026", "es": "19/12/2026",
+        "pt": "19/12/2026", "ar": "19/12/2026"}
+got = {c: i18n.date(when, 0, c) for c in want}
+check("tarih her dilin kendi biçimiyle yazılır", got == want, got)
+check("saatli tarih ve gün+ay+saat", i18n.date(when, 1, "tr") == "19.12.2026 14:05" and i18n.date(when, 2, "en") == "19 Dec 14:05",
+      (i18n.date(when, 1, "tr"), i18n.date(when, 2, "en")))
+check("boş tarih '–' olur", i18n.date(None) == "–")
+check("ay adı işletim sisteminden değil dilden gelir", i18n.month_year(when, "tr") == "Aralık 2026"
+      and i18n.month_year(when, "es") == "diciembre de 2026" and i18n.month_year(when, "kk") == "желтоқсан 2026",
+      (i18n.month_year(when, "tr"), i18n.month_year(when, "es")))
+check("her dilde 12 ay adı ve 12 kısa ad var", all(len(v) == 12 for v in i18n.MONTHS.values())
+      and all(len(v) == 12 for v in i18n.MONTHS_SHORT.values()) and set(i18n.MONTHS) == set(i18n.LANGS))
+token = i18n.CURRENT.set("pt")
+check("dil verilmezse sayfanın dili kullanılır", i18n.date(when) == "19/12/2026" and i18n.month_short(12) == "dez")
+i18n.CURRENT.reset(token)
+templates_dir = ROOT / "app/templates"
+left = [f.name for f in templates_dir.rglob("*.html")
+        if re.search(r"strftime\('%d[./]%m|strftime\('%B", f.read_text(encoding="utf-8"))]
+check("şablonlarda dile bağlı strftime kalmadı (|d |dt |dm |my kullanılır)", not left, left)
+
+# ---------- Bildirimler alıcının dilinde ----------
+from app import notify  # noqa: E402
+params = {"community": "Tekno", "amount": 1234.5, "currency": "USD"}
+tr_text = notify.render("PAYOUT_RECEIVED", params, "tr")
+check("Türkçe bildirim Türkçe sayı biçimiyle", "1.234,50 USD" in tr_text and "cüzdanınıza" in tr_text, tr_text)
+en_text = notify.render("PAYOUT_RECEIVED", params, "en")
+check("İngilizce bildirim çevrilir ve 1,234.50 biçimini kullanır", "1,234.50 USD" in en_text and "cüzdan" not in en_text, en_text)
+es_text = notify.render("PAYOUT_RECEIVED", params, "es")
+check("İspanyolca bildirim çevrilir", es_text != tr_text and "Tekno" in es_text and "1,234.50" in es_text, es_text)
+check("bilinmeyen dil Türkçeye düşer", notify.render("PAYOUT_RECEIVED", params, "xx") == tr_text)
+check("render sayfanın dilini değiştirmez", i18n.current() == i18n.DEFAULT)
+sample = {"amount": 12.5, "fee": 1, "currency": "USD", "title": "Kış", "community": "Tekno", "campaign": "Kış",
+          "url": "https://t.me/x/1", "reason": "uygun değil"}
+missing = [(c, k) for c in i18n.LANGS if c != "tr" for k in notify.TEMPLATES
+           if notify.render(k, sample, c) == notify.render(k, sample, "tr")]
+check("her bildirim şablonunun her dilde çevirisi var", not missing, missing[:4])
+otp = "Magfi çekim doğrulama kodunuz: 123456. 5 dakika geçerlidir. Kimseyle paylaşmayın."
+check("doğrulama kodu mesajı çevrilir, kod korunur", all("123456" in notify.localize(otp, c) and notify.localize(otp, c) != otp
+                                                          for c in i18n.LANGS if c != "tr"))
+check("e-posta konuları çevrilir", all(notify.localize(x, c) != x for c in i18n.LANGS if c != "tr"
+                                       for x in ("Magfi bildirimi", "Magfi doğrulama kodu")))
+
 print(f"\n{sum(results)}/{len(results)} kontrol geçti")
 sys.exit(0 if all(results) else 1)

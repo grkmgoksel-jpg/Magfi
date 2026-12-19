@@ -482,8 +482,17 @@ for user, code in (("mexico", "es"), ("bucharest", "ro"), ("topluluk", "tr")):
 nc = httpx.Client(base_url=BASE, follow_redirects=False, timeout=20, limits=LIMITS, cookies={"lang": "en"})
 r = nc.post("/giris", data={"username": "mexico", "password": "demo1234"})
 check("seçilmiş dil girişte değişmez", "lang=" not in "".join(r.headers.get_list("set-cookie")))
+lc.get("/dil/pt")
+nc = httpx.Client(base_url=BASE, follow_redirects=False, timeout=20, limits=LIMITS)  # başka cihaz: çerez yok
+nc.post("/giris", data={"username": "reklamveren", "password": "demo1234"})
+check("seçilen dil hesaba yazılır, başka cihazdan girişte de o dil açılır", '<html lang="pt"' in nc.get("/reklamveren").text)
+t = lc.get("/reklamveren/islemler").text
+check("tarihler dile göre yazılır (pt: gg/aa/yyyy)", re.search(r"\b\d{2}/\d{2}/20\d{2}\b", t) is not None
+      and re.search(r"\b\d{2}\.\d{2}\.20\d{2}\b", t) is None)
 lc.get("/dil/tr")
-check("Türkçe varsayılan", '<html lang="tr" dir="ltr">' in lc.get("/reklamveren").text)
+t = lc.get("/reklamveren").text
+check("Türkçe varsayılan", '<html lang="tr" dir="ltr">' in t)
+check("Türkçede tarih gg.aa.yyyy", re.search(r"\b\d{2}\.\d{2}\.20\d{2}\b", lc.get("/reklamveren/islemler").text) is not None)
 
 ok = sum(1 for _, v in results if v)
 print(f"\n{ok}/{len(results)} kontrol geçti")

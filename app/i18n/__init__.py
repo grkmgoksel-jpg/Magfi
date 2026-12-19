@@ -29,6 +29,33 @@ FORMATS = {"tr": ("tr-TR", ".", ","), "en": ("en-US", ",", "."), "es": ("es-MX",
            "ro": ("ro-RO", ".", ","), "kk": ("kk-KZ", "\u00a0", ","), "ar": ("en-US", ",", ".")}
 COOKIE = "lang"
 
+# Tarih biçimi: (tarih, tarih+saat, gün+ay+saat). Saat her dilde 24 saatlik.
+DATES = {"tr": ("%d.%m.%Y", "%d.%m.%Y %H:%M", "%d.%m %H:%M"), "ro": ("%d.%m.%Y", "%d.%m.%Y %H:%M", "%d.%m %H:%M"),
+         "kk": ("%d.%m.%Y", "%d.%m.%Y %H:%M", "%d.%m %H:%M"), "en": ("%d {mon} %Y", "%d {mon} %Y %H:%M", "%d {mon} %H:%M"),
+         "es": ("%d/%m/%Y", "%d/%m/%Y %H:%M", "%d/%m %H:%M"), "pt": ("%d/%m/%Y", "%d/%m/%Y %H:%M", "%d/%m %H:%M"),
+         "ar": ("%d/%m/%Y", "%d/%m/%Y %H:%M", "%d/%m %H:%M")}
+# Ay adları işletim sisteminin yerel ayarına bırakılmaz (strftime %B sunucuda İngilizce çıkar).
+MONTHS = {
+    "tr": "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık",
+    "en": "January February March April May June July August September October November December",
+    "es": "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre",
+    "pt": "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro",
+    "ro": "ianuarie februarie martie aprilie mai iunie iulie august septembrie octombrie noiembrie decembrie",
+    "kk": "қаңтар ақпан наурыз сәуір мамыр маусым шілде тамыз қыркүйек қазан қараша желтоқсан",
+    "ar": "يناير فبراير مارس أبريل مايو يونيو يوليو أغسطس سبتمبر أكتوبر نوفمبر ديسمبر",
+}
+MONTHS_SHORT = {
+    "tr": "Oca Şub Mar Nis May Haz Tem Ağu Eyl Eki Kas Ara",
+    "en": "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec",
+    "es": "ene feb mar abr may jun jul ago sept oct nov dic",
+    "pt": "jan fev mar abr mai jun jul ago set out nov dez",
+    "ro": "ian feb mar apr mai iun iul aug sept oct nov dec",
+    "kk": "қаң ақп нау сәу мам мау шіл там қыр қаз қар жел",
+    "ar": "يناير فبراير مارس أبريل مايو يونيو يوليو أغسطس سبتمبر أكتوبر نوفمبر ديسمبر",
+}
+MONTHS = {k: v.split() for k, v in MONTHS.items()}
+MONTHS_SHORT = {k: v.split() for k, v in MONTHS_SHORT.items()}
+
 _DIR = pathlib.Path(__file__).parent
 
 
@@ -75,6 +102,31 @@ def number(v, digits=0, code=None) -> str:
     """Sayıyı dilin binlik ve ondalık ayracıyla yazar (kod verilmezse o anki sayfanın dili)."""
     _, group, point = FORMATS[code or current()]
     return f"{v:,.{digits}f}".translate({ord(","): group, ord("."): point})
+
+
+def date(v, kind=0, code=None) -> str:
+    """Tarihi dilin biçimiyle yazar. kind: 0 tarih, 1 tarih+saat, 2 gün+ay+saat, 3 gün+ay+saat:saniye. None → '–'."""
+    if v is None:
+        return "–"
+    code = code if code in DATES else current()
+    fmt = DATES.get(code, DATES[DEFAULT])[min(kind, 2)] + (":%S" if kind == 3 else "")
+    if "{mon}" in fmt:
+        fmt = fmt.replace("{mon}", MONTHS_SHORT[code][v.month - 1])
+    return v.strftime(fmt)
+
+
+def month_year(v, code=None) -> str:
+    """'Aralık 2026', 'December 2026', 'diciembre de 2026' gibi: ay adı dilin kendi adıyla."""
+    if v is None:
+        return "–"
+    code = code if code in MONTHS else current()
+    name = MONTHS.get(code, MONTHS[DEFAULT])[v.month - 1]
+    return f"{name} de {v.year}" if code in ("es", "pt") else f"{name} {v.year}"
+
+
+def month_short(month: int, code=None) -> str:
+    code = code if code in MONTHS_SHORT else current()
+    return MONTHS_SHORT.get(code, MONTHS_SHORT[DEFAULT])[month - 1]
 
 
 def pick(request) -> str:

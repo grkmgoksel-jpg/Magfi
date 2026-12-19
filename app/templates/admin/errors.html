@@ -5,7 +5,7 @@
 <div class="row g-4">
 <div class="col-lg-8"><div class="card"><div class="card-body">
 <table class="table table-sm align-middle"><thead><tr><th>Ref</th><th>Zaman</th><th>Kod</th><th>Yer</th><th>Kullanıcıya gösterilen</th><th>Teknik ayrıntı</th><th>İşlem</th></tr></thead><tbody>
-{% for e in rows %}<tr><td>#{{ e.error_log_id }}</td><td class="text-nowrap small">{{ e.occurred_at.strftime('%d.%m %H:%M:%S') }}</td><td><code>{{ e.sqlstate }}</code></td><td class="small">{{ e.routine }}</td>
+{% for e in rows %}<tr><td>#{{ e.error_log_id }}</td><td class="text-nowrap small">{{ e.occurred_at|dms }}</td><td><code>{{ e.sqlstate }}</code></td><td class="small">{{ e.routine }}</td>
 <td class="small">{{ e.message_tr or '' }}</td><td class="small text-muted">{{ e.message[:90] }}</td><td>{{ {'USER_MESSAGE':'Mesaj','RETRIED':'Yeniden denendi','ALERT':'Alarm'}[e.handling] }}</td></tr>
 {% else %}<tr><td colspan="7" class="text-muted">Kayıt yok.</td></tr>{% endfor %}
 </tbody></table></div></div></div>

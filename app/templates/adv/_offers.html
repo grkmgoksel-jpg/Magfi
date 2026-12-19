@@ -18,7 +18,7 @@
         <span class="card-sub">açık tekliflere ayrılan {{ committed|money(c.currency_code) }} · serbest {{ free_escrow|money(c.currency_code) }}</span></h5>
       <table class="table table-sm align-middle"><thead><tr><th>Topluluk</th><th class="text-end">Tutar</th><th>Durum</th><th class="text-end"></th></tr></thead><tbody>
       {% for o in offers %}<tr>
-        <td>{{ o.community }}<div class="small text-muted">{{ o.created_at.strftime('%d.%m %H:%M') }}</div>
+        <td>{{ o.community }}<div class="small text-muted">{{ o.created_at|dm }}</div>
           {% if o.note %}<div class="small fst-italic text-body-secondary offer-note"><i class="bi bi-chat-left-text"></i> <bdi dir="auto">{{ o.note }}</bdi></div>{% endif %}</td>
         <td class="text-end">{{ o.amount|money(c.currency_code) }}</td>
         <td>{{ badge(o.status)|safe }}{% if o.post_url %}<div class="small"><a href="{{ o.post_url }}" target="_blank" rel="noopener">gönderiyi aç <i class="bi bi-box-arrow-up-right"></i></a></div>{% endif %}</td>

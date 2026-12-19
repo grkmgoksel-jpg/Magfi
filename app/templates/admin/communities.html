@@ -9,7 +9,7 @@
   <div class="border rounded p-3 mb-2">
     <div class="d-flex justify-content-between flex-wrap gap-2">
       <div><i class="bi bi-{{ c.platform_code|lower }} text-primary"></i> <b>{{ c.title }}</b>
-        <div class="small text-muted">{{ c.owner }} · {{ c.country }} · {{ c.requested_at.strftime('%d.%m.%Y %H:%M') }}</div></div>
+        <div class="small text-muted">{{ c.owner }} · {{ c.country }} · {{ c.requested_at|dt }}</div></div>
       <div class="text-sm-end"><div class="small text-muted">Aranacak kod</div><code class="fs-6">{{ c.verification_code }}</code></div>
     </div>
     <div class="d-flex flex-wrap gap-2 align-items-center mt-3">
@@ -30,7 +30,7 @@
   <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Topluluk</th><th>Durum</th><th>Karar veren</th><th>Gerekçe</th></tr></thead><tbody>
   {% for c in done %}<tr><td><i class="bi bi-{{ c.platform_code|lower }} text-primary"></i> {{ c.title }}<div class="small text-muted">{{ c.owner }}</div></td>
     <td>{{ badge('CONFIRMED' if c.verification_status == 'VERIFIED' else 'REJECTED')|safe }}</td>
-    <td class="small">{{ c.reviewer }}<div class="text-muted">{{ c.reviewed_at.strftime('%d.%m.%Y %H:%M') }}</div></td><td class="small">{{ c.review_note or '–' }}</td></tr>
+    <td class="small">{{ c.reviewer }}<div class="text-muted">{{ c.reviewed_at|dt }}</div></td><td class="small">{{ c.review_note or '–' }}</td></tr>
   {% else %}<tr><td colspan="4" class="text-muted small">Henüz karar yok.</td></tr>{% endfor %}
   </tbody></table></div>
 </div></div>

@@ -181,9 +181,10 @@ Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görün
 
 ## 5. Arayüz dili (Türkçe · English · Español · Português · Română · Қазақша · العربية)
 
-Menünün altındaki (giriş ekranında sağ üstteki) seçiciyle dil değiştirilir; seçim tarayıcıda bir yıl saklanır.
-Dil seçmemiş kullanıcı girişte ülkesinin diliyle karşılanır (`jurisdiction.default_language`): Türkiye Türkçe, Meksika
-İspanyolca, Brezilya Portekizce, Romanya Rumence, Kazakistan Kazakça, Suudi Arabistan Arapça.
+Menünün altındaki (giriş ekranında sağ üstteki) seçiciyle dil değiştirilir; seçim tarayıcıda bir yıl saklanır,
+giriş yapmış kullanıcının hesabına da yazılır (`crm_account.preferred_language`): başka bir cihazdan girişte de o dil
+açılır. Dil seçmemiş kullanıcı girişte ülkesinin diliyle karşılanır (`jurisdiction.default_language`): Türkiye Türkçe,
+Meksika İspanyolca, Brezilya Portekizce, Romanya Rumence, Kazakistan Kazakça, Suudi Arabistan Arapça.
 
 - **Nasıl çalışır:** şablonlar Türkçe yazılır. Sayfa üretildikten sonra metinler `app/i18n/<dil>.json`
   kataloğundan çevrilir; anahtar Türkçe metnin kendisidir. Katalogda olmayan metin Türkçe kalır, sayfa bozulmaz.
@@ -195,8 +196,11 @@ Dil seçmemiş kullanıcı girişte ülkesinin diliyle karşılanır (`jurisdict
   projedeki Bootstrap'ten üretir, internet gerekmez), yön bildiren simgeler aynalanır. Tutarlar ve sayılar
   Arapça metnin içinde de soldan sağa okunur (Unicode yön yalıtımı); Latin harfli adlar cümleyi bozmaz.
 - **Biçim:** Türkçe, Portekizce ve Rumencede `1.234,56`; İngilizce, İspanyolca (Meksika) ve Arapçada `1,234.56`;
-  Kazakçada `1 234,56` (`FORMATS`). Veritabanı hata mesajları, bildirimler ve
-  rapor başlıkları da çevrilir. Telegram/e-posta bildirimleri şimdilik Türkçe gönderilir.
+  Kazakçada `1 234,56` (`FORMATS`). Tarihler de dile göre yazılır: Türkçe, Rumence ve Kazakçada `19.12.2026`,
+  İspanyolca, Portekizce ve Arapçada `19/12/2026`, İngilizcede `19 Dec 2026`; ay adları dilin kendisinden gelir
+  (`Aralık 2026`, `diciembre de 2026`). Şablonlarda `strftime` yerine `|d`, `|dt`, `|dm`, `|my` süzgeçleri kullanılır.
+- **Bildirimler:** Telegram ve e-posta bildirimleri, doğrulama kodları ve e-posta konuları alıcının diliyle gider:
+  hesapta seçtiği dil, yoksa ülkesinin dili. Tutarlar o dilin sayı biçimiyle yazılır.
 - **Yeni metin eklerken:** Türkçe metni şablona yazın, aynı metni `app/i18n/` altındaki altı kataloğa ekleyin;
   `python tests/test_i18n.py` katalogların aynı anahtarlara sahip olduğunu denetler.
 
@@ -215,7 +219,7 @@ Uygulama yoğunlukta çökmez, kontrollü yavaşlar (`app/guard.py`):
 | Çoklu işçi süreci (`--workers` / `WEB_CONCURRENCY`) | Kapasite çekirdek sayısıyla büyür. Bildirim, e-Fatura, kur ve Telegram işleri PostgreSQL danışma kilidiyle seçilen **tek lider süreçte** çalışır; bildirimler çift gitmez, lider düşerse diğeri devralır. |
 | Olay döngüsü | Her istekteki oturum sorgusu iş parçacığı havuzunda çalışır; sunucunun tek olay döngüsünü kilitlemez. |
 | Statik dosyalar | Adresler içerik özetiyle sürümlenir (`?v=…`); tarayıcı bir yıl önbellekte tutar, dosya değişince adres de değişir. Sayfa, CSS ve JS gzip ile sıkıştırılır (Bootstrap CSS 227 KB → ~31 KB). |
-| Veritabanı gidiş-dönüşü | Denetim/şifreleme anahtarları bağlantı açılırken bir kez yazılır; kullanıcısız okumalar ek ayar sorgusu atmaz. Hata mesajları önbellekte. |
+| Veritabanı gidiş-dönüşü | Denetim/şifreleme anahtarları bağlantı açılırken bir kez yazılır. Kullanıcısız okumalar autocommit çalışır: BEGIN/COMMIT yok, bağlantı yalnız sorgu süresince tutulur. Finans özetindeki mutabakat sayımı 30 sn önbellekte (mutabakat sayfası hep canlı). Hata mesajları önbellekte. |
 | Dış servis bekleme | "TCMB'den şimdi çek" en çok 12 sn bekler; süre kalmazsa ECB tamamlayıcısı otomatik çekime bırakılır. |
 | Sağlık kontrolü `GET /saglik` | Yük dengeleyici ve Docker için; veritabanına ulaşılamıyorsa 503. Docker imajında `HEALTHCHECK` tanımlı. |
 
@@ -265,6 +269,7 @@ db/
                      200 DHV oranları ve saklama süreleri (eski demo kurulumlarını düzeltir)
                      210 ülkeye göre vergi: KDV, ISS/PIS/COFINS, ters yükümlülük, stopaj, dönemsel DHV
                      220 piyasa kuru (Frankfurter API) ve TCMB kurunun süresi dolunca yedek kur
+                     230 kullanıcının seçtiği arayüz dili (bildirimler bu dille gider)
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)

@@ -67,6 +67,12 @@ def badge(status):
 
 templates.env.filters["money"] = money
 templates.env.filters["num"] = i18n.number
+# Tarihler sayfanın diliyle: {{ x|d }} 19.12.2026 / 19 Dec 2026 · {{ x|dt }} saatli · {{ x|dm }} gün.ay saat · {{ x|my }} Aralık 2026
+templates.env.filters["d"] = lambda v: i18n.date(v, 0)
+templates.env.filters["dt"] = lambda v: i18n.date(v, 1)
+templates.env.filters["dm"] = lambda v: i18n.date(v, 2)
+templates.env.filters["dms"] = lambda v: i18n.date(v, 3)
+templates.env.filters["my"] = i18n.month_year
 
 
 def percent(v) -> str:
@@ -136,7 +142,6 @@ def require_page(request: Request, page: str, write: bool = False):
 
 
 # ---------- Aylık grafik ----------
-TR_MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
 
 
 def monthly_chart(title, rows, unit=None, months=6, digits=2):
@@ -154,7 +159,7 @@ def monthly_chart(title, rows, unit=None, months=6, digits=2):
     points = []
     for k in keys:
         v = got.get(k, Decimal(0))
-        points.append({"label": f"{TR_MONTHS[k[1] - 1]} {str(k[0])[2:]}", "value": v,
+        points.append({"label": f"{i18n.month_short(k[1])} {str(k[0])[2:]}", "value": v,
                        "display": money(v, unit, digits) if digits else f"{int(v)}{' ' + unit if unit else ''}",
                        "pct": float(v / top * 100) if top else 0})
     return {"title": title, "points": points, "empty": top == 0, "unit": unit}
