@@ -2,7 +2,8 @@
 
 - Uygulama kısıtlı `magfi_web` kullanıcısıyla bağlanır (magfi_app rolü, NFR-04).
 - Para hareketi yapan işlemler SERIALIZABLE çalışır; 40001/40P01 hatasında en fazla 3 kez yeniden denenir (NFR-03, NFR-14).
-- Her transaction başında aktör, denetim ve veri anahtarı oturum ayarlarına yazılır (denetim izi, pgcrypto).
+- Denetim ve veri anahtarı bağlantı açılırken bir kez, işlemi yapan kullanıcı ise yalnız kullanıcı adına yapılan
+  transaction başında oturum ayarlarına yazılır (denetim izi, pgcrypto).
 - Veritabanı hatası SQLSTATE'e göre `error_code` tablosundaki Türkçe mesaja çevrilir ve `error_log`'a yazılır.
 """
 import logging
@@ -18,8 +19,16 @@ from .config import settings
 log = logging.getLogger("magfi.db")
 # Havuz doluysa istek en fazla db_pool_timeout saniye bekler, sonra PoolTimeout → kullanıcıya 503 "yoğunuz" (guard.py).
 # statement_timeout: tek bir yavaş sorgu bağlantıyı sonsuza dek tutup havuzu tüketemesin.
+def _configure(conn):
+    """Yeni bağlantı açılınca bir kez çalışır: denetim ve veri anahtarları oturum boyunca geçerli olur.
+    Böylece her transaction başında anahtarları yeniden yazan ek bir sorguya gerek kalmaz."""
+    conn.execute("SELECT set_config('magfi.audit_key', %s, false), set_config('magfi.data_key', %s, false)",
+                 (settings.audit_key, settings.data_key))
+    conn.commit()
+
+
 pool = ConnectionPool(settings.app_dsn, min_size=2, max_size=settings.db_pool_max, timeout=settings.db_pool_timeout,
-                      open=False, name="magfi",
+                      open=False, name="magfi", configure=_configure,
                       kwargs={"row_factory": dict_row,
                               "options": f"-c search_path=magfi,public -c statement_timeout={settings.db_statement_timeout_ms}"})
 
@@ -38,9 +47,10 @@ class AppError(Exception):
 
 
 def _set_session(cur, actor):
-    cur.execute("SELECT set_config('magfi.actor_id', %s, true), set_config('magfi.audit_key', %s, true), "
-                "set_config('magfi.data_key', %s, true)",
-                (str(actor) if actor else "", settings.audit_key, settings.data_key))
+    """İşlemi yapan kullanıcıyı yalnız bu transaction için yazar (denetim izi). Kullanıcısız okumalarda sorgu atılmaz:
+    transaction'a özel ayar bittiğinde kendiliğinden boşalır, denetim tetikleyicisi boş değeri NULL sayar."""
+    if actor:
+        cur.execute("SELECT set_config('magfi.actor_id', %s, true)", (str(actor),))
 
 
 @contextmanager
@@ -69,12 +79,19 @@ def one(sql, params=None, actor=None):
     return rows[0] if rows else None
 
 
+_MESSAGES = {}  # SQLSTATE → kullanıcı mesajı; error_code tablosu çalışırken değişmez, her hatada yeniden okunmaz
+UNEXPECTED = "Beklenmeyen bir hata oluştu. Lütfen hata referansıyla destek ekibine başvurun."
+
+
 def user_message(sqlstate):
+    if sqlstate in _MESSAGES:
+        return _MESSAGES[sqlstate]
     try:
         r = one("SELECT message_tr FROM error_code WHERE sqlstate = %s", (sqlstate,))
-    except Exception:  # noqa: BLE001
-        r = None
-    return r["message_tr"] if r else "Beklenmeyen bir hata oluştu. Lütfen hata referansıyla destek ekibine başvurun."
+    except Exception:  # noqa: BLE001  veritabanına ulaşılamıyorsa genel mesaj; önbelleğe yazılmaz
+        return UNEXPECTED
+    _MESSAGES[sqlstate] = r["message_tr"] if r else UNEXPECTED
+    return _MESSAGES[sqlstate]
 
 
 def log_error(sqlstate, routine, message, detail=None, account=None, request_ref=None, handling="USER_MESSAGE"):
