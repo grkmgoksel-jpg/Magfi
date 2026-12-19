@@ -1,23 +1,33 @@
-"""Türkiye e-Fatura XML'i (UBL-TR 1.2 yapısında, temel alanlar) — FR-67.
+"""Türkiye e-Fatura XML'i (UBL-TR 1.2 temel alt kümesi ve XSD doğrulaması) — FR-67, S33.
 
-Not: GİB'e gerçek gönderim ve tam UBL-TR şema doğrulaması kapsam dışıdır; burada zorunlu
-temel alanlar üretilir ve kontrol edilir. Brezilya (NFS-e) ve Romanya (e-Factura) tasarım aşamasındadır.
+Temel UBL-TR 1.2 fatura alt kümesi için yerel XSD şeması (`ubl_tr_invoice.xsd`) üzerinden
+gerçek `lxml.etree.XMLSchema` doğrulaması ve toplam tutarlılığı (`net + KDV == brüt`) kontrolü
+etkindir. Gerçek GİB gönderimi kapsam dışıdır; Brezilya (NFS-e) ve Romanya (e-Factura) tasarım
+aşamasındadır.
 """
-import uuid
 from decimal import Decimal
+from functools import lru_cache
+import pathlib
+import uuid
 
 from lxml import etree
-
-from .. import db
 
 NS = {
     None: "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2",
     "cac": "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
     "cbc": "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
 }
+INV_NS = "{%s}" % NS[None]
 CBC, CAC = "{%s}" % NS["cbc"], "{%s}" % NS["cac"]
-REQUIRED = ["UBLVersionID", "CustomizationID", "ProfileID", "ID", "UUID", "IssueDate", "InvoiceTypeCode",
-            "DocumentCurrencyCode"]
+SCHEMA_PATH = pathlib.Path(__file__).resolve().parent / "ubl_tr_invoice.xsd"
+
+
+@lru_cache(maxsize=1)
+def get_schema() -> etree.XMLSchema:
+    """Yerel UBL-TR 1.2 XSD şemasını bir kez derler ve önbellekte tutar."""
+    parser = etree.XMLParser(resolve_entities=False, no_network=True)
+    doc = etree.parse(str(SCHEMA_PATH), parser)
+    return etree.XMLSchema(doc)
 
 
 def _e(parent, tag, text=None, **attrs):
@@ -41,23 +51,20 @@ def _party(parent, wrapper, name, id_scheme, id_value, country):
     _e(_e(addr, CAC + "Country"), CBC + "Name", country)
 
 
-def build_invoice_xml(invoice_id) -> bytes:
-    inv = db.one("""SELECT i.*, le.legal_name, le.tax_number, c.display_name, c.public_ref, j.name AS country_name
-                      FROM invoice i JOIN legal_entity le USING (legal_entity_id)
-                      JOIN crm_account c ON c.crm_account_id = i.counterparty_id
-                      JOIN jurisdiction j ON j.jurisdiction_id = c.country_id WHERE i.invoice_id = %s""", (invoice_id,))
-    lines = db.query("SELECT * FROM invoice_line WHERE invoice_id = %s ORDER BY line_no", (invoice_id,))
-    rate = db.one("""SELECT t.rate FROM invoice_line il JOIN tax_line t ON t.transaction_id = il.transaction_id
-                       AND t.transaction_occurred_at = il.transaction_occurred_at WHERE il.invoice_id = %s LIMIT 1""", (invoice_id,))
-    pct = (rate["rate"] * 100) if rate else Decimal(0)
+def render_invoice_xml(inv: dict, lines: list, vat_rate: Decimal = Decimal(0)) -> bytes:
+    """Verilen fatura ve satır kayıtlarından UBL-TR 1.2 XML üretir (veritabanı gerektirmez)."""
+    pct = Decimal(vat_rate) * Decimal(100)
     cur = inv["currency_code"]
-    root = etree.Element("Invoice", nsmap=NS)
+    issue_date = inv["issue_date"].isoformat() if hasattr(inv["issue_date"], "isoformat") else str(inv["issue_date"])
+    inv_uuid = inv.get("uuid") or str(uuid.uuid5(uuid.NAMESPACE_URL, f"magfi-invoice-{inv['invoice_id']}"))
+
+    root = etree.Element(INV_NS + "Invoice", nsmap=NS)
     _e(root, CBC + "UBLVersionID", "2.1")
     _e(root, CBC + "CustomizationID", "TR1.2")
     _e(root, CBC + "ProfileID", "TEMELFATURA")
     _e(root, CBC + "ID", inv["invoice_number"])
-    _e(root, CBC + "UUID", str(uuid.uuid5(uuid.NAMESPACE_URL, f"magfi-invoice-{invoice_id}")))
-    _e(root, CBC + "IssueDate", inv["issue_date"].isoformat())
+    _e(root, CBC + "UUID", inv_uuid)
+    _e(root, CBC + "IssueDate", issue_date)
     _e(root, CBC + "InvoiceTypeCode", "SATIS")
     _e(root, CBC + "DocumentCurrencyCode", cur)
     _e(root, CBC + "LineCountNumeric", len(lines))
@@ -87,18 +94,43 @@ def build_invoice_xml(invoice_id) -> bytes:
     return etree.tostring(root, xml_declaration=True, encoding="UTF-8", pretty_print=True)
 
 
+def build_invoice_xml(invoice_id) -> bytes:
+    """Veritabanındaki faturayı okuyup UBL-TR 1.2 XML belgesi üretir."""
+    from .. import db
+
+    inv = db.one("""SELECT i.*, le.legal_name, le.tax_number, c.display_name, c.public_ref, j.name AS country_name
+                      FROM invoice i JOIN legal_entity le USING (legal_entity_id)
+                      JOIN crm_account c ON c.crm_account_id = i.counterparty_id
+                      JOIN jurisdiction j ON j.jurisdiction_id = c.country_id WHERE i.invoice_id = %s""", (invoice_id,))
+    lines = db.query("SELECT * FROM invoice_line WHERE invoice_id = %s ORDER BY line_no", (invoice_id,))
+    rate = db.one("""SELECT t.rate FROM invoice_line il JOIN tax_line t ON t.transaction_id = il.transaction_id
+                       AND t.transaction_occurred_at = il.transaction_occurred_at WHERE il.invoice_id = %s LIMIT 1""", (invoice_id,))
+    return render_invoice_xml(inv, lines, Decimal(rate["rate"]) if rate else Decimal(0))
+
+
 def validate(xml: bytes) -> list:
-    """Zorunlu temel alan ve toplam kontrolü; hata listesi döndürür (boşsa geçerli)."""
-    root = etree.fromstring(xml)
-    problems = [f"{t} eksik" for t in REQUIRED if not (root.findtext(CBC + t) or "").strip()]
+    """Gerçek UBL-TR 1.2 XSD şema doğrulaması ve toplam tutarlılık kontrolü; hata listesi döndürür (boşsa geçerli)."""
+    parser = etree.XMLParser(resolve_entities=False, no_network=True)
     try:
-        net = Decimal(root.findtext(f"{CAC}LegalMonetaryTotal/{CBC}TaxExclusiveAmount"))
-        tax = Decimal(root.findtext(f"{CAC}TaxTotal/{CBC}TaxAmount"))
-        gross = Decimal(root.findtext(f"{CAC}LegalMonetaryTotal/{CBC}TaxInclusiveAmount"))
-        if net + tax != gross:
+        root = etree.fromstring(xml, parser=parser)
+    except etree.XMLSyntaxError as exc:
+        return [f"XML sözdizimi hatası: {exc}"]
+
+    problems = []
+    schema = get_schema()
+    if not schema.validate(root):
+        for entry in schema.error_log:
+            problems.append(f"XSD (satır {entry.line}): {entry.message}")
+
+    try:
+        net_txt = root.findtext(f"{CAC}LegalMonetaryTotal/{CBC}TaxExclusiveAmount")
+        tax_txt = root.findtext(f"{CAC}TaxTotal/{CBC}TaxAmount")
+        gross_txt = root.findtext(f"{CAC}LegalMonetaryTotal/{CBC}TaxInclusiveAmount")
+        if net_txt is None or tax_txt is None or gross_txt is None:
+            problems.append("Tutar alanları okunamadı")
+        elif Decimal(net_txt) + Decimal(tax_txt) != Decimal(gross_txt):
             problems.append("Toplamlar tutmuyor (net + KDV ≠ brüt)")
     except Exception:  # noqa: BLE001
         problems.append("Tutar alanları okunamadı")
-    if root.find(CAC + "InvoiceLine") is None:
-        problems.append("Fatura satırı yok")
+
     return problems

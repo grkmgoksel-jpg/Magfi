@@ -140,8 +140,9 @@ check("e-Fatura XML (UBL-TR)", r.status_code == 200 and b"TEMELFATURA" in r.cont
 
 # --- finans ---
 fin = login("finans")
-pages(fin, ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/donemler", "/finans/mutabakat", "/finans/raporlar",
-            "/finans/raporlar?r=komisyon", "/finans/raporlar?r=islemler", "/finans/e-belge", "/finans/hatalar", "/finans/denetim"])
+pages(fin, ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/yevmiye", "/finans/donemler", "/finans/mutabakat",
+            "/finans/raporlar", "/finans/raporlar?r=komisyon", "/finans/raporlar?r=islemler", "/finans/e-belge",
+            "/finans/hatalar", "/finans/denetim"])
 # Kurlar yalnız doğrudan TCMB'den: kurulum zaten bugünün bültenini çekti, tekrar çekmek yeni kayıt yazmaz.
 r = fin.post("/finans/kurlar/tcmb", data={"source": "online"})
 if "ulaşılamadı" in flash(r):
@@ -181,6 +182,50 @@ check("defter mutabakatı tutarlı", page.count("bi-check-circle") >= 3)
 adm = login("admin")
 r = adm.get("/finans/denetim")
 check("yönetici denetim izinde şifre çözülmüş değeri görür", "tax_rule" in r.text and "{" in r.text)
+
+# --- denetçi (AUDITOR, S28 salt okunur) ---
+aud = login("denetci")
+pages(aud, ["/finans", "/finans/yevmiye", "/finans/denetim"])
+aud_journal = aud.get("/finans/yevmiye").text
+check("denetçi yevmiye ekranında yazma formlarını görmez",
+      "/ters-kayit" not in aud_journal and "/finans/yevmiye/duzeltme" not in aud_journal)
+r = aud.post(f"/finans/donemler/{closed}/kapat")
+check("denetçi dönem kapatamaz (403)", r.status_code == 403 or "erişim yetkiniz yok" in r.text, f"{r.status_code} {r.text[:200]}")
+r = aud.post("/finans/yevmiye/1/ters-kayit", data={"reason": "Denetçi yazma denemesi"})
+check("denetçi ters kayıt açamaz (403)", r.status_code == 403 or "erişim yetkiniz yok" in r.text, f"{r.status_code} {r.text[:200]}")
+
+# --- yevmiye: manuel düzeltme (Maker-Checker) + ters kayıt (sp_reverse_journal_entry) ---
+jpage = fin.get("/finans/yevmiye").text
+entity_id = re.search(r'name="legal_entity_id"[^>]*>.*?<option value="(\d+)"', jpage, re.S).group(1)
+debit_sel = jpage.split('name="debit_account_id"', 1)[1].split("</select>", 1)[0]
+usd_accs = re.findall(r'<option value="(\d+)">SYS-[^<]+ \(USD\)</option>', debit_sel)
+approver_sel = jpage.split('name="approved_by"', 1)[1].split("</select>", 1)[0]
+approver_id = re.search(r'<option value="(\d+)">', approver_sel).group(1)
+check("yevmiye formunda USD sistem hesapları ve ikinci onaylayıcı var", len(usd_accs) >= 2 and approver_id.isdigit(),
+      f"usd_accs={usd_accs}, approver={approver_id}")
+ticket = f"SMOKE-{uuid.uuid4().hex[:6].upper()}"
+r = fin.post("/finans/yevmiye/duzeltme", data={
+    "legal_entity_id": entity_id,
+    "debit_account_id": usd_accs[0],
+    "credit_account_id": usd_accs[1],
+    "currency": "USD",
+    "amount": "12.50",
+    "entry_type": "ADJUSTMENT",
+    "description": "Duman testi manuel düzeltme",
+    "ticket_ref": ticket,
+    "approved_by": approver_id,
+})
+m_adj = re.search(r"#(\d+)", flash(r))
+check("manuel düzeltme (CALL sp_create_manual_adjustment) oluşturuldu", m_adj is not None and "oluşturuldu" in flash(r), flash(r))
+adj_id = m_adj.group(1) if m_adj else re.search(r'/finans/yevmiye/(\d+)/ters-kayit', jpage).group(1)
+r = fin.post(f"/finans/yevmiye/{adj_id}/ters-kayit", data={"reason": "Duman testi ters kayıt"})
+check("ters kayıt (CALL sp_reverse_journal_entry) oluşturuldu",
+      "ters kayıt" in flash(r).lower() and "oluşturuldu" in flash(r).lower(), flash(r))
+r2 = fin.post(f"/finans/yevmiye/{adj_id}/ters-kayit", data={"reason": "İkinci kez ters kayıt denemesi"})
+check("aynı yevmiye kaydı ikinci kez terslenemez",
+      "oluşturuldu" not in flash(r2).lower() and len(flash(r2)) > 0, flash(r2))
+check("ters kayıt sonrası defter mutabakatı hâlâ tutarlı (v_recon_wallet_ledger, v_recon_journal_balance)",
+      "Tutarlı" in fin.get("/finans").text and fin.get("/finans/mutabakat").text.count("bi-check-circle") >= 3)
 
 # ---------- Reklam teklifi: vitrin → teklif → kabul → yayın → ödeme ----------
 def vitrin_id(page, title):

@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+           xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+           targetNamespace="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+           elementFormDefault="qualified"
+           attributeFormDefault="unqualified">
+
+  <xs:import namespace="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+             schemaLocation="ubl_tr_cbc.xsd"/>
+
+  <xs:complexType name="PartyIdentificationType">
+    <xs:sequence>
+      <xs:element ref="cbc:ID" minOccurs="1" maxOccurs="1"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="PartyNameType">
+    <xs:sequence>
+      <xs:element ref="cbc:Name" minOccurs="1" maxOccurs="1"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="CountryType">
+    <xs:sequence>
+      <xs:element ref="cbc:Name" minOccurs="1" maxOccurs="1"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="PostalAddressType">
+    <xs:sequence>
+      <xs:element name="Country" type="cac:CountryType" minOccurs="1" maxOccurs="1"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="PartyType">
+    <xs:sequence>
+      <xs:element name="PartyIdentification" type="cac:PartyIdentificationType" minOccurs="1" maxOccurs="unbounded"/>
+      <xs:element name="PartyName" type="cac:PartyNameType" minOccurs="1" maxOccurs="1"/>
+      <xs:element name="PostalAddress" type="cac:PostalAddressType" minOccurs="1" maxOccurs="1"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="PartyWrapperType">
+    <xs:sequence>
+      <xs:element name="Party" type="cac:PartyType" minOccurs="1" maxOccurs="1"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="TaxSchemeType">
+    <xs:sequence>
+      <xs:element ref="cbc:Name" minOccurs="1" maxOccurs="1"/>
+      <xs:element ref="cbc:TaxTypeCode" minOccurs="1" maxOccurs="1"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="TaxCategoryType">
+    <xs:sequence>
+      <xs:element name="TaxScheme" type="cac:TaxSchemeType" minOccurs="1" maxOccurs="1"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="TaxSubtotalType">
+    <xs:sequence>
+      <xs:element ref="cbc:TaxableAmount" minOccurs="1" maxOccurs="1"/>
+      <xs:element ref="cbc:TaxAmount" minOccurs="1" maxOccurs="1"/>
+      <xs:element ref="cbc:Percent" minOccurs="0" maxOccurs="1"/>
+      <xs:element name="TaxCategory" type="cac:TaxCategoryType" minOccurs="1" maxOccurs="1"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="TaxTotalType">
+    <xs:sequence>
+      <xs:element ref="cbc:TaxAmount" minOccurs="1" maxOccurs="1"/>
+      <xs:element name="TaxSubtotal" type="cac:TaxSubtotalType" minOccurs="1" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="LegalMonetaryTotalType">
+    <xs:sequence>
+      <xs:element ref="cbc:LineExtensionAmount" minOccurs="1" maxOccurs="1"/>
+      <xs:element ref="cbc:TaxExclusiveAmount" minOccurs="1" maxOccurs="1"/>
+      <xs:element ref="cbc:TaxInclusiveAmount" minOccurs="1" maxOccurs="1"/>
+      <xs:element ref="cbc:PayableAmount" minOccurs="1" maxOccurs="1"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="ItemType">
+    <xs:sequence>
+      <xs:element ref="cbc:Name" minOccurs="1" maxOccurs="1"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="PriceType">
+    <xs:sequence>
+      <xs:element ref="cbc:PriceAmount" minOccurs="1" maxOccurs="1"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="InvoiceLineType">
+    <xs:sequence>
+      <xs:element ref="cbc:ID" minOccurs="1" maxOccurs="1"/>
+      <xs:element ref="cbc:InvoicedQuantity" minOccurs="1" maxOccurs="1"/>
+      <xs:element ref="cbc:LineExtensionAmount" minOccurs="1" maxOccurs="1"/>
+      <xs:element name="Item" type="cac:ItemType" minOccurs="1" maxOccurs="1"/>
+      <xs:element name="Price" type="cac:PriceType" minOccurs="1" maxOccurs="1"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:element name="AccountingSupplierParty" type="cac:PartyWrapperType"/>
+  <xs:element name="AccountingCustomerParty" type="cac:PartyWrapperType"/>
+  <xs:element name="TaxTotal" type="cac:TaxTotalType"/>
+  <xs:element name="LegalMonetaryTotal" type="cac:LegalMonetaryTotalType"/>
+  <xs:element name="InvoiceLine" type="cac:InvoiceLineType"/>
+
+</xs:schema>

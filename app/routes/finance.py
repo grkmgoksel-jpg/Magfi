@@ -181,6 +181,108 @@ def reopen_period(request: Request, pid: int, reason: str = Form("")):
     return redirect("/finans/donemler", "warning", "Dönem gerekçeyle yeniden açıldı; işlem denetim izine yazıldı.")
 
 
+# ---------- Yevmiye defteri, ters kayıt ve manuel düzeltme (FR-11, FR-12, S15, S28) ----------
+ENTRY_TR = {
+    "TOPUP": "Bakiye yükleme", "SPEND": "Kampanya bütçesi", "PAYOUT": "Yayın ödemesi",
+    "WITHDRAWAL": "Çekim", "REFUND": "İade", "CHARGEBACK": "Ters ibraz",
+    "ADJUSTMENT": "Düzeltme", "FX_REVALUATION": "Kur değerlemesi", "REVERSAL": "Ters kayıt",
+    "WRITE_OFF": "Şüpheli alacak silme", "FEE": "Hizmet bedeli", "TAX": "Vergi",
+}
+
+
+@router.get("/yevmiye", response_class=HTMLResponse)
+def journal(request: Request):
+    u = require(request, *ROLE)
+    rows = db.query("""SELECT je.journal_entry_id, je.entry_date, je.posted_at, je.entry_type, je.description,
+                              je.reverses_entry_id, je.ticket_ref,
+                              rev.journal_entry_id AS reversed_by_id,
+                              cr.display_name AS creator,
+                              ap.display_name AS approver,
+                              (SELECT json_agg(json_build_object('currency', x.currency_code, 'debit', x.total_debit, 'lines', x.line_count)
+                                               ORDER BY x.currency_code)
+                                 FROM (SELECT l.currency_code, sum(l.debit) AS total_debit, count(*) AS line_count
+                                         FROM ledger_line l WHERE l.journal_entry_id = je.journal_entry_id
+                                        GROUP BY l.currency_code) x) AS totals
+                         FROM journal_entry je
+                         LEFT JOIN journal_entry rev ON rev.reverses_entry_id = je.journal_entry_id
+                         LEFT JOIN crm_account cr ON cr.crm_account_id = je.created_by
+                         LEFT JOIN crm_account ap ON ap.crm_account_id = je.approved_by
+                        ORDER BY je.journal_entry_id DESC
+                        LIMIT 50""")
+    can_write = u["role"] in WRITE
+    entities = accounts = currencies = approvers = []
+    if can_write:
+        entities = db.query("SELECT legal_entity_id, legal_name, functional_currency FROM legal_entity WHERE is_active ORDER BY legal_entity_id")
+        accounts = db.query("""SELECT account_id, account_code, account_type, currency_code, owner_legal_entity_id
+                                 FROM account
+                                WHERE status = 'ACTIVE'
+                                  AND account_type NOT IN ('WALLET_AVAILABLE', 'WALLET_HELD', 'WALLET_RECEIVABLE', 'ESCROW')
+                                ORDER BY currency_code, account_code""")
+        currencies = db.query("SELECT currency_code FROM currency WHERE is_active ORDER BY currency_code")
+        approvers = db.query("""SELECT crm_account_id, display_name, role
+                                  FROM crm_account
+                                 WHERE role IN ('FINANCE', 'PLATFORM_ADMIN') AND crm_account_id <> %s
+                                 ORDER BY display_name""", (u["id"],))
+    return render(request, "fin/journal.html", rows=rows, entry_tr=ENTRY_TR, can_write=can_write,
+                  entities=entities, accounts=accounts, currencies=currencies, approvers=approvers)
+
+
+@router.post("/yevmiye/{je_id}/ters-kayit")
+def reverse_journal_entry(request: Request, je_id: int, reason: str = Form("")):
+    u = require(request, *WRITE)
+
+    def work(cur):
+        cur.execute("CALL magfi.sp_reverse_journal_entry(%s, %s, %s, NULL)", (je_id, u["id"], reason.strip()))
+        return cur.fetchone()["p_reversal_entry_id"]
+
+    rev_id = db.run("journal_reverse", work, u["id"], str(je_id))
+    return redirect("/finans/yevmiye", "success", f"#{je_id} numaralı kayıt için ters kayıt (#{rev_id}) oluşturuldu.")
+
+
+@router.post("/yevmiye/duzeltme")
+def create_manual_adjustment(
+    request: Request,
+    legal_entity_id: int = Form(...),
+    debit_account_id: int = Form(...),
+    credit_account_id: int = Form(...),
+    currency: str = Form(...),
+    amount: Decimal = Form(...),
+    entry_type: str = Form("ADJUSTMENT"),
+    description: str = Form(""),
+    ticket_ref: str = Form(""),
+    approved_by: int = Form(...),
+):
+    u = require(request, *WRITE)
+    kind = entry_type.strip().upper()
+    if kind not in ("ADJUSTMENT", "WRITE_OFF"):
+        return redirect("/finans/yevmiye", "danger", "Geçersiz kayıt türü.")
+    if amount <= Decimal(0):
+        return redirect("/finans/yevmiye", "danger", "Tutar sıfırdan büyük olmalı.")
+    if debit_account_id == credit_account_id:
+        return redirect("/finans/yevmiye", "danger", "Borç ve alacak hesapları farklı olmalı.")
+
+    def work(cur):
+        cur.execute(
+            "CALL magfi.sp_create_manual_adjustment(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NULL)",
+            (
+                legal_entity_id,
+                debit_account_id,
+                credit_account_id,
+                currency.strip().upper(),
+                amount,
+                kind,
+                description.strip(),
+                ticket_ref.strip(),
+                u["id"],
+                approved_by,
+            ),
+        )
+        return cur.fetchone()["p_journal_entry_id"]
+
+    je_id = db.run("manual_adjustment", work, u["id"], ticket_ref.strip() or None)
+    return redirect("/finans/yevmiye", "success", f"Manuel düzeltme kaydı (#{je_id}) oluşturuldu.")
+
+
 # ---------- Mutabakat (DR-09) ve PSP ekstresi (FR-56, FR-66) ----------
 @router.get("/mutabakat", response_class=HTMLResponse)
 def recon(request: Request):

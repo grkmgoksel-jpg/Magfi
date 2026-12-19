@@ -31,11 +31,58 @@ INSERT INTO limit_fee_rule (currency_code, operation_type, min_amount, max_amoun
  ('TRY','WITHDRAWAL', 100, 1000000, 0, 0, daterange('2025-01-01', NULL)),
  ('RON','WITHDRAWAL', 50, 100000, 0, 0, daterange('2025-01-01', NULL));
 
+-- Yasal saklama süreleri: 5 ülke (TR, BR, RO, KZ, SA) için vergi/ticari (FINANCIAL, FINANCIAL_STATEMENT),
+-- e-Fatura (INVOICE) ve KYC/AML (KYC, AML) kayıtları (FR-44, DR-19).
+-- Not: retention_policy üzerinde UNIQUE yerine EXCLUDE USING gist (retention_no_overlap)
+-- bulunduğundan, çakışma koruması WHERE NOT EXISTS ile idempotent sağlanır.
+INSERT INTO retention_policy (jurisdiction_id, record_type, retention_years, start_rule, legal_basis, valid_period)
+SELECT j.jurisdiction_id, v.record_type, v.retention_years, v.start_rule, v.legal_basis, v.valid_period
+  FROM (VALUES
+    -- Türkiye (TR): VUK/TTK (10 yıl ticari / 5 yıl vergi), e-Fatura (10 yıl), MASAK KYC/AML (8 yıl)
+    ('TR', 'FINANCIAL',           10, 'NEXT_CALENDAR_YEAR', 'TTK md. 82 (10 yıl) / VUK md. 253 (5 yıl)', daterange('2025-01-01', NULL)),
+    ('TR', 'FINANCIAL_STATEMENT', 10, 'NEXT_CALENDAR_YEAR', 'TTK md. 82 Mali Tablolar (10 yıl)',          daterange('2025-01-01', NULL)),
+    ('TR', 'INVOICE',             10, 'NEXT_CALENDAR_YEAR', 'GİB e-Fatura / TTK md. 82 (10 yıl)',         daterange('2025-01-01', NULL)),
+    ('TR', 'KYC',                  8, 'EVENT_DATE',         'MASAK 5549 sayılı Kanun md. 8 (8 yıl)',      daterange('2025-01-01', NULL)),
+    ('TR', 'AML',                  8, 'EVENT_DATE',         'MASAK 5549 sayılı Kanun md. 8 (8 yıl)',      daterange('2025-01-01', NULL)),
+    -- Brezilya (BR): CTN (5 yıl), NFS-e (5 yıl), COAF KYC/AML (5 yıl)
+    ('BR', 'FINANCIAL',            5, 'NEXT_CALENDAR_YEAR', 'CTN Art. 173-174 (5 yıl)',                   daterange('2025-01-01', NULL)),
+    ('BR', 'FINANCIAL_STATEMENT',  5, 'NEXT_CALENDAR_YEAR', 'Código Civil / CTN Mali Tablolar (5 yıl)',   daterange('2025-01-01', NULL)),
+    ('BR', 'INVOICE',              5, 'NEXT_CALENDAR_YEAR', 'NFS-e / CTN e-Fatura Arşivi (5 yıl)',        daterange('2025-01-01', NULL)),
+    ('BR', 'KYC',                  5, 'EVENT_DATE',         'COAF / Lei 9.613/1998 (5 yıl)',              daterange('2025-01-01', NULL)),
+    ('BR', 'AML',                  5, 'EVENT_DATE',         'COAF / Lei 9.613/1998 (5 yıl)',              daterange('2025-01-01', NULL)),
+    -- Romanya (RO): Mali Kanun (5 yıl, takip eden yıl 1 Temmuz), Mali Tablo (10 yıl), RO e-Factura (5 yıl), AMLD (5 yıl)
+    ('RO', 'FINANCIAL',            5, 'NEXT_FY_JULY_1',     'Codul de procedură fiscală & Legea 82/1991 (5 yıl)',  daterange('2025-01-01', NULL)),
+    ('RO', 'FINANCIAL_STATEMENT', 10, 'NEXT_FY_JULY_1',     'Legea contabilității 82/1991 Mali Tablolar (10 yıl)', daterange('2025-01-01', NULL)),
+    ('RO', 'INVOICE',              5, 'NEXT_FY_JULY_1',     'RO e-Factura / OUG 120/2021 (5 yıl)',                 daterange('2025-01-01', NULL)),
+    ('RO', 'KYC',                  5, 'EVENT_DATE',         'Legea 129/2019 AMLD KYC (5 yıl)',                     daterange('2025-01-01', NULL)),
+    ('RO', 'AML',                  5, 'EVENT_DATE',         'Legea 129/2019 AMLD AML (5 yıl)',                     daterange('2025-01-01', NULL)),
+    -- Kazakistan (KZ): Vergi Kanunu (5 yıl), ESF e-Fatura (5 yıl), AML 191-IV (5 yıl)
+    ('KZ', 'FINANCIAL',            5, 'PERIOD_END',         'Kazakistan Vergi Kanunu md. 48 (5 yıl)',     daterange('2025-01-01', NULL)),
+    ('KZ', 'FINANCIAL_STATEMENT',  5, 'PERIOD_END',         'Kazakistan Muhasebe Kanunu (5 yıl)',         daterange('2025-01-01', NULL)),
+    ('KZ', 'INVOICE',              5, 'PERIOD_END',         'Kazakistan ESF e-Fatura Arşivi (5 yıl)',     daterange('2025-01-01', NULL)),
+    ('KZ', 'KYC',                  5, 'EVENT_DATE',         'Kazakistan AML/CFT Kanunu 191-IV (5 yıl)',   daterange('2025-01-01', NULL)),
+    ('KZ', 'AML',                  5, 'EVENT_DATE',         'Kazakistan AML/CFT Kanunu 191-IV (5 yıl)',   daterange('2025-01-01', NULL)),
+    -- Suudi Arabistan (SA): ZATCA (6 yıl), Ticaret Defterleri (10 yıl), SAMA KYC/AML (10 yıl)
+    ('SA', 'FINANCIAL',            6, 'PERIOD_END',         'ZATCA VAT Implementing Regs Art. 66 (6 yıl)', daterange('2025-01-01', NULL)),
+    ('SA', 'FINANCIAL_STATEMENT', 10, 'PERIOD_END',         'Suudi Ticaret Defterleri Kanunu (10 yıl)',    daterange('2025-01-01', NULL)),
+    ('SA', 'INVOICE',              6, 'PERIOD_END',         'ZATCA FATOORA e-Fatura Arşivi (6 yıl)',       daterange('2025-01-01', NULL)),
+    ('SA', 'KYC',                 10, 'EVENT_DATE',         'SAMA Anti-Money Laundering Law (10 yıl)',     daterange('2025-01-01', NULL)),
+    ('SA', 'AML',                 10, 'EVENT_DATE',         'SAMA Anti-Money Laundering Law (10 yıl)',     daterange('2025-01-01', NULL))
+  ) AS v(iso_country_code, record_type, retention_years, start_rule, legal_basis, valid_period)
+  JOIN jurisdiction j ON j.iso_country_code = v.iso_country_code AND j.level = 'COUNTRY'
+ WHERE NOT EXISTS (
+    SELECT 1 FROM retention_policy rp
+     WHERE rp.jurisdiction_id = j.jurisdiction_id
+       AND rp.record_type     = v.record_type
+       AND rp.valid_period && v.valid_period
+ );
+
 -- Kurlar burada yazılmaz: scripts/setup_db.py --demo bu dosyayı çalıştırmadan önce TCMB'den gerçek kurları çeker.
 
 -- Kullanıcılar (şifre: demo1234)
 SELECT fn_register_user('PLATFORM_ADMIN', 'admin', 'demo1234', 'Platform Yöneticisi', 'TR', 'B2C', 'admin@magfi.local');
 SELECT fn_register_user('FINANCE', 'finans', 'demo1234', 'Finans Ekibi', 'TR', 'B2C', 'finans@magfi.local');
+SELECT fn_register_user('AUDITOR', 'denetci', 'demo1234', 'Bağımsız Denetçi', 'TR', 'B2C', 'denetci@magfi.local');
 SELECT fn_register_user('ADVERTISER', 'reklamveren', 'demo1234', 'Kuzey Kahve A.Ş.', 'TR', 'B2B', 'pazarlama@kuzeykahve.local');
 SELECT fn_register_user('COMMUNITY_OWNER', 'topluluk', 'demo1234', 'Teknoloji Haberleri TR', 'TR', 'B2C', 'editor@teknohaber.local');
 SELECT fn_register_user('COMMUNITY_OWNER', 'bucharest', 'demo1234', 'Bucharest Tech Daily', 'RO', 'B2C', 'admin@bucharesttech.local');

@@ -267,9 +267,3 @@ def dev_inbox(request: Request):
     show_all = user["role"] == "PLATFORM_ADMIN"
     rows = [m for m in notify.DEV_INBOX if show_all or m.get("account") == user["id"]]
     return render(request, "dev_inbox.html", rows=rows, show_all=show_all)
-
-
-@app.get("/saglik")
-def health():
-    db.one("SELECT 1 AS ok")
-    return {"durum": "çalışıyor"}

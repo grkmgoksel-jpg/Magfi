@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Yevmiye{% endblock %}
+{% block heading %}Yevmiye defteri{% endblock %}
+{% block content %}
+<div class="alert alert-light border small">
+  <i class="bi bi-journal-check"></i>
+  Finansal kayıtlar değiştirilemez ve silinemez; hatalı kayıtlar ters kayıt prosedürüyle (sp_reverse_journal_entry) düzeltilir. Manuel düzeltmeler ikinci onaylayıcı ve bilet numarası gerektirir.
+  {% if not can_write %}<span class="badge text-bg-secondary ms-2">Salt okunur görünüm (Denetçi)</span>{% endif %}
+</div>
+
+{% if can_write %}
+<div class="card mb-4"><div class="card-body">
+  <h5 class="card-title">Manuel düzeltme (Maker-Checker)</h5>
+  <form method="post" action="/finans/yevmiye/duzeltme" class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small">Tüzel kişilik</label>
+      <select name="legal_entity_id" class="form-select form-select-sm" required>
+        {% for e in entities %}<option value="{{ e.legal_entity_id }}">{{ e.legal_name }} ({{ e.functional_currency }})</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small">Borç hesabı</label>
+      <select name="debit_account_id" class="form-select form-select-sm" required>
+        <option value="">Seçin</option>
+        {% for a in accounts %}<option value="{{ a.account_id }}">{{ a.account_code }} ({{ a.currency_code }})</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small">Alacak hesabı</label>
+      <select name="credit_account_id" class="form-select form-select-sm" required>
+        <option value="">Seçin</option>
+        {% for a in accounts %}<option value="{{ a.account_id }}">{{ a.account_code }} ({{ a.currency_code }})</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-1">
+      <label class="form-label small">Para</label>
+      <select name="currency" class="form-select form-select-sm" required>
+        {% for c in currencies %}<option value="{{ c.currency_code }}">{{ c.currency_code }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small">Tutar</label>
+      <input name="amount" type="number" step="0.01" min="0.01" class="form-control form-control-sm" required>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small">Kayıt türü</label>
+      <select name="entry_type" class="form-select form-select-sm" required>
+        <option value="ADJUSTMENT">Düzeltme</option>
+        <option value="WRITE_OFF">Şüpheli alacak silme</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small">Bilet no</label>
+      <input name="ticket_ref" class="form-control form-control-sm" placeholder="FIN-2026-001" required>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small">Onaylayıcı (farklı yetkili)</label>
+      <select name="approved_by" class="form-select form-select-sm" required>
+        <option value="">Seçin</option>
+        {% for ap in approvers %}<option value="{{ ap.crm_account_id }}">{{ ap.display_name }} ({{ ROLE_TR[ap.role] }})</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small">Açıklama</label>
+      <input name="description" class="form-control form-control-sm" placeholder="Gerekçe" required>
+    </div>
+    <div class="col-md-2">
+      <button class="btn btn-sm btn-primary w-100"><i class="bi bi-plus-circle"></i> Düzeltme kaydı oluştur</button>
+    </div>
+  </form>
+</div></div>
+{% endif %}
+
+<div class="card"><div class="card-body">
+  <h5 class="card-title">Son 50 yevmiye kaydı</h5>
+  <div class="table-responsive">
+  <table class="table table-sm align-middle">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Tarih</th>
+        <th>Tür</th>
+        <th>Açıklama</th>
+        <th class="text-end">Tutar</th>
+        <th>Oluşturan</th>
+        <th>Tersleme durumu</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td class="text-nowrap fw-semibold">#{{ r.journal_entry_id }}</td>
+        <td class="text-nowrap small">{{ r.entry_date.strftime('%d.%m.%Y') }}<div class="text-muted">{{ r.posted_at.strftime('%H:%M') }}</div></td>
+        <td class="text-nowrap"><span class="badge text-bg-{{ 'warning' if r.entry_type == 'REVERSAL' else ('info' if r.entry_type in ('ADJUSTMENT','WRITE_OFF') else 'light text-dark border') }}">{{ entry_tr.get(r.entry_type, r.entry_type) }}</span></td>
+        <td class="small">
+          {{ r.description or '–' }}
+          {% if r.ticket_ref %}<div class="text-muted"><code>{{ r.ticket_ref }}</code></div>{% endif %}
+        </td>
+        <td class="text-end text-nowrap small">
+          {% if r.totals %}
+            {% for t in r.totals %}
+              <div>{{ t.debit|money(t.currency) }}</div>
+            {% endfor %}
+          {% else %}–{% endif %}
+        </td>
+        <td class="small">
+          {{ r.creator or '–' }}
+          {% if r.approver %}<div class="text-muted">{{ r.approver }}</div>{% endif %}
+        </td>
+        <td class="text-nowrap">
+          {% if r.reverses_entry_id %}
+            <span class="badge text-bg-secondary">#{{ r.reverses_entry_id }} ters kaydı</span>
+          {% elif r.reversed_by_id %}
+            <span class="badge text-bg-danger">#{{ r.reversed_by_id }} ile terslendi</span>
+          {% elif can_write %}
+            <form method="post" action="/finans/yevmiye/{{ r.journal_entry_id }}/ters-kayit" class="d-flex gap-1">
+              <input name="reason" class="form-control form-control-sm" placeholder="Ters kayıt gerekçesi" required>
+              <button class="btn btn-sm btn-outline-danger text-nowrap"><i class="bi bi-arrow-counterclockwise"></i> Ters kayıt</button>
+            </form>
+          {% else %}
+            <span class="text-muted small">–</span>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="text-muted text-center py-3">Kayıt yok.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div></div>
+{% endblock %}

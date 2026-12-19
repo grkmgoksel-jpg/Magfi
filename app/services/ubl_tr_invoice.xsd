@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Magfi - Türkiye e-Fatura (UBL-TR 1.2 temel alt kümesi) XSD Şeması (FR-67, S33).
+  Zorunlu fatura üst bilgileri, taraflar, vergi toplamı, parasal toplamlar ve en az
+  bir fatura satırını lxml.etree.XMLSchema ile doğrulamak için kullanılır.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+           xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+           xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+           targetNamespace="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+           elementFormDefault="qualified"
+           attributeFormDefault="unqualified">
+
+  <xs:import namespace="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+             schemaLocation="ubl_tr_cbc.xsd"/>
+  <xs:import namespace="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+             schemaLocation="ubl_tr_cac.xsd"/>
+
+  <xs:element name="Invoice" type="InvoiceType"/>
+
+  <xs:complexType name="InvoiceType">
+    <xs:sequence>
+      <xs:element ref="cbc:UBLVersionID" minOccurs="1" maxOccurs="1"/>
+      <xs:element ref="cbc:CustomizationID" minOccurs="1" maxOccurs="1"/>
+      <xs:element ref="cbc:ProfileID" minOccurs="1" maxOccurs="1"/>
+      <xs:element ref="cbc:ID" minOccurs="1" maxOccurs="1"/>
+      <xs:element ref="cbc:UUID" minOccurs="1" maxOccurs="1"/>
+      <xs:element ref="cbc:IssueDate" minOccurs="1" maxOccurs="1"/>
+      <xs:element ref="cbc:InvoiceTypeCode" minOccurs="1" maxOccurs="1"/>
+      <xs:element ref="cbc:DocumentCurrencyCode" minOccurs="1" maxOccurs="1"/>
+      <xs:element ref="cbc:LineCountNumeric" minOccurs="0" maxOccurs="1"/>
+      <xs:element ref="cac:AccountingSupplierParty" minOccurs="1" maxOccurs="1"/>
+      <xs:element ref="cac:AccountingCustomerParty" minOccurs="1" maxOccurs="1"/>
+      <xs:element ref="cac:TaxTotal" minOccurs="1" maxOccurs="unbounded"/>
+      <xs:element ref="cac:LegalMonetaryTotal" minOccurs="1" maxOccurs="1"/>
+      <xs:element ref="cac:InvoiceLine" minOccurs="1" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+</xs:schema>

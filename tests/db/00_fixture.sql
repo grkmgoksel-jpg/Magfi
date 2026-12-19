@@ -55,4 +55,4 @@ INSERT INTO invoice_series (legal_entity_id, jurisdiction_id, document_kind, pre
 SELECT 1, jurisdiction_id, 'INVOICE', 'MGTR2026' FROM jurisdiction WHERE iso_country_code='TR';
 
 INSERT INTO contact_point (crm_account_id, channel, address_enc, address_hash, is_verified, verified_at, is_primary)
-VALUES (4, 'SMS', pgp_sym_encrypt('+90 500 000 00 00','dev'), encode(digest('+905000000000','sha256'),'hex'), TRUE, now(), TRUE);
+VALUES (4, 'EMAIL', pgp_sym_encrypt('topluluk4@magfi.local','dev'), encode(digest('topluluk4@magfi.local','sha256'),'hex'), TRUE, now(), TRUE);

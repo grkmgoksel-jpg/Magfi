@@ -160,7 +160,7 @@ DO $$ DECLARE j BIGINT; j2 BIGINT; x XML := $X$<?xml version="1.0" encoding="UTF
   <Currency CrossOrder="9" Kod="EUR" CurrencyCode="EUR"><Unit>1</Unit><ForexBuying>48.9000</ForexBuying><ForexSelling>49.0000</ForexSelling></Currency>
   <Currency CrossOrder="12" Kod="JPY" CurrencyCode="JPY"><Unit>100</Unit><ForexBuying>27.5000</ForexBuying><ForexSelling>27.7000</ForexSelling></Currency>
   <Currency CrossOrder="13" Kod="XDR" CurrencyCode="XDR"><Unit>1</Unit><ForexBuying></ForexBuying><ForexSelling></ForexSelling></Currency>
-  <Currency CrossOrder="14" Kod="QAR" CurrencyCode="QAR"><Unit>1</Unit><ForexBuying>11.5000</ForexBuying><ForexSelling>11.6000</ForexSelling></Currency>
+  <Currency CrossOrder="14" Kod="OMR" CurrencyCode="OMR"><Unit>1</Unit><ForexBuying>109.5000</ForexBuying><ForexSelling>110.0000</ForexSelling></Currency>
   <Currency CrossOrder="15" Kod="GBP" CurrencyCode="GBP"><Unit>1</Unit><ForexBuying>53,10</ForexBuying><ForexSelling>53.3000</ForexSelling></Currency>
 </Tarih_Date>$X$;
 BEGIN
@@ -170,7 +170,7 @@ BEGIN
   ASSERT (SELECT status FROM data_exchange_job WHERE data_exchange_job_id = j) = 'COMPLETED_WITH_ERRORS';
   ASSERT (SELECT array_agg(sqlstate ORDER BY row_no) FROM data_exchange_error WHERE data_exchange_job_id = j) = ARRAY['MGI02','MGI01']::bpchar[];
   ASSERT (SELECT rate FROM fx_rate WHERE base_currency='JPY' AND rate_type='BUY') = 0.275, 'birim bölmesi';
-  RAISE NOTICE 'PASS S31(a) 3 kur yüklendi; QAR → MGI02, "53,10" → MGI01; JPY 100 birim → 0,275';
+  RAISE NOTICE 'PASS S31(a) 3 kur yüklendi; OMR → MGI02, "53,10" → MGI01; JPY 100 birim → 0,275';
   BEGIN
     INSERT INTO data_exchange_job (direction, job_type, file_format, file_name, file_hash)
     VALUES ('IMPORT','FX_RATES_TCMB','XML','today.xml', encode(digest(x::text,'sha256'),'hex'));
@@ -198,4 +198,128 @@ DO $$ DECLARE r RECORD; BEGIN
   SELECT * INTO r FROM api_wallet_spend('APP', 'no-wallet', 999, 1, 5, 3);
   ASSERT r.sqlstate = 'P0002';
   RAISE NOTICE 'PASS S32(b) geçersiz parametre 22023, olmayan cüzdan P0002';
+END $$;
+
+-- ---------------------------------------------------------------------
+-- YENİ (150): FR-11 Ters Kayıt Stored Procedure (CALL sp_reverse_journal_entry)
+--   · Önce 40 USD harcama (cüzdan -> emanet) yapılır
+--   · Yetkisiz aktör (ADVERTISER=3) -> 42501 ile reddedilir
+--   · Yetkili aktör (FINANCE=2) ile ters kayıt başarılı + mutabakat 0 satır
+--   · Aynı kaydı ikinci kez tersleme ve ters kaydı tersleme -> MG003
+-- ---------------------------------------------------------------------
+DO $$
+DECLARE
+  v_spend_txn BIGINT;
+  v_spend_je  BIGINT;
+  v_rev_je    BIGINT;
+  v_rev_je2   BIGINT;
+BEGIN
+  -- 1. 40 USD kampanya emanet harcaması (wallet 1: 100 -> 60, escrow 1: 0 -> 40)
+  v_spend_txn := fn_wallet_spend('TEST', 'rev-test-spend-1', 1, 1, 40, 3);
+  SELECT journal_entry_id INTO v_spend_je
+    FROM journal_entry
+   WHERE source_transaction_id = v_spend_txn
+   ORDER BY journal_entry_id DESC LIMIT 1;
+  ASSERT v_spend_je IS NOT NULL, 'harcama yevmiyesi oluşmalı';
+  ASSERT (SELECT available_balance FROM wallet WHERE wallet_id = 1) = 60, 'harcama sonrası cüzdan 60 olmalı';
+  ASSERT (SELECT balance FROM escrow_account WHERE campaign_id = 1) = 40, 'harcama sonrası emanet 40 olmalı';
+
+  -- 2. Yetkisiz aktör (ADVERTISER = 3) -> 42501
+  BEGIN
+    CALL sp_reverse_journal_entry(v_spend_je, 3, 'Yetkisiz ters kayıt denemesi', v_rev_je);
+    RAISE EXCEPTION 'beklenen 42501 gelmedi';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'PASS 150-REV(a) yetkisiz aktör sp_reverse_journal_entry → 42501';
+  END;
+
+  -- 3. Yetkili aktör (FINANCE = 2) -> başarılı ters kayıt
+  CALL sp_reverse_journal_entry(v_spend_je, 2, 'Hatalı kampanya bütçe aktarımı ters kaydı', v_rev_je);
+  ASSERT v_rev_je IS NOT NULL, 'ters kayıt journal_entry_id dönmeli';
+  ASSERT (SELECT entry_type FROM journal_entry WHERE journal_entry_id = v_rev_je) = 'REVERSAL', 'entry_type REVERSAL olmalı';
+  ASSERT (SELECT reverses_entry_id FROM journal_entry WHERE journal_entry_id = v_rev_je) = v_spend_je, 'reverses_entry_id eşleşmeli';
+  ASSERT (SELECT status FROM financial_transaction WHERE transaction_id = v_spend_txn) = 'REVERSED', 'işlem REVERSED olmalı';
+  ASSERT (SELECT available_balance FROM wallet WHERE wallet_id = 1) = 100, 'ters kayıt sonrası cüzdan 100 olmalı';
+  ASSERT (SELECT balance FROM escrow_account WHERE campaign_id = 1) = 0, 'ters kayıt sonrası emanet 0 olmalı';
+  ASSERT (SELECT count(*) FROM v_recon_wallet_ledger) = 0, 'v_recon_wallet_ledger 0 satır olmalı';
+  ASSERT (SELECT count(*) FROM v_recon_escrow) = 0, 'v_recon_escrow 0 satır olmalı';
+  ASSERT (SELECT count(*) FROM v_recon_journal_balance) = 0, 'v_recon_journal_balance 0 satır olmalı';
+  RAISE NOTICE 'PASS 150-REV(b) CALL sp_reverse_journal_entry başarılı (je=%) ve tüm mutabakatlar 0 satır', v_rev_je;
+
+  -- 4. Aynı kaydı ikinci kez tersleme denemesi -> MG003
+  BEGIN
+    CALL sp_reverse_journal_entry(v_spend_je, 2, 'İkinci kez tersleme denemesi', v_rev_je2);
+    RAISE EXCEPTION 'beklenen MG003 gelmedi (çifte tersleme)';
+  EXCEPTION WHEN SQLSTATE 'MG003' THEN
+    RAISE NOTICE 'PASS 150-REV(c) aynı kaydı ikinci kez tersleme → MG003';
+  END;
+
+  -- 5. Ters kaydın kendisini tersleme denemesi -> MG003
+  BEGIN
+    CALL sp_reverse_journal_entry(v_rev_je, 2, 'Ters kaydı tersleme denemesi', v_rev_je2);
+    RAISE EXCEPTION 'beklenen MG003 gelmedi (ters kaydı tersleme)';
+  EXCEPTION WHEN SQLSTATE 'MG003' THEN
+    RAISE NOTICE 'PASS 150-REV(d) REVERSAL kaydını tekrar tersleme → MG003';
+  END;
+END $$;
+
+-- ---------------------------------------------------------------------
+-- YENİ (150): FR-12 / FR-55 Maker-Checker Manuel Düzeltme (CALL sp_create_manual_adjustment)
+--   · Aynı kişi (created_by = approved_by) -> 22023 ile reddedilir
+--   · İki farklı yetkili (PLATFORM_ADMIN=1, FINANCE=2) -> başarılı + cüzdan/defter dengeli
+-- ---------------------------------------------------------------------
+DO $$
+DECLARE
+  v_adj_je BIGINT;
+BEGIN
+  -- 1. Aynı kişi oluşturan ve onaylayan -> reddedilir
+  BEGIN
+    CALL sp_create_manual_adjustment(
+      1, 6, 2, 'USD', 25.00, 'ADJUSTMENT',
+      'Kendi kendine onay denemesi', 'OPS-201', 1, 1, v_adj_je
+    );
+    RAISE EXCEPTION 'beklenen 22023 gelmedi (maker = checker)';
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    RAISE NOTICE 'PASS 150-ADJ(a) maker = checker reddedildi → 22023';
+  END;
+
+  -- 2. Yetkisiz aktör (ADVERTISER = 3) -> 42501
+  BEGIN
+    CALL sp_create_manual_adjustment(
+      1, 6, 2, 'USD', 25.00, 'ADJUSTMENT',
+      'Yetkisiz düzeltme denemesi', 'OPS-202', 3, 2, v_adj_je
+    );
+    RAISE EXCEPTION 'beklenen 42501 gelmedi';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'PASS 150-ADJ(b) yetkisiz kullanıcı düzeltme yapamaz → 42501';
+  END;
+
+  -- 3. İki farklı yetkili (1=PLATFORM_ADMIN, 2=FINANCE): promosyon gideri (6) B / cüzdan (2) A
+  CALL sp_create_manual_adjustment(
+    1, 6, 2, 'USD', 25.00, 'ADJUSTMENT',
+    'Test promosyon düzeltmesi', 'OPS-203', 1, 2, v_adj_je
+  );
+  ASSERT v_adj_je IS NOT NULL, 'düzeltme yevmiyesi oluşmalı';
+  ASSERT (SELECT entry_type FROM journal_entry WHERE journal_entry_id = v_adj_je) = 'ADJUSTMENT';
+  ASSERT (SELECT created_by FROM journal_entry WHERE journal_entry_id = v_adj_je) = 1;
+  ASSERT (SELECT approved_by FROM journal_entry WHERE journal_entry_id = v_adj_je) = 2;
+  ASSERT (SELECT available_balance FROM wallet WHERE wallet_id = 1) = 125.00, 'düzeltme sonrası cüzdan 125 olmalı';
+  ASSERT (SELECT count(*) FROM v_recon_wallet_ledger) = 0, 'v_recon_wallet_ledger 0 satır olmalı';
+  ASSERT (SELECT count(*) FROM v_recon_journal_balance) = 0, 'v_recon_journal_balance 0 satır olmalı';
+  RAISE NOTICE 'PASS 150-ADJ(c) CALL sp_create_manual_adjustment başarılı (je=%) ve mutabakat 0 satır', v_adj_je;
+END $$;
+
+-- ---------------------------------------------------------------------
+-- YENİ (150): Gerçek PostgreSQL PROCEDURE (prokind = 'p') katalog doğrulaması
+-- ---------------------------------------------------------------------
+DO $$
+DECLARE
+  v_proc_cnt INTEGER;
+BEGIN
+  SELECT count(*) INTO v_proc_cnt
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+   WHERE n.nspname = 'magfi'
+     AND p.prokind = 'p';
+  ASSERT v_proc_cnt >= 2, format('En az 2 PROCEDURE beklenir, bulunan: %s', v_proc_cnt);
+  RAISE NOTICE 'PASS 150-PROC magfi şemasında % adet gerçek PROCEDURE (prokind=p) doğrulandı', v_proc_cnt;
 END $$;

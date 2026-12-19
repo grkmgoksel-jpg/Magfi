@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+           targetNamespace="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+           elementFormDefault="qualified"
+           attributeFormDefault="unqualified">
+
+  <!-- Boş olmayan metin tipi -->
+  <xs:simpleType name="NonEmptyStringType">
+    <xs:restriction base="xs:string">
+      <xs:whiteSpace value="collapse"/>
+      <xs:minLength value="1"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- ISO 4217 3 harfli büyük harf para birimi kodu -->
+  <xs:simpleType name="CurrencyCodeType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[A-Z]{3}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Para tutarı: xs:decimal + zorunlu 3 harfli currencyID -->
+  <xs:complexType name="AmountType">
+    <xs:simpleContent>
+      <xs:extension base="xs:decimal">
+        <xs:attribute name="currencyID" type="cbc:CurrencyCodeType" use="required"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <!-- Miktar: xs:decimal + zorunlu unitCode -->
+  <xs:complexType name="QuantityType">
+    <xs:simpleContent>
+      <xs:extension base="xs:decimal">
+        <xs:attribute name="unitCode" type="cbc:NonEmptyStringType" use="required"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <!-- Kimlik alanı: isteğe bağlı schemeID (VKN, TCKN, MAGFI_REF vb.) -->
+  <xs:complexType name="IdentifierType">
+    <xs:simpleContent>
+      <xs:extension base="cbc:NonEmptyStringType">
+        <xs:attribute name="schemeID" type="cbc:NonEmptyStringType" use="optional"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:element name="UBLVersionID" type="cbc:NonEmptyStringType"/>
+  <xs:element name="CustomizationID" type="cbc:NonEmptyStringType"/>
+  <xs:element name="ProfileID" type="cbc:NonEmptyStringType"/>
+  <xs:element name="ID" type="cbc:IdentifierType"/>
+  <xs:element name="UUID" type="cbc:NonEmptyStringType"/>
+  <xs:element name="IssueDate" type="xs:date"/>
+  <xs:element name="InvoiceTypeCode" type="cbc:NonEmptyStringType"/>
+  <xs:element name="DocumentCurrencyCode" type="cbc:CurrencyCodeType"/>
+  <xs:element name="LineCountNumeric" type="xs:nonNegativeInteger"/>
+  <xs:element name="Name" type="cbc:NonEmptyStringType"/>
+  <xs:element name="TaxAmount" type="cbc:AmountType"/>
+  <xs:element name="TaxableAmount" type="cbc:AmountType"/>
+  <xs:element name="Percent" type="xs:decimal"/>
+  <xs:element name="TaxTypeCode" type="cbc:NonEmptyStringType"/>
+  <xs:element name="LineExtensionAmount" type="cbc:AmountType"/>
+  <xs:element name="TaxExclusiveAmount" type="cbc:AmountType"/>
+  <xs:element name="TaxInclusiveAmount" type="cbc:AmountType"/>
+  <xs:element name="PayableAmount" type="cbc:AmountType"/>
+  <xs:element name="InvoicedQuantity" type="cbc:QuantityType"/>
+  <xs:element name="PriceAmount" type="cbc:AmountType"/>
+
+</xs:schema>
