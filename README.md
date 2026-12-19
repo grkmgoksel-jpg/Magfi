@@ -13,7 +13,7 @@ vergisi kesilmiş olarak alır. Her kuruş çift taraflı kayıtla izlenir; iş 
 **Arayüz:** telefonda açılır menü ve ekrana sığan tablolar · aydınlık / karanlık tema (işletim sisteminin
 tercihini izler) · son 6 ayın grafiği · kampanya bütçe çubuğu · işlemlerde tür / para birimi / tarih süzgeci ve
 sayfalama · köşede kaybolan işlem sonucu kutucukları · gönderilen formda "İşleniyor…" · boş listelerde yönlendirme ·
-**üç dil: Türkçe, İngilizce ve Arapça** (Arapçada sayfa sağdan sola döner; menüdeki seçici ile değiştirilir).
+**yedi dil: Türkçe, İngilizce, İspanyolca, Portekizce, Rumence, Kazakça ve Arapça** (Arapçada sayfa sağdan sola döner; menüdeki seçici ile değiştirilir).
 Dış CDN yok: Bootstrap, ikonlar ve HTMX uygulamayla birlikte gelir, internetsiz ağda da çalışır.
 
 <p align="center"><img src="docs/ekran/10_reklamveren_ozet.png" width="720" alt="Reklamveren özeti"></p>
@@ -175,9 +175,11 @@ Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görün
 
 ---
 
-## 5. Arayüz dili (Türkçe · English · العربية)
+## 5. Arayüz dili (Türkçe · English · Español · Português · Română · Қазақша · العربية)
 
 Menünün altındaki (giriş ekranında sağ üstteki) seçiciyle dil değiştirilir; seçim tarayıcıda bir yıl saklanır.
+Dil seçmemiş kullanıcı girişte ülkesinin diliyle karşılanır (`jurisdiction.default_language`): Türkiye Türkçe, Meksika
+İspanyolca, Brezilya Portekizce, Romanya Rumence, Kazakistan Kazakça, Suudi Arabistan Arapça.
 
 - **Nasıl çalışır:** şablonlar Türkçe yazılır. Sayfa üretildikten sonra metinler `app/i18n/<dil>.json`
   kataloğundan çevrilir; anahtar Türkçe metnin kendisidir. Katalogda olmayan metin Türkçe kalır, sayfa bozulmaz.
@@ -188,10 +190,11 @@ Menünün altındaki (giriş ekranında sağ üstteki) seçiciyle dil değiştir
 - **Arapça (sağdan sola):** `<html dir="rtl">`, Bootstrap'in aynalanmış sürümü (`scripts/make_rtl_css.py`
   projedeki Bootstrap'ten üretir, internet gerekmez), yön bildiren simgeler aynalanır. Tutarlar ve sayılar
   Arapça metnin içinde de soldan sağa okunur (Unicode yön yalıtımı); Latin harfli adlar cümleyi bozmaz.
-- **Biçim:** Türkçede `1.234,56`, İngilizce ve Arapçada `1,234.56`. Veritabanı hata mesajları, bildirimler ve
+- **Biçim:** Türkçe, Portekizce ve Rumencede `1.234,56`; İngilizce, İspanyolca (Meksika) ve Arapçada `1,234.56`;
+  Kazakçada `1 234,56` (`FORMATS`). Veritabanı hata mesajları, bildirimler ve
   rapor başlıkları da çevrilir. Telegram/e-posta bildirimleri şimdilik Türkçe gönderilir.
-- **Yeni metin eklerken:** Türkçe metni şablona yazın, aynı metni `en.json` ve `ar.json`'a ekleyin;
-  `python tests/test_i18n.py` iki kataloğun aynı anahtarlara sahip olduğunu denetler.
+- **Yeni metin eklerken:** Türkçe metni şablona yazın, aynı metni `app/i18n/` altındaki altı kataloğa ekleyin;
+  `python tests/test_i18n.py` katalogların aynı anahtarlara sahip olduğunu denetler.
 
 ---
 
@@ -244,13 +247,13 @@ app/
   guard.py           yük koruması: eşzamanlı istek sınırı, giriş sınırı, arka plan işleri için liderlik
   templates/ static/ Jinja2 şablonları, Bootstrap/HTMX (çevrimdışı), app.js (tema, kutucuklar, "İşleniyor…")
   web.py             şablon yardımcıları, durum etiketleri, aylık grafik verisi
-  i18n/              arayüz dili: en.json, ar.json (anahtar = Türkçe metin) ve sayfa çevirici
+  i18n/              arayüz dili: dil başına bir katalog (en, es, pt, ro, kk, ar; anahtar = Türkçe metin) ve sayfa çevirici
 db/
   migrations/        001…099 şema, kısıtlar, tetikleyiciler, görünümler · 110 uygulama fonksiyonları
                      120 ek para birimleri + ECB · 130 fn_payout_quote (ödeme hesabı tek yerde)
                      150 saklı yordamlar (ters kayıt, düzeltme) + para birimine göre yuvarlama
                      160 veri bölgesi, banka hesabı biçimi ve platform tabloları · 170 Meksika (yalnız veri)
-                     180 WhatsApp kanalları ve kodla sahiplik doğrulaması
+                     180 WhatsApp kanalları ve kodla sahiplik doğrulaması · 190 ülkenin varsayılan dili
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)

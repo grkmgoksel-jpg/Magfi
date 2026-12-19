@@ -29,6 +29,7 @@ DO $$ DECLARE u BIGINT; BEGIN
   VALUES ('COUNTRY','CO','Kolombiya','COP','America/Bogota','CO');
   u := fn_register_user('ADVERTISER', 'co_test', 'demo1234', 'CO Test', 'CO', 'B2B', NULL);
   ASSERT (SELECT count(*) FROM wallet WHERE crm_account_id = u AND residency_region = 'CO') = 2, 'COP ve USD cüzdanı';
+  ASSERT (SELECT default_language FROM jurisdiction WHERE iso_country_code = 'CO') = 'en', 'dili belirtilmeyen ülke İngilizce';
   RAISE NOTICE 'PASS S8(b) yeni ülke kod değişmeden, yalnız veriyle eklendi';
 END $$;
 

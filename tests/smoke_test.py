@@ -35,7 +35,8 @@ def flash(r):
 
 
 def login(user):
-    c = httpx.Client(base_url=BASE, follow_redirects=False, timeout=20)
+    # Denetimler Türkçe metin arar; çerez olmazsa arayüz kullanıcının ülkesinin diliyle açılır.
+    c = httpx.Client(base_url=BASE, follow_redirects=False, timeout=20, cookies={"lang": "tr"})
     r = c.post("/giris", data={"username": user, "password": "demo1234"})
     check(f"{user} giriş", r.status_code == 303 and "magfi_session" in r.headers.get("set-cookie", ""), r.text[:200])
     return c
@@ -389,12 +390,12 @@ lc = login("reklamveren")
 r = lc.get("/dil/ar?geri=/reklamveren/kampanyalar")
 check("dil seçimi: çerez yazılır, aynı sayfaya dönülür",
       r.status_code == 303 and r.headers["location"] == "/reklamveren/kampanyalar" and "lang=ar" in r.headers.get("set-cookie", ""))
-lc.cookies.set("lang", "ar")
+lc.get("/dil/ar")
 t = lc.get("/reklamveren/kampanyalar").text
 check("Arapça: sayfa sağdan sola ve RTL Bootstrap ile gelir",
       '<html lang="ar" dir="rtl">' in t and "bootstrap.rtl.min.css" in t)
 check("Arapça: menü ve başlıklar çevrilir", "الحملات" in t and "نظرة عامة" in t and re.search(r">\s*Kampanyalar\s*<", t) is None)
-lc.cookies.set("lang", "en")
+lc.get("/dil/en")
 t = lc.get("/reklamveren").text
 check("İngilizce: soldan sağa, menü çevrilir, tutarlar 1,234.56 biçiminde",
       '<html lang="en" dir="ltr">' in t and re.search(r">\s*Campaigns\s*<", t) is not None and re.search(r"\d,\d{3}\.\d{2} USD", t) is not None)
@@ -402,7 +403,18 @@ r = lc.get("/dil/tr?geri=//kotu.example/x")
 check("dil seçimi site dışına yönlendirmez", r.headers.get("location") == "/")
 r = lc.get("/dil/xx?geri=/reklamveren")
 check("bilinmeyen dil kodu çerez yazmaz", "lang=" not in r.headers.get("set-cookie", ""))
-lc.cookies.set("lang", "tr")
+for code, word in (("es", "Campañas"), ("pt", "Campanhas"), ("ro", "Campanii"), ("kk", "Науқандар")):
+    lc.get(f"/dil/{code}")
+    t = lc.get("/reklamveren/kampanyalar").text
+    check(f"{code}: sayfa çevrilir", f'<html lang="{code}" dir="ltr">' in t and word in t and re.search(r">\s*Kampanyalar\s*<", t) is None)
+for user, code in (("mexico", "es"), ("bucharest", "ro"), ("topluluk", "tr")):
+    nc = httpx.Client(base_url=BASE, follow_redirects=False, timeout=20)
+    nc.post("/giris", data={"username": user, "password": "demo1234"})
+    check(f"dil seçmemiş {user} ülkesinin diliyle karşılanır", f'<html lang="{code}"' in nc.get("/topluluk").text)
+nc = httpx.Client(base_url=BASE, follow_redirects=False, timeout=20, cookies={"lang": "en"})
+r = nc.post("/giris", data={"username": "mexico", "password": "demo1234"})
+check("seçilmiş dil girişte değişmez", "lang=" not in "".join(r.headers.get_list("set-cookie")))
+lc.get("/dil/tr")
 check("Türkçe varsayılan", '<html lang="tr" dir="ltr">' in lc.get("/reklamveren").text)
 
 ok = sum(1 for _, v in results if v)

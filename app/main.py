@@ -125,6 +125,17 @@ def set_language(request: Request, code: str, geri: str = "/"):
     return resp
 
 
+def country_language(request: Request, resp, account_id: int):
+    """Kullanıcı dil seçmediyse arayüz ülkesinin diliyle açılır (jurisdiction.default_language)."""
+    from . import i18n
+    if request.cookies.get(i18n.COOKIE) in i18n.LANGS:
+        return
+    row = db.one("SELECT j.default_language AS code FROM crm_account c JOIN jurisdiction j ON j.jurisdiction_id = c.country_id "
+                 "WHERE c.crm_account_id=%s", (account_id,))
+    if row and row["code"] in i18n.LANGS:
+        resp.set_cookie(i18n.COOKIE, row["code"], max_age=365 * 24 * 3600, samesite="lax", httponly=True)
+
+
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request):
     user = request.state.user
@@ -153,6 +164,7 @@ def login(request: Request, username: str = Form(...), password: str = Form(...)
     role = db.one("SELECT role FROM crm_account WHERE crm_account_id=%s", (acc,))["role"]
     resp = redirect(auth.ROLE_HOME[role])
     resp.set_cookie(auth.COOKIE, token, httponly=True, samesite="lax", max_age=settings.session_hours * 3600)
+    country_language(request, resp, acc)
     return resp
 
 
@@ -172,6 +184,7 @@ def telegram_login(request: Request):
     role = db.one("SELECT role FROM crm_account WHERE crm_account_id=%s", (row["crm_account_id"],))["role"]
     resp = redirect(auth.ROLE_HOME[role])
     resp.set_cookie(auth.COOKIE, token, httponly=True, samesite="lax", max_age=settings.session_hours * 3600)
+    country_language(request, resp, row["crm_account_id"])
     return resp
 
 
@@ -198,6 +211,7 @@ def telegram_bot_login_status(request: Request, tok: str):
     role = db.one("SELECT role FROM crm_account WHERE crm_account_id=%s", (acc,))["role"]
     resp = HTMLResponse("Giriş yapıldı", headers={"HX-Redirect": auth.ROLE_HOME[role]})
     resp.set_cookie(auth.COOKIE, token, httponly=True, samesite="lax", max_age=settings.session_hours * 3600)
+    country_language(request, resp, acc)
     return resp
 
 
