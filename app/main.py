@@ -133,7 +133,9 @@ def home(request: Request):
 
 @app.get("/giris", response_class=HTMLResponse)
 def login_page(request: Request):
-    return render(request, "login.html")
+    # Ülke ve platform listesi veriden gelir; yeni ülke eklenince giriş sayfası da güncellenir.
+    countries = db.query("SELECT name FROM jurisdiction WHERE level='COUNTRY' AND is_active ORDER BY jurisdiction_id")
+    return render(request, "login.html", countries=[c["name"] for c in countries])
 
 
 @app.post("/giris")
@@ -201,7 +203,7 @@ def telegram_bot_login_status(request: Request, tok: str):
 
 @app.get("/kayit", response_class=HTMLResponse)
 def register_page(request: Request):
-    countries = db.query("SELECT iso_country_code, name, reporting_currency FROM jurisdiction WHERE level='COUNTRY' ORDER BY name")
+    countries = db.query("SELECT iso_country_code, name, reporting_currency FROM jurisdiction WHERE level='COUNTRY' AND is_active ORDER BY name")
     return render(request, "register.html", countries=countries)
 
 

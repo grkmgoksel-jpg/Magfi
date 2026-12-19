@@ -4,14 +4,14 @@
 <div class="auth">
   <section class="auth-hero">
     <a class="brand big" href="/"><img src="/static/logo.svg" alt=""> <span>magfi</span></a>
-    <h2>Telegram topluluklarında reklam,<br>beş ülkede tek panelden.</h2>
+    <h2>Topluluklarda reklam,<br>{{ countries|length }} ülkede tek panelden.</h2>
     <ul class="hero-list">
       <li><i class="bi bi-currency-exchange"></i> İstediğiniz para biriminde bütçe; topluluk sahibine kendi parasıyla ödeme</li>
       <li><i class="bi bi-shield-lock"></i> Her kuruş çift taraflı kayıtla izlenir, kayıtlar değiştirilemez</li>
       <li><i class="bi bi-file-earmark-check"></i> Komisyon faturası ve vergi kaydı otomatik</li>
       <li><i class="bi bi-telegram"></i> Bildirimler ve bakiye Telegram'da</li>
     </ul>
-    <div class="countries"><i class="bi bi-globe2"></i> Türkiye · Brezilya · Romanya · Kazakistan · Suudi Arabistan</div>
+    <div class="countries"><i class="bi bi-globe2"></i> {{ countries|join(' · ') }}</div>
   </section>
   <section class="auth-form">
     <div class="card shadow-sm">

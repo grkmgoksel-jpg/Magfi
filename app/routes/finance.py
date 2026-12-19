@@ -53,7 +53,7 @@ def dashboard(request: Request):
 CURRENCY_TR = {"AED": "BAE Dirhemi", "AUD": "Avustralya Doları", "AZN": "Azerbaycan Manatı", "BRL": "Brezilya Reali",
                "CAD": "Kanada Doları", "CHF": "İsviçre Frangı", "CNY": "Çin Yuanı", "DKK": "Danimarka Kronu", "EUR": "Euro",
                "GBP": "İngiliz Sterlini", "JPY": "Japon Yeni", "KRW": "Güney Kore Wonu", "KWD": "Kuveyt Dinarı",
-               "KZT": "Kazakistan Tengesi", "NOK": "Norveç Kronu", "PKR": "Pakistan Rupisi", "QAR": "Katar Riyali",
+               "KZT": "Kazakistan Tengesi", "MXN": "Meksika Pesosu", "NOK": "Norveç Kronu", "PKR": "Pakistan Rupisi", "QAR": "Katar Riyali",
                "RON": "Rumen Leyi", "RUB": "Rus Rublesi", "SAR": "Suudi Arabistan Riyali", "SEK": "İsveç Kronu",
                "USD": "ABD Doları", "TRY": "Türk Lirası"}
 
