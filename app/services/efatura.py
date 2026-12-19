@@ -60,9 +60,13 @@ def build_invoice_xml(invoice_id) -> bytes:
                       JOIN crm_account c ON c.crm_account_id = i.counterparty_id
                       JOIN jurisdiction j ON j.jurisdiction_id = c.country_id WHERE i.invoice_id = %s""", (invoice_id,))
     lines = db.query("SELECT * FROM invoice_line WHERE invoice_id = %s ORDER BY line_no", (invoice_id,))
-    rate = db.one("""SELECT t.rate FROM invoice_line il JOIN tax_line t ON t.transaction_id = il.transaction_id
-                       AND t.transaction_occurred_at = il.transaction_occurred_at WHERE il.invoice_id = %s LIMIT 1""", (invoice_id,))
-    pct = (rate["rate"] * 100) if rate else Decimal(0)
+    # Komisyonun içindeki vergiler (ülkeye göre bir ya da birkaç satır). Stopaj ödemeden kesilir, faturada yer almaz.
+    taxes = db.query("""SELECT t.tax_type, t.rate, t.taxable_base, t.tax_amount, t.reason_code
+                          FROM invoice_line il JOIN tax_line t ON t.transaction_id = il.transaction_id
+                           AND t.transaction_occurred_at = il.transaction_occurred_at
+                         WHERE il.invoice_id = %s AND t.tax_type <> 'WHT' AND t.reverses_tax_line_id IS NULL
+                         ORDER BY t.tax_type""", (invoice_id,)) \
+        or [{"tax_type": "VAT", "rate": Decimal(0), "taxable_base": inv["net_amount"], "tax_amount": Decimal(0), "reason_code": "STANDARD"}]
     cur = inv["currency_code"]
     root = etree.Element("Invoice", nsmap=NS)
     _e(root, CBC + "UBLVersionID", "2.1")
@@ -78,13 +82,18 @@ def build_invoice_xml(invoice_id) -> bytes:
     _party(root, "AccountingCustomerParty", inv["display_name"], "MAGFI_REF", inv["public_ref"], inv["country_name"])
     tt = _e(root, CAC + "TaxTotal")
     _amt(tt, "TaxAmount", inv["tax_amount"], cur)
-    st = _e(tt, CAC + "TaxSubtotal")
-    _amt(st, "TaxableAmount", inv["net_amount"], cur)
-    _amt(st, "TaxAmount", inv["tax_amount"], cur)
-    _e(st, CBC + "Percent", f"{pct:.0f}")
-    ts = _e(_e(st, CAC + "TaxCategory"), CAC + "TaxScheme")
-    _e(ts, CBC + "Name", "KDV")
-    _e(ts, CBC + "TaxTypeCode", "0015")
+    for t in taxes:
+        st = _e(tt, CAC + "TaxSubtotal")
+        _amt(st, "TaxableAmount", t["taxable_base"], cur)
+        _amt(st, "TaxAmount", t["tax_amount"], cur)
+        pct = f"{t['rate'] * 100:.2f}"
+        _e(st, CBC + "Percent", pct.rstrip("0").rstrip("."))
+        tc = _e(st, CAC + "TaxCategory")
+        if t["reason_code"] == "REVERSE_CHARGE":
+            _e(tc, CBC + "TaxExemptionReason", "Reverse charge")
+        ts = _e(tc, CAC + "TaxScheme")
+        _e(ts, CBC + "Name", "KDV" if t["tax_type"] == "VAT" else t["tax_type"])
+        _e(ts, CBC + "TaxTypeCode", "0015" if t["tax_type"] == "VAT" else t["tax_type"])
     mt = _e(root, CAC + "LegalMonetaryTotal")
     _amt(mt, "LineExtensionAmount", inv["net_amount"], cur)
     _amt(mt, "TaxExclusiveAmount", inv["net_amount"], cur)

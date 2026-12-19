@@ -60,6 +60,8 @@ check("hata referansı eki çevrilir",
 check("her dilin sayı biçimi tanımlı", set(i18n.FORMATS) == set(i18n.LANGS))
 check("sayı biçimi dile göre", [i18n.number(1234567.5, 2, c) for c in ("tr", "en", "es", "pt", "ro", "kk")]
       == ["1.234.567,50", "1,234,567.50", "1,234,567.50", "1.234.567,50", "1.234.567,50", "1\u00a0234\u00a0567,50"])
+check("vergi dökümü çevrilir", [i18n.text("en", t) for t in ("· içindeki KDV (%20)", "Stopaj (%15)", "Magfi komisyonu (%15, vergiler dahil)")]
+      == ["· VAT included (20%)", "Withholding tax (15%)", "Magfi commission (15%, taxes included)"])
 check("kk: bölünmez boşluklu sayı korunarak çevrilir",
       i18n.text("kk", "48\u00a0200 üye") == "48\u00a0200 мүше" and i18n.text("kk", "Ayrılmamış 1\u00a0300,00 KZT") == "Бөлінбеген 1\u00a0300,00 KZT")
 check("es: kalıpta sıra değişir", i18n.text("es", '"Kış" kampanyasına 20 USD bütçe ayrıldı.') == 'Se asignaron 20 USD a la campaña "Kış".')

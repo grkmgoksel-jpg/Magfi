@@ -21,7 +21,7 @@
   <div class="card"><div class="card-body">
     <h5 class="card-title">Platform hesapları <span class="card-sub">defterden</span></h5>
     <table class="table table-sm"><thead><tr><th>Hesap</th><th class="text-end">Bakiye</th></tr></thead><tbody>
-    {% set names = {'COMMISSION_INCOME':'Komisyon geliri','FEE_INCOME':'Hizmet bedeli geliri','TAX_PAYABLE':'Ödenecek KDV','ESCROW':'Kampanya emanetleri'} %}
+    {% set names = {'COMMISSION_INCOME':'Komisyon geliri','FEE_INCOME':'Hizmet bedeli geliri','TAX_PAYABLE':'Ödenecek vergiler','ESCROW':'Kampanya emanetleri'} %}
     {% for b in balances %}<tr><td>{{ names.get(b.account_type, b.account_type) }}</td><td class="text-end">{{ b.bal|money(b.currency_code) }}</td></tr>{% endfor %}
     </tbody></table>
     <h6 class="mt-3">Para birimine göre hacim</h6>

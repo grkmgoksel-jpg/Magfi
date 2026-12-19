@@ -79,6 +79,7 @@ check("bütçe emanete aktarıldı", "aktarıldı" in flash(r), flash(r))
 page = adv.get(f"/reklamveren/kampanyalar/{cid}").text
 community = re.search(r'<option value="(\d+)">Teknoloji Haberleri', page).group(1)
 r = adv.post(f"/reklamveren/kampanyalar/{cid}/onizleme", data={"community_id": community, "amount": "123.45"})
+check("önizleme: Türkiye KDV %20 ve stopaj %15", "KDV (%20)" in r.text and "Stopaj (%15)" in r.text, r.text[:400])
 check("HTMX önizleme (komisyon, KDV, kur)", "Topluluk sahibine" in r.text and "TRY" in r.text, r.text[:300])
 preview_share = re.search(r"Topluluk sahibine geçecek</span><b[^>]*>([^<]+)</b>", r.text).group(1).strip()
 r = adv.post(f"/reklamveren/kampanyalar/{cid}/yayin", data={"community_id": community, "amount": "123.45", "idem": uuid.uuid4().hex})
@@ -133,7 +134,7 @@ r = own.post(verify, data={"code": "000000"})
 check("yanlış kod reddedilir (MG008)", "hatalı" in flash(r).lower(), flash(r))
 inbox = own.get("/gelistirici/gelen-kutusu").text
 code = re.search(r"doğrulama kodunuz: (\d{6})", inbox).group(1)
-check("başka kullanıcı doğrulama kodunu göremez", code not in login("reklamveren").get("/gelistirici/gelen-kutusu").text)
+check("başka kullanıcı doğrulama kodunu göremez", code not in adv.get("/gelistirici/gelen-kutusu").text)
 r = own.post(verify, data={"code": code})
 check("doğru kodla çekim tamamlandı", "gönderildi" in flash(r), flash(r))
 r = own.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "999999", "account_no": hesap, "idem": uuid.uuid4().hex})
@@ -224,7 +225,7 @@ check("teklif: reklamverende 'Bekliyor' görünür, emanette ayrılmış sayıl�
 r = adv.post(f"/reklamveren/teklifler/{oid}/ode", data={"idem": uuid.uuid4().hex})
 check("teklif: yayınlanmadan ödeme yapılamaz (MG020)", "aşamada" in flash(r), flash(r))
 
-own2 = login("topluluk")
+own2 = own
 t = own2.get("/topluluk").text
 check("teklif: topluluk sahibi teklifi ve reklam metnini görür",
       f"/topluluk/teklifler/{oid}/karar" in t and "kahvede kış indirimi" in t)
@@ -328,6 +329,36 @@ check("denetçi: düzeltme engellenir (403)", adjust(aud).status_code == 403)
 # ---------- DHV oranı (S1) ----------
 t = fin.get("/finans/kurallar").text
 check("DHV üç sürümle görünür: %7,5 → %5 → %2,5", t.count("TR-DHV") >= 3, t.count("TR-DHV"))
+
+# ---------- Ülkeye göre vergi ----------
+def preview(name):
+    page = adv.get(f"/reklamveren/kampanyalar/{cid}").text
+    target = re.search(rf'<option value="(\d+)">{name}', page).group(1)
+    return adv.post(f"/reklamveren/kampanyalar/{cid}/onizleme", data={"community_id": target, "amount": "100"}).text
+
+
+t = preview("Bucharest Tech")
+check("Romanya: KDV %21, stopaj yok", "KDV (%21)" in t and "Stopaj" not in t, t[:400])
+t = preview("Foro Tech México")
+check("Meksika: IVA %16", "KDV (%16)" in t and "Stopaj" not in t, t[:400])
+t = fin.get("/finans/kurallar").text
+check("kurallar: altı ülkenin vergisi ve sorumluluğu görünür",
+      all(c in t for c in ("TR-KDV", "BR-ISS", "BR-PIS", "BR-COFINS", "RO-TVA", "KZ-QQS", "SA-VAT", "MX-IVA")) and t.count("/finans/kurallar/stopaj/") == 6)
+ro = re.search(r"<td>Rom[^<]*</td>.*?/finans/kurallar/stopaj/(\d+)", t, re.S).group(1)
+r = fin.post(f"/finans/kurallar/stopaj/{ro}", data={"agent": "1"})
+check("stopaj sorumluluğu açılınca önizlemeye yansır", "güncellendi" in flash(r) and "Stopaj (%16)" in preview("Bucharest Tech"), flash(r))
+fin.post(f"/finans/kurallar/stopaj/{ro}", data={"agent": "0"})
+check("stopaj sorumluluğu kapanınca kalkar", "Stopaj" not in preview("Bucharest Tech"))
+check("denetçi stopaj sorumluluğunu değiştiremez (403)", aud.post(f"/finans/kurallar/stopaj/{ro}", data={"agent": "1"}).status_code == 403)
+t = fin.get("/finans/raporlar?r=dhv").text
+check("DHV raporu: eşik altında vergi 0", "20.000.000,00" in t and "Hayır" in t and "TR-DHV" in t, t[-600:])
+name = "ro" + uuid.uuid4().hex[:8]
+httpx.post(f"{BASE}/kayit", data={"role": "COMMUNITY_OWNER", "username": name, "password": "demo1234", "display_name": "RO SRL",
+                                  "country": "RO", "b2b": "B2B", "consent": "1"})
+rob = login(name)
+check("Romanya B2B: profilde KDV numarası alanı var", 'action="/profil/kdv-no"' in rob.get("/profil").text)
+check("KDV numarası biçimi denetlenir", "biçimi" in flash(rob.post("/profil/kdv-no", data={"number": "../x"})))
+check("B2C topluluk sahibinde KDV numarası alanı yok", "/profil/kdv-no" not in other.get("/profil").text)
 
 # ---------- Meksika ve WhatsApp ----------
 mx = login("mexico")

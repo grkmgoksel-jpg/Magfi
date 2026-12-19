@@ -6,11 +6,11 @@
 <div class="row g-4">
 <div class="col-lg-8"><div class="card"><div class="card-body">
   <h5 class="card-title">Vergi kuralları</h5>
-  <table class="table table-sm align-middle"><thead><tr><th>Kod</th><th>Sürüm</th><th>Ülke</th><th>Vergi</th><th>Müşteri</th><th class="text-end">Oran</th><th>Geçerlilik</th><th></th></tr></thead><tbody>
-  {% for t in tax %}<tr><td class="fw-semibold">{{ t.rule_code }}</td><td>v{{ t.version }}</td><td>{{ t.iso_country_code }}</td><td>{{ t.tax_type }} <span class="small text-muted">{{ t.tax_class }}</span></td><td>{{ t.customer_status }}</td>
-    <td class="text-end">%{{ (t.rate*100)|round(2) }}</td><td class="small">{{ t.valid_period.lower.strftime('%d.%m.%Y') }} → {{ t.valid_period.upper.strftime('%d.%m.%Y') if t.valid_period.upper else 'süresiz' }}</td>
-    <td>{% if not t.valid_period.upper and user.role != 'AUDITOR' %}<form method="post" action="/finans/kurallar/vergi/{{ t.tax_rule_id }}/bitir" class="d-flex gap-1"><input type="date" name="end_date" class="form-control form-control-sm" required><button class="btn btn-sm btn-outline-secondary">Bitir</button></form>{% endif %}</td></tr>{% endfor %}
-  </tbody></table>
+  <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Kod</th><th>Sürüm</th><th>Ülke</th><th>Vergi</th><th>Müşteri</th><th class="text-end">Oran</th><th>Geçerlilik</th><th></th></tr></thead><tbody>
+  {% for t in tax %}<tr><td class="fw-semibold small">{{ t.rule_code }}</td><td>v{{ t.version }}</td><td>{{ t.iso_country_code }}</td><td>{{ TAX_TR.get(t.tax_type, t.tax_type) }} <span class="small text-muted">{{ t.tax_class }}</span>{% if t.reason_code == "REVERSE_CHARGE" %}<div class="small text-muted">ters yükümlülük</div>{% endif %}{% if t.threshold_amount %}<div class="small text-muted">eşik {{ t.threshold_amount|money(None, 0) }}</div>{% endif %}</td><td>{{ t.customer_status }}</td>
+    <td class="text-end">%{{ t.rate|percent }}</td><td class="small">{{ t.valid_period.lower.strftime('%d.%m.%Y') }} → {{ t.valid_period.upper.strftime('%d.%m.%Y') if t.valid_period.upper else 'süresiz' }}</td>
+    <td>{% if not t.valid_period.upper and user.role != 'AUDITOR' %}<form method="post" action="/finans/kurallar/vergi/{{ t.tax_rule_id }}/bitir" class="d-flex gap-1"><input type="date" name="end_date" class="form-control form-control-sm px-1" style="width:6.8rem" required><button class="btn btn-sm btn-outline-secondary">Bitir</button></form>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
   <h5 class="card-title mt-4">Komisyon kuralları <span class="card-sub">topluluk sahibine ödemeden kesilir</span></h5>
   <table class="table table-sm"><thead><tr><th>Segment</th><th>Ülke</th><th class="text-end">Oran</th><th>Geçerlilik</th></tr></thead><tbody>
   {% for c in comm %}<tr><td>{{ c.segment }}</td><td>{{ c.iso_country_code or 'Tümü' }}</td><td class="text-end">%{{ (c.rate*100)|round(2) }}</td><td class="small">{{ c.valid_period.lower.strftime('%d.%m.%Y') }} → {{ c.valid_period.upper.strftime('%d.%m.%Y') if c.valid_period.upper else 'süresiz' }}</td></tr>{% endfor %}
@@ -20,7 +20,17 @@
   {% for l in limits %}<tr><td>{{ {'TOPUP':'Yükleme','WITHDRAWAL':'Çekim','REFUND':'İade'}[l.operation_type] }}</td><td>{{ l.currency_code }}</td><td class="text-end">{{ l.min_amount|money }}</td><td class="text-end">{{ l.max_amount|money }}</td><td class="text-end">%{{ (l.fee_rate*100)|round(2) }}</td></tr>{% endfor %}
   </tbody></table>
 </div></div></div>
-<div class="col-lg-4">{% if user.role != 'AUDITOR' %}
+<div class="col-lg-4">
+  <div class="card mb-4"><div class="card-body">
+    <h5 class="card-title">Ülkeye göre vergi</h5>
+    <p class="small text-muted">Vergi, reklamın yayınlandığı topluluğun ülkesine göre seçilir. Stopaj yalnız Magfi'nin sorumlu olduğu ülkede topluluk sahibinin payından kesilir.</p>
+    <table class="table table-sm align-middle mb-0"><thead><tr><th>Ülke</th><th>Vergi</th><th>Stopaj keser</th></tr></thead><tbody>
+    {% for d in duties %}<tr><td>{{ d.name }}</td><td class="small">{% for x in (d.tax_types or '').split(',') if x %}<span>{{ TAX_TR.get(x, x) }}</span>{{ ', ' if not loop.last }}{% endfor %}</td>
+      <td class="text-nowrap"><span>{{ 'Evet' if d.is_withholding_agent else 'Hayır' }}</span>{% if user.role != 'AUDITOR' %}
+        <form method="post" action="/finans/kurallar/stopaj/{{ d.obligation_id }}" class="d-inline"><input type="hidden" name="agent" value="{{ 0 if d.is_withholding_agent else 1 }}"><button class="btn btn-sm btn-link p-0 ms-1">Değiştir</button></form>{% endif %}</td></tr>{% endfor %}
+    </tbody></table>
+  </div></div>
+  {% if user.role != 'AUDITOR' %}
   <div class="card mb-4"><div class="card-body">
     <h5 class="card-title">Yeni vergi kuralı / sürüm</h5>
     <form method="post" action="/finans/kurallar/vergi">
@@ -30,6 +40,7 @@
         <div class="col"><label class="form-label small">Sınıf</label><select name="tax_class" class="form-select form-select-sm"><option>LINE</option><option>EMBEDDED</option><option>PERIODIC</option></select></div></div>
       <div class="row g-2 mb-2"><div class="col"><label class="form-label small">Müşteri</label><select name="customer_status" class="form-select form-select-sm"><option>ANY</option><option>B2B</option><option>B2C</option></select></div>
         <div class="col"><label class="form-label small">Oran (%)</label><input name="rate" type="number" step="0.01" class="form-control form-control-sm" required></div></div>
+      <div class="mb-2"><label class="form-label small">Uygulama</label><select name="reason_code" class="form-select form-select-sm"><option value="STANDARD">Standart</option><option value="REVERSE_CHARGE">Ters yükümlülük (doğrulanmış B2B)</option></select></div>
       <div class="row g-2 mb-3"><div class="col"><label class="form-label small">Başlangıç</label><input name="valid_from" type="date" class="form-control form-control-sm" required></div>
         <div class="col"><label class="form-label small">Bitiş (boş = süresiz)</label><input name="valid_to" type="date" class="form-control form-control-sm"></div></div>
       <button class="btn btn-primary btn-sm w-100">Ekle</button>

@@ -31,6 +31,7 @@
   <xs:element name="LineCountNumeric" type="xs:positiveInteger"/>
   <xs:element name="Name" type="NonEmpty"/>
   <xs:element name="TaxTypeCode" type="NonEmpty"/>
+  <xs:element name="TaxExemptionReason" type="NonEmpty"/>
   <xs:element name="Percent" type="xs:decimal"/>
   <xs:element name="InvoicedQuantity" type="Quantity"/>
   <xs:element name="TaxableAmount" type="Amount"/>

@@ -10,8 +10,13 @@ INSERT INTO legal_entity (legal_name, tax_number, registration_country_id, funct
 SELECT 'Magfi Teknoloji A.Ş.', '6080000000', jurisdiction_id, 'TRY' FROM jurisdiction WHERE iso_country_code = 'TR';
 INSERT INTO invoice_series (legal_entity_id, jurisdiction_id, document_kind, prefix)
 SELECT 1, jurisdiction_id, 'INVOICE', 'MGF' FROM jurisdiction WHERE iso_country_code = 'TR';
-INSERT INTO entity_jurisdiction_obligation (legal_entity_id, jurisdiction_id, einvoice_required, einvoice_format, valid_period)
-SELECT 1, jurisdiction_id, TRUE, 'UBL-TR', daterange('2024-01-01', NULL) FROM jurisdiction WHERE iso_country_code = 'TR';
+INSERT INTO entity_jurisdiction_obligation (legal_entity_id, jurisdiction_id, einvoice_required, einvoice_format, is_withholding_agent,
+                                            registration_status, valid_period)
+SELECT 1, jurisdiction_id, TRUE, 'UBL-TR', TRUE, 'REGISTERED', daterange('2024-01-01', NULL) FROM jurisdiction WHERE iso_country_code = 'TR';
+-- Diğer ülkelerin vergi oranları migration 170 ve 210'da. Stopajı Magfi yalnız TR ve SA'da keser (FR-19, örnek).
+INSERT INTO entity_jurisdiction_obligation (legal_entity_id, jurisdiction_id, is_withholding_agent, registration_status, valid_period)
+SELECT 1, jurisdiction_id, iso_country_code = 'SA', 'REGISTERED', daterange('2025-01-01', NULL) FROM jurisdiction
+ WHERE level = 'COUNTRY' AND iso_country_code IN ('BR','RO','KZ','SA','MX');
 
 -- Kurallar (FR-06, FR-22, FR-57)
 INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate, base_method, liable_party, valid_period)

@@ -51,6 +51,18 @@ def badge(status):
 
 templates.env.filters["money"] = money
 templates.env.filters["num"] = i18n.number
+
+
+def percent(v) -> str:
+    """0.0165 → '1,65', 0.15 → '15' (dilin ondalık ayracıyla)."""
+    d = (Decimal(v or 0) * 100).quantize(Decimal("0.01"))
+    return i18n.number(d, 0 if d == d.to_integral() else 2)
+
+
+templates.env.filters["percent"] = percent
+# Vergi türü → ekranda görünen ad; listede olmayan tür (ISS, PIS, COFINS …) kendi koduyla görünür
+TAX_TR = {"VAT": "KDV", "WHT": "Stopaj", "DST": "DHV"}
+templates.env.globals["TAX_TR"] = TAX_TR
 templates.env.globals.update(badge=badge, ROLE_TR=auth.ROLE_TR, TXN_TR=TXN_TR, settings=settings,
                              new_key=lambda: uuid.uuid4().hex)
 

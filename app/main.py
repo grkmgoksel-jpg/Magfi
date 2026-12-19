@@ -253,7 +253,37 @@ def profile(request: Request):
                         (user["auth_session_id"], user["id"]))
     tg = db.one("SELECT provider_username, linked_at FROM auth_identity WHERE crm_account_id=%s AND provider='TELEGRAM' AND is_active",
                 (user["id"],))
-    return render(request, "profile.html", contacts=contacts, sessions=sessions, tg=tg)
+    return render(request, "profile.html", contacts=contacts, sessions=sessions, tg=tg, vat=_vat_id(user))
+
+
+def _vat_id(user):
+    """KDV numarası yalnız doğrulama servisi olan ülkedeki B2B topluluk sahibinden istenir (ters yükümlülük, FR-17)."""
+    if user["role"] != "COMMUNITY_OWNER" or user["b2b_status"] != "B2B":
+        return None
+    # fn_tax_number şifre çözer; veri anahtarı db.run'ın açtığı oturumda tanımlıdır
+    return db.run("vat_id_read", lambda cur: cur.execute(
+        """SELECT j.iso_country_code AS country, fn_tax_number(%s) AS number, fn_has_valid_tax_id(%s) AS valid,
+                  (SELECT max(checked_at) FROM tax_id_validation_history WHERE crm_account_id=%s) AS checked_at
+             FROM jurisdiction j WHERE j.jurisdiction_id=%s AND j.tax_id_service='VIES'""",
+        (user["id"], user["id"], user["id"], user["country_id"])).fetchone(), user["id"], serializable=False)
+
+
+@app.post("/profil/kdv-no")
+def vat_id_save(request: Request, number: str = Form(...)):
+    from .services import vies
+    user = require(request, "COMMUNITY_OWNER")
+    info = _vat_id(user)
+    if not info:
+        return redirect("/profil", "danger", "Bu işlem için yetkiniz yok.")
+    no = vies.normalize(info["country"], number)
+    if not no:
+        return redirect("/profil", "warning", "KDV numarasının biçimi geçersiz.")
+    result = vies.check(info["country"], no)
+    db.run("vat_id_save", lambda cur: cur.execute("SELECT fn_tax_id_record(%s,%s,'VIES',%s,NULL)", (user["id"], no, result)), user["id"])
+    kind, msg = {"VALID": ("success", "KDV numaranız doğrulandı; komisyon faturanıza KDV eklenmez (ters yükümlülük)."),
+                 "INVALID": ("danger", "KDV numarası VIES'te geçerli görünmüyor; standart KDV uygulanır."),
+                 "UNAVAILABLE": ("warning", "VIES şu an yanıt vermiyor; numara kaydedildi, biraz sonra yeniden doğrulayın.")}[result]
+    return redirect("/profil", kind, msg)
 
 
 @app.post("/profil/telegram", response_class=HTMLResponse)

@@ -25,7 +25,7 @@
   <xs:element name="TaxScheme"><xs:complexType><xs:sequence>
     <xs:element ref="cbc:Name"/><xs:element ref="cbc:TaxTypeCode"/>
   </xs:sequence></xs:complexType></xs:element>
-  <xs:element name="TaxCategory"><xs:complexType><xs:sequence><xs:element ref="TaxScheme"/></xs:sequence></xs:complexType></xs:element>
+  <xs:element name="TaxCategory"><xs:complexType><xs:sequence><xs:element ref="cbc:TaxExemptionReason" minOccurs="0"/><xs:element ref="TaxScheme"/></xs:sequence></xs:complexType></xs:element>
   <xs:element name="TaxSubtotal"><xs:complexType><xs:sequence>
     <xs:element ref="cbc:TaxableAmount"/><xs:element ref="cbc:TaxAmount"/><xs:element ref="cbc:Percent"/><xs:element ref="TaxCategory"/>
   </xs:sequence></xs:complexType></xs:element>

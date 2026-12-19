@@ -126,7 +126,7 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 1. **Giriş** (`reklamveren`). Yanlış şifreyle bir kez deneyin → "Kullanıcı adı veya şifre hatalı" (hata günlüğüne düşer).
 2. **Bakiye yükle** → 1.000 USD → test ödeme sayfası → *Ödemeyi onayla*. Özet'te bakiye ve %2 hizmet bedeli.
 3. **Kampanyalar** → "Bahar Kampanyası", 1.500 USD → **Bütçe ayır** 1.000 USD.
-4. **Yayını onayla ve öde** → "Bucharest Tech" seç, 200 yaz: komisyon, KDV ve USD→RON kuru canlı hesaplanır → *Onayla ve öde*.
+4. **Yayını onayla ve öde** → "Bucharest Tech" seç, 200 yaz: komisyon, Romanya KDV'si (%21) ve USD→RON kuru canlı hesaplanır → *Onayla ve öde*.
 5. Çıkış → `topluluk` ile giriş → **Para çek** → yeni IBAN → doğrulama kodu (Telegram / Mailpit / Geliştirici → Gelen kutusu) → kod → çekim tamamlanır. **Faturalar** → e-Fatura XML indir.
 6. Çıkış → `finans`:
    - **Kurlar** → kurlar doğrudan TCMB'den gelir (otomatik; *TCMB'den şimdi çek* ile hemen) → tanımsız para birimleri için satır raporu.
@@ -149,6 +149,7 @@ python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpla
 python tests/test_telegram_verify.py  # topluluk sahipliği doğrulaması (Telegram taklit edilir, sunucu gerekmez)
 python tests/test_fx_auto.py        # otomatik kur çekme takvimi ve tekrar deneme (ağ ve veritabanı gerekmez)
 python tests/test_efatura_xsd.py    # e-Fatura XSD doğrulaması (sunucu ve veritabanı gerekmez)
+python tests/test_vies.py           # KDV numarası doğrulaması (VIES taklit edilir, ağ gerekmez)
 python tests/test_guard.py          # yük koruması: eşzamanlı istek sınırı, giriş sınırı, tek lider
 python tests/load_test.py --users 300 --seconds 20   # yük testi (sunucu çalışırken)
 python tests/screenshots.py         # docs/ekran/*.png ekran görüntüleri (playwright gerekir)
@@ -255,6 +256,7 @@ db/
                      160 veri bölgesi, banka hesabı biçimi ve platform tabloları · 170 Meksika (yalnız veri)
                      180 WhatsApp kanalları ve kodla sahiplik doğrulaması · 190 ülkenin varsayılan dili
                      200 DHV oranları ve saklama süreleri (eski demo kurulumlarını düzeltir)
+                     210 ülkeye göre vergi: KDV, ISS/PIS/COFINS, ters yükümlülük, stopaj, dönemsel DHV
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
@@ -283,6 +285,9 @@ docs/ekran/          ekran görüntüleri
 | FR-12, FR-55 çift onaylı manuel düzeltme | Yevmiye, `CALL sp_create_manual_adjustment` |
 | FR-44 / DR-19 yasal saklama süreleri (6 ülke × 5 kayıt türü, örnek değerler) | `retention_policy`, `db/seed/demo.sql`, migration 170 |
 | S1 DHV oranı işlem tarihine göre (%7,5 → %5 → %2,5) | Vergi ve komisyon, `tax_rule`, `tests/db/15_regions_platforms.sql` |
+| FR-10, FR-16, FR-T1–T5, S2–S5 ülkeye göre vergi, ters yükümlülük, stopaj | Vergi ve komisyon, `fn_applicable_taxes`, `fn_payout_quote`, `tests/db/30_country_taxes.sql` |
+| FR-28 KDV numarası doğrulaması (AB VIES) | Profil (Romanya, B2B topluluk sahibi), `services/vies.py` |
+| DHV: aylık hasılat, 20 milyon TL eşiği | Raporlar → DHV hesabı, `v_periodic_tax` |
 | S8 yeni ülke kod değişmeden, yalnız veriyle eklenir | migration 170, `tests/db/15_regions_platforms.sql` |
 | WhatsApp kanalı: kod + finans onayıyla sahiplik doğrulama | Finans → Topluluk doğrulama, `fn_community_add`, `fn_community_review` |
 | Ülkeye göre banka hesabı (IBAN, denetim haneli CLABE) | Para çek, `bank_account_format`, `fn_bank_account_ok` |
@@ -300,7 +305,9 @@ docs/ekran/          ekran görüntüleri
 
 - Ödeme sağlayıcısı ve banka transferi **test modundadır**; gerçek para hareketi yoktur.
 - e-Fatura XML'i UBL-TR yapısında **temel alanlarla** üretilir ve bu alanları kapsayan yerel XSD ile doğrulanır (resmî GİB şema paketi değildir); GİB'e gerçek gönderim yapılmaz (kabul referansı `TEST-…`). Brezilya ve Romanya e-belgeleri tasarım aşamasındadır.
-- Prototipte tek tüzel kişilik (Magfi Teknoloji A.Ş., TR) ve Türkiye KDV kuralı uygulanır; diğer ülkelerin vergi hesaplamaları tasarım aşamasındadır. Meksika IVA oranı (`MX-IVA`) tabloda tanımlıdır ama ödemede henüz kullanılmaz; stopaj ve CFDI e-faturası yoktur.
+- Prototipte tek tüzel kişilik (Magfi Teknoloji A.Ş., TR) vardır. Vergi, topluluğun ülkesine göre seçilir; oranlar gereksinim raporundan (Meksika hariç, raporda yok) alınmış **örnek** değerlerdir ve canlı kullanımdan önce mali müşavirle doğrulanmalıdır.
+- Stopajı Magfi yalnız Türkiye ve Suudi Arabistan'da keser (varsayım; *Vergi ve komisyon* sayfasından ülke bazında değiştirilir). Türkiye'de B2B hesap tam mükellef kurum sayılır (%0); şahıs şirketi ayrımı yoktur. Kazakistan stopajı için %10–15 aralığının üst sınırı tanımlıdır.
+- DHV raporu hesap gösterir, beyan veya defter kaydı oluşturmaz; eşik yalnız Türkiye'deki hasılata göre denetlenir (dünya geneli eşiği yoktur). Meksika CFDI e-faturası ve Meksika stopajı yoktur.
 - WhatsApp'ta yalnız **kanallar** desteklenir; sahiplik botla değil, kanal açıklamasındaki kodu finans ekibinin görmesiyle doğrulanır. WhatsApp üzerinden bildirim ve giriş yoktur. Gönderi bağlantısı biçimi gerçek bir kanalla doğrulanmalıdır.
 - Yayın ödemesi ters çevrildiğinde defter, bakiye ve vergi satırı düzelir; kesilmiş komisyon faturası için iade faturası (credit note) otomatik düzenlenmez. Çekim kayıtları ters çevrilemez, kendi iptal akışını kullanır.
 - Saklama süreleri ve yasal dayanakları örnektir; canlı kullanımdan önce hukuken doğrulanmalıdır.

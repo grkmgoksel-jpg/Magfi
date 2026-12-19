@@ -31,10 +31,15 @@ INVOICE = {"legal_name": "Magfi Teknoloji A.Ş.", "tax_number": "6080000000", "d
 class FakeDb:
     @staticmethod
     def one(sql, params=None):
-        return {"rate": Decimal("0.20")} if "tax_line" in sql else INVOICE
+        return INVOICE
 
-    @staticmethod
-    def query(sql, params=None):
+    taxes = [("VAT", "0.20", "7.50", "STANDARD")]
+
+    @classmethod
+    def query(cls, sql, params=None):
+        if "tax_line" in sql:
+            return [{"tax_type": t, "rate": Decimal(r), "taxable_base": Decimal("37.50"), "tax_amount": Decimal(a), "reason_code": c}
+                    for t, r, a, c in cls.taxes]
         return [{"line_no": 1, "net_amount": Decimal("37.50"), "description": "Reklam aracılık komisyonu"}]
 
 
@@ -49,6 +54,13 @@ def problems(old, new):
 
 r = efatura.validate(XML.encode("utf-8"))
 check("uygulamanın ürettiği fatura geçerli", r == [], r)
+FakeDb.taxes = [("COFINS", "0.076", "2.85", "STANDARD"), ("ISS", "0.03", "1.13", "STANDARD"), ("PIS", "0.0165", "0.62", "STANDARD")]
+x = efatura.build_invoice_xml(1)
+check("birden çok vergi ayrı satırlarda (Brezilya)", efatura.validate(x) == [] and x.count(b"<cac:TaxSubtotal>") == 3
+      and b"<cbc:Percent>1.65<" in x, efatura.validate(x))
+FakeDb.taxes = [("VAT", "0", "0", "REVERSE_CHARGE")]
+x = efatura.build_invoice_xml(1)
+check("ters yükümlülük gerekçesi yazılır", efatura.validate(x) == [] and b"Reverse charge" in x and b"<cbc:Percent>0<" in x, efatura.validate(x))
 r = problems("<cbc:IssueDate>2026-12-19</cbc:IssueDate>", "")
 check("eksik etiket XSD ile reddedilir", r and r[0].startswith("XSD") and "IssueDate" in r[0], r)
 r = problems("2026-12-19", "19.12.2026")

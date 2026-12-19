@@ -207,7 +207,7 @@ def campaign_detail(request: Request, cid: int):
                                 JOIN jurisdiction j ON j.jurisdiction_id = cm.country_id
                                WHERE cm.is_active ORDER BY cm.title""")
     payouts = db.query("""SELECT f.occurred_at, f.amount, f.currency_code, f.amount_local, f.local_currency_code,
-                                 f.commission_rate, cm.title AS community, r.rate AS fx, i.invoice_number
+                                 f.commission_rate, f.withholding_amount, cm.title AS community, r.rate AS fx, i.invoice_number
                             FROM financial_transaction f JOIN community cm USING (community_id)
                             LEFT JOIN fx_rate r ON r.fx_rate_id = f.fx_rate_id
                             LEFT JOIN invoice_line il ON il.transaction_id = f.transaction_id AND il.transaction_occurred_at = f.occurred_at
@@ -340,7 +340,7 @@ def transactions_xlsx(request: Request):
 
 @router.post("/kampanyalar/{cid}/onizleme", response_class=HTMLResponse)
 def payout_preview(request: Request, cid: int, community_id: int = Form(...), amount: str = Form("")):
-    """HTMX: yayın ödemesinin komisyon/KDV/kur önizlemesi. Yazma yapmaz (transaction geri alınır)."""
+    """HTMX: yayın ödemesinin komisyon/vergi/kur önizlemesi. Yazma yapmaz (transaction geri alınır)."""
     u = require(request, *ROLE)
     try:
         gross = Decimal(amount)
@@ -362,6 +362,5 @@ def payout_preview(request: Request, cid: int, community_id: int = Form(...), am
         state = getattr(e, "sqlstate", None) or "XX000"
         return render(request, "adv/_preview.html", p=None, err=db.user_message(state))
     p = {"gross": gross, "cur": q["cur"], "local_cur": q["local_cur"],
-         "rate_pct": f"{(q['commission_rate'] or 0) * 100:.0f}", "vat_pct": f"{(q['vat_rate'] or 0) * 100:.0f}",
-         "comm": q["commission"], "vat": q["vat"], "fx": q["fx_rate"], "share_local": q["share_local"]}
+         "rate": q["commission_rate"], "comm": q["commission"], "taxes": q["taxes"], "fx": q["fx_rate"], "share_local": q["share_local"]}
     return render(request, "adv/_preview.html", p=p, err=None)

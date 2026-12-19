@@ -118,22 +118,36 @@ def rules(request: Request):
     comm = db.query("SELECT c.*, j.iso_country_code FROM commission_rule c LEFT JOIN jurisdiction j USING (jurisdiction_id) ORDER BY segment, valid_period")
     limits = db.query("SELECT * FROM limit_fee_rule ORDER BY operation_type, currency_code")
     countries = db.query("SELECT jurisdiction_id, iso_country_code, name FROM jurisdiction WHERE level='COUNTRY' ORDER BY name")
-    return render(request, "fin/rules.html", tax=tax, comm=comm, limits=limits, countries=countries)
+    duties = db.query("""SELECT o.obligation_id, o.is_withholding_agent, j.name, j.iso_country_code,
+                                (SELECT string_agg(DISTINCT t.tax_type, ',') FROM tax_rule t
+                                  WHERE t.jurisdiction_id=o.jurisdiction_id AND t.valid_period @> current_date) AS tax_types
+                           FROM entity_jurisdiction_obligation o JOIN jurisdiction j USING (jurisdiction_id)
+                          WHERE o.valid_period @> current_date ORDER BY j.jurisdiction_id""")
+    return render(request, "fin/rules.html", tax=tax, comm=comm, limits=limits, countries=countries, duties=duties)
+
+
+@router.post("/kurallar/stopaj/{oid}")
+def toggle_withholding(request: Request, oid: int, agent: str = Form(...)):
+    """FR-19: Magfi o ülkede stopaj sorumlusu mu? Değişiklik denetim izine yazılır, yalnız sonraki ödemeleri etkiler."""
+    u = require(request, *WRITE)
+    db.run("withholding_agent", lambda cur: cur.execute(
+        "UPDATE entity_jurisdiction_obligation SET is_withholding_agent=%s WHERE obligation_id=%s", (agent == "1", oid)), u["id"])
+    return redirect("/finans/kurallar", "success", "Stopaj sorumluluğu güncellendi; yalnız sonraki ödemeleri etkiler.")
 
 
 @router.post("/kurallar/vergi")
 def add_tax_rule(request: Request, rule_code: str = Form(...), jurisdiction_id: int = Form(...), tax_type: str = Form(...),
                  tax_class: str = Form(...), customer_status: str = Form("ANY"), rate: Decimal = Form(...),
-                 valid_from: dt.date = Form(...), valid_to: str = Form("")):
+                 valid_from: dt.date = Form(...), valid_to: str = Form(""), reason_code: str = Form("STANDARD")):
     u = require(request, *WRITE)
 
     def work(cur):
         cur.execute("SELECT COALESCE(max(version),0)+1 AS v FROM tax_rule WHERE rule_code=%s", (rule_code.strip().upper(),))
         v = cur.fetchone()["v"]
         cur.execute("""INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate,
-                         liable_party, valid_period) VALUES (%s,%s,%s,%s,%s,%s,%s,'MAGFI', daterange(%s, %s))""",
+                         liable_party, reason_code, valid_period) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s, daterange(%s, %s))""",
                     (rule_code.strip().upper(), v, jurisdiction_id, tax_type.strip().upper(), tax_class, customer_status,
-                     rate / 100, valid_from, valid_to or None))
+                     rate / 100, 'CUSTOMER' if reason_code == 'REVERSE_CHARGE' else 'MAGFI', reason_code, valid_from, valid_to or None))
         return v
     v = db.run("tax_rule_add", work, u["id"], rule_code)
     return redirect("/finans/kurallar", "success", f"{rule_code.upper()} kuralının {v}. sürümü eklendi; değişiklik denetim izine yazıldı.")
@@ -283,7 +297,12 @@ def sample_statement(request: Request):
 REPORTS = {
     "vergi": ("Vergi toplamları", "SELECT * FROM v_tax_totals ORDER BY period_month DESC, iso_country_code, tax_type",
               [("period_month", "Dönem"), ("iso_country_code", "Ülke"), ("tax_type", "Vergi"), ("tax_class", "Sınıf"),
-               ("currency_code", "Para birimi"), ("tax_amount", "Vergi tutarı"), ("line_count", "Satır")]),
+               ("currency_code", "Para birimi"), ("tax_amount", "Vergi tutarı"), ("tax_amount_local", "Yerel tutar"),
+               ("local_currency_code", "Yerel para"), ("liable_party", "Sorumlu"), ("line_count", "Satır")]),
+    "dhv": ("DHV hesabı", "SELECT *, CASE WHEN is_due THEN 'Evet' ELSE 'Hayır' END AS due FROM v_periodic_tax ORDER BY period_month DESC",
+            [("period_month", "Dönem"), ("iso_country_code", "Ülke"), ("rule_code", "Kural kodu"), ("version", "Sürüm"),
+             ("revenue", "Aylık hasılat"), ("year_to_date", "Yıl toplamı"), ("threshold_amount", "Eşik"), ("due", "Eşik aşıldı mı"),
+             ("tax_amount", "Vergi tutarı"), ("currency_code", "Para birimi")]),
     "komisyon": ("Segment bazında komisyon", "SELECT * FROM v_commission_by_segment ORDER BY period_month DESC",
                  [("period_month", "Dönem"), ("segment", "Segment"), ("currency_code", "Para birimi"),
                   ("commission_income", "Komisyon geliri (KDV hariç)")]),

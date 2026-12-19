@@ -19,7 +19,7 @@ ROLE = ("COMMUNITY_OWNER",)
 def dashboard(request: Request):
     u = require(request, *ROLE)
     wallets = db.query("SELECT * FROM wallet WHERE crm_account_id=%s ORDER BY currency_code", (u["id"],))
-    earnings = db.query("""SELECT f.occurred_at, f.amount, f.currency_code, f.amount_local, f.local_currency_code, f.commission_rate,
+    earnings = db.query("""SELECT f.occurred_at, f.amount, f.currency_code, f.amount_local, f.local_currency_code, f.commission_rate, f.withholding_amount,
                                   cm.title AS community, c.title AS campaign, adv.display_name AS advertiser
                              FROM financial_transaction f JOIN community cm USING (community_id)
                              JOIN campaign c USING (campaign_id) JOIN crm_account adv ON adv.crm_account_id = f.advertiser_id
@@ -33,7 +33,7 @@ def dashboard(request: Request):
                            "ORDER BY w.created_at DESC LIMIT 10", (u["id"],))
     cur = wallets[0]["currency_code"] if wallets else "TRY"
     monthly = db.query("""SELECT date_trunc('month', occurred_at) AS m,
-                                 sum(COALESCE(amount_local, amount * (1 - COALESCE(commission_rate, 0)))) AS v
+                                 sum(COALESCE(amount_local, amount * (1 - COALESCE(commission_rate, 0)) - withholding_amount)) AS v
                             FROM financial_transaction WHERE community_owner_id=%s AND transaction_type='PAYOUT' AND status='POSTED'
                              AND COALESCE(local_currency_code, currency_code)=%s AND occurred_at >= date_trunc('month', now()) - INTERVAL '5 months' GROUP BY 1""", (u["id"], cur))
     offers = db.query("""SELECT o.*, cm.title AS community, c.title AS campaign, c.currency_code, c.ad_text, c.ad_url,
