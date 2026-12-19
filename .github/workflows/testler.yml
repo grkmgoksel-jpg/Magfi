@@ -37,6 +37,8 @@ jobs:
         run: python tests/test_guard.py
       - name: Arayüz dili (çeviri kataloğu, sağdan sola CSS)
         run: python tests/test_i18n.py
+      - name: e-Fatura XSD doğrulaması
+        run: python tests/test_efatura_xsd.py
 
   uctan-uca:
     name: Uçtan uca (${{ matrix.os }}, gerçek PostgreSQL)

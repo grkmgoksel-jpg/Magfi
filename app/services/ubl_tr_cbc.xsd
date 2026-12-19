@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- UBL-TR temel bileşenleri (cbc): yalnız Magfi faturasında kullanılan alanlar. Resmî GİB şemasının tamamı değildir. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+           targetNamespace="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+           elementFormDefault="qualified">
+  <xs:simpleType name="NonEmpty"><xs:restriction base="xs:token"><xs:minLength value="1"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="Currency"><xs:restriction base="xs:token"><xs:pattern value="[A-Z]{3}"/></xs:restriction></xs:simpleType>
+  <xs:complexType name="Amount">
+    <xs:simpleContent><xs:extension base="xs:decimal"><xs:attribute name="currencyID" type="Currency" use="required"/></xs:extension></xs:simpleContent>
+  </xs:complexType>
+  <xs:complexType name="Identifier">
+    <xs:simpleContent><xs:extension base="NonEmpty"><xs:attribute name="schemeID" type="NonEmpty"/></xs:extension></xs:simpleContent>
+  </xs:complexType>
+  <xs:complexType name="Quantity">
+    <xs:simpleContent><xs:extension base="xs:decimal"><xs:attribute name="unitCode" type="NonEmpty" use="required"/></xs:extension></xs:simpleContent>
+  </xs:complexType>
+
+  <xs:element name="UBLVersionID"><xs:simpleType><xs:restriction base="xs:token"><xs:enumeration value="2.1"/></xs:restriction></xs:simpleType></xs:element>
+  <xs:element name="CustomizationID"><xs:simpleType><xs:restriction base="xs:token"><xs:enumeration value="TR1.2"/></xs:restriction></xs:simpleType></xs:element>
+  <xs:element name="ProfileID"><xs:simpleType><xs:restriction base="xs:token">
+    <xs:enumeration value="TEMELFATURA"/><xs:enumeration value="TICARIFATURA"/></xs:restriction></xs:simpleType></xs:element>
+  <xs:element name="ID" type="Identifier"/>
+  <xs:element name="UUID"><xs:simpleType><xs:restriction base="xs:token">
+    <xs:pattern value="[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}"/></xs:restriction></xs:simpleType></xs:element>
+  <xs:element name="IssueDate" type="xs:date"/>
+  <xs:element name="InvoiceTypeCode"><xs:simpleType><xs:restriction base="xs:token">
+    <xs:enumeration value="SATIS"/><xs:enumeration value="IADE"/><xs:enumeration value="ISTISNA"/><xs:enumeration value="TEVKIFAT"/>
+  </xs:restriction></xs:simpleType></xs:element>
+  <xs:element name="DocumentCurrencyCode" type="Currency"/>
+  <xs:element name="LineCountNumeric" type="xs:positiveInteger"/>
+  <xs:element name="Name" type="NonEmpty"/>
+  <xs:element name="TaxTypeCode" type="NonEmpty"/>
+  <xs:element name="Percent" type="xs:decimal"/>
+  <xs:element name="InvoicedQuantity" type="Quantity"/>
+  <xs:element name="TaxableAmount" type="Amount"/>
+  <xs:element name="TaxAmount" type="Amount"/>
+  <xs:element name="LineExtensionAmount" type="Amount"/>
+  <xs:element name="TaxExclusiveAmount" type="Amount"/>
+  <xs:element name="TaxInclusiveAmount" type="Amount"/>
+  <xs:element name="PayableAmount" type="Amount"/>
+  <xs:element name="PriceAmount" type="Amount"/>
+</xs:schema>

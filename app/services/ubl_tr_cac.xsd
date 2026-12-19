@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- UBL-TR bileşik alanları (cac): yalnız Magfi faturasında kullanılan alanlar. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+           xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+           targetNamespace="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+           elementFormDefault="qualified">
+  <xs:import namespace="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2" schemaLocation="ubl_tr_cbc.xsd"/>
+
+  <xs:complexType name="Named"><xs:sequence><xs:element ref="cbc:Name"/></xs:sequence></xs:complexType>
+  <xs:element name="PartyIdentification"><xs:complexType><xs:sequence><xs:element ref="cbc:ID"/></xs:sequence></xs:complexType></xs:element>
+  <xs:element name="PartyName" type="Named"/>
+  <xs:element name="Country" type="Named"/>
+  <xs:element name="Item" type="Named"/>
+  <xs:element name="PostalAddress"><xs:complexType><xs:sequence><xs:element ref="Country"/></xs:sequence></xs:complexType></xs:element>
+  <xs:element name="Party"><xs:complexType><xs:sequence>
+    <xs:element ref="PartyIdentification" maxOccurs="unbounded"/>
+    <xs:element ref="PartyName"/>
+    <xs:element ref="PostalAddress"/>
+  </xs:sequence></xs:complexType></xs:element>
+  <xs:complexType name="PartyWrapper"><xs:sequence><xs:element ref="Party"/></xs:sequence></xs:complexType>
+  <xs:element name="AccountingSupplierParty" type="PartyWrapper"/>
+  <xs:element name="AccountingCustomerParty" type="PartyWrapper"/>
+
+  <xs:element name="TaxScheme"><xs:complexType><xs:sequence>
+    <xs:element ref="cbc:Name"/><xs:element ref="cbc:TaxTypeCode"/>
+  </xs:sequence></xs:complexType></xs:element>
+  <xs:element name="TaxCategory"><xs:complexType><xs:sequence><xs:element ref="TaxScheme"/></xs:sequence></xs:complexType></xs:element>
+  <xs:element name="TaxSubtotal"><xs:complexType><xs:sequence>
+    <xs:element ref="cbc:TaxableAmount"/><xs:element ref="cbc:TaxAmount"/><xs:element ref="cbc:Percent"/><xs:element ref="TaxCategory"/>
+  </xs:sequence></xs:complexType></xs:element>
+  <xs:element name="TaxTotal"><xs:complexType><xs:sequence>
+    <xs:element ref="cbc:TaxAmount"/><xs:element ref="TaxSubtotal" maxOccurs="unbounded"/>
+  </xs:sequence></xs:complexType></xs:element>
+  <xs:element name="LegalMonetaryTotal"><xs:complexType><xs:sequence>
+    <xs:element ref="cbc:LineExtensionAmount"/><xs:element ref="cbc:TaxExclusiveAmount"/>
+    <xs:element ref="cbc:TaxInclusiveAmount"/><xs:element ref="cbc:PayableAmount"/>
+  </xs:sequence></xs:complexType></xs:element>
+  <xs:element name="Price"><xs:complexType><xs:sequence><xs:element ref="cbc:PriceAmount"/></xs:sequence></xs:complexType></xs:element>
+  <xs:element name="InvoiceLine"><xs:complexType><xs:sequence>
+    <xs:element ref="cbc:ID"/><xs:element ref="cbc:InvoicedQuantity"/><xs:element ref="cbc:LineExtensionAmount"/>
+    <xs:element ref="Item"/><xs:element ref="Price"/>
+  </xs:sequence></xs:complexType></xs:element>
+</xs:schema>

@@ -1,8 +1,11 @@
 """Türkiye e-Fatura XML'i (UBL-TR 1.2 yapısında, temel alanlar) — FR-67.
 
-Not: GİB'e gerçek gönderim ve tam UBL-TR şema doğrulaması kapsam dışıdır; burada zorunlu
-temel alanlar üretilir ve kontrol edilir. Brezilya (NFS-e) ve Romanya (e-Factura) tasarım aşamasındadır.
+Not: GİB'e gerçek gönderim ve resmî UBL-TR şema paketi kapsam dışıdır. Üretilen temel alanlar, bu klasördeki
+yerel XSD şemalarıyla (ubl_tr_*.xsd) doğrulanır. Brezilya (NFS-e) ve Romanya (e-Factura) tasarım aşamasındadır.
 """
+import functools
+import pathlib
+import threading
 import uuid
 from decimal import Decimal
 
@@ -16,8 +19,18 @@ NS = {
     "cbc": "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
 }
 CBC, CAC = "{%s}" % NS["cbc"], "{%s}" % NS["cac"]
-REQUIRED = ["UBLVersionID", "CustomizationID", "ProfileID", "ID", "UUID", "IssueDate", "InvoiceTypeCode",
-            "DocumentCurrencyCode"]
+XSD = pathlib.Path(__file__).with_name("ubl_tr_invoice.xsd")
+_schema_lock = threading.Lock()  # XMLSchema.error_log nesnede tutulur; eşzamanlı doğrulamalar karışmasın
+
+
+def _parser():
+    # Ağ erişimi ve dış varlıklar kapalı (XXE).
+    return etree.XMLParser(no_network=True, resolve_entities=False)
+
+
+@functools.lru_cache(maxsize=1)
+def _schema():
+    return etree.XMLSchema(etree.parse(str(XSD), _parser()))
 
 
 def _e(parent, tag, text=None, **attrs):
@@ -88,17 +101,25 @@ def build_invoice_xml(invoice_id) -> bytes:
 
 
 def validate(xml: bytes) -> list:
-    """Zorunlu temel alan ve toplam kontrolü; hata listesi döndürür (boşsa geçerli)."""
-    root = etree.fromstring(xml)
-    problems = [f"{t} eksik" for t in REQUIRED if not (root.findtext(CBC + t) or "").strip()]
+    """XSD ve toplam kontrolü; hata listesi döndürür (boşsa geçerli)."""
     try:
-        net = Decimal(root.findtext(f"{CAC}LegalMonetaryTotal/{CBC}TaxExclusiveAmount"))
-        tax = Decimal(root.findtext(f"{CAC}TaxTotal/{CBC}TaxAmount"))
-        gross = Decimal(root.findtext(f"{CAC}LegalMonetaryTotal/{CBC}TaxInclusiveAmount"))
-        if net + tax != gross:
-            problems.append("Toplamlar tutmuyor (net + KDV ≠ brüt)")
-    except Exception:  # noqa: BLE001
-        problems.append("Tutar alanları okunamadı")
-    if root.find(CAC + "InvoiceLine") is None:
-        problems.append("Fatura satırı yok")
+        root = etree.fromstring(xml, _parser())
+    except etree.XMLSyntaxError as e:
+        return [f"XML okunamadı: {e}"]
+    if root.getroottree().docinfo.doctype:
+        return ["DOCTYPE kabul edilmez"]
+    with _schema_lock:
+        schema = _schema()
+        if not schema.validate(root):
+            return [f"XSD satır {e.line}: {e.message}" for e in schema.error_log]
+    # XSD 1.0'ın ifade edemediği alanlar arası kurallar (şema geçtiği için alanlar var ve sayısaldır)
+    problems = []
+    cur = root.findtext(CBC + "DocumentCurrencyCode").strip()
+    if any(el.get("currencyID", cur) != cur for el in root.iter(etree.Element)):
+        problems.append("Tutarların para birimi belgeninkinden farklı")
+    net = Decimal(root.findtext(f"{CAC}LegalMonetaryTotal/{CBC}TaxExclusiveAmount"))
+    tax = Decimal(root.findtext(f"{CAC}TaxTotal/{CBC}TaxAmount"))
+    gross = Decimal(root.findtext(f"{CAC}LegalMonetaryTotal/{CBC}TaxInclusiveAmount"))
+    if net + tax != gross:
+        problems.append("Toplamlar tutmuyor (net + KDV ≠ brüt)")
     return problems
