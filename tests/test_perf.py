@@ -6,6 +6,7 @@ Denetlenenler:
 - Statik dosyalar sürüm damgalı adreslerle verilir ve buna göre önbelleğe alınır; sayfa ve CSS gzip ile sıkıştırılır.
 - Kullanıcısız veritabanı okumaları her transaction başında ayar sorgusu atmaz; anahtarlar bağlantı başına bir kez yazılır.
 - Hata mesajları önbellekten gelir; veritabanına ulaşılamadığında genel mesaj önbelleğe yazılmaz.
+- Kullanıcısız okumalar autocommit çalışır (BEGIN/COMMIT yok); özet sayfası mutabakatı 30 sn önbellekte tutar.
 - "TCMB'den şimdi çek" düğmesi TCMB/ECB yanıt vermese bile ayrılan sürenin dışına çıkmaz.
 """
 import gzip
@@ -137,6 +138,88 @@ try:
 finally:
     db.one = real_one
     db._MESSAGES.clear()
+
+# ---------- Kullanıcısız okuma: autocommit, BEGIN/COMMIT yok ----------
+class FakeCursor:
+    description = [("x",)]
+
+    def fetchall(self):
+        return [{"x": 1}]
+
+
+class FakeConn:
+    def __init__(self):
+        self.autocommit, self.seen = False, []
+
+    def execute(self, sql, params=None):
+        self.seen.append(self.autocommit)  # sorgu çalışırken autocommit açık mıydı?
+        return FakeCursor()
+
+
+class FakePoolConn:
+    def __init__(self, conn):
+        self.conn = conn
+
+    def __enter__(self):
+        held.append(1)
+        return self.conn
+
+    def __exit__(self, *a):
+        held.pop()
+        return False
+
+
+held, conns, tx_calls = [], [], []
+real_conn, real_tx = db.pool.connection, db.tx
+try:
+    db.pool.connection = lambda *a, **k: conns.append(FakeConn()) or FakePoolConn(conns[-1])
+
+    class _Tx:
+        def __enter__(self):
+            tx_calls.append(1)
+            return type("C", (), {"execute": lambda *a: None, "description": None, "fetchall": lambda *a: []})()
+
+        def __exit__(self, *a):
+            return False
+    db.tx = lambda actor=None, serializable=False: _Tx()
+
+    rows = db.query("SELECT 1")
+    check("kullanıcısız okuma autocommit çalışır (BEGIN/COMMIT gidiş-dönüşü yok)", conns[0].seen == [True] and not tx_calls
+          and rows == [{"x": 1}], (conns[0].seen, tx_calls))
+    check("bağlantı havuza autocommit kapalı döner", conns[0].autocommit is False)
+    check("bağlantı yalnız sorgu süresince tutulur", held == [])
+    db.query("UPDATE x SET y=1", actor=7)
+    check("kullanıcı adına sorgu transaction'da çalışır (denetim izi için kullanıcı yazılır)", tx_calls == [1] and len(conns) == 1)
+
+    class Boom(FakeConn):
+        def execute(self, sql, params=None):
+            raise RuntimeError("sorgu hatası")
+    db.pool.connection = lambda *a, **k: conns.append(Boom()) or FakePoolConn(conns[-1])
+    try:
+        db.query("SELECT bozuk")
+    except RuntimeError:
+        pass
+    check("sorgu hata verse de bağlantı autocommit kapalı geri verilir", conns[-1].autocommit is False and held == [])
+finally:
+    db.pool.connection, db.tx = real_conn, real_tx
+
+# ---------- Özet sayfasında mutabakat sayımı önbellekte ----------
+from app.routes import finance  # noqa: E402
+calls = []
+real_live = finance._recon_live
+try:
+    finance._RECON_CACHE.update(at=0.0, value=None)
+    finance._recon_live = lambda: calls.append(1) or {"wallet": 0}
+    finance._recon_counts(cached=True); finance._recon_counts(cached=True)
+    check("özet sayfası mutabakatı 30 sn içinde yeniden hesaplamaz", len(calls) == 1, calls)
+    finance._recon_counts()
+    check("mutabakat sayfası her zaman canlı hesaplar", len(calls) == 2, calls)
+    finance._RECON_CACHE["at"] -= finance.RECON_CACHE_SECONDS + 1
+    finance._recon_counts(cached=True)
+    check("30 saniye sonra özet de yeniden hesaplanır", len(calls) == 3, calls)
+finally:
+    finance._recon_live = real_live
+    finance._RECON_CACHE.update(at=0.0, value=None)
 
 # ---------- TCMB düğmesi: süre bütçesi ----------
 slept, timeouts = [], []

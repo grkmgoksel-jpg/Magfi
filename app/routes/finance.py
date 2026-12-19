@@ -14,7 +14,22 @@ router = APIRouter(prefix="/finans")
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
-def _recon_counts():
+_RECON_CACHE = {"at": 0.0, "value": None}
+RECON_CACHE_SECONDS = 30
+
+
+def _recon_counts(cached=False):
+    """Mutabakat görünümlerindeki sapma sayıları. Bu görünümler bütün defteri tarar; özet sayfası her açıldığında
+    yeniden hesaplanmasın diye `cached=True` ile en çok 30 saniyelik sonuç kullanılır. Mutabakat sayfası hep canlıdır."""
+    import time
+    if cached and _RECON_CACHE["value"] is not None and time.monotonic() - _RECON_CACHE["at"] < RECON_CACHE_SECONDS:
+        return _RECON_CACHE["value"]
+    value = _recon_live()
+    _RECON_CACHE.update(at=time.monotonic(), value=value)
+    return value
+
+
+def _recon_live():
     return db.one("""SELECT (SELECT count(*) FROM v_recon_wallet_ledger) AS wallet, (SELECT count(*) FROM v_recon_escrow) AS escrow,
                             (SELECT count(*) FROM v_recon_outbox) AS outbox, (SELECT count(*) FROM v_recon_psp) AS psp,
                             (SELECT count(*) FROM v_recon_journal_balance) AS journal""")
@@ -39,7 +54,7 @@ def dashboard(request: Request):
                            LEFT JOIN crm_account o ON o.crm_account_id=f.community_owner_id ORDER BY f.occurred_at DESC LIMIT 10""")
     monthly = db.query("""SELECT date_trunc('month', occurred_at) AS m, count(*) AS v FROM financial_transaction
                            WHERE occurred_at >= date_trunc('month', now()) - INTERVAL '5 months' GROUP BY 1""")
-    return render(request, "fin/dashboard.html", kpi=kpi, balances=balances, stats=stats, recon=_recon_counts(), recent=recent,
+    return render(request, "fin/dashboard.html", kpi=kpi, balances=balances, stats=stats, recon=_recon_counts(cached=True), recent=recent,
                   fx=fx_auto.staleness(), chart=monthly_chart("Aylık işlem sayısı", monthly, "işlem", digits=0))
 
 

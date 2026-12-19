@@ -69,9 +69,20 @@ def tx(actor=None, serializable=False):
 
 
 def query(sql, params=None, actor=None):
-    with tx(actor) as cur:
-        cur.execute(sql, params)
-        return cur.fetchall() if cur.description else []
+    """Tek sorgu. Kullanıcısız sorgu autocommit çalışır: BEGIN/COMMIT gidiş-dönüşü olmadan kendi başına tamamlanır
+    (tek ifade zaten atomiktir). Kullanıcı adına sorgu, denetim izi için kullanıcıyı yazan transaction'da çalışır.
+    Bağlantı yalnız sorgu süresince tutulur; bir istek başka bir bağlantıyı beklerken bağlantı tutmaz."""
+    if actor:
+        with tx(actor) as cur:
+            cur.execute(sql, params)
+            return cur.fetchall() if cur.description else []
+    with pool.connection() as conn:
+        conn.autocommit = True
+        try:
+            cur = conn.execute(sql, params)
+            return cur.fetchall() if cur.description else []
+        finally:
+            conn.autocommit = False
 
 
 def one(sql, params=None, actor=None):
