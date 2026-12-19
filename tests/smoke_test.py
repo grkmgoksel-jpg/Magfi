@@ -204,7 +204,8 @@ tek = vitrin_id(page, "Teknoloji Haberleri")
 check("teklif: vitrinde teklif formu çıkar", tek is not None)
 r = adv.post(f"/reklamveren/kampanyalar/{cid}/teklif", data={"community_id": tek, "amount": "999999"})
 check("teklif: emanetten büyük teklif reddedilir (MG014)", "yeterli" in flash(r), flash(r))
-r = adv.post(f"/reklamveren/kampanyalar/{cid}/teklif", data={"community_id": tek, "amount": "100"})
+r = adv.post(f"/reklamveren/kampanyalar/{cid}/teklif",
+             data={"community_id": tek, "amount": "100", "note": "Lütfen akşam 20:00 civarı paylaşın <b>"})
 check("teklif: gönderilir", "Teklif gönderildi" in flash(r), flash(r))
 r = adv.post(f"/reklamveren/kampanyalar/{cid}/teklif", data={"community_id": tek, "amount": "50"})
 check("teklif: aynı topluluğa ikinci açık teklif reddedilir (MG023)", "zaten açık" in flash(r), flash(r))
@@ -220,6 +221,8 @@ own2 = login("topluluk")
 t = own2.get("/topluluk").text
 check("teklif: topluluk sahibi teklifi ve reklam metnini görür",
       f"/topluluk/teklifler/{oid}/karar" in t and "kahvede kış indirimi" in t)
+check("teklif: notu reklamveren ve topluluk sahibi görür, HTML kaçışlıdır",
+      "akşam 20:00 civarı paylaşın &lt;b&gt;" in t and "akşam 20:00 civarı" in offer_row(page, "Teknoloji Haberleri"))
 other = login("bucharest")
 r = other.post(f"/topluluk/teklifler/{oid}/karar", data={"accept": "1"})
 check("teklif: başkasının teklifine karar verilemez (MG018)", "yetkiniz yok" in flash(r), flash(r))

@@ -141,7 +141,7 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 99 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 100 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
 python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpları, sağdan sola CSS (sunucu gerekmez)
 python tests/test_telegram_verify.py  # topluluk sahipliği doğrulaması (Telegram taklit edilir, sunucu gerekmez)
 python tests/test_fx_auto.py        # otomatik kur çekme takvimi ve tekrar deneme (ağ ve veritabanı gerekmez)
@@ -153,7 +153,7 @@ python tests/screenshots.py         # docs/ekran/*.png ekran görüntüleri (pla
 Veritabanı birim testleri (önceki sürümden): `tests/db/` (S7, S9, S10, S12, S14, S15, S21, S28, S30–S32).
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
-Windows, macOS ve Linux'ta Python 3.11 ve 3.13 ile; uçtan uca test (şema + demo verisi + 99 kontrol) Linux ve
+Windows, macOS ve Linux'ta Python 3.11 ve 3.13 ile; uçtan uca test (şema + demo verisi + 100 kontrol) Linux ve
 Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görünür.
 
 > Duman testi art arda çalıştırılabilir: yanlış şifre denemesi demo hesabıyla değil rastgele bir kullanıcı adıyla

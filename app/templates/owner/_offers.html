@@ -6,6 +6,7 @@
       <div><b>{{ o.campaign }}</b> <span class="text-muted small">· {{ o.advertiser }} → {{ o.community }}</span></div>
       <div>{{ badge(o.status)|safe }} <b class="ms-2">{{ o.amount|money(o.currency_code) }}</b></div>
     </div>
+    {% if o.note %}<div class="small mt-2"><i class="bi bi-chat-left-text text-primary"></i> <span class="text-body-secondary">Reklamverenin notu:</span> <bdi dir="auto">{{ o.note }}</bdi></div>{% endif %}
     {% if o.status in ('PENDING','ACCEPTED') %}
     <div class="small bg-body-tertiary rounded p-2 my-2" style="white-space:pre-wrap">{{ o.ad_text }}{% if o.ad_url %}
 {{ o.ad_url }}{% endif %}</div>

@@ -18,7 +18,8 @@
         <span class="card-sub">açık tekliflere ayrılan {{ committed|money(c.currency_code) }} · serbest {{ free_escrow|money(c.currency_code) }}</span></h5>
       <table class="table table-sm align-middle"><thead><tr><th>Topluluk</th><th class="text-end">Tutar</th><th>Durum</th><th class="text-end"></th></tr></thead><tbody>
       {% for o in offers %}<tr>
-        <td>{{ o.community }}<div class="small text-muted">{{ o.created_at.strftime('%d.%m %H:%M') }}</div></td>
+        <td>{{ o.community }}<div class="small text-muted">{{ o.created_at.strftime('%d.%m %H:%M') }}</div>
+          {% if o.note %}<div class="small fst-italic text-body-secondary offer-note"><i class="bi bi-chat-left-text"></i> <bdi dir="auto">{{ o.note }}</bdi></div>{% endif %}</td>
         <td class="text-end">{{ o.amount|money(c.currency_code) }}</td>
         <td>{{ badge(o.status)|safe }}{% if o.post_url %}<div class="small"><a href="{{ o.post_url }}" target="_blank" rel="noopener">gönderiyi aç <i class="bi bi-box-arrow-up-right"></i></a></div>{% endif %}</td>
         <td class="text-end text-nowrap">
@@ -68,11 +69,15 @@
         {% if m.community_id in open_ids %}
           <div class="small text-muted"><i class="bi bi-hourglass-split"></i> Açık teklifiniz var</div>
         {% elif c.status == 'ACTIVE' and c.ad_text %}
-        <form method="post" action="/reklamveren/kampanyalar/{{ c.campaign_id }}/teklif" class="input-group input-group-sm">
+        <form method="post" action="/reklamveren/kampanyalar/{{ c.campaign_id }}/teklif">
           <input type="hidden" name="community_id" value="{{ m.community_id }}">
-          <input name="amount" type="number" step="0.01" min="0.01" class="form-control" required aria-label="Teklif tutarı"
-                 value="{{ m.price_per_post if m.currency_code == c.currency_code else '' }}" placeholder="Tutar">
-          <span class="input-group-text">{{ c.currency_code }}</span><button class="btn btn-primary">Teklif ver</button>
+          <div class="input-group input-group-sm">
+            <input name="amount" type="number" step="0.01" min="0.01" class="form-control" required aria-label="Teklif tutarı"
+                   value="{{ m.price_per_post if m.currency_code == c.currency_code else '' }}" placeholder="Tutar">
+            <span class="input-group-text">{{ c.currency_code }}</span><button class="btn btn-primary">Teklif ver</button>
+          </div>
+          <input name="note" maxlength="300" class="form-control form-control-sm mt-1" aria-label="Topluluk sahibine not"
+                 placeholder="Not (isteğe bağlı)" title="Ör. akşam saatlerinde paylaşılsın">
         </form>
         {% endif %}
       </div>
