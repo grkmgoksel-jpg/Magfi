@@ -146,16 +146,22 @@ def set_language(request: Request, code: str, geri: str = "/"):
     resp = RedirectResponse(geri, status_code=303)
     if code in i18n.LANGS:
         resp.set_cookie(i18n.COOKIE, code, max_age=365 * 24 * 3600, samesite="lax", httponly=True)
+        user = request.state.user
+        if user:
+            # Hesaba da yazılır: bildirimler bu dille gider, başka cihazdan girişte de bu dil açılır.
+            db.query("UPDATE crm_account SET preferred_language=%s WHERE crm_account_id=%s AND "
+                     "preferred_language IS DISTINCT FROM %s", (code, user["id"], code), actor=user["id"])
     return resp
 
 
 def country_language(request: Request, resp, account_id: int):
-    """Kullanıcı dil seçmediyse arayüz ülkesinin diliyle açılır (jurisdiction.default_language)."""
+    """Bu tarayıcıda dil seçilmemişse arayüz, kullanıcının hesabında sakladığı dille, o da yoksa ülkesinin
+    diliyle açılır (crm_account.preferred_language → jurisdiction.default_language)."""
     from . import i18n
     if request.cookies.get(i18n.COOKIE) in i18n.LANGS:
         return
-    row = db.one("SELECT j.default_language AS code FROM crm_account c JOIN jurisdiction j ON j.jurisdiction_id = c.country_id "
-                 "WHERE c.crm_account_id=%s", (account_id,))
+    row = db.one("SELECT COALESCE(c.preferred_language, j.default_language) AS code FROM crm_account c "
+                 "JOIN jurisdiction j ON j.jurisdiction_id = c.country_id WHERE c.crm_account_id=%s", (account_id,))
     if row and row["code"] in i18n.LANGS:
         resp.set_cookie(i18n.COOKIE, row["code"], max_age=365 * 24 * 3600, samesite="lax", httponly=True)
 

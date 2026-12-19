@@ -772,5 +772,8 @@
 "Yedek kur yok": "Fără curs de rezervă",
 "saat sonra kullanılamaz olacak. Süresi dolunca ödemelerde piyasa kuru (yedek) kullanılır.": "ore până la expirare. Apoi plățile folosesc cursul de piață (rezervă).",
 "ödemelerde piyasa kuru (yedek) kullanılıyor.": "plățile folosesc cursul de piață (rezervă).",
-"{} bülteni zaten yüklü. Piyasa kurları güncel.": "Buletinul din {} este deja încărcat. Cursurile de piață sunt la zi."
+"{} bülteni zaten yüklü. Piyasa kurları güncel.": "Buletinul din {} este deja încărcat. Cursurile de piață sunt la zi.",
+"Magfi bildirimi": "Notificare Magfi",
+"Magfi doğrulama kodu": "Cod de verificare Magfi",
+"Magfi çekim doğrulama kodunuz: {}. 5 dakika geçerlidir. Kimseyle paylaşmayın.": "Codul tău Magfi de verificare a retragerii: {}. Valabil 5 minute. Nu îl împărtăși nimănui."
 }

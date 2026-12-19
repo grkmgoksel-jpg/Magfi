@@ -772,5 +772,8 @@
 "Yedek kur yok": "Sin tipo de respaldo",
 "saat sonra kullanılamaz olacak. Süresi dolunca ödemelerde piyasa kuru (yedek) kullanılır.": "horas para que venza. Después, los pagos usarán el tipo de mercado (respaldo).",
 "ödemelerde piyasa kuru (yedek) kullanılıyor.": "los pagos usan el tipo de mercado (respaldo).",
-"{} bülteni zaten yüklü. Piyasa kurları güncel.": "El boletín del {} ya está cargado. Los tipos de mercado están al día."
+"{} bülteni zaten yüklü. Piyasa kurları güncel.": "El boletín del {} ya está cargado. Los tipos de mercado están al día.",
+"Magfi bildirimi": "Notificación de Magfi",
+"Magfi doğrulama kodu": "Código de verificación de Magfi",
+"Magfi çekim doğrulama kodunuz: {}. 5 dakika geçerlidir. Kimseyle paylaşmayın.": "Tu código de verificación de retiro de Magfi: {}. Válido por 5 minutos. No lo compartas con nadie."
 }

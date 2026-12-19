@@ -772,5 +772,8 @@
 "Yedek kur yok": "Sem cotação de reserva",
 "saat sonra kullanılamaz olacak. Süresi dolunca ödemelerde piyasa kuru (yedek) kullanılır.": "horas para expirar. Depois disso, os pagamentos usam a cotação de mercado (reserva).",
 "ödemelerde piyasa kuru (yedek) kullanılıyor.": "os pagamentos usam a cotação de mercado (reserva).",
-"{} bülteni zaten yüklü. Piyasa kurları güncel.": "O boletim de {} já está carregado. As cotações de mercado estão atualizadas."
+"{} bülteni zaten yüklü. Piyasa kurları güncel.": "O boletim de {} já está carregado. As cotações de mercado estão atualizadas.",
+"Magfi bildirimi": "Notificação da Magfi",
+"Magfi doğrulama kodu": "Código de verificação da Magfi",
+"Magfi çekim doğrulama kodunuz: {}. 5 dakika geçerlidir. Kimseyle paylaşmayın.": "Seu código de verificação de saque da Magfi: {}. Válido por 5 minutos. Não o compartilhe com ninguém."
 }

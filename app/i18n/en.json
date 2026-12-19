@@ -772,5 +772,8 @@
 "Yedek kur yok": "No backup rate",
 "saat sonra kullanılamaz olacak. Süresi dolunca ödemelerde piyasa kuru (yedek) kullanılır.": "hours until it expires. After that, payments use the market rate (backup).",
 "ödemelerde piyasa kuru (yedek) kullanılıyor.": "payments are using the market rate (backup).",
-"{} bülteni zaten yüklü. Piyasa kurları güncel.": "The {} bulletin is already loaded. Market rates are up to date."
+"{} bülteni zaten yüklü. Piyasa kurları güncel.": "The {} bulletin is already loaded. Market rates are up to date.",
+"Magfi bildirimi": "Magfi notification",
+"Magfi doğrulama kodu": "Magfi verification code",
+"Magfi çekim doğrulama kodunuz: {}. 5 dakika geçerlidir. Kimseyle paylaşmayın.": "Your Magfi withdrawal verification code: {}. Valid for 5 minutes. Do not share it with anyone."
 }

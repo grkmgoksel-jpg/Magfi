@@ -772,5 +772,8 @@
 "Yedek kur yok": "Қосалқы бағам жоқ",
 "saat sonra kullanılamaz olacak. Süresi dolunca ödemelerde piyasa kuru (yedek) kullanılır.": "сағаттан кейін мерзімі өтеді. Содан кейін төлемдерде нарық бағамы (қосалқы) қолданылады.",
 "ödemelerde piyasa kuru (yedek) kullanılıyor.": "төлемдерде нарық бағамы (қосалқы) қолданылуда.",
-"{} bülteni zaten yüklü. Piyasa kurları güncel.": "{} бюллетені жүктеліп қойған. Нарық бағамдары жаңартылған."
+"{} bülteni zaten yüklü. Piyasa kurları güncel.": "{} бюллетені жүктеліп қойған. Нарық бағамдары жаңартылған.",
+"Magfi bildirimi": "Magfi хабарламасы",
+"Magfi doğrulama kodu": "Magfi растау коды",
+"Magfi çekim doğrulama kodunuz: {}. 5 dakika geçerlidir. Kimseyle paylaşmayın.": "Magfi қаражат шығаруды растау кодыңыз: {}. 5 минут жарамды. Ешкімге бермеңіз."
 }

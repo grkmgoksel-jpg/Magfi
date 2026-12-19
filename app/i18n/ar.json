@@ -772,5 +772,8 @@
 "Yedek kur yok": "لا يوجد سعر احتياطي",
 "saat sonra kullanılamaz olacak. Süresi dolunca ödemelerde piyasa kuru (yedek) kullanılır.": "ساعة حتى انتهاء الصلاحية. بعدها تستخدم المدفوعات سعر السوق (احتياطي).",
 "ödemelerde piyasa kuru (yedek) kullanılıyor.": "تستخدم المدفوعات سعر السوق (احتياطي).",
-"{} bülteni zaten yüklü. Piyasa kurları güncel.": "نشرة {} محمّلة بالفعل. أسعار السوق محدّثة."
+"{} bülteni zaten yüklü. Piyasa kurları güncel.": "نشرة {} محمّلة بالفعل. أسعار السوق محدّثة.",
+"Magfi bildirimi": "إشعار من Magfi",
+"Magfi doğrulama kodu": "رمز التحقق من Magfi",
+"Magfi çekim doğrulama kodunuz: {}. 5 dakika geçerlidir. Kimseyle paylaşmayın.": "رمز التحقق من السحب في Magfi: {}. صالح لمدة 5 دقائق. لا تشاركه مع أحد."
 }

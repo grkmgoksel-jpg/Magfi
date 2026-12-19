@@ -42,13 +42,31 @@ TEMPLATES = {
 }
 
 
-def render(template, params):
+LANG_SQL = "COALESCE(c.preferred_language, j.default_language, 'tr')"  # alıcının dili: seçtiği, yoksa ülkesininki
+LANG_JOIN = "LEFT JOIN crm_account c ON c.crm_account_id = n.crm_account_id LEFT JOIN jurisdiction j ON j.jurisdiction_id = c.country_id"
+
+
+def localize(text, lang):
+    """Türkçe metni alıcının diline çevirir (app/i18n katalogları); çevirisi olmayan dil ya da metin Türkçe kalır."""
+    from . import i18n
+    return i18n.text(lang, text) if lang in i18n.LANGS and lang != i18n.DEFAULT else text
+
+
+def render(template, params, lang="tr"):
+    """Bildirim metni: tutarlar alıcının dilinin sayı biçimiyle yazılır, metin o dile çevrilir."""
+    from . import i18n
     from .web import money
-    p = {k: (money(v) if k in ("amount", "fee") and v is not None else v) for k, v in (params or {}).items()}
+    lang = lang if lang in i18n.LANGS else i18n.DEFAULT
+    token = i18n.CURRENT.set(lang)
     try:
-        return TEMPLATES.get(template, template).format(**p)
-    except (KeyError, IndexError):
-        return TEMPLATES.get(template, template)
+        p = {k: (money(v) if k in ("amount", "fee") and v is not None else v) for k, v in (params or {}).items()}
+        try:
+            text = TEMPLATES.get(template, template).format(**p)
+        except (KeyError, IndexError):
+            text = TEMPLATES.get(template, template)
+    finally:
+        i18n.CURRENT.reset(token)
+    return localize(text, lang)
 
 
 def send(channel, address, text, subject="Magfi bildirimi", account=None):
@@ -77,12 +95,13 @@ def send(channel, address, text, subject="Magfi bildirimi", account=None):
 
 def send_direct(notification_id, text):
     """OTP gibi açık metni veritabanına yazılmayan mesajlar: uygulama aynı istekte gönderir."""
-    row = db.one("SELECT n.channel, n.crm_account_id, fn_contact_address(n.contact_point_id) AS address FROM notification n "
-                 "WHERE notification_id = %s", (notification_id,))
+    row = db.one(f"SELECT n.channel, n.crm_account_id, fn_contact_address(n.contact_point_id) AS address, {LANG_SQL} AS lang "
+                 f"FROM notification n {LANG_JOIN} WHERE notification_id = %s", (notification_id,))
     if not row:
         return
     try:
-        provider = send(row["channel"], row["address"], text, "Magfi doğrulama kodu", account=row["crm_account_id"])
+        provider = send(row["channel"], row["address"], localize(text, row["lang"]),
+                        localize("Magfi doğrulama kodu", row["lang"]), account=row["crm_account_id"])
         db.query("UPDATE notification SET status='SENT', sent_at=now(), provider=%s, attempts=attempts+1 WHERE notification_id=%s",
                  (provider, notification_id))
     except Exception as e:  # noqa: BLE001
@@ -91,14 +110,14 @@ def send_direct(notification_id, text):
 
 
 def process_notifications():
-    rows = db.query("""SELECT n.notification_id, n.channel, n.template_code, n.template_params, n.attempts, n.crm_account_id,
-                              fn_contact_address(n.contact_point_id) AS address
-                         FROM notification n WHERE n.status = 'QUEUED' AND n.template_code NOT LIKE 'OTP_%'
+    rows = db.query(f"""SELECT n.notification_id, n.channel, n.template_code, n.template_params, n.attempts, n.crm_account_id,
+                              fn_contact_address(n.contact_point_id) AS address, {LANG_SQL} AS lang
+                         FROM notification n {LANG_JOIN} WHERE n.status = 'QUEUED' AND n.template_code NOT LIKE 'OTP_%'
                         ORDER BY n.created_at LIMIT 20""")
     for r in rows:
-        text = render(r["template_code"], r["template_params"])
+        text = render(r["template_code"], r["template_params"], r["lang"])
         try:
-            provider = send(r["channel"], r["address"], text, account=r["crm_account_id"])
+            provider = send(r["channel"], r["address"], text, localize("Magfi bildirimi", r["lang"]), account=r["crm_account_id"])
             db.query("UPDATE notification SET status='SENT', sent_at=now(), provider=%s, attempts=attempts+1 "
                      "WHERE notification_id=%s", (provider, r["notification_id"]))
         except Exception as e:  # noqa: BLE001
