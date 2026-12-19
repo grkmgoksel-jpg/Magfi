@@ -75,8 +75,8 @@ SELECT fn_register_user('ADVERTISER', 'reklamveren', 'demo1234', 'Kuzey Kahve A.
 SELECT fn_register_user('COMMUNITY_OWNER', 'topluluk', 'demo1234', 'Teknoloji Haberleri TR', 'TR', 'B2C', 'editor@teknohaber.local');
 SELECT fn_register_user('COMMUNITY_OWNER', 'bucharest', 'demo1234', 'Bucharest Tech Daily', 'RO', 'B2C', 'admin@bucharesttech.local');
 
-INSERT INTO community (owner_id, telegram_chat_id, title, country_id, currency_code)
-SELECT c.crm_account_id, v.chat, v.title, j.jurisdiction_id, j.reporting_currency
+INSERT INTO community (owner_id, external_id, title, country_id, currency_code)
+SELECT c.crm_account_id, v.chat::text, v.title, j.jurisdiction_id, j.reporting_currency
   FROM (VALUES ('topluluk', -1001100000001, 'Teknoloji Haberleri'), ('topluluk', -1001100000002, 'Kripto Gündem'),
                ('bucharest', -1001100000003, 'Bucharest Tech')) AS v(u, chat, title)
   JOIN auth_identity a ON a.provider = 'PASSWORD' AND a.provider_user_id = v.u

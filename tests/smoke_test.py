@@ -121,8 +121,8 @@ r = own.post("/topluluk/topluluklar", data={"title": "Duman Testi Grubu", "chat_
 check("bot yokken (geliştirme) topluluk uyarıyla eklenir", "doğrulanmadı" in flash(r), flash(r))
 page = own.get("/topluluk/cekim").text
 wallet = re.search(r'<option value="(\d+)">TRY', page).group(1)
-iban = "TR12 0001 0012 3456 " + str(uuid.uuid4().int)[:14]
-r = own.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "1000", "iban": iban, "idem": uuid.uuid4().hex})
+hesap = "TR12 0001 0012 3456 " + str(uuid.uuid4().int)[:14]
+r = own.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "1000", "account_no": hesap, "idem": uuid.uuid4().hex})
 check("yeni IBAN → doğrulama kodu istenir", "/dogrula" in r.headers.get("location", ""), r.headers.get("location"))
 verify = r.headers["location"]
 r = own.post(verify, data={"code": "000000"})
@@ -132,7 +132,7 @@ code = re.search(r"doğrulama kodunuz: (\d{6})", inbox).group(1)
 check("başka kullanıcı doğrulama kodunu göremez", code not in login("reklamveren").get("/gelistirici/gelen-kutusu").text)
 r = own.post(verify, data={"code": code})
 check("doğru kodla çekim tamamlandı", "gönderildi" in flash(r), flash(r))
-r = own.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "999999", "iban": iban, "idem": uuid.uuid4().hex})
+r = own.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "999999", "account_no": hesap, "idem": uuid.uuid4().hex})
 check("bakiyeden fazla çekim → MG001", "yetersiz" in flash(r).lower(), flash(r))
 inv = re.search(r'/topluluk/faturalar/(\d+)\.xml', own.get("/topluluk/faturalar").text).group(1)
 r = own.get(f"/topluluk/faturalar/{inv}.xml")

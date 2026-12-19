@@ -1,5 +1,4 @@
 """Topluluk sahibi paneli: kazançlar, topluluklar, 2FA'lı çekim, komisyon faturaları ve e-Fatura XML."""
-import re
 import uuid
 from decimal import Decimal
 
@@ -35,8 +34,8 @@ def dashboard(request: Request):
                             FROM financial_transaction WHERE community_owner_id=%s AND transaction_type='PAYOUT' AND status='POSTED'
                              AND COALESCE(local_currency_code, currency_code)=%s AND occurred_at >= date_trunc('month', now()) - INTERVAL '5 months' GROUP BY 1""", (u["id"], cur))
     offers = db.query("""SELECT o.*, cm.title AS community, c.title AS campaign, c.currency_code, c.ad_text, c.ad_url,
-                                adv.display_name AS advertiser
-                           FROM ad_offer o JOIN community cm USING (community_id) JOIN campaign c USING (campaign_id)
+                                adv.display_name AS advertiser, replace(p.post_url_example, '{id}', cm.external_id) AS url_example
+                           FROM ad_offer o JOIN community cm USING (community_id) JOIN platform p USING (platform_code) JOIN campaign c USING (campaign_id)
                            JOIN crm_account adv ON adv.crm_account_id = c.advertiser_id
                           WHERE cm.owner_id=%s AND (o.status IN ('PENDING','ACCEPTED','PUBLISHED')
                                 OR o.decided_at > now() - INTERVAL '7 days' OR o.paid_at > now() - INTERVAL '7 days')
@@ -95,10 +94,13 @@ def offer_decide(request: Request, oid: int, accept: str = Form(...)):
 def offer_publish(request: Request, oid: int, post_url: str = Form(...)):
     u = require(request, *ROLE)
     post_url = post_url.strip()
-    if not re.fullmatch(r"https://t\.me/\S+", post_url):
+    # Biçim platform tablosundan gelir; aynı kural veritabanında fn_offer_publish içinde de uygulanır (MG029).
+    p = db.one("""SELECT fn_post_url_ok(o.community_id, %s) AS ok, replace(p.post_url_example, '{id}', cm.external_id) AS example
+                    FROM ad_offer o JOIN community cm USING (community_id) JOIN platform p USING (platform_code)
+                   WHERE o.offer_id=%s AND cm.owner_id=%s""", (post_url, oid, u["id"]))
+    if p and not p["ok"]:
         return redirect("/topluluk#teklifler", "warning",
-                        "Gönderi bağlantısı https://t.me/kanal/123 biçiminde olmalı (Telegram'da gönderiye uzun basıp "
-                        "\"Bağlantıyı kopyala\").")
+                        f"Gönderi bağlantısı {p['example']} biçiminde olmalı. Gönderiye uzun basıp bağlantıyı kopyalayın.")
     db.run("offer_publish", lambda cur: cur.execute("SELECT fn_offer_publish(%s, %s, %s)", (oid, post_url, u["id"])), u["id"])
     return redirect("/topluluk#teklifler", "success", "Yayın bildirildi; reklamveren onaylayınca ödeme cüzdanınıza geçer.")
 
@@ -123,8 +125,8 @@ def add_community(request: Request, title: str = Form(...), chat_id: int = Form(
     else:
         return redirect("/topluluk", "danger", "Topluluk sahipliği doğrulanamıyor: Telegram botu ayarlı değil. Yöneticiye başvurun.")
     db.run("community_add", lambda cur: cur.execute(
-        "INSERT INTO community (owner_id, telegram_chat_id, title, country_id, currency_code) VALUES (%s,%s,%s,%s,%s)",
-        (u["id"], chat_id, title, u["country_id"], u["reporting_currency"])), u["id"])
+        "INSERT INTO community (owner_id, external_id, title, country_id, currency_code) VALUES (%s,%s,%s,%s,%s)",
+        (u["id"], str(chat_id), title, u["country_id"], u["reporting_currency"])), u["id"])
     return redirect("/topluluk", "warning" if note else "success",
                     "Topluluk eklendi; reklamverenler artık bu topluluğu seçebilir." + note)
 
@@ -134,16 +136,19 @@ def add_community(request: Request, title: str = Form(...), chat_id: int = Form(
 def withdraw_form(request: Request):
     u = require(request, *ROLE)
     wallets = db.query("SELECT * FROM wallet WHERE crm_account_id=%s ORDER BY currency_code", (u["id"],))
-    return render(request, "owner/withdraw.html", wallets=wallets, idem=uuid.uuid4().hex)
+    # Hesap biçimi ülkeden gelir: Meksika CLABE, diğerleri IBAN
+    fmt = db.one("SELECT b.* FROM jurisdiction j JOIN bank_account_format b ON b.format_code = j.bank_account_format "
+                 "WHERE j.jurisdiction_id=%s", (u["country_id"],))
+    return render(request, "owner/withdraw.html", wallets=wallets, fmt=fmt, idem=uuid.uuid4().hex)
 
 
 @router.post("/cekim")
-def withdraw_request(request: Request, wallet_id: int = Form(...), amount: Decimal = Form(...), iban: str = Form(...),
+def withdraw_request(request: Request, wallet_id: int = Form(...), amount: Decimal = Form(...), account_no: str = Form(...),
                      idem: str = Form(...)):
     u = require(request, *ROLE)
 
     def work(cur):
-        cur.execute("SELECT fn_withdrawal_request('WEB', %s, %s, %s, %s, %s) AS id", (idem, wallet_id, amount, iban, u["id"]))
+        cur.execute("SELECT fn_withdrawal_request('WEB', %s, %s, %s, %s, %s) AS id", (idem, wallet_id, amount, account_no, u["id"]))
         wid = cur.fetchone()["id"]
         cur.execute("SELECT is_new_bank_account, two_factor_verified_at FROM withdrawal WHERE withdrawal_id=%s", (wid,))
         w = cur.fetchone()
@@ -164,7 +169,7 @@ def withdraw_request(request: Request, wallet_id: int = Form(...), amount: Decim
     if code:
         notify.send_direct(notif, f"Magfi çekim doğrulama kodunuz: {code}. 5 dakika geçerlidir. Kimseyle paylaşmayın.")
         return redirect(f"/topluluk/cekim/{wid}/dogrula", "info",
-                        "Bu IBAN'a ilk kez çekim yapıyorsunuz. Telegram veya e-posta ile gelen 6 haneli kodu girin.")
+                        "Bu banka hesabına ilk kez çekim yapıyorsunuz. Telegram veya e-posta ile gelen 6 haneli kodu girin.")
     db.run("withdrawal_complete", lambda cur: cur.execute("SELECT fn_withdrawal_complete(%s,%s)", (wid, u["id"])), u["id"], str(wid))
     return redirect("/topluluk", "success", "Çekim talebiniz işlendi ve banka hesabınıza gönderildi (test).")
 

@@ -22,7 +22,8 @@ DO $$ BEGIN
   INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, rate, liable_party, valid_period)
   SELECT 'TR-DST', 2, jurisdiction_id, 'DST', 'PERIODIC', 0.05, 'MAGFI', daterange('2026-01-01','2027-01-01')
     FROM jurisdiction WHERE iso_country_code='TR';
-  ASSERT (SELECT count(*) FROM audit_log WHERE table_name='tax_rule') = 2, 'audit_log tax_rule';
+  ASSERT (SELECT count(*) FROM audit_log a JOIN tax_rule t ON t.tax_rule_id::text = a.record_id
+           WHERE a.table_name = 'tax_rule' AND t.rule_code = 'TR-DST') = 2, 'audit_log tax_rule';
   RAISE NOTICE 'PASS S10 R2 kabul edildi, kural eklemeleri denetim izinde (şifreli)';
 END $$;
 
@@ -273,8 +274,8 @@ DO $$ DECLARE c BIGINT; cm BIGINT; q RECORD; BEGIN
   INSERT INTO commission_rule (segment, applies_to, rate, valid_period)
   SELECT segment, 'COMMUNITY_OWNER', 0.15, daterange('2025-01-01', NULL) FROM crm_account WHERE crm_account_id = 4;
   INSERT INTO campaign (advertiser_id, title, budget_amount, currency_code) VALUES (3, 'JPY testi', 1000, 'JPY') RETURNING campaign_id INTO c;
-  INSERT INTO community (owner_id, telegram_chat_id, title, country_id, currency_code)
-  SELECT 4, -1, 'JPY topluluğu', country_id, 'JPY' FROM crm_account WHERE crm_account_id = 4 RETURNING community_id INTO cm;
+  INSERT INTO community (owner_id, external_id, title, country_id, currency_code)
+  SELECT 4, '-1', 'JPY topluluğu', country_id, 'JPY' FROM crm_account WHERE crm_account_id = 4 RETURNING community_id INTO cm;
   SELECT * INTO q FROM fn_payout_quote(c, cm, 103);          -- 103 × 0,15 = 15,45 → 15 JPY
   ASSERT q.commission = 15 AND q.share = 88 AND q.share_local = 88, 'JPY kuruşsuz olmalı';
   RAISE NOTICE 'PASS 150-ROUND JPY 0, USD 2, KWD 3 hane';

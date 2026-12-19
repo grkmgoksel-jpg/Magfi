@@ -17,7 +17,7 @@
       <button name="accept" value="0" class="btn btn-sm btn-outline-danger">Reddet</button></form>
     {% elif o.status == 'ACCEPTED' %}
     <form method="post" action="/topluluk/teklifler/{{ o.offer_id }}/yayin" class="input-group input-group-sm">
-      <input name="post_url" type="url" class="form-control" placeholder="https://t.me/kanal/123" required pattern="https://t\.me/\S+" aria-label="Gönderi bağlantısı">
+      <input name="post_url" type="url" class="form-control" placeholder="{{ o.url_example }}" required aria-label="Gönderi bağlantısı">
       <button class="btn btn-primary">Yayınladım</button></form>
     {% elif o.status == 'PUBLISHED' %}
     <div class="small text-muted mt-1"><a href="{{ o.post_url }}" target="_blank" rel="noopener">Gönderi</a> · reklamverenin onayı bekleniyor</div>
