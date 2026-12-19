@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Yevmiye{% endblock %}
+{% block heading %}Yevmiye defteri{% endblock %}
+{% block content %}
+{% set can_write = user.role != 'AUDITOR' %}
+<div class="alert alert-light border small"><i class="bi bi-journal-text"></i> Kayıtlar değiştirilemez ve silinemez. Hatalı kayıt, borç ve alacağı yer değiştirmiş bir ters kayıtla düzeltilir; özgün kayıt defterde kalır.</div>
+<div class="row g-4">
+<div class="{{ 'col-xl-8' if can_write else 'col-12' }}"><div class="card"><div class="card-body">
+  <form method="get" class="d-flex gap-2 mb-3" data-no-busy>
+    <input name="no" value="{{ no }}" inputmode="numeric" class="form-control form-control-sm w-auto" placeholder="Kayıt no" aria-label="Kayıt no">
+    <button class="btn btn-sm btn-primary"><i class="bi bi-search"></i> Bul</button>
+    {% if no %}<a href="/finans/yevmiye" class="btn btn-sm btn-outline-secondary">Temizle</a>{% endif %}
+  </form>
+  <div class="table-responsive">
+  <table class="table table-sm align-middle"><thead><tr><th>#</th><th>Tarih</th><th>Kayıt</th><th>Hesap</th><th class="text-end">Borç</th><th class="text-end">Alacak</th></tr></thead>
+  {% for e in rows %}<tbody class="border-top" id="kayit-{{ e.journal_entry_id }}">
+    {% for l in e.lines %}<tr>
+      {% if loop.first %}<td rowspan="{{ e.lines|length }}" class="fw-semibold align-top">{{ e.journal_entry_id }}</td>
+      <td rowspan="{{ e.lines|length }}" class="small text-nowrap align-top">{{ e.entry_date.strftime('%d.%m.%Y') }}</td>
+      <td rowspan="{{ e.lines|length }}" class="small align-top">
+        <div class="fw-semibold">{{ ENTRY_TR.get(e.entry_type, e.entry_type) }}</div>
+        <div class="text-muted">{{ e.description or '' }}</div>
+        {% if e.ticket_ref %}<div><span>Bilet</span> <code>{{ e.ticket_ref }}</code></div>{% endif %}
+        {% if e.maker %}<div><span>Oluşturan</span> <b>{{ e.maker }}</b></div>{% endif %}
+        {% if e.checker %}<div><span>Onaylayan</span> <b>{{ e.checker }}</b></div>{% endif %}
+        {% if e.reversed_by %}<a class="badge text-bg-secondary text-decoration-none" href="?no={{ e.reversed_by }}"><span>Ters çevrildi</span> <span>#{{ e.reversed_by }}</span></a>
+        {% elif can_write and e.entry_type not in ('REVERSAL', 'WITHDRAWAL') %}
+        <details class="mt-1"><summary>Ters kayıt</summary>
+          <form method="post" action="/finans/yevmiye/{{ e.journal_entry_id }}/ters" class="d-flex gap-1 mt-1">
+            <input name="reason" class="form-control form-control-sm" placeholder="Gerekçe" aria-label="Gerekçe" maxlength="300" required>
+            <button class="btn btn-sm btn-outline-danger text-nowrap">Ters çevir</button></form></details>{% endif %}
+      </td>{% endif %}
+      <td class="small"><code>{{ l.code }}</code>{% if l.owner %}<div class="text-muted" dir="auto">{{ l.owner }}</div>{% endif %}</td>
+      <td class="text-end text-nowrap">{{ l.debit|money(l.cur, l.digits) if l.debit }}</td><td class="text-end text-nowrap">{{ l.credit|money(l.cur, l.digits) if l.credit }}</td>
+    </tr>{% endfor %}
+  </tbody>{% else %}<tbody>{% with cols=6, icon='bi-journal-text', text='Yevmiye kaydı bulunamadı' %}{% include "_empty.html" %}{% endwith %}</tbody>{% endfor %}
+  </table></div>
+  {% if page > 1 or has_next %}
+  <nav class="d-flex justify-content-between align-items-center mt-2" aria-label="Sayfalar">
+    {% if page > 1 %}<a class="btn btn-sm btn-outline-secondary" href="?sayfa={{ page - 1 }}"><i class="bi bi-chevron-left"></i> Daha yeni</a>{% else %}<span></span>{% endif %}
+    <span class="small text-muted">Sayfa {{ page }}</span>
+    {% if has_next %}<a class="btn btn-sm btn-outline-secondary" href="?sayfa={{ page + 1 }}">Daha eski <i class="bi bi-chevron-right"></i></a>{% else %}<span></span>{% endif %}
+  </nav>{% endif %}
+</div></div></div>
+{% if can_write %}
+<div class="col-xl-4"><div class="card"><div class="card-body">
+  <h5 class="card-title">Manuel düzeltme</h5>
+  <p class="small text-muted">Düzeltmeyi bir finans kullanıcısı hazırlar, başka bir finans veya yönetici kullanıcısı kendi şifresiyle onaylar.</p>
+  <form method="post" action="/finans/yevmiye/duzeltme" autocomplete="off">
+    <input type="hidden" name="idem" value="{{ new_key() }}">
+    {% for name, label in (('debit_account', 'Borç hesabı'), ('credit_account', 'Alacak hesabı')) %}
+    <div class="mb-2"><label class="form-label small" for="{{ name }}">{{ label }}</label>
+      <select id="{{ name }}" name="{{ name }}" class="form-select form-select-sm" required><option value="">Seçin</option>
+      {% for a in accounts %}<option value="{{ a.account_id }}">{{ a.account_code }}{% if a.owner %} ({{ a.owner }}){% endif %}</option>{% endfor %}</select></div>{% endfor %}
+    <div class="row g-2 mb-2">
+      <div class="col"><label class="form-label small" for="amount">Tutar</label><input id="amount" name="amount" type="number" step="any" min="0" class="form-control form-control-sm" required></div>
+      <div class="col"><label class="form-label small" for="ticket">Bilet no</label><input id="ticket" name="ticket" class="form-control form-control-sm" maxlength="60" required></div></div>
+    <div class="mb-3"><label class="form-label small" for="reason">Gerekçe</label><input id="reason" name="reason" class="form-control form-control-sm" maxlength="300" required></div>
+    <div class="row g-2 mb-3">
+      <div class="col"><label class="form-label small" for="checker">Onaylayan kullanıcı adı</label><input id="checker" name="checker" class="form-control form-control-sm" autocomplete="off" required></div>
+      <div class="col"><label class="form-label small" for="checker_password">Onaylayan şifresi</label><input id="checker_password" name="checker_password" type="password" class="form-control form-control-sm" autocomplete="new-password" required></div></div>
+    <button class="btn btn-primary btn-sm w-100">Onayla ve kaydet</button>
+  </form>
+</div></div></div>{% endif %}
+</div>
+{% endblock %}

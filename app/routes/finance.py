@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse, Response
 from .. import db
 from ..config import settings
 from ..services import fx_auto, transfer
-from ..web import monthly_chart, redirect, render, require
+from ..web import TXN_TR, monthly_chart, redirect, render, require
 
 router = APIRouter(prefix="/finans")
 ROLE = ("FINANCE", "PLATFORM_ADMIN", "AUDITOR")
@@ -28,7 +28,7 @@ def dashboard(request: Request):
     kpi = db.query("""SELECT currency_code,
                              sum(amount) FILTER (WHERE transaction_type='TOPUP') AS topup,
                              sum(amount) FILTER (WHERE transaction_type='PAYOUT') AS payout,
-                             count(*) AS txns FROM financial_transaction GROUP BY 1 ORDER BY 1""")
+                             count(*) AS txns FROM financial_transaction WHERE status='POSTED' GROUP BY 1 ORDER BY 1""")
     balances = db.query("""SELECT a.account_type, a.currency_code, sum(l.credit - l.debit) AS bal
                              FROM ledger_line l JOIN account a USING (account_id)
                             WHERE a.account_type IN ('COMMISSION_INCOME','FEE_INCOME','TAX_PAYABLE','ESCROW')
@@ -179,6 +179,67 @@ def reopen_period(request: Request, pid: int, reason: str = Form("")):
     u = require(request, *WRITE)
     db.run("period_reopen", lambda cur: cur.execute("SELECT fn_reopen_period(%s,%s,%s)", (pid, u["id"], reason)), u["id"], str(pid))
     return redirect("/finans/donemler", "warning", "Dönem gerekçeyle yeniden açıldı; işlem denetim izine yazıldı.")
+
+
+# ---------- Yevmiye (FR-11, FR-12, FR-55) ----------
+JOURNAL_PAGE = 25
+ENTRY_TR = {**TXN_TR, "REVERSAL": "Ters kayıt", "WRITE_OFF": "Silme", "FX_REVALUATION": "Kur değerlemesi", "TAX": "Vergi"}
+
+
+@router.get("/yevmiye", response_class=HTMLResponse)
+def journal(request: Request, no: str = "", sayfa: str = "1"):
+    u = require(request, *ROLE)
+    # Geçersiz değerler yok sayılır; 18 hane BIGINT sınırının içinde kalır.
+    number = int(no) if no.isdecimal() and len(no) <= 18 else None
+    page = max(1, int(sayfa)) if sayfa.isdecimal() and len(sayfa) <= 6 else 1
+    rows = db.query("""SELECT je.*, m.display_name AS maker, c.display_name AS checker, rv.journal_entry_id AS reversed_by
+                         FROM journal_entry je LEFT JOIN crm_account m ON m.crm_account_id = je.created_by
+                         LEFT JOIN crm_account c ON c.crm_account_id = je.approved_by
+                         LEFT JOIN journal_entry rv ON rv.reverses_entry_id = je.journal_entry_id
+                        WHERE %(no)s::bigint IS NULL OR je.journal_entry_id = %(no)s::bigint
+                        ORDER BY je.journal_entry_id DESC LIMIT %(limit)s OFFSET %(offset)s""",
+                    {"no": number, "limit": JOURNAL_PAGE + 1, "offset": 0 if number else (page - 1) * JOURNAL_PAGE})
+    has_next, rows = len(rows) > JOURNAL_PAGE, rows[:JOURNAL_PAGE]
+    lines = {}
+    for ln in db.query("""SELECT l.journal_entry_id, a.account_code AS code, o.display_name AS owner, l.debit, l.credit,
+                                 l.currency_code AS cur, cu.minor_unit AS digits
+                            FROM ledger_line l JOIN account a USING (account_id) JOIN currency cu ON cu.currency_code = l.currency_code
+                            LEFT JOIN crm_account o ON o.crm_account_id = a.owner_crm_account_id
+                           WHERE l.journal_entry_id = ANY(%s) ORDER BY l.journal_entry_id, l.line_no""",
+                       ([r["journal_entry_id"] for r in rows],)):
+        lines.setdefault(ln["journal_entry_id"], []).append(ln)
+    for r in rows:
+        r["lines"] = lines.get(r["journal_entry_id"], [])
+    accounts = [] if u["role"] == "AUDITOR" else db.query(
+        """SELECT a.account_id, a.account_code, o.display_name AS owner FROM account a
+             LEFT JOIN crm_account o ON o.crm_account_id = a.owner_crm_account_id
+            WHERE a.status = 'ACTIVE' ORDER BY a.currency_code, a.account_code""")
+    return render(request, "fin/journal.html", rows=rows, accounts=accounts, no=number or "", page=page, has_next=has_next,
+                  ENTRY_TR=ENTRY_TR)
+
+
+@router.post("/yevmiye/duzeltme")
+def journal_adjust(request: Request, debit_account: int = Form(...), credit_account: int = Form(...), amount: Decimal = Form(...),
+                   reason: str = Form(""), ticket: str = Form(""), checker: str = Form(""), checker_password: str = Form(""),
+                   idem: str = Form(...)):
+    """Maker-checker: oturumdaki kullanıcı hazırlar, ikinci kullanıcı kendi şifresiyle onaylar."""
+    u = require(request, *WRITE)
+    # "login" adı bilerek aynı: hatalı onay şifresi, girişteki 5 deneme kilidine (fn_login) sayılır.
+    approver = db.run("login", lambda cur: cur.execute("SELECT crm_account_id FROM fn_login(%s, %s)", (checker, checker_password))
+                      .fetchone()["crm_account_id"], request_ref=checker.strip().lower(), serializable=False)
+    entry = db.run("journal_adjustment", lambda cur: cur.execute(
+        "CALL sp_create_manual_adjustment(%s::text, %s::bigint, %s::bigint, %s::numeric, %s::text, %s::text, %s::bigint, %s::bigint, NULL)",
+        (idem, debit_account, credit_account, amount, reason, ticket, u["id"], approver)).fetchone()["p_entry_id"], u["id"], idem)
+    return redirect("/finans/yevmiye", "success", f"Düzeltme kaydı #{entry} oluşturuldu.")
+
+
+@router.post("/yevmiye/{eid}/ters")
+def journal_reverse(request: Request, eid: int, reason: str = Form("")):
+    u = require(request, *WRITE)
+    rid = db.run("journal_reverse", lambda cur: cur.execute(
+        "CALL sp_reverse_journal_entry(%s::bigint, %s::bigint, %s::text, NULL)", (eid, u["id"], reason))
+        .fetchone()["p_reversal_id"], u["id"], str(eid))
+    return redirect("/finans/yevmiye", "success", f"#{eid} numaralı kayıt, #{rid} numaralı ters kayıtla düzeltildi.")
 
 
 # ---------- Mutabakat (DR-09) ve PSP ekstresi (FR-56, FR-66) ----------

@@ -61,13 +61,13 @@ def dashboard(request: Request):
     u = require(request, *ROLE)
     campaigns = db.query("""SELECT c.*, e.balance AS escrow,
                                    COALESCE((SELECT sum(amount) FROM financial_transaction f WHERE f.campaign_id=c.campaign_id
-                                             AND f.transaction_type='PAYOUT'),0) AS spent
+                                             AND f.transaction_type='PAYOUT' AND f.status='POSTED'),0) AS spent
                               FROM campaign c JOIN escrow_account e USING (campaign_id)
                              WHERE c.advertiser_id=%s ORDER BY c.campaign_id DESC LIMIT 5""", (u["id"],))
     wallets = _wallets(u["id"])
     cur = wallets[0]["currency_code"] if wallets else "USD"
     spend = db.query("""SELECT date_trunc('month', occurred_at) AS m, sum(amount) AS v FROM financial_transaction
-                         WHERE advertiser_id=%s AND transaction_type='PAYOUT' AND currency_code=%s
+                         WHERE advertiser_id=%s AND transaction_type='PAYOUT' AND status='POSTED' AND currency_code=%s
                            AND occurred_at >= date_trunc('month', now()) - INTERVAL '5 months' GROUP BY 1""", (u["id"], cur))
     return render(request, "adv/dashboard.html", wallets=wallets, campaigns=campaigns, txns=_transactions(u["id"], 8),
                   chart=monthly_chart(f"Aylık yayın harcaması ({cur})", spend, cur))
@@ -119,9 +119,9 @@ def campaigns(request: Request):
     u = require(request, *ROLE)
     rows = db.query("""SELECT c.*, e.balance AS escrow,
                               COALESCE((SELECT sum(amount) FROM financial_transaction f WHERE f.campaign_id=c.campaign_id
-                                        AND f.transaction_type='SPEND'),0) AS funded,
+                                        AND f.transaction_type='SPEND' AND f.status='POSTED'),0) AS funded,
                               COALESCE((SELECT sum(amount) FROM financial_transaction f WHERE f.campaign_id=c.campaign_id
-                                        AND f.transaction_type='PAYOUT'),0) AS spent
+                                        AND f.transaction_type='PAYOUT' AND f.status='POSTED'),0) AS spent
                          FROM campaign c JOIN escrow_account e USING (campaign_id)
                         WHERE c.advertiser_id=%s ORDER BY c.campaign_id DESC""", (u["id"],))
     return render(request, "adv/campaigns.html", rows=rows, wallets=_wallets(u["id"]))
@@ -158,7 +158,7 @@ def _storefront(request: Request, currency: str):
     rows = db.query(f"""SELECT cm.community_id, cm.title, cm.category, cm.member_count, cm.price_per_post, cm.currency_code,
                                cm.description, j.name AS country,
                                (SELECT count(*) FROM financial_transaction ft WHERE ft.community_id = cm.community_id
-                                   AND ft.transaction_type = 'PAYOUT') AS posts
+                                   AND ft.transaction_type = 'PAYOUT' AND ft.status = 'POSTED') AS posts
                           FROM community cm JOIN jurisdiction j ON j.jurisdiction_id = cm.country_id
                          WHERE {' AND '.join(where)}""", args)
     try_rates = {r["base_currency"]: r["rate"] for r in db.query(
@@ -193,7 +193,7 @@ def campaign_detail(request: Request, cid: int):
     u = require(request, *ROLE)
     c = db.one("SELECT c.*, e.balance AS escrow, e.account_id, "
                "COALESCE((SELECT sum(amount) FROM financial_transaction f WHERE f.campaign_id=c.campaign_id "
-               "AND f.transaction_type='PAYOUT'),0) AS spent FROM campaign c JOIN escrow_account e USING (campaign_id) "
+               "AND f.transaction_type='PAYOUT' AND f.status='POSTED'),0) AS spent FROM campaign c JOIN escrow_account e USING (campaign_id) "
                "WHERE c.campaign_id=%s AND c.advertiser_id=%s", (cid, u["id"]))
     if not c:
         return redirect("/reklamveren/kampanyalar", "danger", "Kampanya bulunamadı.")
@@ -207,7 +207,7 @@ def campaign_detail(request: Request, cid: int):
                             LEFT JOIN fx_rate r ON r.fx_rate_id = f.fx_rate_id
                             LEFT JOIN invoice_line il ON il.transaction_id = f.transaction_id AND il.transaction_occurred_at = f.occurred_at
                             LEFT JOIN invoice i ON i.invoice_id = il.invoice_id
-                           WHERE f.campaign_id=%s AND f.transaction_type='PAYOUT' ORDER BY f.occurred_at DESC""", (cid,))
+                           WHERE f.campaign_id=%s AND f.transaction_type='PAYOUT' AND f.status='POSTED' ORDER BY f.occurred_at DESC""", (cid,))
     # Defter açıklamaları "kampanya 1 → topluluk 3" gibi numara içerir ve kayıtlar değiştirilemez.
     # Okunur etiketi gösterirken kaynak işlemden isimleri alırız; asıl açıklama `description`da kalır.
     ledger = db.query("""SELECT je.posted_at, je.entry_type, je.description, l.debit, l.credit, l.currency_code,

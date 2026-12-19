@@ -23,16 +23,16 @@ def dashboard(request: Request):
                                   cm.title AS community, c.title AS campaign, adv.display_name AS advertiser
                              FROM financial_transaction f JOIN community cm USING (community_id)
                              JOIN campaign c USING (campaign_id) JOIN crm_account adv ON adv.crm_account_id = f.advertiser_id
-                            WHERE f.community_owner_id=%s AND f.transaction_type='PAYOUT' ORDER BY f.occurred_at DESC LIMIT 20""",
+                            WHERE f.community_owner_id=%s AND f.transaction_type='PAYOUT' AND f.status='POSTED' ORDER BY f.occurred_at DESC LIMIT 20""",
                         (u["id"],))
     communities = db.query("SELECT cm.*, (SELECT count(*) FROM financial_transaction f WHERE f.community_id=cm.community_id "
-                           "AND f.transaction_type='PAYOUT') AS posts FROM community cm WHERE owner_id=%s ORDER BY title", (u["id"],))
+                           "AND f.transaction_type='PAYOUT' AND f.status='POSTED') AS posts FROM community cm WHERE owner_id=%s ORDER BY title", (u["id"],))
     withdrawals = db.query("SELECT w.* FROM withdrawal w JOIN wallet USING (wallet_id) WHERE wallet.crm_account_id=%s "
                            "ORDER BY w.created_at DESC LIMIT 10", (u["id"],))
     cur = wallets[0]["currency_code"] if wallets else "TRY"
     monthly = db.query("""SELECT date_trunc('month', occurred_at) AS m,
                                  sum(COALESCE(amount_local, amount * (1 - COALESCE(commission_rate, 0)))) AS v
-                            FROM financial_transaction WHERE community_owner_id=%s AND transaction_type='PAYOUT'
+                            FROM financial_transaction WHERE community_owner_id=%s AND transaction_type='PAYOUT' AND status='POSTED'
                              AND COALESCE(local_currency_code, currency_code)=%s AND occurred_at >= date_trunc('month', now()) - INTERVAL '5 months' GROUP BY 1""", (u["id"], cur))
     offers = db.query("""SELECT o.*, cm.title AS community, c.title AS campaign, c.currency_code, c.ad_text, c.ad_url,
                                 adv.display_name AS advertiser

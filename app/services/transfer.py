@@ -117,6 +117,7 @@ def import_psp_statement(content: bytes, name: str, actor: int) -> int:
             cur.execute("""SELECT t.amount, l.ledger_line_id, l.posted_at FROM topup t
                              JOIN financial_transaction f ON f.topup_id = t.topup_id AND f.transaction_type = 'TOPUP'
                              JOIN journal_entry je ON je.source_transaction_id = f.transaction_id AND je.source_transaction_at = f.occurred_at
+                                                      AND je.entry_type = 'TOPUP'
                              JOIN ledger_line l ON l.journal_entry_id = je.journal_entry_id AND l.debit > 0
                             WHERE t.psp_reference = %s AND t.currency_code = %s LIMIT 1""", (ref, cur_code))
             m = cur.fetchone()
