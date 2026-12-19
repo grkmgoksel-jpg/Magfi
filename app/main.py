@@ -89,7 +89,9 @@ async def _app_error(request: Request, exc: db.AppError):
 
 @app.exception_handler(HTTPException)
 async def _http_error(request: Request, exc: HTTPException):
-    return render(request, "error.html", code=exc.status_code, message=exc.detail)
+    resp = render(request, "error.html", code=exc.status_code, message=exc.detail)
+    resp.status_code = exc.status_code
+    return resp
 
 
 @app.get("/saglik")
@@ -267,9 +269,3 @@ def dev_inbox(request: Request):
     show_all = user["role"] == "PLATFORM_ADMIN"
     rows = [m for m in notify.DEV_INBOX if show_all or m.get("account") == user["id"]]
     return render(request, "dev_inbox.html", rows=rows, show_all=show_all)
-
-
-@app.get("/saglik")
-def health():
-    db.one("SELECT 1 AS ok")
-    return {"durum": "çalışıyor"}
