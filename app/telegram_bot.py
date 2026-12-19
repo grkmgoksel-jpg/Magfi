@@ -4,7 +4,14 @@ Komutlar:
   /start <kod>  → Profil sayfasındaki bağlantı koduyla Telegram hesabını Magfi hesabına bağlar
   /bakiye       → Bağlı hesabın cüzdan bakiyeleri
   /yardim       → Komut listesi
+
+Ayrıca:
+  - Yeni teklif bildirimi "Kabul et / Reddet" düğmeleriyle gelir; düğmeye basınca teklif karara bağlanır
+    (yalnız teklifin topluluğunun sahibi; yetki veritabanında fn_offer_decide ile denetlenir).
+  - Bot yönetici olduğu kanal/grupta Magfi takip bağlantısı (/r/<kod>) içeren gönderiyi görünce teklif
+    kendiliğinden "yayınlandı" olur ve gönderi doğrulanmış işaretlenir (fn_offer_seen_post).
 """
+import re
 import logging
 import threading
 import time
@@ -68,10 +75,82 @@ def reply(chat_id, text):
         log.exception("Telegram mesajı gönderilemedi")
 
 
+TRACK_RE = re.compile(r"/r/([0-9a-f]{18})\b")
+
+
+def tracking_tokens(msg) -> set:
+    """Gönderideki Magfi takip kodları: düz metin, açıklama (caption) ve gizli bağlantılar (text_link)."""
+    found = set()
+    for field in ("text", "caption"):
+        found.update(TRACK_RE.findall(msg.get(field) or ""))
+    for ent in (msg.get("entities") or []) + (msg.get("caption_entities") or []):
+        found.update(TRACK_RE.findall(ent.get("url") or ""))
+    return found
+
+
+def handle_post(msg):
+    """Kanal/grup gönderisi: takip bağlantısı varsa ilgili teklif yayınlandı/doğrulandı olur."""
+    chat = msg.get("chat", {})
+    for token in tracking_tokens(msg):
+        try:
+            oid = db.run("offer_seen_post", lambda cur, t=token: cur.execute(
+                "SELECT fn_offer_seen_post(%s, %s, %s, %s) AS o",
+                (t, str(chat.get("id")), chat.get("username") or "", msg["message_id"])).fetchone()["o"],
+                request_ref=token)
+            if oid:
+                log.info("takip bağlantılı gönderi görüldü: teklif %s, sohbet %s", oid, chat.get("id"))
+        except db.AppError as e:
+            log.warning("gönderi doğrulanamadı (%s): %s", token, e.message)
+
+
+def _account_of(telegram_user_id):
+    from . import notify
+    row = db.one(f"""SELECT c.crm_account_id AS id, {notify.LANG_SQL} AS lang FROM auth_identity a
+                       JOIN crm_account c ON c.crm_account_id = a.crm_account_id
+                       LEFT JOIN jurisdiction j ON j.jurisdiction_id = c.country_id
+                      WHERE a.provider='TELEGRAM' AND a.provider_user_id=%s AND a.is_active""", (str(telegram_user_id),))
+    return row
+
+
+def handle_callback(cq):
+    """Bildirimdeki "Kabul et / Reddet" düğmesi. callback_data: offer:<id>:<1|0>."""
+    from . import notify
+    m = re.fullmatch(r"offer:(\d+):([01])", cq.get("data") or "")
+    acc = _account_of(cq.get("from", {}).get("id"))
+    lang = acc["lang"] if acc else "tr"
+    if not m:
+        answer = "?"
+    elif not acc:
+        answer = notify.localize("Bu Telegram hesabı bir Magfi hesabına bağlı değil.", lang)
+    else:
+        oid, accept = int(m[1]), m[2] == "1"
+        try:
+            db.run("offer_decide_telegram", lambda cur: cur.execute("SELECT fn_offer_decide(%s, %s, %s)", (oid, accept, acc["id"])),
+                   acc["id"], str(oid))
+            answer = notify.localize("✅ Teklif kabul edildi." if accept else "Teklif reddedildi.", lang)
+            msg = cq.get("message") or {}
+            if msg:
+                try:  # düğmeleri kaldır: aynı teklif iki kez karara bağlanmasın
+                    _call("editMessageReplyMarkup", chat_id=msg["chat"]["id"], message_id=msg["message_id"],
+                          reply_markup={"inline_keyboard": []})
+                except Exception:  # noqa: BLE001
+                    log.warning("düğmeler kaldırılamadı")
+        except db.AppError as e:
+            answer = f"❌ {notify.localize(e.message, lang)}"
+    try:
+        _call("answerCallbackQuery", callback_query_id=cq["id"], text=answer[:200], show_alert=not answer.startswith("✅"))
+    except Exception:  # noqa: BLE001
+        log.exception("düğme yanıtı gönderilemedi")
+
+
 def handle(msg):
     chat_id = msg["chat"]["id"]
     text = (msg.get("text") or "").strip()
     user = msg.get("from", {})
+    if msg["chat"].get("type") != "private":
+        # Grupta yalnız takip bağlantılarına bakılır; komut dışı mesajlara yanıt verip sohbeti kirletmeyiz.
+        handle_post(msg)
+        return
     if text.startswith("/start login_"):
         tok = text.split("login_", 1)[1].strip()
         entry = LOGIN_TOKENS.get(tok)
@@ -115,15 +194,28 @@ def handle(msg):
         reply(chat_id, "Komutlar: /bakiye – bakiyelerim, /start <kod> – hesabı bağla")
 
 
+def dispatch(upd):
+    """Tek bir Telegram güncellemesini ilgili işleyiciye yollar; birinin hatası diğerlerini durdurmaz."""
+    try:
+        if "message" in upd:
+            handle(upd["message"])
+        elif "channel_post" in upd or "edited_channel_post" in upd:
+            handle_post(upd.get("channel_post") or upd["edited_channel_post"])
+        elif "callback_query" in upd:
+            handle_callback(upd["callback_query"])
+    except Exception:  # noqa: BLE001
+        log.exception("Telegram güncellemesi işlenemedi")
+
+
 def poller(stop: threading.Event):
     offset = None
     while not stop.is_set():
         try:
-            data = _call("getUpdates", timeout=25, offset=offset, allowed_updates=["message"])
+            data = _call("getUpdates", timeout=25, offset=offset,
+                         allowed_updates=["message", "channel_post", "edited_channel_post", "callback_query"])
             for upd in data.get("result", []):
                 offset = upd["update_id"] + 1
-                if "message" in upd:
-                    handle(upd["message"])
+                dispatch(upd)
         except Exception:  # noqa: BLE001
             log.exception("Telegram polling hatası")
             stop.wait(5)

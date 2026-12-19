@@ -20,6 +20,13 @@ BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000"
 # Boşta bekleyen bağlantıyı sunucu (uvicorn, 5 sn) kapatmadan önce istemci bıraksın: aynı anda kapanan bağlantıya
 # istek gönderilirse yanıt gelmez (ReadError / zaman aşımı). Gerçek tarayıcılar bu durumda isteği yeniler.
 LIMITS = httpx.Limits(keepalive_expiry=2)
+BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0 Safari/537.36"
+AD_URL = "https://ornek.example/kis"
+
+# Bot simülasyonu: Telegram'dan gelen gönderi, botun kendi koduyla (telegram_bot.handle_post) gerçek veritabanında işlenir.
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent.parent))
+from app import db as appdb, telegram_bot  # noqa: E402
+appdb.pool.open()
 results = []
 
 
@@ -202,6 +209,14 @@ def vitrin_id(page, title):
     m = re.search(r'name="community_id" value="(\d+)"', card[1]) if len(card) > 1 else None
     return m.group(1) if m else None
 
+def offer_card(page, oid):
+    """Topluluk sahibinin sayfasında bir teklifin kartı."""
+    for card in page.split('class="border rounded p-3 mb-2"'):
+        if f"/teklifler/{oid}/" in card:
+            return card
+    return ""
+
+
 def offer_row(page, community):
     """Kampanya sayfasındaki teklif tablosunda topluluğun satırı (durum rozeti ve teklif no)."""
     for row in page.split('id="teklifler"', 1)[-1].split('id="vitrin"', 1)[0].split("<tr>"):
@@ -245,11 +260,26 @@ r = other.post(f"/topluluk/teklifler/{oid}/karar", data={"accept": "1"})
 check("teklif: başkasının teklifine karar verilemez (MG018)", "yetkiniz yok" in flash(r), flash(r))
 r = own2.post(f"/topluluk/teklifler/{oid}/karar", data={"accept": "1"})
 check("teklif: kabul edilir", "kabul edildi" in flash(r), flash(r))
+card = offer_card(own2.get("/topluluk").text, oid)
+token = (re.search(r"/r/([0-9a-f]{18})", card) or [None, None])[1]
+check("takip: topluluk sahibi reklamı Magfi takip bağlantısıyla görür", token and "ornek.example" not in card, card[:300])
+r = c0.get(f"/r/{token}", headers={"User-Agent": BROWSER})
+check("takip: bağlantı reklamverenin adresine yönlendirir", r.status_code == 302 and r.headers.get("location") == AD_URL,
+      (r.status_code, r.headers.get("location")))
+check("takip: bilinmeyen ve bozuk kod 404", c0.get("/r/" + "0" * 18).status_code == 404 and c0.get("/r/xyz").status_code == 404)
 r = own2.post(f"/topluluk/teklifler/{oid}/yayin", data={"post_url": "https://example.com/x"})
 check("teklif: t.me dışı gönderi bağlantısı reddedilir", "t.me" in flash(r), flash(r))
 before = own2.get("/topluluk/cekim").text
 r = own2.post(f"/topluluk/teklifler/{oid}/yayin", data={"post_url": "https://t.me/teknohaber/4242"})
 check("teklif: yayın bildirilir", "Yayın bildirildi" in flash(r), flash(r))
+chat_id = int(appdb.one("SELECT external_id FROM community WHERE community_id=%s", (tek,))["external_id"])
+telegram_bot.handle_post({"chat": {"id": -1009999999999, "type": "channel"}, "message_id": 5, "text": f"Kış {BASE}/r/{token}"})
+check("bot: başka sohbetteki takip bağlantısı teklifi doğrulamaz",
+      "Bot doğruladı" not in offer_row(adv.get(f"/reklamveren/kampanyalar/{cid}").text, "Teknoloji Haberleri"))
+telegram_bot.handle_post({"chat": {"id": chat_id, "type": "channel", "username": "teknohaber"}, "message_id": 4242,
+                          "text": "Kış indirimi başladı", "entities": [{"type": "text_link", "url": f"{BASE}/r/{token}"}]})
+check("bot: toplulukta takip bağlantılı gönderiyi görünce yayın doğrulanır (gizli bağlantı da)",
+      "Bot doğruladı" in offer_row(adv.get(f"/reklamveren/kampanyalar/{cid}").text, "Teknoloji Haberleri"))
 page = adv.get(f"/reklamveren/kampanyalar/{cid}").text
 row = offer_row(page, "Teknoloji Haberleri")
 check("teklif: reklamveren gönderi bağlantısını ve 'Onayla ve öde'yi görür",
@@ -264,8 +294,25 @@ check("teklif: durum 'Ödendi', ödeme listesinde ve emanetten düştü",
       "Ödendi" in offer_row(page, "Teknoloji Haberleri") and "açık tekliflere ayrılan 0,00 USD" in page
       and page.split("Yapılan ödemeler")[1].count("Teknoloji Haberleri") >= 2)
 check("teklif: topluluk sahibinin bakiyesi arttı", own2.get("/topluluk/cekim").text != before)
+for ua in (BROWSER, BROWSER, "TelegramBot (like TwitterBot)"):
+    c0.get(f"/r/{token}", headers={"User-Agent": ua})
+check("takip: tıklamalar sayılır, aynı ziyaretçi tekilde bir kez, önizleme botu hiç sayılmaz",
+      "2 tıklama · 1 tekil" in offer_row(adv.get(f"/reklamveren/kampanyalar/{cid}").text, "Teknoloji Haberleri"))
 r = adv.post(f"/reklamveren/kampanyalar/{cid}/teklif", data={"community_id": tek, "amount": "10"})
 check("teklif: ödendikten sonra aynı topluluğa yeni teklif verilebilir", "Teklif gönderildi" in flash(r), flash(r))
+page = adv.get(f"/reklamveren/kampanyalar/{cid}").text
+oid2 = (re.search(r"/teklifler/(\d+)/iptal", page) or [None, None])[1]
+own2.post(f"/topluluk/teklifler/{oid2}/karar", data={"accept": "1"})
+token2 = (re.search(r"/r/([0-9a-f]{18})", offer_card(own2.get("/topluluk").text, oid2)) or [None, None])[1]
+telegram_bot.handle_post({"chat": {"id": chat_id, "type": "channel"}, "message_id": 4300,
+                          "caption": f"Yeni kampanya {BASE}/r/{token2}"})
+row = offer_row(adv.get(f"/reklamveren/kampanyalar/{cid}").text, "Teknoloji Haberleri")
+check("bot: kabul edilmiş teklif, gönderi görülünce kendiliğinden yayınlandı olur (bağlantı yapıştırmadan)",
+      token2 and f"/teklifler/{oid2}/ode" in row and f"https://t.me/c/{str(chat_id)[4:]}/4300" in row and "Bot doğruladı" in row,
+      row[:400])
+r = adv.post(f"/reklamveren/teklifler/{oid2}/ode", data={"idem": uuid.uuid4().hex})
+check("bot: kendiliğinden yayınlanan teklif ödenebilir", "Yayın onaylandı" in flash(r), flash(r))
+r = adv.post(f"/reklamveren/kampanyalar/{cid}/teklif", data={"community_id": tek, "amount": "10"})
 page = adv.get(f"/reklamveren/kampanyalar/{cid}").text
 oid2 = (re.search(r"/teklifler/(\d+)/iptal", page) or [None, None])[1]
 r = adv.post(f"/reklamveren/teklifler/{oid2}/iptal")
@@ -494,6 +541,7 @@ t = lc.get("/reklamveren").text
 check("Türkçe varsayılan", '<html lang="tr" dir="ltr">' in t)
 check("Türkçede tarih gg.aa.yyyy", re.search(r"\b\d{2}\.\d{2}\.20\d{2}\b", lc.get("/reklamveren/islemler").text) is not None)
 
+appdb.pool.close()
 ok = sum(1 for _, v in results if v)
 print(f"\n{ok}/{len(results)} kontrol geçti")
 sys.exit(0 if ok == len(results) else 1)

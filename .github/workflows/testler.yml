@@ -43,6 +43,8 @@ jobs:
         run: python tests/test_vies.py
       - name: Performans ayarları (önbellek, sıkıştırma, sorgu sayısı, TCMB süre bütçesi)
         run: python tests/test_perf.py
+      - name: Telegram teklif işleri (Kabul/Reddet düğmeleri, takip bağlantılı gönderi)
+        run: python tests/test_telegram_offers.py
 
   uctan-uca:
     name: Uçtan uca (${{ matrix.os }}, gerçek PostgreSQL)

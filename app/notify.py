@@ -69,17 +69,19 @@ def render(template, params, lang="tr"):
     return localize(text, lang)
 
 
-def send(channel, address, text, subject="Magfi bildirimi", account=None):
+def send(channel, address, text, subject="Magfi bildirimi", account=None, buttons=None):
     """Tek mesaj gönderir; sağlayıcı adını döndürür. Geliştirme modunda kopyası gelen kutusuna da düşer.
 
     `account`: alıcının crm_account_id'si. Gelen kutusunda her kullanıcı yalnız kendi mesajlarını görür.
     """
     if settings.dev_mode:
         DEV_INBOX.appendleft({"time": time.strftime("%H:%M:%S"), "channel": channel, "to": address, "text": text,
-                              "account": account})
+                              "account": account, "buttons": buttons})
     if channel == "TELEGRAM" and settings.telegram_bot_token:
-        r = httpx.post(f"https://api.telegram.org/bot{settings.telegram_bot_token}/sendMessage",
-                       json={"chat_id": address, "text": text}, timeout=10)
+        body = {"chat_id": address, "text": text}
+        if buttons:  # Telegram satır içi düğmeleri: [[{"text": …, "callback_data": …}, …]]
+            body["reply_markup"] = {"inline_keyboard": buttons}
+        r = httpx.post(f"https://api.telegram.org/bot{settings.telegram_bot_token}/sendMessage", json=body, timeout=10)
         r.raise_for_status()
         return "TELEGRAM_BOT"
     if channel == "EMAIL" and settings.smtp_host:
@@ -91,6 +93,14 @@ def send(channel, address, text, subject="Magfi bildirimi", account=None):
         return "SMTP"
     log.info("[DEV_INBOX] %s → %s: %s", channel, address, text)
     return "DEV_INBOX"
+
+
+def offer_buttons(template, related_type, related_id, lang):
+    """Yeni teklif bildirimi Telegram'da "Kabul et / Reddet" düğmeleriyle gider (telegram_bot.handle_callback)."""
+    if template != "OFFER_RECEIVED" or related_type != "AD_OFFER" or not related_id:
+        return None
+    return [[{"text": localize("✅ Kabul et", lang), "callback_data": f"offer:{related_id}:1"},
+             {"text": localize("❌ Reddet", lang), "callback_data": f"offer:{related_id}:0"}]]
 
 
 def send_direct(notification_id, text):
@@ -111,13 +121,17 @@ def send_direct(notification_id, text):
 
 def process_notifications():
     rows = db.query(f"""SELECT n.notification_id, n.channel, n.template_code, n.template_params, n.attempts, n.crm_account_id,
+                              n.related_type, n.related_id,
                               fn_contact_address(n.contact_point_id) AS address, {LANG_SQL} AS lang
                          FROM notification n {LANG_JOIN} WHERE n.status = 'QUEUED' AND n.template_code NOT LIKE 'OTP_%'
                         ORDER BY n.created_at LIMIT 20""")
     for r in rows:
         text = render(r["template_code"], r["template_params"], r["lang"])
         try:
-            provider = send(r["channel"], r["address"], text, localize("Magfi bildirimi", r["lang"]), account=r["crm_account_id"])
+            buttons = offer_buttons(r["template_code"], r["related_type"], r["related_id"], r["lang"]) \
+                if r["channel"] == "TELEGRAM" else None
+            provider = send(r["channel"], r["address"], text, localize("Magfi bildirimi", r["lang"]), account=r["crm_account_id"],
+                            buttons=buttons)
             db.query("UPDATE notification SET status='SENT', sent_at=now(), provider=%s, attempts=attempts+1 "
                      "WHERE notification_id=%s", (provider, r["notification_id"]))
         except Exception as e:  # noqa: BLE001

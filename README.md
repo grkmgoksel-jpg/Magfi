@@ -140,6 +140,13 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 7. `admin` → **Denetim izi**: kural değişikliğinin şifresi çözülmüş eski/yeni değeri.
 8. Arayüz: menünün altındaki düğmeyle **karanlık tema**; tarayıcıyı daraltın ya da telefondan açın → menü
    soldan açılan panele dönüşür. `reklamveren` → **İşlemler** → yalnız "Yayın ödemesi" süzün, Excel'e aktarın.
+9. **Reklam teklifi ve takip:** `reklamveren` → kampanyada reklam metni ve bağlantısı → vitrinden teklif. `topluluk` →
+   teklifi kabul et (Telegram bağlıysa bildirimdeki **Kabul et / Reddet** düğmeleriyle de olur). Reklam metninde
+   reklamverenin adresi yerine Magfi takip bağlantısı (`/r/<kod>`) görünür: tıklamalar sayılır, reklamveren teklif
+   satırında "N tıklama · M tekil" görür. Bot yönetici olduğu kanalda bu bağlantılı gönderiyi görünce teklif
+   kendiliğinden **yayınlandı** olur ve "Bot doğruladı" işareti çıkar; sahip bağlantıyı elle yapıştırırsa da bot
+   gönderiyi görünce doğrular. Takip bağlantılarının dışarıdan açılan adresi `PUBLIC_URL` ile ayarlanır. Tıklamalarda
+   IP veya tarayıcı bilgisi saklanmaz; ziyaretçi günlük değişen tuzlu bir özetle ayırt edilir, önizleme botları sayılmaz.
 
 ---
 
@@ -149,6 +156,7 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 python tests/smoke_test.py          # 157 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
 python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpları, sağdan sola CSS (sunucu gerekmez)
 python tests/test_perf.py           # performans: statik önbellek ve gzip, sorgu sayısı, TCMB süre bütçesi (sunucu gerekmez)
+python tests/test_telegram_offers.py  # bot: Kabul/Reddet düğmeleri, takip bağlantılı gönderi, tıklama sayımında bot ayrımı
 python tests/test_telegram_verify.py  # topluluk sahipliği doğrulaması (Telegram taklit edilir, sunucu gerekmez)
 python tests/test_fx_auto.py        # otomatik kur çekme takvimi ve tekrar deneme (ağ ve veritabanı gerekmez)
 python tests/test_efatura_xsd.py    # e-Fatura XSD doğrulaması (sunucu ve veritabanı gerekmez)
@@ -270,6 +278,7 @@ db/
                      210 ülkeye göre vergi: KDV, ISS/PIS/COFINS, ters yükümlülük, stopaj, dönemsel DHV
                      220 piyasa kuru (Frankfurter API) ve TCMB kurunun süresi dolunca yedek kur
                      230 kullanıcının seçtiği arayüz dili (bildirimler bu dille gider)
+                     240 reklam tıklama takibi (/r/<kod>) ve gönderinin bot tarafından doğrulanması
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
