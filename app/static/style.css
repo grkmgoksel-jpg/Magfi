@@ -13,9 +13,9 @@ a { color: var(--brand); }
 .sidebar nav a.active { background: linear-gradient(90deg, rgba(99,102,241,.35), rgba(6,182,212,.15)); color: #fff; }
 .sidebar hr { border-color: rgba(255,255,255,.12); }
 .brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 800; font-size: 1.45rem; letter-spacing: -.5px; margin-bottom: 14px; }
-.brand img { width: 34px; height: 34px; }
+.brand img { width: 34px; height: 34px; padding: 4px; border-radius: 9px; background: #fff; }  /* logo beyaz zemin için tasarlandı */
 .brand.big { font-size: 2rem; }
-.brand.big img { width: 46px; height: 46px; }
+.brand.big img { width: 50px; height: 50px; padding: 6px; border-radius: 13px; }
 .role-chip { display: inline-block; font-size: .75rem; padding: 3px 10px; border-radius: 999px; background: rgba(99,102,241,.25); color: #C7D2FE; margin-bottom: 18px; align-self: flex-start; }
 .content { flex: 1; padding: 28px 36px; min-width: 0; }
 .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; gap: 12px; flex-wrap: wrap; }
@@ -173,6 +173,8 @@ a { color: var(--brand); }
 [dir=rtl] .stat-value { text-align: right; }
 [dir=rtl] input[type=number], [dir=rtl] input[type=url], [dir=rtl] input[type=email] { direction: ltr; }
 [dir=rtl] input[type=number], [dir=rtl] input[type=url], [dir=rtl] input[type=email] { text-align: right; }
+
+.review-reject { min-width: 240px; }
 
 /* Kurlar sayfası */
 .rates-search { max-width: 220px; }
