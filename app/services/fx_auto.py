@@ -62,12 +62,20 @@ def latest_tcmb_date() -> dt.date | None:
     return r["v"].astimezone(TZ).date() if r and r["v"] else None
 
 
-def fetch_and_import(actor=None) -> str:
+# Kurlar sayfasındaki düğme bir web isteği içinde çalışır: TCMB/ECB yanıt vermese bile en çok bu kadar saniye beklenir.
+MANUAL_BUDGET = 12.0
+ECB_MIN_LEFT = 3.0  # bütçeden bu kadar az kaldıysa ECB tamamlayıcısı atlanır (otomatik çekim sonra tamamlar)
+
+
+def fetch_and_import(actor=None, budget=None) -> str:
     """TCMB'den çeker; bülten yeniyse içe aktarır. Sonucu açıklayan kısa metin döndürür.
 
     `actor` verilirse (Kurlar sayfasındaki buton) iş o kullanıcı adına, verilmezse otomatik olarak kaydedilir.
+    `budget` saniye verilirse ağ beklemeleri toplamda bu süreyi aşmaz.
     """
-    content = transfer.fetch_tcmb()
+    import time
+    deadline = time.monotonic() + budget if budget else None
+    content = transfer.fetch_tcmb(attempts=2, pause=0.5, deadline=deadline) if deadline else transfer.fetch_tcmb()
     d = bulletin_date(content)
     if d is None:
         raise ValueError("TCMB yanıtında bülten tarihi bulunamadı")
@@ -77,9 +85,15 @@ def fetch_and_import(actor=None) -> str:
     job = transfer.import_tcmb(content, f"tcmb_{d:%Y%m%d}_{'elle' if actor else 'otomatik'}.xml", actor)
     j = db.one("SELECT ok_rows, error_rows FROM data_exchange_job WHERE data_exchange_job_id=%s", (job,))
     msg = f"{d:%d.%m.%Y} bülteni yüklendi: {j['ok_rows']} kur, {j['error_rows']} hatalı satır"
+    fetch = fetch_ecb
+    if deadline:
+        left = deadline - time.monotonic()
+        if left < ECB_MIN_LEFT:
+            return msg + "; ECB kurları bir sonraki otomatik çekimde tamamlanacak"
+        fetch = lambda symbols: fetch_ecb(symbols, timeout=min(15, left))  # noqa: E731
     try:
         with db.tx(actor) as cur:
-            ecb = import_ecb(cur)
+            ecb = import_ecb(cur, fetch)
         return msg + (f"; {ecb}" if ecb else "")
     except Exception as e:  # noqa: BLE001  TCMB yüklendi; ECB tamamlayıcısı başarısızsa onu ayrıca bildir
         db.log_error("MG007", "ecb_fetch", str(e), account=actor, handling="ALERT")
@@ -90,9 +104,9 @@ def fetch_and_import(actor=None) -> str:
 ECB_PUBLISH_TZ = ZoneInfo("Europe/Berlin")
 
 
-def fetch_ecb(symbols) -> dict:
+def fetch_ecb(symbols, timeout=15) -> dict:
     """ECB referans kurları (EUR tabanlı): {'date': 'YYYY-MM-DD', 'rates': {'BRL': 6.12, ...}}."""
-    r = httpx.get(settings.ecb_url, params={"base": "EUR", "symbols": ",".join(sorted(symbols))}, timeout=15,
+    r = httpx.get(settings.ecb_url, params={"base": "EUR", "symbols": ",".join(sorted(symbols))}, timeout=timeout,
                   follow_redirects=True)
     r.raise_for_status()
     return r.json()

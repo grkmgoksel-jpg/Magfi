@@ -108,7 +108,7 @@ def rates_import(request: Request, source: str = Form("online")):
         db.log_error("MG007", "market_fetch", str(e), account=u["id"], handling="ALERT")
         market = " Piyasa kuru alınamadı."
     try:
-        result = fx_auto.fetch_and_import(u["id"])
+        result = fx_auto.fetch_and_import(u["id"], budget=fx_auto.MANUAL_BUDGET)
     except db.AppError:
         raise
     except Exception as e:  # noqa: BLE001

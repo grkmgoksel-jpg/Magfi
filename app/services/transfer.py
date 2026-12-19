@@ -19,23 +19,33 @@ from ..config import settings
 
 
 # ---------------- TCMB ----------------
-def fetch_tcmb(attempts: int = 3) -> bytes:
+def fetch_tcmb(attempts: int = 3, timeout: float = 15, pause: float = 2, deadline: float | None = None) -> bytes:
     """TCMB bültenini çeker. Geçici ağ hatalarında kısa aralıklarla yeniden dener; ikinci denemeden itibaren
-    IPv4'e zorlar (IPv6 yolu olmayan sunucularda "Network is unreachable" hatası görülebiliyor)."""
+    IPv4'e zorlar (IPv6 yolu olmayan sunucularda "Network is unreachable" hatası görülebiliyor).
+
+    `deadline` (time.monotonic() değeri) verilirse bütün denemeler ve aradaki beklemeler o ana kadar biter:
+    kullanıcı düğmeye bastığında istek, TCMB yanıt vermese bile sınırsız beklemez."""
     import time
     last = None
     for i in range(attempts):
+        left = timeout if deadline is None else deadline - time.monotonic()
+        if left <= 0.5:
+            break
         try:
             transport = httpx.HTTPTransport(local_address="0.0.0.0") if i else None
-            with httpx.Client(transport=transport, timeout=15) as c:
+            t = min(timeout, left)
+            with httpx.Client(transport=transport, timeout=httpx.Timeout(t, connect=min(t, 5))) as c:
                 r = c.get(settings.tcmb_url)
                 r.raise_for_status()
                 return r.content
         except (httpx.TransportError, httpx.HTTPStatusError) as e:
             last = e
             if i + 1 < attempts:
-                time.sleep(2 * (i + 1))
-    raise last
+                wait = pause * (i + 1)
+                if deadline is not None:
+                    wait = min(wait, max(0.0, deadline - time.monotonic() - 1))
+                time.sleep(wait)
+    raise last or httpx.TimeoutException("TCMB için ayrılan süre doldu")
 
 
 def import_tcmb(xml_bytes: bytes, file_name: str, actor: int) -> int:
