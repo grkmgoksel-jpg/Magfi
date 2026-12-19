@@ -34,19 +34,36 @@
   </div>
   <div class="col-xl-5">
     {% include "owner/_offers.html" %}
-    <div class="card mb-4"><div class="card-body">
+    <div class="card mb-4" id="topluluklar"><div class="card-body">
       <h5 class="card-title">Topluluklarım
         <button class="btn btn-sm btn-outline-primary ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#add-community" aria-expanded="false"><i class="bi bi-plus-lg"></i> Ekle</button></h5>
       <ul class="list-group list-group-flush">
-      {% for c in communities %}<li class="list-group-item d-flex justify-content-between"><span><i class="bi bi-telegram text-primary"></i> {{ c.title }}</span><span class="small text-muted text-end">{{ c.currency_code }} · {{ c.posts }} yayın{% if c.is_listed %} · <span class="text-success">vitrinde</span>{% endif %}
-        <a href="/topluluk/topluluklar/{{ c.community_id }}/vitrin" class="ms-2">Vitrin</a></span></li>
+      {% for c in communities %}<li class="list-group-item">
+        <div class="d-flex justify-content-between"><span><i class="bi bi-{{ c.platform_code|lower }} text-primary"></i> {{ c.title }}</span>{% if c.verification_status == 'VERIFIED' %}<span class="small text-muted text-end">{{ c.currency_code }} · {{ c.posts }} yayın{% if c.is_listed %} · <span class="text-success">vitrinde</span>{% endif %}
+        <a href="/topluluk/topluluklar/{{ c.community_id }}/vitrin" class="ms-2">Vitrin</a></span>{% else %}{{ badge('PENDING_APPROVAL' if c.verification_status == 'PENDING' else 'REJECTED')|safe }}{% endif %}</div>
+        {% if c.verification_status == 'PENDING' %}<div class="small bg-body-tertiary rounded p-2 mt-2"><div>Bu kodu kanal açıklamanıza ekleyin:</div><code class="fs-6 user-select-all">{{ c.verification_code }}</code>
+          <div class="text-muted">Ekibimiz kanalı kontrol edip onaylar. Onaydan sonra kodu silebilirsiniz.</div></div>
+        {% elif c.verification_status == 'REJECTED' %}<div class="small text-muted mt-1"><span>Gerekçe:</span> <bdi dir="auto">{{ c.review_note }}</bdi></div>{% endif %}</li>
       {% else %}<li class="list-group-item text-muted">Topluluk yok.</li>{% endfor %}
       </ul>
       <form method="post" action="/topluluk/topluluklar" id="add-community" class="collapse row g-2 border-top pt-3 mt-1">
         <div class="col-12 small fw-semibold">Yeni topluluk</div>
-        <div class="col-7"><input name="title" class="form-control form-control-sm" placeholder="Kanal / grup adı" required></div>
-        <div class="col-5"><input name="chat_id" type="number" class="form-control form-control-sm" placeholder="Telegram chat id" required></div>
-        {% if settings.telegram_bot_token %}<div class="col-12 small text-muted">Önce @{{ settings.telegram_bot_username }} botunu grubunuza/kanalınıza yönetici olarak ekleyin; sahipliğiniz Telegram'dan doğrulanır.</div>{% endif %}
+        <div class="col-12"><div class="btn-group btn-group-sm w-100" role="group" aria-label="Platform">
+          {% for p in platforms %}<input type="radio" class="btn-check" name="platform" id="pf-{{ p.platform_code }}" value="{{ p.platform_code }}" {{ 'checked' if loop.first }}>
+          <label class="btn btn-outline-primary" for="pf-{{ p.platform_code }}"><i class="bi bi-{{ p.platform_code|lower }}"></i> {{ p.name }}</label>{% endfor %}
+        </div></div>
+        <div class="col-12"><input name="title" class="form-control form-control-sm" placeholder="Kanal / grup adı" aria-label="Kanal / grup adı" maxlength="120" required></div>
+        {% for p in platforms %}
+        <fieldset class="col-12" data-platform="{{ p.platform_code }}" {{ 'hidden disabled' if not loop.first }}>
+          {% if p.community_url_pattern %}
+          <input name="ref" type="url" class="form-control form-control-sm" placeholder="{{ p.community_url_example }}" aria-label="Kanal bağlantısı" required>
+          <div class="form-text">Yalnız kanallar eklenebilir. Size vereceğimiz kodu kanal açıklamasına yazarak sahipliğinizi doğrularsınız.</div>
+          {% else %}
+          <input name="ref" inputmode="text" pattern="-?[0-9]+" class="form-control form-control-sm num" placeholder="Telegram chat id" aria-label="Telegram chat id" title="Ör. -1001234567890" required>
+          {% if settings.telegram_bot_token %}<div class="form-text">Önce @{{ settings.telegram_bot_username }} botunu grubunuza/kanalınıza yönetici olarak ekleyin; sahipliğiniz Telegram'dan doğrulanır.</div>{% endif %}
+          {% endif %}
+        </fieldset>
+        {% endfor %}
         <div class="col-12"><button class="btn btn-sm btn-primary w-100">Topluluk ekle</button></div>
       </form>
     </div></div>
@@ -60,4 +77,16 @@
     </div></div>
   </div>
 </div>
+<script>
+// Seçilen platformun alanı görünür; diğerleri devre dışı kalır ve gönderilmez.
+(function () {
+  const form = document.getElementById('add-community');
+  function sync() {
+    const picked = form.querySelector('input[name=platform]:checked').value;
+    form.querySelectorAll('[data-platform]').forEach(function (f) { f.hidden = f.disabled = f.dataset.platform !== picked; });
+  }
+  form.addEventListener('change', sync);
+  sync();   // tarayıcı geri tuşunda seçimi hatırlayabilir
+})();
+</script>
 {% endblock %}

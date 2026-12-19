@@ -3,6 +3,7 @@
 {% block heading %}Finans özeti{% endblock %}
 {% block content %}
 {% include "fin/_fx_warning.html" %}
+{% if stats.pending_communities %}<div class="alert alert-warning d-flex align-items-center gap-2"><i class="bi bi-patch-question"></i> <span>{{ stats.pending_communities }} topluluk doğrulama bekliyor</span> <a href="/finans/topluluklar" class="ms-auto">İncele</a></div>{% endif %}
 <div class="row g-3 mb-4">
   <div class="col-sm-6 col-xl-3"><div class="stat card"><div class="card-body"><div class="stat-label" title="Reklamveren / topluluk sahibi">Kullanıcılar</div><div class="stat-value">{{ stats.advertisers + stats.owners }}</div><div class="small text-muted">{{ stats.advertisers }} reklamveren · {{ stats.owners }} topluluk sahibi</div><div class="small text-muted">{{ stats.communities }} topluluk · {{ stats.campaigns }} aktif kampanya</div></div></div></div>
   <div class="col-sm-6 col-xl-3"><div class="stat card {{ 'border-success' if recon.wallet + recon.escrow + recon.journal == 0 else 'border-danger' }}"><div class="card-body"><div class="stat-label">Defter mutabakatı</div>

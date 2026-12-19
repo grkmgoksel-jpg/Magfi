@@ -149,17 +149,20 @@ def _storefront(request: Request, currency: str):
     """
     q = request.query_params
     f = {"kat": q.get("kat", "").strip(), "ulke": q.get("ulke", "").strip().upper(),
+         "plat": q.get("plat", "").strip().upper(),
          "sirala": q.get("sirala", "uye") if q.get("sirala") in MARKET_SORTS else "uye"}
     where, args = ["cm.is_active", "cm.is_listed"], []
     if f["kat"]:
         where.append("cm.category = %s"); args.append(f["kat"])
     if f["ulke"]:
         where.append("j.iso_country_code = %s"); args.append(f["ulke"])
-    rows = db.query(f"""SELECT cm.community_id, cm.title, cm.category, cm.member_count, cm.price_per_post, cm.currency_code,
+    if f["plat"]:
+        where.append("cm.platform_code = %s"); args.append(f["plat"])
+    rows = db.query(f"""SELECT cm.community_id, cm.title, cm.platform_code, p.name AS platform, cm.category, cm.member_count, cm.price_per_post, cm.currency_code,
                                cm.description, j.name AS country,
                                (SELECT count(*) FROM financial_transaction ft WHERE ft.community_id = cm.community_id
                                    AND ft.transaction_type = 'PAYOUT' AND ft.status = 'POSTED') AS posts
-                          FROM community cm JOIN jurisdiction j ON j.jurisdiction_id = cm.country_id
+                          FROM community cm JOIN jurisdiction j ON j.jurisdiction_id = cm.country_id JOIN platform p USING (platform_code)
                          WHERE {' AND '.join(where)}""", args)
     try_rates = {r["base_currency"]: r["rate"] for r in db.query(
         """SELECT DISTINCT ON (base_currency) base_currency, rate FROM fx_rate
@@ -179,12 +182,14 @@ def _storefront(request: Request, currency: str):
            "fiyat_azalan": lambda r: (-(r["price_est"] if r["price_est"] is not None else -big), r["title"]),
            "yayin": lambda r: (-r["posts"], r["title"])}[f["sirala"]]
     rows.sort(key=key)
-    opts = db.query("""SELECT DISTINCT cm.category, j.iso_country_code, j.name FROM community cm
+    opts = db.query("""SELECT DISTINCT cm.category, j.iso_country_code, j.name, p.platform_code, p.name AS platform
+                         FROM community cm JOIN platform p USING (platform_code)
                          JOIN jurisdiction j ON j.jurisdiction_id = cm.country_id WHERE cm.is_active AND cm.is_listed""")
     f["categories"] = sorted({o["category"] for o in opts if o["category"]})
     f["countries"] = sorted({(o["iso_country_code"], o["name"]) for o in opts}, key=lambda x: x[1])
+    f["platforms"] = sorted({(o["platform_code"], o["platform"]) for o in opts})
     f["sorts"] = MARKET_SORTS
-    f["active"] = bool(f["kat"] or f["ulke"])
+    f["active"] = bool(f["kat"] or f["ulke"] or f["plat"])
     return rows, f
 
 
@@ -197,8 +202,8 @@ def campaign_detail(request: Request, cid: int):
                "WHERE c.campaign_id=%s AND c.advertiser_id=%s", (cid, u["id"]))
     if not c:
         return redirect("/reklamveren/kampanyalar", "danger", "Kampanya bulunamadı.")
-    communities = db.query("""SELECT cm.community_id, cm.title, cm.currency_code, j.name AS country, o.display_name AS owner
-                                FROM community cm JOIN crm_account o ON o.crm_account_id = cm.owner_id
+    communities = db.query("""SELECT cm.community_id, cm.title, cm.currency_code, j.name AS country, o.display_name AS owner, p.name AS platform
+                                FROM community cm JOIN platform p USING (platform_code) JOIN crm_account o ON o.crm_account_id = cm.owner_id
                                 JOIN jurisdiction j ON j.jurisdiction_id = cm.country_id
                                WHERE cm.is_active ORDER BY cm.title""")
     payouts = db.query("""SELECT f.occurred_at, f.amount, f.currency_code, f.amount_local, f.local_currency_code,

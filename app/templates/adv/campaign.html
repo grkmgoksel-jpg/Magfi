@@ -34,7 +34,7 @@
             hx-post="/reklamveren/kampanyalar/{{ c.campaign_id }}/onizleme" hx-trigger="input changed delay:400ms from:input, change from:select" hx-target="#preview">
         <input type="hidden" name="idem" value="{{ new_key() }}">
         <div class="mb-2"><label class="form-label">Topluluk</label>
-          <select name="community_id" class="form-select">{% for cm in communities %}<option value="{{ cm.community_id }}">{{ cm.title }} — {{ cm.owner }} ({{ cm.country }}, {{ cm.currency_code }})</option>{% endfor %}</select></div>
+          <select name="community_id" class="form-select">{% for cm in communities %}<option value="{{ cm.community_id }}">{{ cm.title }} — {{ cm.owner }} ({{ cm.platform }}, {{ cm.country }}, {{ cm.currency_code }})</option>{% endfor %}</select></div>
         <div class="mb-2"><label class="form-label">Yayın bedeli ({{ c.currency_code }})</label><input name="amount" type="number" step="0.01" min="0.01" class="form-control" required></div>
         <div id="preview" class="mb-3"></div>
         <button type="button" id="payout-open" class="btn btn-success w-100" {{ 'disabled' if c.status != 'ACTIVE' }}>Onayla ve öde</button>

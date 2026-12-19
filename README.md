@@ -4,7 +4,7 @@
 ![Windows · macOS · Linux](https://img.shields.io/badge/sistem-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-4F46E5)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)
 
-Telegram topluluklarında reklam veren firmalarla topluluk sahiplerini buluşturan platformun finans uygulaması.
+Telegram ve WhatsApp topluluklarında reklam veren firmalarla topluluk sahiplerini buluşturan platformun finans uygulaması.
 Reklamveren istediği para biriminde bütçe yükler; topluluk sahibi kazancını kendi para biriminde, komisyonu ve
 vergisi kesilmiş olarak alır. Her kuruş çift taraflı kayıtla izlenir; iş kuralları PostgreSQL içinde çalışır.
 
@@ -92,7 +92,8 @@ Veritabanını baştan kurmak için: `python scripts/setup_db.py --reset --demo`
 | `reklamveren` | Reklamveren (Kuzey Kahve A.Ş., TR) | Cüzdanlar, bakiye yükleme, kampanyalar, yayın onayı |
 | `topluluk` | Topluluk sahibi (TR, TRY) | Kazançlar, para çekme (2FA), faturalar |
 | `bucharest` | Topluluk sahibi (Romanya, RON) | Kur dönüşümüyle gelen kazanç |
-| `finans` | Finans | Kurlar, kurallar, mutabakat, dönemler, raporlar |
+| `mexico` | Topluluk sahibi (Meksika, MXN) | WhatsApp kanalı, kodla doğrulama, CLABE ile çekim |
+| `finans` | Finans | Kurlar, kurallar, mutabakat, dönemler, raporlar, topluluk doğrulama |
 | `admin` | Platform yöneticisi | Finans paneli + şifresi çözülmüş denetim izi |
 | `denetci` | Denetçi (salt okunur) | Tüm finans ekranları ve denetim izi; hiçbir kaydı değiştiremez (403) |
 
@@ -143,7 +144,7 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 132 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 157 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
 python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpları, sağdan sola CSS (sunucu gerekmez)
 python tests/test_telegram_verify.py  # topluluk sahipliği doğrulaması (Telegram taklit edilir, sunucu gerekmez)
 python tests/test_fx_auto.py        # otomatik kur çekme takvimi ve tekrar deneme (ağ ve veritabanı gerekmez)
@@ -153,7 +154,7 @@ python tests/load_test.py --users 300 --seconds 20   # yük testi (sunucu çalı
 python tests/screenshots.py         # docs/ekran/*.png ekran görüntüleri (playwright gerekir)
 ```
 
-Veritabanı birim testleri: `tests/db/` (S7, S10, S12, S14, S15, S21, S28, S30–S32, 150-*). Demo verisi olmayan **boş** bir
+Veritabanı birim testleri: `tests/db/` (S7, S8, S10, S12, S14, S15, S21, S28, S30–S32, 150-*). Demo verisi olmayan **boş** bir
 veritabanında, migration'lardan sonra sırayla çalıştırılır:
 
 ```bash
@@ -161,11 +162,12 @@ createdb -U postgres magfi_test
 DB_NAME=magfi_test python scripts/setup_db.py      # --demo olmadan (PowerShell: $env:DB_NAME='magfi_test')
 psql -U postgres -d magfi_test -f tests/db/00_fixture.sql
 psql -U postgres -d magfi_test -f tests/db/10_tests.sql
+psql -U postgres -d magfi_test -f tests/db/15_regions_platforms.sql   # yeni ülke ve platform yalnız veriyle
 psql -U postgres -d magfi_test -f tests/db/20_explain_partition.sql   # EXPLAIN ANALYZE: yalnız ilgili ay bölümü taranır
 ```
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
-Windows, macOS ve Linux'ta Python 3.11 ve 3.13 ile; uçtan uca test (şema + demo verisi + 132 kontrol) Linux ve
+Windows, macOS ve Linux'ta Python 3.11 ve 3.13 ile; uçtan uca test (şema + demo verisi + 157 kontrol) Linux ve
 Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görünür.
 
 > Duman testi art arda çalıştırılabilir: yanlış şifre denemesi demo hesabıyla değil rastgele bir kullanıcı adıyla
@@ -247,6 +249,8 @@ db/
   migrations/        001…099 şema, kısıtlar, tetikleyiciler, görünümler · 110 uygulama fonksiyonları
                      120 ek para birimleri + ECB · 130 fn_payout_quote (ödeme hesabı tek yerde)
                      150 saklı yordamlar (ters kayıt, düzeltme) + para birimine göre yuvarlama
+                     160 veri bölgesi, banka hesabı biçimi ve platform tabloları · 170 Meksika (yalnız veri)
+                     180 WhatsApp kanalları ve kodla sahiplik doğrulaması
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
@@ -273,7 +277,10 @@ docs/ekran/          ekran görüntüleri
 | FR-39/40 raporlar + xlsx | Raporlar |
 | FR-11 ters kayıt | Yevmiye, `CALL sp_reverse_journal_entry` |
 | FR-12, FR-55 çift onaylı manuel düzeltme | Yevmiye, `CALL sp_create_manual_adjustment` |
-| FR-44 / DR-19 yasal saklama süreleri (5 ülke × 5 kayıt türü, örnek değerler) | `retention_policy`, `db/seed/demo.sql` |
+| FR-44 / DR-19 yasal saklama süreleri (6 ülke × 5 kayıt türü, örnek değerler) | `retention_policy`, `db/seed/demo.sql`, migration 170 |
+| S8 yeni ülke kod değişmeden, yalnız veriyle eklenir | migration 170, `tests/db/15_regions_platforms.sql` |
+| WhatsApp kanalı: kod + finans onayıyla sahiplik doğrulama | Finans → Topluluk doğrulama, `fn_community_add`, `fn_community_review` |
+| Ülkeye göre banka hesabı (IBAN, denetim haneli CLABE) | Para çek, `bank_account_format`, `fn_bank_account_ok` |
 | NFR-02 para birimine göre yuvarlama (JPY 0, USD 2, KWD 3 hane) | `fn_round_money`, `fn_payout_quote` |
 | DR-17 aylık bölümleme | `tests/db/20_explain_partition.sql` |
 | FR-47 / DR-26 dönem kilidi | Dönemler |
@@ -288,7 +295,8 @@ docs/ekran/          ekran görüntüleri
 
 - Ödeme sağlayıcısı ve banka transferi **test modundadır**; gerçek para hareketi yoktur.
 - e-Fatura XML'i UBL-TR yapısında **temel alanlarla** üretilir ve bu alanları kapsayan yerel XSD ile doğrulanır (resmî GİB şema paketi değildir); GİB'e gerçek gönderim yapılmaz (kabul referansı `TEST-…`). Brezilya ve Romanya e-belgeleri tasarım aşamasındadır.
-- Prototipte tek tüzel kişilik (Magfi Teknoloji A.Ş., TR) ve Türkiye KDV kuralı uygulanır; diğer ülkelerin vergi hesaplamaları tasarım aşamasındadır.
+- Prototipte tek tüzel kişilik (Magfi Teknoloji A.Ş., TR) ve Türkiye KDV kuralı uygulanır; diğer ülkelerin vergi hesaplamaları tasarım aşamasındadır. Meksika IVA oranı (`MX-IVA`) tabloda tanımlıdır ama ödemede henüz kullanılmaz; stopaj ve CFDI e-faturası yoktur.
+- WhatsApp'ta yalnız **kanallar** desteklenir; sahiplik botla değil, kanal açıklamasındaki kodu finans ekibinin görmesiyle doğrulanır. WhatsApp üzerinden bildirim ve giriş yoktur. Gönderi bağlantısı biçimi gerçek bir kanalla doğrulanmalıdır.
 - Yayın ödemesi ters çevrildiğinde defter, bakiye ve vergi satırı düzelir; kesilmiş komisyon faturası için iade faturası (credit note) otomatik düzenlenmez. Çekim kayıtları ters çevrilemez, kendi iptal akışını kullanır.
 - Saklama süreleri ve yasal dayanakları örnektir; canlı kullanımdan önce hukuken doğrulanmalıdır.
 - Telegram ile giriş anahtarları tek sunucu için bellekte tutulur.

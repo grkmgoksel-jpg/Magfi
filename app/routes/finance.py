@@ -36,6 +36,7 @@ def dashboard(request: Request):
     stats = db.one("""SELECT (SELECT count(*) FROM crm_account WHERE role='ADVERTISER') AS advertisers,
                              (SELECT count(*) FROM crm_account WHERE role='COMMUNITY_OWNER') AS owners,
                              (SELECT count(*) FROM community WHERE is_active) AS communities,
+                             (SELECT count(*) FROM community WHERE verification_status='PENDING') AS pending_communities,
                              (SELECT count(*) FROM campaign WHERE status='ACTIVE') AS campaigns,
                              (SELECT count(*) FROM error_log WHERE occurred_at > now() - interval '24 hours') AS errors24,
                              (SELECT count(*) FROM external_compliance_queue WHERE status IN ('PENDING','SENT')) AS outbox""")
@@ -326,6 +327,29 @@ def outbox(request: Request):
                          FROM external_compliance_queue q LEFT JOIN invoice i ON q.reference_type='INVOICE' AND i.invoice_id=q.reference_id
                          LEFT JOIN crm_account c ON c.crm_account_id = i.counterparty_id ORDER BY q.queue_id DESC LIMIT 100""")
     return render(request, "fin/outbox.html", rows=rows)
+
+
+# ---------- Topluluk sahipliği doğrulaması (botla doğrulanamayan platformlar) ----------
+@router.get("/topluluklar", response_class=HTMLResponse)
+def communities(request: Request):
+    require(request, *ROLE)
+    rows = db.query("""SELECT c.*, o.display_name AS owner, r.display_name AS reviewer, j.name AS country,
+                              split_part(p.post_url_example, '{id}', 1) || c.external_id AS url
+                         FROM community c JOIN platform p USING (platform_code) JOIN crm_account o ON o.crm_account_id = c.owner_id
+                         JOIN jurisdiction j ON j.jurisdiction_id = c.country_id
+                         LEFT JOIN crm_account r ON r.crm_account_id = c.reviewed_by
+                        WHERE p.ownership_check = 'CODE' AND (c.verification_status = 'PENDING' OR c.reviewed_at IS NOT NULL)
+                        ORDER BY COALESCE(c.reviewed_at, c.requested_at) DESC LIMIT 200""")
+    return render(request, "fin/communities.html", pending=[r for r in rows if r["verification_status"] == "PENDING"][::-1],
+                  done=[r for r in rows if r["verification_status"] != "PENDING"][:30])
+
+
+@router.post("/topluluklar/{cmid}/karar")
+def community_review(request: Request, cmid: int, approve: str = Form(...), note: str = Form("")):
+    u = require(request, *WRITE)
+    ok = approve == "1"
+    db.run("community_review", lambda cur: cur.execute("SELECT fn_community_review(%s,%s,%s,%s)", (cmid, ok, note, u["id"])), u["id"])
+    return redirect("/finans/topluluklar", "success" if ok else "info", "Topluluk onaylandı." if ok else "Başvuru reddedildi.")
 
 
 @router.get("/hatalar", response_class=HTMLResponse)

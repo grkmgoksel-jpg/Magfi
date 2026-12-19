@@ -36,6 +36,8 @@ TEMPLATES = {
     "OFFER_ACCEPTED": "{community}, \"{campaign}\" teklifinizi kabul etti; reklam yayınlanınca haber vereceğiz.",
     "OFFER_REJECTED": "{community}, \"{campaign}\" teklifinizi reddetti. Tutar emanette kullanılabilir kaldı.",
     "OFFER_CANCELLED": "\"{campaign}\" kampanyasının {community} teklifi reklamveren tarafından geri çekildi.",
+    "COMMUNITY_APPROVED": "{community} doğrulandı; artık vitrine çıkarıp teklif alabilirsiniz.",
+    "COMMUNITY_REJECTED": "{community} başvurusu reddedildi: {reason}",
     "OFFER_PUBLISHED": "{community}, \"{campaign}\" reklamını yayınladı: {url} — kontrol edip ödemeyi onaylayın.",
 }
 

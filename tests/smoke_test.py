@@ -87,19 +87,22 @@ check("önizlemedeki tutar ödenen tutarla aynı (fn_payout_quote)", preview_sha
 r = adv.post(f"/reklamveren/kampanyalar/{cid}/yayin", data={"community_id": community, "amount": "99999", "idem": uuid.uuid4().hex})
 check("emanet yetersiz → MG014 mesajı", "yeterli" in flash(r), flash(r))
 
-# Topluluk vitrini: süzgeç ve sıralama (demo verisinde 3 topluluk vitrinde)
+# Topluluk vitrini: süzgeç ve sıralama (demo verisinde 4 topluluk vitrinde)
 def vitrin(q=""):
     t = adv.get(f"/reklamveren/kampanyalar/{cid}{q}").text
-    return re.findall(r'bi-telegram text-primary"></i> ([^<]+)</div>', t.split('id="vitrin"')[1]), t
+    return re.findall(r'bi-(?:telegram|whatsapp) text-primary" title="[^"]*"></i> ([^<]+)</div>', t.split('id="vitrin"')[1]), t
 names, _ = vitrin()
-check("vitrin: demo toplulukları listelenir", len(names) == 3, names)
+check("vitrin: demo toplulukları listelenir", len(names) == 4, names)
+names, _ = vitrin("?plat=WHATSAPP")
+check("vitrin: platform süzgeci", names == ["Foro Tech México"], names)
 names, _ = vitrin("?ulke=RO")
 check("vitrin: ülke süzgeci", names == ["Bucharest Tech"], names)
 names, _ = vitrin("?kat=Teknoloji")
-check("vitrin: kategori süzgeci", set(names) == {"Teknoloji Haberleri", "Bucharest Tech"}, names)
+check("vitrin: kategori süzgeci", set(names) == {"Teknoloji Haberleri", "Bucharest Tech", "Foro Tech México"}, names)
 asc, _ = vitrin("?sirala=fiyat")
-desc, _ = vitrin("?sirala=fiyat_azalan")
-check("vitrin: fiyat sıralaması iki yönde tutarlı", len(asc) == 3 and asc == desc[::-1], f"{asc} / {desc}")
+desc, t = vitrin("?sirala=fiyat_azalan")
+priced = set(asc) if "≈" in t.split("Foro Tech México")[-1] else set(asc) - {"Foro Tech México"}   # ECB'ye ulaşılamadıysa MXN kuru yok
+check("vitrin: fiyat sıralaması iki yönde tutarlı", len(asc) == 4 and [n for n in asc if n in priced] == [n for n in desc if n in priced][::-1], f"{asc} / {desc}")
 names, t = vitrin("?kat=yok&sirala=gecersiz")
 check("vitrin: eşleşme yoksa boş mesajı, geçersiz sıralama hata vermez", names == [] and "uyan topluluk yok" in t)
 r = adv.get("/reklamveren/islemler.xlsx")
@@ -117,7 +120,7 @@ check("reklamveren finans paneline giremez (403)", r.status_code == 403 and "eri
 # --- topluluk sahibi ---
 own = login("topluluk")
 pages(own, ["/topluluk", "/topluluk/cekim", "/topluluk/faturalar"])
-r = own.post("/topluluk/topluluklar", data={"title": "Duman Testi Grubu", "chat_id": str(-10**12 - uuid.uuid4().int % 10**9)})
+r = own.post("/topluluk/topluluklar", data={"title": "Duman Testi Grubu", "platform": "TELEGRAM", "ref": str(-10**12 - uuid.uuid4().int % 10**9)})
 check("bot yokken (geliştirme) topluluk uyarıyla eklenir", "doğrulanmadı" in flash(r), flash(r))
 page = own.get("/topluluk/cekim").text
 wallet = re.search(r'<option value="(\d+)">TRY', page).group(1)
@@ -184,7 +187,7 @@ check("yönetici denetim izinde şifre çözülmüş değeri görür", "tax_rule
 
 # ---------- Reklam teklifi: vitrin → teklif → kabul → yayın → ödeme ----------
 def vitrin_id(page, title):
-    card = page.split(f"bi-telegram text-primary\"></i> {title}</div>", 1)
+    card = page.split(f"></i> {title}</div>", 1)
     m = re.search(r'name="community_id" value="(\d+)"', card[1]) if len(card) > 1 else None
     return m.group(1) if m else None
 
@@ -308,17 +311,78 @@ check("yevmiye: geçersiz süzgeç hata vermez", fin.get("/finans/yevmiye?no=x&s
 # ---------- Denetçi: her şeyi okur, hiçbir şeyi değiştiremez ----------
 aud = login("denetci")
 FIN_PAGES = ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/yevmiye", "/finans/donemler", "/finans/mutabakat",
-             "/finans/raporlar", "/finans/e-belge", "/finans/hatalar", "/finans/denetim"]
+             "/finans/raporlar", "/finans/topluluklar", "/finans/e-belge", "/finans/hatalar", "/finans/denetim"]
 pages(aud, FIN_PAGES)
 check("denetçi: hiçbir finans sayfasında yazma formu görmez",
       all('method="post" action="/finans' not in aud.get(p).text for p in FIN_PAGES))
 opened = re.search(r"/finans/donemler/(\d+)/kapat", fin.get("/finans/donemler").text).group(1)
 for name, path, data in (("dönem kapatma", f"/finans/donemler/{opened}/kapat", {}),
                          ("ters kayıt", "/finans/yevmiye/1/ters", {"reason": "x"}),
+                         ("topluluk onayı", "/finans/topluluklar/1/karar", {"approve": "1"}),
                          ("kur çekme", "/finans/kurlar/tcmb", {"source": "online"})):
     r = aud.post(path, data=data)
     check(f"denetçi: {name} engellenir (403)", r.status_code == 403, r.status_code)
 check("denetçi: düzeltme engellenir (403)", adjust(aud).status_code == 403)
+
+# ---------- Meksika ve WhatsApp ----------
+mx = login("mexico")
+t = mx.get("/topluluk/cekim").text
+check("Meksika: çekim ekranı IBAN değil CLABE ister", ">CLABE</label>" in t and ">IBAN</label>" not in t)
+wallet = re.search(r'<option value="(\d+)">MXN', t).group(1)
+r = mx.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "300", "account_no": "032180000118359718", "idem": uuid.uuid4().hex})
+check("Meksika: hatalı CLABE reddedilir (MG028)", "hesap numarası geçersiz" in flash(r), flash(r))
+t = mx.get("/topluluk").text
+check("WhatsApp: bekleyen kanal kodu gösterir, vitrin bağlantısı yoktur", "MAGFI-" in t and "Cocina Mexicana" in t)
+r = mx.post("/topluluk/topluluklar", data={"platform": "WHATSAPP", "title": "Grup", "ref": "https://chat.whatsapp.com/AbCdEf123456"})
+check("WhatsApp: grup bağlantısı reddedilir (MG032)", "biçimine uymuyor" in flash(r), flash(r))
+r = mx.post("/topluluk/topluluklar", data={"platform": "YOK", "title": "x", "ref": "1"})
+check("bilinmeyen platform reddedilir", "Geçersiz platform" in flash(r), flash(r))
+
+
+def whatsapp_add():
+    name, link = f"Canal {uuid.uuid4().hex[:8]}", f"https://whatsapp.com/channel/0029{uuid.uuid4().hex[:18]}"
+    r = mx.post("/topluluk/topluluklar", data={"platform": "WHATSAPP", "title": name, "ref": link})
+    check("WhatsApp: başvuru alınır", "Başvurunuz alındı" in flash(r), flash(r))
+    card = fin.get("/finans/topluluklar").text.split(f"<b>{name}</b>")[1]
+    return name, link, re.search(r"/finans/topluluklar/(\d+)/karar", card).group(1)
+
+
+name, link, cm = whatsapp_add()
+check("WhatsApp: onaylanmadan reklamverene görünmez", name not in adv.get(f"/reklamveren/kampanyalar/{cid}").text)
+r = mx.get(f"/topluluk/topluluklar/{cm}/vitrin")
+check("WhatsApp: onaylanmadan vitrine çıkarılamaz", "bulunamadı" in flash(r), flash(r))
+r = fin.post(f"/finans/topluluklar/{cm}/karar", data={"approve": "0", "note": " "})
+check("WhatsApp: gerekçesiz ret olmaz", "Geçersiz" in flash(r), flash(r))
+r = fin.post(f"/finans/topluluklar/{cm}/karar", data={"approve": "1"})
+check("WhatsApp: finans onaylar", "onaylandı" in flash(r), flash(r))
+check("WhatsApp: sahibine bildirim gider", f"{name} doğrulandı" in mx.get("/bildirimler").text)
+r = mx.post(f"/topluluk/topluluklar/{cm}/vitrin", data={"price_per_post": "500", "is_listed": "1"})
+r = adv.post(f"/reklamveren/kampanyalar/{cid}/teklif", data={"community_id": cm, "amount": "20"})
+check("WhatsApp: onaylı kanala teklif gönderilir", "Teklif gönderildi" in flash(r), flash(r))
+oid = re.search(r"/topluluk/teklifler/(\d+)/karar", mx.get("/topluluk").text).group(1)
+mx.post(f"/topluluk/teklifler/{oid}/karar", data={"accept": "1"})
+check("WhatsApp: yayın alanında kanalın kendi bağlantısı örnek verilir", f'placeholder="{link}/123"' in mx.get("/topluluk").text)
+r = mx.post(f"/topluluk/teklifler/{oid}/yayin", data={"post_url": "https://whatsapp.com/channel/0029baskakanal/5"})
+check("WhatsApp: başka kanalın gönderisi reddedilir", "biçiminde olmalı" in flash(r), flash(r))
+r = mx.post(f"/topluluk/teklifler/{oid}/yayin", data={"post_url": f"{link}/5"})
+check("WhatsApp: yayın bildirilir", "Yayın bildirildi" in flash(r), flash(r))
+r = adv.post(f"/reklamveren/teklifler/{oid}/ode", data={"idem": uuid.uuid4().hex})
+if "Güncel kur" in flash(r):
+    print("  ATLA  Meksika ödemesi: ECB'den MXN kuru alınamamış")
+else:
+    check("Meksika: USD → MXN ödeme yapılır", "Yayın onaylandı" in flash(r), flash(r))
+    r = mx.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "200", "account_no": "032 180 00011835971 9", "idem": uuid.uuid4().hex})
+    check("Meksika: geçerli CLABE ile çekimde kod istenir", "/dogrula" in r.headers.get("location", ""), flash(r))
+    mx.post(r.headers["location"].replace("/dogrula", "/iptal"))
+    check("Meksika sonrası mutabakat tutarlı", recon_ok())
+# Test tekrar çalışınca vitrin sayımı bozulmasın
+mx.post(f"/topluluk/topluluklar/{cm}/vitrin", data={"price_per_post": "500"})
+name, link, cm = whatsapp_add()
+r = fin.post(f"/finans/topluluklar/{cm}/karar", data={"approve": "0", "note": "Kod açıklamada yok"})
+check("WhatsApp: gerekçeyle reddedilir, sahibi gerekçeyi görür",
+      "reddedildi" in flash(r) and "Kod açıklamada yok" in mx.get("/topluluk").text, flash(r))
+check("kayıt ve giriş sayfaları Meksika'yı listeler",
+      "Meksika (MXN)" in c0.get("/kayit").text and "Meksika" in c0.get("/giris").text and "6 ülkede" in c0.get("/giris").text)
 
 # ---------- Arayüz dili ----------
 lc = login("reklamveren")

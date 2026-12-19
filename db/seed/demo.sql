@@ -74,6 +74,7 @@ SELECT fn_register_user('AUDITOR', 'denetci', 'demo1234', 'Bağımsız Denetçi'
 SELECT fn_register_user('ADVERTISER', 'reklamveren', 'demo1234', 'Kuzey Kahve A.Ş.', 'TR', 'B2B', 'pazarlama@kuzeykahve.local');
 SELECT fn_register_user('COMMUNITY_OWNER', 'topluluk', 'demo1234', 'Teknoloji Haberleri TR', 'TR', 'B2C', 'editor@teknohaber.local');
 SELECT fn_register_user('COMMUNITY_OWNER', 'bucharest', 'demo1234', 'Bucharest Tech Daily', 'RO', 'B2C', 'admin@bucharesttech.local');
+SELECT fn_register_user('COMMUNITY_OWNER', 'mexico', 'demo1234', 'Foro Tech México', 'MX', 'B2C', 'admin@forotech.local');
 
 INSERT INTO community (owner_id, external_id, title, country_id, currency_code)
 SELECT c.crm_account_id, v.chat::text, v.title, j.jurisdiction_id, j.reporting_currency
@@ -83,11 +84,20 @@ SELECT c.crm_account_id, v.chat::text, v.title, j.jurisdiction_id, j.reporting_c
   JOIN crm_account c ON c.crm_account_id = a.crm_account_id
   JOIN jurisdiction j ON j.jurisdiction_id = c.country_id;
 
+-- WhatsApp kanalları: biri kodla doğrulanmış, biri finans ekibinin onayını bekliyor (bağlantılar örnektir).
+DO $$ DECLARE own BIGINT; fin BIGINT; BEGIN
+  SELECT crm_account_id INTO own FROM auth_identity WHERE provider_user_id = 'mexico';
+  SELECT crm_account_id INTO fin FROM auth_identity WHERE provider_user_id = 'finans';
+  PERFORM fn_community_review(fn_community_add('WHATSAPP', 'https://whatsapp.com/channel/0029VaDEMOforotech', 'Foro Tech México', own), TRUE, NULL, fin);
+  PERFORM fn_community_add('WHATSAPP', 'https://whatsapp.com/channel/0029VaDEMOcocina01', 'Cocina Mexicana', own);
+END $$;
+
 -- Vitrin: reklamverenler bu topluluklara kampanya sayfasından teklif gönderebilir.
 UPDATE community SET is_listed = TRUE, category = v.cat, member_count = v.members, price_per_post = v.price, description = v.descr
   FROM (VALUES ('Teknoloji Haberleri', 'Teknoloji', 48200, 2500, 'Günlük teknoloji haberleri ve ürün incelemeleri.'),
                ('Kripto Gündem',       'Kripto ve finans', 21500, 1800, 'Piyasa özetleri ve kripto gündemi.'),
-               ('Bucharest Tech',      'Teknoloji', 12900, 300, 'Romanya teknoloji topluluğu (RO/EN).'))
+               ('Bucharest Tech',      'Teknoloji', 12900, 300, 'Romanya teknoloji topluluğu (RO/EN).'),
+               ('Foro Tech México',    'Teknoloji', 17400, 1200, 'Meksika teknoloji haberleri (ES).'))
        AS v(title, cat, members, price, descr)
  WHERE community.title = v.title;
 

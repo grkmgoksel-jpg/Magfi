@@ -1,4 +1,5 @@
 """Topluluk sahibi paneli: kazançlar, topluluklar, 2FA'lı çekim, komisyon faturaları ve e-Fatura XML."""
+import re
 import uuid
 from decimal import Decimal
 
@@ -25,7 +26,9 @@ def dashboard(request: Request):
                             WHERE f.community_owner_id=%s AND f.transaction_type='PAYOUT' AND f.status='POSTED' ORDER BY f.occurred_at DESC LIMIT 20""",
                         (u["id"],))
     communities = db.query("SELECT cm.*, (SELECT count(*) FROM financial_transaction f WHERE f.community_id=cm.community_id "
-                           "AND f.transaction_type='PAYOUT' AND f.status='POSTED') AS posts FROM community cm WHERE owner_id=%s ORDER BY title", (u["id"],))
+                           "AND f.transaction_type='PAYOUT' AND f.status='POSTED') AS posts FROM community cm WHERE owner_id=%s "
+                           "AND (verification_status <> 'REJECTED' OR reviewed_at > now() - INTERVAL '30 days') ORDER BY title", (u["id"],))
+    platforms = db.query("SELECT * FROM platform WHERE is_active ORDER BY platform_code")
     withdrawals = db.query("SELECT w.* FROM withdrawal w JOIN wallet USING (wallet_id) WHERE wallet.crm_account_id=%s "
                            "ORDER BY w.created_at DESC LIMIT 10", (u["id"],))
     cur = wallets[0]["currency_code"] if wallets else "TRY"
@@ -41,7 +44,7 @@ def dashboard(request: Request):
                                 OR o.decided_at > now() - INTERVAL '7 days' OR o.paid_at > now() - INTERVAL '7 days')
                           ORDER BY CASE o.status WHEN 'PENDING' THEN 0 WHEN 'ACCEPTED' THEN 1 WHEN 'PUBLISHED' THEN 2 ELSE 3 END,
                                    o.created_at DESC LIMIT 30""", (u["id"],))
-    return render(request, "owner/dashboard.html", wallets=wallets, earnings=earnings, communities=communities,
+    return render(request, "owner/dashboard.html", wallets=wallets, earnings=earnings, communities=communities, platforms=platforms,
                   withdrawals=withdrawals, chart=monthly_chart(f"Aylık kazanç ({cur})", monthly, cur), offers=offers)
 
 
@@ -52,7 +55,7 @@ CATEGORIES = ["Teknoloji", "Kripto ve finans", "Haber", "Oyun", "Eğitim", "Yaş
 @router.get("/topluluklar/{cmid}/vitrin", response_class=HTMLResponse)
 def storefront_form(request: Request, cmid: int):
     u = require(request, *ROLE)
-    cm = db.one("SELECT * FROM community WHERE community_id=%s AND owner_id=%s", (cmid, u["id"]))
+    cm = db.one("SELECT * FROM community WHERE community_id=%s AND owner_id=%s AND verification_status='VERIFIED'", (cmid, u["id"]))
     if not cm:
         return redirect("/topluluk", "danger", "Topluluk bulunamadı.")
     return render(request, "owner/storefront.html", cm=cm, categories=CATEGORIES)
@@ -75,7 +78,7 @@ def storefront_save(request: Request, cmid: int, category: str = Form(""), membe
         return redirect(back, "warning", "Vitrine çıkmak için gönderi başı fiyat girin.")
     db.run("storefront_save", lambda cur: cur.execute(
         """UPDATE community SET category=%s, member_count=%s, price_per_post=%s, description=%s, is_listed=%s
-            WHERE community_id=%s AND owner_id=%s""",
+            WHERE community_id=%s AND owner_id=%s AND verification_status='VERIFIED'""",
         (category if category in CATEGORIES else None, members, price, description.strip()[:500] or None, listed,
          cmid, u["id"])), u["id"], serializable=False)
     return redirect("/topluluk", "success", "Vitrin bilgileri kaydedildi." + (" Topluluk artık teklif alıyor." if listed else ""))
@@ -106,9 +109,19 @@ def offer_publish(request: Request, oid: int, post_url: str = Form(...)):
 
 
 @router.post("/topluluklar")
-def add_community(request: Request, title: str = Form(...), chat_id: int = Form(...)):
+def add_community(request: Request, title: str = Form(...), ref: str = Form(...), platform: str = Form("TELEGRAM")):
     u = require(request, *ROLE)
-    title, note = title.strip(), ""
+    title, ref, note = title.strip(), ref.strip(), ""
+    p = db.one("SELECT * FROM platform WHERE platform_code=%s AND is_active", (platform,))
+    if not p:
+        return redirect("/topluluk", "danger", "Geçersiz platform.")
+    if p["ownership_check"] == "CODE":
+        # Botla doğrulanamayan platform (WhatsApp): kod üretilir, finans ekibi kanala bakıp onaylar.
+        db.run("community_add", lambda cur: cur.execute("SELECT fn_community_add(%s,%s,%s,%s)", (platform, ref, title, u["id"])), u["id"])
+        return redirect("/topluluk#topluluklar", "info",
+                        "Başvurunuz alındı. Listede görünen kodu kanal açıklamanıza ekleyin; kontrol edilince topluluk açılır.")
+    if not re.fullmatch(r"-?\d+", ref):
+        return redirect("/topluluk", "warning", "Telegram chat id bir sayı olmalı (ör. -1001234567890).")
     if settings.telegram_bot_token:
         # Sahiplik kontrolü: kullanıcının bağlı Telegram hesabı sohbetin kurucusu/yöneticisi olmalı.
         tg = db.one("SELECT provider_user_id FROM auth_identity WHERE crm_account_id=%s AND provider='TELEGRAM' AND is_active",
@@ -116,17 +129,16 @@ def add_community(request: Request, title: str = Form(...), chat_id: int = Form(
         if not tg:
             return redirect("/profil", "warning", "Topluluk eklemeden önce Telegram hesabınızı bağlayın (Profil → Telegram'ı bağla).")
         try:
-            title = telegram_bot.verify_chat_admin(chat_id, tg["provider_user_id"])
+            title = telegram_bot.verify_chat_admin(int(ref), tg["provider_user_id"])
         except telegram_bot.ChatCheckError as e:
-            db.log_error("MG018", "community_add", str(e), account=u["id"], request_ref=str(chat_id))
+            db.log_error("MG018", "community_add", str(e), account=u["id"], request_ref=ref)
             return redirect("/topluluk", "danger", str(e))
     elif settings.dev_mode:
         note = " Telegram botu ayarlı olmadığı için sahiplik doğrulanmadı (yalnız geliştirme modunda izin verilir)."
     else:
         return redirect("/topluluk", "danger", "Topluluk sahipliği doğrulanamıyor: Telegram botu ayarlı değil. Yöneticiye başvurun.")
     db.run("community_add", lambda cur: cur.execute(
-        "INSERT INTO community (owner_id, external_id, title, country_id, currency_code) VALUES (%s,%s,%s,%s,%s)",
-        (u["id"], str(chat_id), title, u["country_id"], u["reporting_currency"])), u["id"])
+        "SELECT fn_community_add(%s,%s,%s,%s)", (platform, ref, title, u["id"])), u["id"])
     return redirect("/topluluk", "warning" if note else "success",
                     "Topluluk eklendi; reklamverenler artık bu topluluğu seçebilir." + note)
 
