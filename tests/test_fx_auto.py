@@ -38,6 +38,44 @@ check("Pazartesi 09:00 → Cuma bülteni", e(at(2026, 12, 21, 9, 0)) == dt.date(
 check("UTC saati İstanbul'a çevrilir (13:00 UTC = 16:00 TR)",
       e(dt.datetime(2026, 12, 18, 13, 0, tzinfo=dt.timezone.utc)) == dt.date(2026, 12, 18))
 
+# --- Piyasa kuru (Frankfurter API) ---
+class Cur:
+    """İlk execute okuma, sonrakiler INSERT."""
+    def __init__(self, rows):
+        self.rows, self.writes = rows, []
+
+    def execute(self, sql, params=None):
+        if "INSERT" in sql:
+            self.writes.append(params)
+
+    def fetchall(self):
+        return self.rows
+
+
+D, NOW = fx_auto.Decimal, at(2026, 12, 19, 18, 0)
+
+
+def row(code, official=None, last=None, last_at=None):
+    return {"code": code, "official": official and D(official), "last": last and D(last), "last_at": last_at}
+
+
+def api(**rates):
+    return lambda symbols: [{"date": "2026-12-19", "base": "USD", "quote": k, "rate": v} for k, v in rates.items()]
+
+
+cur = Cur([row("KZT", "0.11"), row("USD", "51.2")])
+n = fx_auto.import_market(cur, api(TRY=51.5, KZT=500), NOW)
+check("piyasa kuru X/TRY'ye çevrilir", n == 2 and [w[:2] for w in cur.writes] == [("KZT", D("0.103")), ("USD", D("51.5"))], cur.writes)
+check("%5'ten fazla sapan piyasa kuru incelemeye düşer", [w[3] for w in cur.writes] == ["MANUAL_REVIEW", "ACCEPTED"], cur.writes)
+cur = Cur([row("USD", "51.2", "51.5", at(2026, 12, 19, 17, 0))])
+check("değişmeyen kur yeniden yazılmaz", fx_auto.import_market(cur, api(TRY=51.5), NOW) == 0)
+check("değişmeyen kur 6 saat sonra tazelenir", fx_auto.import_market(cur, api(TRY=51.5), at(2026, 12, 19, 23, 30)) == 1)
+try:
+    fx_auto.import_market(cur, api(TRY=51.5), at(2026, 12, 29, 18, 0))
+    check("kaynağın eski verisi kullanılmaz", False)
+except ValueError:
+    check("kaynağın eski verisi kullanılmaz", True)
+
 # --- Bülten tarihinin okunması ---
 check("XML'den tarih okunur", fx_auto.bulletin_date(b'<Tarih_Date Tarih="17.12.2026" Date="12/17/2026">') == dt.date(2026, 12, 17))
 check("tarihsiz yanıt → None", fx_auto.bulletin_date(b"<html>bakim</html>") is None)
@@ -48,6 +86,8 @@ fx_auto.db.log_error = lambda *a, **k: errors.append(a)
 fx_auto.fetch_and_import = lambda: calls.append(1) or "ok"
 fx_auto._ecb_tick = lambda: ecb_calls.append(1)
 fx_auto.settings.fx_auto_fetch = True
+market_calls = []
+fx_auto.update_market = lambda actor=None: market_calls.append(1) or 0
 
 
 def run(have, now):
@@ -79,6 +119,9 @@ fx_auto.maybe_fetch(at(2026, 12, 18, 16, 1))
 check("tekrar deneme bekleme süresi içinde yeniden çekmez", len(calls) == 1, len(calls))
 
 
+check("piyasa kuru saatte en fazla bir kez çekilir", len(market_calls) == 1, len(market_calls))
+
+
 def boom():
     raise ConnectionError("TCMB yanıt vermedi")
 
@@ -89,6 +132,13 @@ errors.clear()
 fx_auto.maybe_fetch(at(2026, 12, 18, 16, 0))
 check("hata günlüğe ALERT olarak yazılır, çalışan çökmez", errors and errors[0][0] == "MG007", errors)
 
+def market_boom(actor=None):
+    raise ConnectionError("API yanıt vermedi")
+
+
+fx_auto.update_market, fx_auto.fetch_and_import = market_boom, lambda: calls.append(1) or "ok"
+fx_auto._last_market = 0.0
+check("piyasa API'si çökerse TCMB çekimi sürer", run(dt.date(2026, 12, 17), at(2026, 12, 18, 16, 0)) == 1)
 fx_auto.settings.fx_auto_fetch = False
 fx_auto.fetch_and_import = lambda: calls.append(1) or "ok"
 check("FX_AUTO_FETCH=0 iken hiç çekmez", run(None, at(2026, 12, 18, 16, 0)) == 0)

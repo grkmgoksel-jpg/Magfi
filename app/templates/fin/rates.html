@@ -12,14 +12,14 @@
     <div class="small text-muted">{% if summary.bulletin %}saat {{ summary.bulletin.strftime('%H:%M') }} itibarıyla geçerli{% else %}henüz kur çekilmedi{% endif %}</div>
   </div></div></div>
   <div class="col-sm-6 col-xl-3"><div class="stat card"><div class="card-body">
-    <div class="stat-label">Para birimi sayısı</div>
-    <div class="stat-value">{{ summary.count }}</div>
-    <div class="small text-muted">Kaynak: {{ summary.sources|join(', ') or '–' }}</div>
+    <div class="stat-label">Piyasa kuru</div>
+    <div class="stat-value">{{ fx.market_at.strftime('%d.%m %H:%M') if fx.market_at else '–' }}</div>
+    <div class="small text-muted">{% if fx.market_at %}her saat denetlenir, hafta sonu dahil{% else %}henüz kur çekilmedi{% endif %}</div>
   </div></div></div>
   <div class="col-sm-6 col-xl-3"><div class="stat card {{ 'border-danger' if fx.warn else 'border-success' }}"><div class="card-body">
     <div class="stat-label">Kur geçerliliği</div>
     <div class="stat-value">{% if fx.latest and not fx.warn %}<span class="text-success"><i class="bi bi-check-circle"></i> Güncel</span>{% elif fx.latest %}<span class="text-danger">{{ fx.hours_left }} saat</span>{% else %}<span class="text-danger">Yok</span>{% endif %}</div>
-    <div class="small text-muted">{% if fx.latest %}{{ fx.hours_left }} saat daha kullanılabilir{% else %}dönüşüm yapılamaz{% endif %}</div>
+    <div class="small text-muted">{% if fx.latest %}{{ fx.hours_left }} saat daha kullanılabilir{% elif not fx.backup %}dönüşüm yapılamaz{% endif %}</div><div class="small text-muted">{{ 'Yedek kur hazır' if fx.backup else 'Yedek kur yok' }}</div>
   </div></div></div>
   <div class="col-sm-6 col-xl-3"><div class="stat card {{ 'border-danger' if summary.pending else '' }}"><div class="card-body">
     <div class="stat-label">Manuel inceleme</div>
@@ -40,6 +40,7 @@
   <div class="table-responsive">
   <table class="table table-sm table-hover align-middle mb-0 rates-table" id="rates-table">
     <thead><tr><th>Para birimi</th><th class="text-end">Alış</th><th class="text-end">Satış</th>
+      <th class="text-end" title="Frankfurter API; altındaki oran TCMB ortasına göre fark">Piyasa</th>
       <th class="text-end d-none d-md-table-cell" title="Satış ile alış arasındaki fark">Makas</th>
       {% if has_prev %}<th class="text-end" title="Bir önceki bültenin alış kuruna göre">Değişim</th>{% endif %}
       <th class="d-none d-lg-table-cell">Kaynak</th><th class="text-end d-none d-sm-table-cell">Durum</th></tr></thead>
@@ -51,6 +52,7 @@
         <div class="small text-muted text-truncate cur-name">{{ (r.name_tr if lang == 'tr' and r.name_tr else r.name) or '' }}</div></td>
       <td class="text-end num">{{ r.buy|money(None, 4) if r.buy else '–' }}</td>
       <td class="text-end num">{{ r.sell|money(None, 4) if r.sell else '–' }}</td>
+      <td class="text-end num">{% if r.market %}{{ r.market|money(None, 4) }}{% if r.market_diff is not none %}<div class="small text-muted">{{ '+' if r.market_diff > 0 else '−' if r.market_diff < 0 }}{{ pct(r.market_diff|abs) }}</div>{% endif %}{% else %}–{% endif %}</td>
       <td class="text-end num small text-muted d-none d-md-table-cell">{% if r.buy and r.sell %}{{ pct((r.sell - r.buy) / r.buy * 100) }}{% else %}–{% endif %}</td>
       {% if has_prev %}      <td class="text-end num small">{% if chg is none %}<span class="text-muted">–</span>
         {% elif chg > 0 %}<span class="text-success"><i class="bi bi-caret-up-fill"></i> {{ pct(chg) }}</span>
@@ -60,9 +62,9 @@
         <div class="text-muted">{{ r.valid_from.strftime('%d.%m %H:%M') }}</div></td>
       <td class="text-end d-none d-sm-table-cell">{% if r.review_status %}{{ badge(r.review_status)|safe }}{% else %}<span class="text-success small"><i class="bi bi-check2"></i> Kullanımda</span>{% endif %}</td>
     </tr>
-    {% else %}{% with cols=7, icon='bi-currency-exchange', text='Henüz kur yok', hint="Sağdaki düğmeyle TCMB'den çekin.", href='', action='' %}{% include "_empty.html" %}{% endwith %}
+    {% else %}{% with cols=8, icon='bi-currency-exchange', text='Henüz kur yok', hint="Sağdaki düğmeyle çekin.", href='', action='' %}{% include "_empty.html" %}{% endwith %}
     {% endfor %}
-    <tr class="filter-empty d-none"><td colspan="7" class="text-center text-muted py-4">Aramayla eşleşen para birimi yok.</td></tr>
+    <tr class="filter-empty d-none"><td colspan="8" class="text-center text-muted py-4">Aramayla eşleşen para birimi yok.</td></tr>
     </tbody>
   </table>
   </div>
@@ -70,16 +72,17 @@
 
 <div class="col-xl-4 d-flex flex-column gap-4">
   <div class="card"><div class="card-body">
-    <h5 class="card-title">TCMB'den güncelle</h5>
+    <h5 class="card-title">Kur kaynakları</h5>
     {% if can_write %}<form method="post" action="/finans/kurlar/tcmb" class="d-grid">
-      <button name="source" value="online" class="btn btn-primary"><i class="bi bi-cloud-download"></i> TCMB'den şimdi çek</button>
+      <button name="source" value="online" class="btn btn-primary"><i class="bi bi-cloud-download"></i> Kurları şimdi güncelle</button>
     </form>{% endif %}
-    <p class="small mt-3 mb-2">{% if settings.fx_auto_fetch %}<i class="bi bi-clock-history text-success"></i> <b>Otomatik çekim açık:</b> iş günleri 15:45'ten sonra ve uygulama açılırken kendiliğinden çekilir.{% else %}<i class="bi bi-pause-circle text-muted"></i> Otomatik çekim kapalı (<code>FX_AUTO_FETCH=0</code>).{% endif %}</p>
+    <p class="small mt-3 mb-2">{% if settings.fx_auto_fetch %}<i class="bi bi-clock-history text-success"></i> <b>Otomatik çekim açık:</b> TCMB bülteni iş günleri 15:45'ten sonra, piyasa kuru her saat çekilir.{% else %}<i class="bi bi-pause-circle text-muted"></i> Otomatik çekim kapalı (<code>FX_AUTO_FETCH=0</code>).{% endif %}</p>
     <ul class="rules-list small text-muted mb-0">
-      <li><i class="bi bi-bank"></i> <span>Kurlar yalnız doğrudan TCMB'den alınır.</span></li>
+      <li><i class="bi bi-bank"></i> <span>Ödemelerde TCMB kuru kullanılır; TCMB'nin yayımlamadığı para birimleri ECB kurundan hesaplanır.</span></li>
+      <li><i class="bi bi-globe2"></i> <span>Piyasa kuru ücretsiz Frankfurter API'sinden gelir; TCMB kurunun süresi dolarsa yedek olarak kullanılır.</span></li>
       <li><i class="bi bi-files"></i> <span>Aynı bülten iki kez yüklenmez.</span></li>
       <li><i class="bi bi-exclamation-diamond"></i> <span>Bir önceki kurdan %5'ten fazla sapan kur <b>manuel incelemeye</b> düşer ve kullanılmaz.</span></li>
-      <li><i class="bi bi-hourglass-split"></i> <span>72 saatten eski kurla dönüşüm yapılmaz.</span></li>
+      <li><i class="bi bi-hourglass-split"></i> <span>72 saatten eski TCMB kuru, 24 saatten eski yedek kur kullanılmaz.</span></li>
       <li><i class="bi bi-list-check"></i> <span>Tanımsız para birimleri işi durdurmaz; aktarım geçmişinde satır numarasıyla raporlanır.</span></li>
     </ul>
   </div></div>

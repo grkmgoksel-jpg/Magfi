@@ -44,6 +44,8 @@ class Settings:
     fx_auto_fetch = os.getenv("FX_AUTO_FETCH", "1") == "1"
     # TCMB'nin yayımlamadığı para birimleri (ör. BRL) için ECB referans kurları; anahtar gerekmez
     ecb_url = os.getenv("ECB_URL", "https://api.frankfurter.dev/v1/latest")
+    # Piyasa kuru: karşılaştırma ve TCMB'ye ulaşılamadığında yedek (ücretsiz, anahtarsız, hafta sonu da güncellenir)
+    fx_api_url = os.getenv("FX_API_URL", "https://api.frankfurter.dev/v2/rates")
 
     # Yük altında dayanıklılık (bkz. app/guard.py). İşçi başına değerlerdir: toplam veritabanı bağlantısı
     # ≈ işçi sayısı × DB_POOL_MAX olur ve PostgreSQL'in max_connections değerinin (varsayılan 100) altında kalmalıdır.

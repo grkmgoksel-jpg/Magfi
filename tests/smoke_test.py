@@ -147,18 +147,24 @@ check("e-Fatura XML (UBL-TR)", r.status_code == 200 and b"TEMELFATURA" in r.cont
 fin = login("finans")
 pages(fin, ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/yevmiye", "/finans/donemler", "/finans/mutabakat", "/finans/raporlar",
             "/finans/raporlar?r=komisyon", "/finans/raporlar?r=islemler", "/finans/e-belge"])
-# Kurlar yalnız doğrudan TCMB'den: kurulum zaten bugünün bültenini çekti, tekrar çekmek yeni kayıt yazmaz.
+# Ödeme kuru TCMB'den: kurulum zaten bugünün bültenini çekti, tekrar çekmek yeni kayıt yazmaz. Aynı düğme piyasa kurunu da çeker.
 r = fin.post("/finans/kurlar/tcmb", data={"source": "online"})
 if "ulaşılamadı" in flash(r):
     print("  ATLA  TCMB'den çek: TCMB'ye şu an ulaşılamıyor (ağ); hata kullanıcıya düzgün gösterildi")
 else:
     check("TCMB'den çek: aynı bülten ikinci kez yüklenmez", "zaten yüklü" in flash(r) or "yüklendi" in flash(r), flash(r))
+market_ok = "Piyasa kurları güncel" in flash(r)
 for src in ("sample", "file"):
     r = fin.post("/finans/kurlar/tcmb", data={"source": src})
     check(f"'{src}' kaynağından kur yüklenemez", "Geçersiz kur kaynağı" in flash(r), flash(r))
 rates_page = fin.get("/finans/kurlar").text
 check("Kurlar sayfasında örnek XML / dosya yükleme yok", "Örnek XML" not in rates_page and 'type="file"' not in rates_page)
 check("demo kurları TCMB'den geldi (sahte kur yok)", "ornek_kurlar.xml" not in rates_page and "tcmb_kurulum.xml" in rates_page)
+if market_ok:
+    usd_row = next(row for row in rates_page.split("<tr") if 'data-filter-text="USD ' in row)
+    check("piyasa kuru TCMB'nin yanında gösterilir", len(re.findall(r"\d+,\d{4}", usd_row)) >= 3 and "Yedek kur hazır" in rates_page, usd_row[:400])
+else:
+    print("  ATLA  Piyasa kuru: Frankfurter API'ye şu an ulaşılamıyor")
 brl_row = next((row for row in rates_page.split("<tr") if 'data-filter-text="BRL ' in row), "")
 check("TCMB'de olmayan BRL kuru ECB'den geldi", ">ECB<" in brl_row, brl_row[:200])
 check("Kurlar sayfası alış/satışı tek satırda ve Türkçe adla gösterir",

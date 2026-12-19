@@ -12,6 +12,9 @@ TCMB'nin yayımlamadığı aktif para birimleri (ör. BRL) için ECB referans ku
 (Frankfurter API, anahtar gerekmez). TRY bacağı yine TCMB'dendir:
     X/TRY = TCMB EUR/TRY ÷ ECB EUR/X
 Bu kurlar fx_rate'e ECB sağlayıcısıyla ve is_fallback=TRUE olarak yazılır (FR-17).
+
+Piyasa kuru: Frankfurter API'den (ücretsiz, anahtarsız, hafta sonu da güncellenir) saatte bir çekilir. Kurlar sayfasında
+TCMB ile karşılaştırılır; TCMB kurunun süresi dolarsa fn_fx_rate bunu yedek olarak kullanır (FR-27).
 """
 import datetime as dt
 import logging
@@ -34,6 +37,7 @@ STALE_WARN_HOURS = 12            # kurların geçerliliği bitmeden bu kadar saa
 
 _last_attempt = 0.0
 _last_ecb_check = 0.0
+_last_market = 0.0
 
 
 def expected_bulletin_date(now: dt.datetime) -> dt.date:
@@ -186,6 +190,70 @@ def import_ecb(cur, fetch=fetch_ecb) -> str:
     return "; ".join(parts)
 
 
+# ---------------- Piyasa kuru (karşılaştırma + yedek kaynak) ----------------
+def fetch_market(symbols) -> list:
+    """[{'date': 'YYYY-MM-DD', 'base': 'USD', 'quote': 'TRY', 'rate': 51.36}, ...]"""
+    r = httpx.get(settings.fx_api_url, params={"base": "USD", "quotes": ",".join(symbols)}, timeout=15, follow_redirects=True)
+    r.raise_for_status()
+    return r.json()
+
+
+def import_market(cur, fetch=fetch_market, now=None) -> int:
+    """Aktif para birimlerinin X/TRY piyasa kurunu REFERENCE türüyle yazar; yazılan satır sayısını döndürür.
+
+    Değişmeyen kur en çok 6 saatte bir yeniden yazılır. Son TCMB/ECB kurundan %5'ten fazla sapan kur incelemeye düşer (FR-53).
+    """
+    now = now or dt.datetime.now(TZ)
+    cur.execute("""SELECT c.currency_code AS code,
+                          (SELECT r.rate FROM magfi.fx_rate r WHERE r.base_currency=c.currency_code AND r.quote_currency='TRY'
+                              AND r.rate_type='BUY' AND r.review_status='ACCEPTED' ORDER BY r.valid_from DESC LIMIT 1) AS official,
+                          m.rate AS last, m.valid_from AS last_at
+                     FROM magfi.currency c LEFT JOIN LATERAL (
+                          SELECT r.rate, r.valid_from FROM magfi.fx_rate r JOIN magfi.fx_provider p USING (fx_provider_id)
+                           WHERE p.provider_code='FRANKFURTER' AND r.base_currency=c.currency_code AND r.quote_currency='TRY'
+                           ORDER BY r.valid_from DESC LIMIT 1) m ON TRUE
+                    WHERE c.is_active AND c.currency_code <> 'TRY' ORDER BY 1""")
+    rows = cur.fetchall()
+    data = fetch(["TRY"] + [r["code"] for r in rows if r["code"] != "USD"])
+    oldest = now.date() - dt.timedelta(days=4)   # kaynağın kendisi eski kalmışsa kullanma
+    usd = {x["quote"]: Decimal(str(x["rate"])) for x in data if x["rate"] and dt.date.fromisoformat(x["date"]) >= oldest}
+    usd["USD"] = Decimal(1)
+    if "TRY" not in usd:
+        raise ValueError("piyasa kuru yanıtında güncel TRY kuru yok")
+    n = 0
+    for r in rows:
+        if r["code"] not in usd:
+            continue
+        rate = round(usd["TRY"] / usd[r["code"]], 10)
+        if r["last"] == rate and now - r["last_at"] < dt.timedelta(hours=6):
+            continue
+        status = "MANUAL_REVIEW" if r["official"] and abs(rate / r["official"] - 1) > Decimal("0.05") else "ACCEPTED"
+        cur.execute("""INSERT INTO magfi.fx_rate (base_currency, quote_currency, rate, rate_type, fx_provider_id, valid_from,
+                                                  is_fallback, review_status)
+                       SELECT %s,'TRY',%s,'REFERENCE',fx_provider_id,%s,TRUE,%s FROM magfi.fx_provider
+                        WHERE provider_code='FRANKFURTER' ON CONFLICT DO NOTHING""", (r["code"], rate, now, status))
+        n += 1
+    return n
+
+
+def update_market(actor=None) -> int:
+    with db.tx(actor) as cur:
+        return import_market(cur)
+
+
+def _market_tick():
+    """Saatte bir; hatası TCMB çekimini etkilemez."""
+    global _last_market
+    if _last_market and time.monotonic() - _last_market < RETRY_MINUTES * 60:
+        return
+    _last_market = time.monotonic()
+    try:
+        log.info("piyasa kuru: %s satır", update_market())
+    except Exception as e:  # noqa: BLE001
+        log.warning("piyasa kuru çekilemedi: %s", e)
+        db.log_error("MG007", "market_fetch", str(e), handling="ALERT")
+
+
 def _ecb_tick():
     """ECB kuru gerekiyorsa çeker; gerekmiyorsa None."""
     with db.tx() as cur:
@@ -196,6 +264,7 @@ def maybe_fetch(now: dt.datetime | None = None):
     global _last_attempt
     if not settings.fx_auto_fetch:
         return
+    _market_tick()
     if _last_attempt and time.monotonic() - _last_attempt < RETRY_MINUTES * 60:
         return
     now = now or dt.datetime.now(TZ)
@@ -231,7 +300,11 @@ def staleness():
                            WHERE j.iso_country_code='TR' AND a.purpose='TRANSACTION' AND a.valid_period @> current_date) AS max_age
                     FROM fx_rate r JOIN fx_provider p USING (fx_provider_id)
                    WHERE p.provider_code='TCMB' AND r.review_status='ACCEPTED'""")
+    m = db.one("""SELECT max(r.valid_from) AS v, max(r.valid_from) > now() - INTERVAL '24 hours' AS fresh
+                    FROM fx_rate r JOIN fx_provider p USING (fx_provider_id)
+                   WHERE p.provider_code='FRANKFURTER' AND r.review_status='ACCEPTED'""")
+    market = {"market_at": m["v"], "backup": bool(m["fresh"])}
     if not r or not r["v"]:
-        return {"latest": None, "hours_left": 0, "warn": True}
+        return {"latest": None, "hours_left": 0, "warn": True, **market}
     left = (r["v"] + r["max_age"] - dt.datetime.now(dt.timezone.utc)).total_seconds() / 3600
-    return {"latest": r["v"], "hours_left": max(0, round(left)), "warn": left < STALE_WARN_HOURS}
+    return {"latest": r["v"], "hours_left": max(0, round(left)), "warn": left < STALE_WARN_HOURS, **market}

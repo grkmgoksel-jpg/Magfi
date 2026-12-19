@@ -244,7 +244,7 @@ app/
   routes/            advertiser.py · owner.py · finance.py · admin.py
   access.py          rol → sayfa tablosu (menü ve erişim izni buradan)
   services/          efatura.py (UBL-TR XML + ubl_tr_*.xsd doğrulaması) · transfer.py (TCMB XML, PSP ekstresi, xlsx)
-                     fx_auto.py (TCMB + ECB kurlarının otomatik çekilmesi)
+                     fx_auto.py (TCMB + ECB kurları ve Frankfurter API piyasa kurunun otomatik çekilmesi)
   notify.py          bildirim + e-Fatura outbox çalışanı (+ otomatik kur)
   telegram_bot.py    bot: hesap bağlama, /bakiye, Telegram ile giriş, topluluk sahipliği doğrulama
   db.py              transaction, SERIALIZABLE + 3 kez yeniden deneme, SQLSTATE → Türkçe mesaj, hata günlüğü
@@ -260,6 +260,7 @@ db/
                      180 WhatsApp kanalları ve kodla sahiplik doğrulaması · 190 ülkenin varsayılan dili
                      200 DHV oranları ve saklama süreleri (eski demo kurulumlarını düzeltir)
                      210 ülkeye göre vergi: KDV, ISS/PIS/COFINS, ters yükümlülük, stopaj, dönemsel DHV
+                     220 piyasa kuru (Frankfurter API) ve TCMB kurunun süresi dolunca yedek kur
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
@@ -282,6 +283,7 @@ docs/ekran/          ekran görüntüleri
 | FR-43, FR-41, FR-67 boşluksuz fatura, e-Fatura outbox, XML | Faturalar, e-Fatura sayfası |
 | FR-66 TCMB XML, PSP ekstresi xlsx/csv | Kurlar, Mutabakat |
 | Kurların otomatik güncellenmesi (iş günleri 15:45 sonrası, saatlik yeniden deneme, süre dolmadan uyarı) | `services/fx_auto.py`, Finans özeti, Kurlar |
+| FR-27 yedek kur: TCMB kurunun süresi dolarsa Frankfurter API (ücretsiz, anahtarsız) | Kurlar, `fn_fx_rate`, `services/fx_auto.py`, `tests/db/40_fx_fallback.sql` |
 | TCMB'nin yayımlamadığı para birimleri (ör. BRL): ECB referans kuru × TCMB EUR/TRY | `services/fx_auto.py`, migration 120 |
 | FR-39/40 raporlar + xlsx | Raporlar |
 | FR-11 ters kayıt | Yevmiye, `CALL sp_reverse_journal_entry` |

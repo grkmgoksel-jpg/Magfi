@@ -59,7 +59,7 @@ def rates(request: Request):
     pairs = db.query("""WITH r AS (
                           SELECT r.*, p.provider_code, row_number() OVER (PARTITION BY r.base_currency, r.quote_currency, r.rate_type
                                                                           ORDER BY r.valid_from DESC) AS n
-                            FROM fx_rate r JOIN fx_provider p USING (fx_provider_id))
+                            FROM fx_rate r JOIN fx_provider p USING (fx_provider_id) WHERE r.rate_type IN ('BUY','SELL'))
                         SELECT r.base_currency, r.quote_currency, c.name,
                                max(r.rate) FILTER (WHERE r.rate_type='BUY' AND n=1)  AS buy,
                                max(r.rate) FILTER (WHERE r.rate_type='SELL' AND n=1) AS sell,
@@ -68,12 +68,12 @@ def rates(request: Request):
                                max(r.valid_from) FILTER (WHERE n=1) AS valid_from,
                                max(r.review_status) FILTER (WHERE n=1 AND r.review_status <> 'ACCEPTED') AS review_status
                           FROM r LEFT JOIN currency c ON c.currency_code = r.base_currency
-                         WHERE r.rate_type IN ('BUY','SELL') AND n <= 2
+                         WHERE n <= 2
                          GROUP BY r.base_currency, r.quote_currency, c.name
                          ORDER BY r.base_currency, r.quote_currency""")
     cross = db.query("""SELECT DISTINCT ON (r.base_currency, r.quote_currency) r.*, p.provider_code
                           FROM fx_rate r JOIN fx_provider p USING (fx_provider_id)
-                         WHERE r.rate_type NOT IN ('BUY','SELL')
+                         WHERE p.provider_code = 'INTERNAL'
                          ORDER BY r.base_currency, r.quote_currency, r.valid_from DESC""")
     jobs = db.query("""SELECT j.*, (SELECT json_agg(json_build_object('row', e.row_no, 'field', e.field_name, 'value', e.raw_value,
                                    'code', e.sqlstate, 'msg', e.message) ORDER BY e.row_no) FROM data_exchange_error e
@@ -83,7 +83,14 @@ def rates(request: Request):
     summary = {"count": len(pairs), "pending": sum(1 for r in pairs if r["review_status"]),
                "sources": sorted({r["provider_code"] for r in pairs if r["provider_code"]}),
                "bulletin": max((r["valid_from"] for r in pairs if r["provider_code"] == "TCMB"), default=None)}
+    market = {r["base_currency"]: r for r in db.query(
+        """SELECT DISTINCT ON (r.base_currency) r.base_currency, r.rate, r.review_status FROM fx_rate r JOIN fx_provider p USING (fx_provider_id)
+            WHERE p.provider_code = 'FRANKFURTER' AND r.quote_currency = 'TRY' ORDER BY r.base_currency, r.valid_from DESC""")}
+    summary["pending"] += sum(1 for r in market.values() if r["review_status"] == "MANUAL_REVIEW")
     for r in pairs:
+        m = market.get(r["base_currency"]) if r["quote_currency"] == "TRY" else None
+        r["market"] = m["rate"] if m else None
+        r["market_diff"] = (m["rate"] / ((r["buy"] + r["sell"]) / 2) - 1) * 100 if m and r["buy"] and r["sell"] else None
         r["name_tr"] = CURRENCY_TR.get(r["base_currency"])
     return render(request, "fin/rates.html", pairs=pairs, cross=cross, jobs=jobs, fx=fx, summary=summary)
 
@@ -93,7 +100,13 @@ def rates_import(request: Request, source: str = Form("online")):
     """Kurlar yalnız doğrudan TCMB'den alınır; dosya veya örnek kur yüklenemez."""
     u = require_page(request, "/finans/kurlar", write=True)
     if source != "online":
-        return redirect("/finans/kurlar", "danger", "Geçersiz kur kaynağı: kurlar yalnız TCMB'den çekilir.")
+        return redirect("/finans/kurlar", "danger", "Geçersiz kur kaynağı.")
+    try:
+        fx_auto.update_market(u["id"])
+        market = ""
+    except Exception as e:  # noqa: BLE001  piyasa kuru alınamasa da TCMB çekilir
+        db.log_error("MG007", "market_fetch", str(e), account=u["id"], handling="ALERT")
+        market = " Piyasa kuru alınamadı."
     try:
         result = fx_auto.fetch_and_import(u["id"])
     except db.AppError:
@@ -101,7 +114,7 @@ def rates_import(request: Request, source: str = Form("online")):
     except Exception as e:  # noqa: BLE001
         ref = db.log_error("MG007", "tcmb_fetch", str(e), account=u["id"], handling="ALERT")
         return redirect("/finans/kurlar", "danger", f"TCMB'ye ulaşılamadı, biraz sonra tekrar deneyin. (Hata ref: #{ref})")
-    return redirect("/finans/kurlar", "info" if "zaten" in result else "success", result + ".")
+    return redirect("/finans/kurlar", "info" if "zaten" in result else "success", result + "." + (market or " Piyasa kurları güncel."))
 
 
 # ---------- Kurallar (FR-06, FR-22, FR-23, DR-05) ----------
