@@ -17,9 +17,12 @@ SELECT 1, jurisdiction_id, TRUE, 'UBL-TR', daterange('2024-01-01', NULL) FROM ju
 INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate, base_method, liable_party, valid_period)
 SELECT 'TR-KDV', 1, jurisdiction_id, 'VAT', 'LINE', 'ANY', 0.20, 'NET', 'MAGFI', daterange('2023-07-10', NULL)
   FROM jurisdiction WHERE iso_country_code = 'TR';
-INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate, base_method, liable_party, valid_period)
-SELECT 'TR-DHV', 1, jurisdiction_id, 'DST', 'PERIODIC', 'ANY', 0.075, 'PERIOD_REVENUE', 'MAGFI', daterange('2020-03-01', NULL)
-  FROM jurisdiction WHERE iso_country_code = 'TR';
+INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate, base_method, liable_party, threshold_amount, valid_period)
+SELECT 'TR-DHV', v.version, jurisdiction_id, 'DST', 'PERIODIC', 'ANY', v.rate, 'PERIOD_REVENUE', 'MAGFI', 20000000, v.period
+  FROM jurisdiction, (VALUES (1, 0.075, daterange('2020-03-01', '2026-01-01')),
+                             (2, 0.05,  daterange('2026-01-01', '2027-01-01')),
+                             (3, 0.025, daterange('2027-01-01', NULL))) AS v(version, rate, period)
+ WHERE iso_country_code = 'TR';
 INSERT INTO commission_rule (segment, applies_to, rate, valid_period) VALUES
  ('STANDARD', 'COMMUNITY_OWNER', 0.15, daterange('2025-01-01', NULL)),
  ('PREMIUM',  'COMMUNITY_OWNER', 0.10, daterange('2025-01-01', NULL));
@@ -36,8 +39,8 @@ INSERT INTO limit_fee_rule (currency_code, operation_type, min_amount, max_amoun
 INSERT INTO retention_policy (jurisdiction_id, record_type, retention_years, start_rule, legal_basis, valid_period)
 SELECT j.jurisdiction_id, v.record_type, v.years, v.start_rule, v.basis, daterange('2025-01-01', NULL)
   FROM (VALUES
-    ('TR','FINANCIAL',10,'NEXT_CALENDAR_YEAR','TTK (6102) m. 82'),
-    ('TR','INVOICE',  10,'NEXT_CALENDAR_YEAR','TTK (6102) m. 82; VUK (213) m. 253'),
+    ('TR','FINANCIAL', 5,'NEXT_CALENDAR_YEAR','VUK (213) m. 253'),
+    ('TR','INVOICE',   5,'NEXT_CALENDAR_YEAR','VUK (213) m. 253'),
     ('TR','KYC',       8,'EVENT_DATE',        '5549 sayılı Kanun m. 8'),
     ('TR','AML',       8,'EVENT_DATE',        '5549 sayılı Kanun m. 8'),
     ('TR','AUDIT',    10,'NEXT_CALENDAR_YEAR','TTK (6102) m. 82'),
@@ -57,7 +60,7 @@ SELECT j.jurisdiction_id, v.record_type, v.years, v.start_rule, v.basis, dateran
     ('KZ','AML',       5,'EVENT_DATE',        '191-IV sayılı Kanun (AML/CFT)'),
     ('KZ','AUDIT',     5,'PERIOD_END',        'Vergi Kanunu (zamanaşımı süresi)'),
     ('SA','FINANCIAL',10,'PERIOD_END',        'Ticari Defterler Kanunu'),
-    ('SA','INVOICE',   6,'PERIOD_END',        'KDV Uygulama Yönetmeliği m. 66'),
+    ('SA','INVOICE',  10,'PERIOD_END',        'Ticari Defterler Kanunu'),
     ('SA','KYC',      10,'EVENT_DATE',        'Kara Paranın Aklanmasıyla Mücadele Kanunu'),
     ('SA','AML',      10,'EVENT_DATE',        'Kara Paranın Aklanmasıyla Mücadele Kanunu'),
     ('SA','AUDIT',    10,'PERIOD_END',        'Ticari Defterler Kanunu')

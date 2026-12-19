@@ -46,6 +46,16 @@ DO $$ BEGIN
   RAISE NOTICE 'PASS S8(c) bölgesi tanımsız ülke/hesap reddedilir';
 END $$;
 
+-- S1: her harcama kendi tarihindeki DHV oranına bağlanır (%7,5 → %5 → %2,5); eski sürüm yerinde kalır
+DO $$ BEGIN
+  INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, rate, base_method, liable_party, valid_period)
+  SELECT 'TR-DST', 3, jurisdiction_id, 'DST', 'PERIODIC', 0.025, 'PERIOD_REVENUE', 'MAGFI', daterange('2027-01-01', NULL)
+    FROM jurisdiction WHERE iso_country_code = 'TR';
+  ASSERT (SELECT array_agg((SELECT t.rate FROM tax_rule t WHERE t.rule_code = 'TR-DST' AND t.valid_period @> d) ORDER BY d)
+            FROM unnest(ARRAY['2025-12-31','2026-01-01','2026-12-31','2027-01-01']::date[]) d) = ARRAY[0.075, 0.05, 0.05, 0.025];
+  RAISE NOTICE 'PASS S1 DHV oranı işlem tarihine göre seçilir';
+END $$;
+
 -- 180: WhatsApp kanalı kodla doğrulanır; onaylanana kadar pasiftir (uygulama rolüyle)
 SET ROLE magfi_app;
 SET search_path = magfi, public;

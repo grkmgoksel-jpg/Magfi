@@ -325,6 +325,10 @@ for name, path, data in (("dönem kapatma", f"/finans/donemler/{opened}/kapat", 
     check(f"denetçi: {name} engellenir (403)", r.status_code == 403, r.status_code)
 check("denetçi: düzeltme engellenir (403)", adjust(aud).status_code == 403)
 
+# ---------- DHV oranı (S1) ----------
+t = fin.get("/finans/kurallar").text
+check("DHV üç sürümle görünür: %7,5 → %5 → %2,5", t.count("TR-DHV") >= 3, t.count("TR-DHV"))
+
 # ---------- Meksika ve WhatsApp ----------
 mx = login("mexico")
 t = mx.get("/topluluk/cekim").text

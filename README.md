@@ -254,6 +254,7 @@ db/
                      150 saklı yordamlar (ters kayıt, düzeltme) + para birimine göre yuvarlama
                      160 veri bölgesi, banka hesabı biçimi ve platform tabloları · 170 Meksika (yalnız veri)
                      180 WhatsApp kanalları ve kodla sahiplik doğrulaması · 190 ülkenin varsayılan dili
+                     200 DHV oranları ve saklama süreleri (eski demo kurulumlarını düzeltir)
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
@@ -281,6 +282,7 @@ docs/ekran/          ekran görüntüleri
 | FR-11 ters kayıt | Yevmiye, `CALL sp_reverse_journal_entry` |
 | FR-12, FR-55 çift onaylı manuel düzeltme | Yevmiye, `CALL sp_create_manual_adjustment` |
 | FR-44 / DR-19 yasal saklama süreleri (6 ülke × 5 kayıt türü, örnek değerler) | `retention_policy`, `db/seed/demo.sql`, migration 170 |
+| S1 DHV oranı işlem tarihine göre (%7,5 → %5 → %2,5) | Vergi ve komisyon, `tax_rule`, `tests/db/15_regions_platforms.sql` |
 | S8 yeni ülke kod değişmeden, yalnız veriyle eklenir | migration 170, `tests/db/15_regions_platforms.sql` |
 | WhatsApp kanalı: kod + finans onayıyla sahiplik doğrulama | Finans → Topluluk doğrulama, `fn_community_add`, `fn_community_review` |
 | Ülkeye göre banka hesabı (IBAN, denetim haneli CLABE) | Para çek, `bank_account_format`, `fn_bank_account_ok` |
