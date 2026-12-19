@@ -148,6 +148,7 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 ```bash
 python tests/smoke_test.py          # 157 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
 python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpları, sağdan sola CSS (sunucu gerekmez)
+python tests/test_perf.py           # performans: statik önbellek ve gzip, sorgu sayısı, TCMB süre bütçesi (sunucu gerekmez)
 python tests/test_telegram_verify.py  # topluluk sahipliği doğrulaması (Telegram taklit edilir, sunucu gerekmez)
 python tests/test_fx_auto.py        # otomatik kur çekme takvimi ve tekrar deneme (ağ ve veritabanı gerekmez)
 python tests/test_efatura_xsd.py    # e-Fatura XSD doğrulaması (sunucu ve veritabanı gerekmez)
@@ -213,6 +214,9 @@ Uygulama yoğunlukta çökmez, kontrollü yavaşlar (`app/guard.py`):
 | Giriş sınırı (`LOGIN_PER_MINUTE`) | IP başına dakikada 30 giriş denemesi, fazlası 429. Hesap başına 15 dakikada 5 hatalı deneme kilidi ayrıca vardır. |
 | Çoklu işçi süreci (`--workers` / `WEB_CONCURRENCY`) | Kapasite çekirdek sayısıyla büyür. Bildirim, e-Fatura, kur ve Telegram işleri PostgreSQL danışma kilidiyle seçilen **tek lider süreçte** çalışır; bildirimler çift gitmez, lider düşerse diğeri devralır. |
 | Olay döngüsü | Her istekteki oturum sorgusu iş parçacığı havuzunda çalışır; sunucunun tek olay döngüsünü kilitlemez. |
+| Statik dosyalar | Adresler içerik özetiyle sürümlenir (`?v=…`); tarayıcı bir yıl önbellekte tutar, dosya değişince adres de değişir. Sayfa, CSS ve JS gzip ile sıkıştırılır (Bootstrap CSS 227 KB → ~31 KB). |
+| Veritabanı gidiş-dönüşü | Denetim/şifreleme anahtarları bağlantı açılırken bir kez yazılır; kullanıcısız okumalar ek ayar sorgusu atmaz. Hata mesajları önbellekte. |
+| Dış servis bekleme | "TCMB'den şimdi çek" en çok 12 sn bekler; süre kalmazsa ECB tamamlayıcısı otomatik çekime bırakılır. |
 | Sağlık kontrolü `GET /saglik` | Yük dengeleyici ve Docker için; veritabanına ulaşılamıyorsa 503. Docker imajında `HEALTHCHECK` tanımlı. |
 
 Üretimde çalıştırma (çekirdek sayısı kadar işçi):
