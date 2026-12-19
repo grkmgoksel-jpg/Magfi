@@ -65,7 +65,8 @@ async def main():
 
     sessions = {role: await login(a.url, role) for role in PAGES}
     stats = {"lat": [], "codes": collections.Counter()}
-    limits = httpx.Limits(max_connections=a.users, max_keepalive_connections=a.users)
+    # keepalive_expiry < sunucunun keep-alive süresi (uvicorn 5 sn): sunucunun kapattığı bağlantı yeniden kullanılmasın
+    limits = httpx.Limits(max_connections=a.users, max_keepalive_connections=a.users, keepalive_expiry=2)
     async with httpx.AsyncClient(base_url=a.url, timeout=60, limits=limits, follow_redirects=False) as client:
         deadline = time.perf_counter() + a.seconds
         roles = list(PAGES)

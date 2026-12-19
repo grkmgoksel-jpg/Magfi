@@ -92,7 +92,7 @@ jobs:
       - name: Sunucuyu başlat ve duman testini çalıştır
         shell: bash
         run: |
-          python -m uvicorn app.main:app --port 8000 > sunucu.log 2>&1 &
+          python -m uvicorn app.main:app --port 8000 --timeout-keep-alive 15 > sunucu.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:8000/giris > /dev/null && break; sleep 1; done
           python tests/smoke_test.py
           python tests/test_guard.py          # liderlik: sunucu kilidi tutarken başka süreç lider olmaz

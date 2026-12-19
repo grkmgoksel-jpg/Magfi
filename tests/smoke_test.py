@@ -17,6 +17,9 @@ for _s in (sys.stdout, sys.stderr):
         _s.reconfigure(encoding="utf-8", errors="replace")
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000"
+# Boşta bekleyen bağlantıyı sunucu (uvicorn, 5 sn) kapatmadan önce istemci bıraksın: aynı anda kapanan bağlantıya
+# istek gönderilirse yanıt gelmez (ReadError / zaman aşımı). Gerçek tarayıcılar bu durumda isteği yeniler.
+LIMITS = httpx.Limits(keepalive_expiry=2)
 results = []
 
 
@@ -36,7 +39,7 @@ def flash(r):
 
 def login(user):
     # Denetimler Türkçe metin arar; çerez olmazsa arayüz kullanıcının ülkesinin diliyle açılır.
-    c = httpx.Client(base_url=BASE, follow_redirects=False, timeout=20, cookies={"lang": "tr"})
+    c = httpx.Client(base_url=BASE, follow_redirects=False, timeout=20, limits=LIMITS, cookies={"lang": "tr"})
     r = c.post("/giris", data={"username": user, "password": "demo1234"})
     check(f"{user} giriş", r.status_code == 303 and "magfi_session" in r.headers.get("set-cookie", ""), r.text[:200])
     return c
@@ -49,7 +52,7 @@ def pages(c, paths):
 
 
 # --- yanlış şifre ---
-c0 = httpx.Client(base_url=BASE, follow_redirects=False)
+c0 = httpx.Client(base_url=BASE, follow_redirects=False, limits=LIMITS)
 # Demo hesabı kullanılmaz: 15 dakikada 5 yanlış deneme hesabı kilitler, testi art arda çalıştırmak girişleri bozardı.
 # Var olmayan kullanıcıyla aynı mesaj gelmeli (mesaj kullanıcının var olup olmadığını ele vermez).
 r = c0.get("/saglik")
@@ -473,10 +476,10 @@ for code, word in (("es", "Campañas"), ("pt", "Campanhas"), ("ro", "Campanii"),
     t = lc.get("/reklamveren/kampanyalar").text
     check(f"{code}: sayfa çevrilir", f'<html lang="{code}" dir="ltr">' in t and word in t and re.search(r">\s*Kampanyalar\s*<", t) is None)
 for user, code in (("mexico", "es"), ("bucharest", "ro"), ("topluluk", "tr")):
-    nc = httpx.Client(base_url=BASE, follow_redirects=False, timeout=20)
+    nc = httpx.Client(base_url=BASE, follow_redirects=False, timeout=20, limits=LIMITS)
     nc.post("/giris", data={"username": user, "password": "demo1234"})
     check(f"dil seçmemiş {user} ülkesinin diliyle karşılanır", f'<html lang="{code}"' in nc.get("/topluluk").text)
-nc = httpx.Client(base_url=BASE, follow_redirects=False, timeout=20, cookies={"lang": "en"})
+nc = httpx.Client(base_url=BASE, follow_redirects=False, timeout=20, limits=LIMITS, cookies={"lang": "en"})
 r = nc.post("/giris", data={"username": "mexico", "password": "demo1234"})
 check("seçilmiş dil girişte değişmez", "lang=" not in "".join(r.headers.get_list("set-cookie")))
 lc.get("/dil/tr")
