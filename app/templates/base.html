@@ -12,12 +12,12 @@
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Magfi{% endblock %} · Magfi</title>
-  <link rel="icon" href="/static/logo.svg">
+  <link rel="icon" href="{{ static('logo.svg') }}">
   {# Sağdan sola dillerde (Arapça) Bootstrap'in aynalanmış sürümü: scripts/make_rtl_css.py ile üretilir #}
-  <link href="/static/vendor/bootstrap{{ '.rtl' if dir == 'rtl' else '' }}.min.css" rel="stylesheet">
-  <link href="/static/vendor/bootstrap-icons.min.css" rel="stylesheet">
-  <link href="/static/style.css" rel="stylesheet">
-  <script src="/static/vendor/htmx.min.js"></script>
+  <link href="{{ static('vendor/bootstrap' ~ ('.rtl' if dir == 'rtl' else '') ~ '.min.css') }}" rel="stylesheet">
+  <link href="{{ static('vendor/bootstrap-icons.min.css') }}" rel="stylesheet">
+  <link href="{{ static('style.css') }}" rel="stylesheet">
+  <script src="{{ static('vendor/htmx.min.js') }}"></script>
 </head>
 <body>
 {% if user %}
@@ -25,12 +25,12 @@
   <!-- Telefonda: üst çubuk + soldan açılan menü. Geniş ekranda menü sabit durur. -->
   <header class="mobilebar d-lg-none">
     <button class="btn btn-link text-white p-1" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Menüyü aç"><i class="bi bi-list fs-3"></i></button>
-    <a class="brand mb-0" href="/"><img src="/static/logo.svg" alt=""> <span>magfi</span></a>
+    <a class="brand mb-0" href="/"><img src="{{ static('logo.svg') }}" alt=""> <span>magfi</span></a>
     <a href="/bildirimler" class="btn btn-link text-white p-1 ms-auto" aria-label="Bildirimler"><i class="bi bi-bell fs-5"></i></a>
   </header>
   <aside class="sidebar offcanvas-lg offcanvas-start" id="sidebar" tabindex="-1" aria-label="Menü">
     <div class="d-flex align-items-center">
-      <a class="brand" href="/"><img src="/static/logo.svg" alt=""> <span>magfi</span></a>
+      <a class="brand" href="/"><img src="{{ static('logo.svg') }}" alt=""> <span>magfi</span></a>
       <button type="button" class="btn-close btn-close-white ms-auto mb-3 d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Kapat"></button>
     </div>
     <div class="role-chip">{{ ROLE_TR[user.role] }}</div>
@@ -71,7 +71,7 @@
   {% block public %}{% endblock %}
 {% endif %}
 <template id="t-busy">İşleniyor…</template>
-<script src="/static/vendor/bootstrap.bundle.min.js"></script>
-<script src="/static/app.js"></script>
+<script src="{{ static('vendor/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ static('app.js') }}"></script>
 </body>
 </html>

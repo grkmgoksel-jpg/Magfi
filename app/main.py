@@ -13,6 +13,7 @@ from fastapi import FastAPI, Form, Request
 from fastapi.exceptions import HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.concurrency import run_in_threadpool
 
 from . import auth, db, guard, notify, telegram_bot
@@ -41,8 +42,28 @@ async def lifespan(app):
     db.pool.close()
 
 
+class CachedStatic(StaticFiles):
+    """Statik dosyalara önbellek başlığı ekler.
+
+    - Sürüm damgalı adres (?v=…, web.static) içerik değişince değişir: tarayıcı bir yıl boyunca sunucuya hiç sormaz.
+    - vendor/ altı (Bootstrap, ikon yazı tipleri): bir hafta.
+    - Diğerleri: her seferinde ETag ile doğrulanır (değişmemişse 304, gövde gönderilmez)."""
+
+    async def get_response(self, path, scope):
+        resp = await super().get_response(path, scope)
+        path = path.replace("\\", "/")  # Windows'ta yol ters bölüyle gelir
+        if resp.status_code in (200, 304):
+            if b"v=" in scope.get("query_string", b""):
+                resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+            elif path.startswith("vendor/"):
+                resp.headers["Cache-Control"] = "public, max-age=604800"
+            else:
+                resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+
 app = FastAPI(title="Magfi", lifespan=lifespan, docs_url=None, redoc_url=None)
-app.mount("/static", StaticFiles(directory=str(pathlib.Path(__file__).parent / "static")), name="static")
+app.mount("/static", CachedStatic(directory=str(pathlib.Path(__file__).parent / "static")), name="static")
 app.include_router(advertiser.router)
 app.include_router(owner.router)
 app.include_router(finance.router)
@@ -108,6 +129,8 @@ def health():
         return JSONResponse({"durum": "veritabani_yok"}, status_code=503)
 
 
+# Sayfa, CSS ve JS gzip ile sıkıştırılır (Bootstrap CSS 227 KB → ~31 KB); 1 KB altı yanıtlar olduğu gibi gider.
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
 # Dış katman: aynı anda işlenen istek sınırı ve giriş denemesi sınırı (en son eklenen en dışta çalışır).
 app.add_middleware(guard.InflightLimiter)
 

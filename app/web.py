@@ -14,6 +14,22 @@ from .config import settings
 import pathlib
 
 templates = Jinja2Templates(directory=str(pathlib.Path(__file__).parent / "templates"))
+STATIC_DIR = pathlib.Path(__file__).parent / "static"
+_STATIC_VERSIONS = {}
+
+
+def static(path: str) -> str:
+    """'/static/<path>?v=<içerik özeti>' döndürür. Dosya değişince adres de değişir; bu yüzden tarayıcı dosyayı
+    bir yıl önbellekte tutabilir (main.CachedStatic) ve yeni sürüm yayınlanınca eski kopyayı kullanmaz."""
+    v = _STATIC_VERSIONS.get(path)
+    if v is None:
+        import hashlib
+        try:
+            v = hashlib.sha256((STATIC_DIR / path).read_bytes()).hexdigest()[:10]
+        except OSError:
+            v = ""
+        _STATIC_VERSIONS[path] = v
+    return f"/static/{path}?v={v}" if v else f"/static/{path}"
 
 
 def money(v, cur=None, digits=2):
@@ -64,7 +80,7 @@ templates.env.filters["percent"] = percent
 TAX_TR = {"VAT": "KDV", "WHT": "Stopaj", "DST": "DHV"}
 templates.env.globals["TAX_TR"] = TAX_TR
 templates.env.globals.update(menu=access.menu, menu_active=access.active)
-templates.env.globals.update(badge=badge, ROLE_TR=auth.ROLE_TR, TXN_TR=TXN_TR, settings=settings,
+templates.env.globals.update(static=static, badge=badge, ROLE_TR=auth.ROLE_TR, TXN_TR=TXN_TR, settings=settings,
                              new_key=lambda: uuid.uuid4().hex)
 
 
