@@ -787,5 +787,7 @@
 "❌ Reddet": "❌ Respinge",
 "✅ Teklif kabul edildi.": "✅ Oferta a fost acceptată.",
 "Teklif reddedildi.": "Oferta a fost respinsă.",
-"Bu Telegram hesabı bir Magfi hesabına bağlı değil.": "Acest cont Telegram nu este legat de un cont Magfi."
+"Bu Telegram hesabı bir Magfi hesabına bağlı değil.": "Acest cont Telegram nu este legat de un cont Magfi.",
+"son ödemeler": "plăți recente",
+"Son 7 günde biten teklifler ({})": "Oferte încheiate în ultimele 7 zile ({})"
 }

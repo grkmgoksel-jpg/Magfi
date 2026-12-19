@@ -13,7 +13,7 @@
   {% endfor %}
   <div class="col-sm-6 col-lg"><div class="stat card"><div class="card-body">
     <div class="stat-label">Topluluklar</div><div class="stat-value">{{ communities|length }}</div>
-    <div class="small text-muted">{{ earnings|length }} ücretli yayın</div>
+    <div class="small text-muted">{{ communities|sum(attribute='posts') }} ücretli yayın</div>
   </div></div></div>
 </div>
 <div class="row g-4 align-items-start">
@@ -23,11 +23,11 @@
   {% include "_bar_chart.html" %}
 </div></div>
   <div class="card"><div class="card-body">
-    <h5 class="card-title">Kazançlar</h5>
+    <h5 class="card-title">Kazançlar <span class="card-sub">son ödemeler</span>{% if earnings|length >= 8 %}<a href="/topluluk/faturalar" class="link-more ms-auto">Tümü <i class="bi bi-arrow-right"></i></a>{% endif %}</h5>
     <table class="table table-sm align-middle"><thead><tr><th class="d-none d-sm-table-cell">Tarih</th><th class="d-none d-md-table-cell">Topluluk</th><th>Reklamveren / kampanya</th><th class="text-end">Size geçen</th></tr></thead><tbody>
     {% for e in earnings %}<tr><td class="d-none d-sm-table-cell">{{ e.occurred_at|dm }}</td><td class="fw-semibold d-none d-md-table-cell">{{ e.community }}</td><td class="small"><div class="fw-semibold d-md-none">{{ e.community }} <span class="fw-normal text-muted d-sm-none">· {{ e.occurred_at|dm }}</span></div>{{ e.advertiser }}<br><span class="text-muted">{{ e.campaign }}</span></td>
       <td class="text-end text-success">+{{ (e.amount_local if e.amount_local else e.amount*(1-(e.commission_rate or 0)) - e.withholding_amount)|money(e.local_currency_code or e.currency_code) }}
-        <div class="small text-muted">{{ e.amount|money(e.currency_code) }} − %{{ ((e.commission_rate or 0)*100)|round(0)|int }} komisyon</div>{% if e.withholding_amount %}<div class="small text-muted">−{{ e.withholding_amount|money(e.currency_code) }} stopaj</div>{% endif %}</td></tr>
+        <div class="small text-muted">{{ e.amount|money(e.currency_code) }} · %{{ ((e.commission_rate or 0)*100)|round(0)|int }} komisyon</div>{% if e.withholding_amount %}<div class="small text-muted">−{{ e.withholding_amount|money(e.currency_code) }} stopaj</div>{% endif %}</td></tr>
     {% else %}{% with cols=4, icon='bi-cash-coin', text='Henüz kazanç yok', hint='Topluluğunuzda yayınlanan reklamların ödemeleri burada görünür.', href='', action='' %}{% include "_empty.html" %}{% endwith %}{% endfor %}
     </tbody></table>
   </div></div>

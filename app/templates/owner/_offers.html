@@ -1,6 +1,8 @@
 <div class="card mb-4" id="teklifler"><div class="card-body">
   <h5 class="card-title"><i class="bi bi-envelope-paper"></i> Reklam teklifleri</h5>
-  {% for o in offers %}
+  {% set active = offers|selectattr('status', 'in', ['PENDING','ACCEPTED','PUBLISHED'])|list %}
+  {% set past = offers|rejectattr('status', 'in', ['PENDING','ACCEPTED','PUBLISHED'])|list %}
+  {% for o in active %}
   <div class="border rounded p-3 mb-2">
     <div class="d-flex justify-content-between flex-wrap gap-2">
       <div><b>{{ o.campaign }}</b> <span class="text-muted small">· {{ o.advertiser }} → {{ o.community }}</span></div>
@@ -26,4 +28,12 @@
     {% endif %}
   </div>
   {% else %}<div class="text-muted small">Bekleyen teklif yok. Topluluğunuzu vitrine çıkararak teklif alabilirsiniz.</div>{% endfor %}
+  {% if past %}
+  <details class="offer-history mt-2"><summary class="small text-muted">Son 7 günde biten teklifler ({{ past|length }})</summary>
+    <ul class="list-unstyled small mb-0 mt-2">
+    {% for o in past %}<li class="d-flex justify-content-between gap-2 py-1 border-bottom">
+      <span class="text-truncate"><b>{{ o.campaign }}</b> <span class="text-muted">· {{ o.community }}</span></span>
+      <span class="text-nowrap">{{ badge(o.status)|safe }} {{ o.amount|money(o.currency_code) }}</span></li>{% endfor %}
+    </ul></details>
+  {% endif %}
 </div></div>

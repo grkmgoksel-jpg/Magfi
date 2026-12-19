@@ -787,5 +787,7 @@
 "❌ Reddet": "❌ Reject",
 "✅ Teklif kabul edildi.": "✅ Offer accepted.",
 "Teklif reddedildi.": "Offer rejected.",
-"Bu Telegram hesabı bir Magfi hesabına bağlı değil.": "This Telegram account is not linked to a Magfi account."
+"Bu Telegram hesabı bir Magfi hesabına bağlı değil.": "This Telegram account is not linked to a Magfi account.",
+"son ödemeler": "latest payments",
+"Son 7 günde biten teklifler ({})": "Offers closed in the last 7 days ({})"
 }

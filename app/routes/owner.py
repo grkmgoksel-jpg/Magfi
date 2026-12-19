@@ -23,7 +23,7 @@ def dashboard(request: Request):
                                   cm.title AS community, c.title AS campaign, adv.display_name AS advertiser
                              FROM financial_transaction f JOIN community cm USING (community_id)
                              JOIN campaign c USING (campaign_id) JOIN crm_account adv ON adv.crm_account_id = f.advertiser_id
-                            WHERE f.community_owner_id=%s AND f.transaction_type='PAYOUT' AND f.status='POSTED' ORDER BY f.occurred_at DESC LIMIT 20""",
+                            WHERE f.community_owner_id=%s AND f.transaction_type='PAYOUT' AND f.status='POSTED' ORDER BY f.occurred_at DESC LIMIT 8""",
                         (u["id"],))
     communities = db.query("SELECT cm.*, (SELECT count(*) FROM financial_transaction f WHERE f.community_id=cm.community_id "
                            "AND f.transaction_type='PAYOUT' AND f.status='POSTED') AS posts FROM community cm WHERE owner_id=%s "
