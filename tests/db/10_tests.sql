@@ -160,7 +160,7 @@ DO $$ DECLARE j BIGINT; j2 BIGINT; x XML := $X$<?xml version="1.0" encoding="UTF
   <Currency CrossOrder="9" Kod="EUR" CurrencyCode="EUR"><Unit>1</Unit><ForexBuying>48.9000</ForexBuying><ForexSelling>49.0000</ForexSelling></Currency>
   <Currency CrossOrder="12" Kod="JPY" CurrencyCode="JPY"><Unit>100</Unit><ForexBuying>27.5000</ForexBuying><ForexSelling>27.7000</ForexSelling></Currency>
   <Currency CrossOrder="13" Kod="XDR" CurrencyCode="XDR"><Unit>1</Unit><ForexBuying></ForexBuying><ForexSelling></ForexSelling></Currency>
-  <Currency CrossOrder="14" Kod="QAR" CurrencyCode="QAR"><Unit>1</Unit><ForexBuying>11.5000</ForexBuying><ForexSelling>11.6000</ForexSelling></Currency>
+  <Currency CrossOrder="14" Kod="OMR" CurrencyCode="OMR"><Unit>1</Unit><ForexBuying>11.5000</ForexBuying><ForexSelling>11.6000</ForexSelling></Currency>
   <Currency CrossOrder="15" Kod="GBP" CurrencyCode="GBP"><Unit>1</Unit><ForexBuying>53,10</ForexBuying><ForexSelling>53.3000</ForexSelling></Currency>
 </Tarih_Date>$X$;
 BEGIN
@@ -170,7 +170,7 @@ BEGIN
   ASSERT (SELECT status FROM data_exchange_job WHERE data_exchange_job_id = j) = 'COMPLETED_WITH_ERRORS';
   ASSERT (SELECT array_agg(sqlstate ORDER BY row_no) FROM data_exchange_error WHERE data_exchange_job_id = j) = ARRAY['MGI02','MGI01']::bpchar[];
   ASSERT (SELECT rate FROM fx_rate WHERE base_currency='JPY' AND rate_type='BUY') = 0.275, 'birim bölmesi';
-  RAISE NOTICE 'PASS S31(a) 3 kur yüklendi; QAR → MGI02, "53,10" → MGI01; JPY 100 birim → 0,275';
+  RAISE NOTICE 'PASS S31(a) 3 kur yüklendi; OMR → MGI02, "53,10" → MGI01; JPY 100 birim → 0,275';
   BEGIN
     INSERT INTO data_exchange_job (direction, job_type, file_format, file_name, file_hash)
     VALUES ('IMPORT','FX_RATES_TCMB','XML','today.xml', encode(digest(x::text,'sha256'),'hex'));
@@ -198,4 +198,84 @@ DO $$ DECLARE r RECORD; BEGIN
   SELECT * INTO r FROM api_wallet_spend('APP', 'no-wallet', 999, 1, 5, 3);
   ASSERT r.sqlstate = 'P0002';
   RAISE NOTICE 'PASS S32(b) geçersiz parametre 22023, olmayan cüzdan P0002';
+END $$;
+
+-- 150-PROC: iki gerçek PROCEDURE var (CALL ile çağrılır)
+DO $$ BEGIN
+  ASSERT (SELECT array_agg(proname::text ORDER BY proname) FROM pg_proc
+           WHERE pronamespace = 'magfi'::regnamespace AND prokind = 'p')
+         = ARRAY['sp_create_manual_adjustment','sp_reverse_journal_entry'], 'prosedür listesi';
+  RAISE NOTICE 'PASS 150-PROC prokind=p olan 2 yordam';
+END $$;
+
+-- 150-ADJ (FR-12, FR-55): maker-checker düzeltme; uygulama rolüyle (magfi_app) çalışır
+SET ROLE magfi_app;
+DO $$ DECLARE e BIGINT; e2 BIGINT; BEGIN
+  BEGIN
+    CALL magfi.sp_create_manual_adjustment('adj-0', 6, 2, 10, 'Promosyon', 'OPS-1', 2, 2, e);
+    RAISE EXCEPTION 'beklenen MG027 gelmedi';
+  EXCEPTION WHEN SQLSTATE 'MG027' THEN NULL; END;
+  BEGIN
+    CALL magfi.sp_create_manual_adjustment('adj-0', 6, 2, 10, 'Promosyon', 'OPS-1', 2, 3, e);
+    RAISE EXCEPTION 'beklenen MG027 gelmedi';
+  EXCEPTION WHEN SQLSTATE 'MG027' THEN NULL; END;
+  BEGIN
+    CALL magfi.sp_create_manual_adjustment('adj-0', 6, 2, 10, 'Promosyon', ' ', 2, 1, e);
+    RAISE EXCEPTION 'beklenen 22023 gelmedi';
+  EXCEPTION WHEN SQLSTATE '22023' THEN NULL; END;
+  BEGIN
+    CALL magfi.sp_create_manual_adjustment('adj-0', 6, 2, 10.005, 'Promosyon', 'OPS-1', 2, 1, e);
+    RAISE EXCEPTION 'beklenen 22023 gelmedi';
+  EXCEPTION WHEN SQLSTATE '22023' THEN NULL; END;
+  BEGIN
+    CALL magfi.sp_create_manual_adjustment('adj-0', 2, 6, 100000, 'Fazla', 'OPS-1', 2, 1, e);
+    RAISE EXCEPTION 'beklenen MG026 gelmedi';
+  EXCEPTION WHEN SQLSTATE 'MG026' THEN NULL; END;
+  CALL magfi.sp_create_manual_adjustment('adj-1', 6, 2, 10, 'Promosyon', 'OPS-1', 2, 1, e);
+  CALL magfi.sp_create_manual_adjustment('adj-1', 6, 2, 10, 'Promosyon', 'OPS-1', 2, 1, e2);
+  ASSERT e IS NOT NULL AND e = e2, 'aynı anahtar ikinci kayıt oluşturmaz';
+  ASSERT (SELECT available_balance FROM magfi.wallet WHERE wallet_id = 1) = 110, 'cüzdan 110 olmalı';
+  ASSERT (SELECT count(*) FROM magfi.v_recon_wallet_ledger) = 0, 'mutabakat';
+  RAISE NOTICE 'PASS 150-ADJ çift onay, bilet, hane sayısı, eksi bakiye ve tekrar istek denetlendi';
+END $$;
+
+-- 150-REV (FR-11): ters kayıt; özgün kayıt değişmez, bakiye ve mutabakat düzelir
+DO $$ DECLARE r BIGINT; r2 BIGINT; BEGIN
+  BEGIN
+    CALL magfi.sp_reverse_journal_entry(1, 3, 'deneme', r);
+    RAISE EXCEPTION 'beklenen 42501 gelmedi';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    CALL magfi.sp_reverse_journal_entry(1, 2, '  ', r);
+    RAISE EXCEPTION 'beklenen 22023 gelmedi';
+  EXCEPTION WHEN SQLSTATE '22023' THEN NULL; END;
+  CALL magfi.sp_reverse_journal_entry(1, 2, 'Mükerrer yükleme', r);
+  ASSERT (SELECT entry_type = 'REVERSAL' AND reverses_entry_id = 1 FROM magfi.journal_entry WHERE journal_entry_id = r);
+  ASSERT (SELECT sum(debit - credit) FROM magfi.ledger_line WHERE journal_entry_id IN (1, r) AND account_id = 1) = 0, 'kasa sıfırlanmalı';
+  ASSERT (SELECT available_balance FROM magfi.wallet WHERE wallet_id = 1) = 10, 'cüzdan 10 olmalı';
+  ASSERT (SELECT status FROM magfi.financial_transaction WHERE transaction_id = 1) = 'REVERSED';
+  BEGIN
+    CALL magfi.sp_reverse_journal_entry(1, 2, 'ikinci kez', r2);
+    RAISE EXCEPTION 'beklenen MG024 gelmedi';
+  EXCEPTION WHEN SQLSTATE 'MG024' THEN NULL; END;
+  BEGIN
+    CALL magfi.sp_reverse_journal_entry(r, 2, 'tersin tersi', r2);
+    RAISE EXCEPTION 'beklenen MG025 gelmedi';
+  EXCEPTION WHEN SQLSTATE 'MG025' THEN NULL; END;
+  ASSERT (SELECT count(*) FROM magfi.v_recon_wallet_ledger) = 0 AND (SELECT count(*) FROM magfi.v_recon_journal_balance) = 0, 'mutabakat';
+  RAISE NOTICE 'PASS 150-REV ters kayıt, yetki, gerekçe, ikinci kez ters çevirme; mutabakat 0 satır';
+END $$;
+RESET ROLE;
+
+-- 150-ROUND (NFR-02): yuvarlama currency.minor_unit ile, yarım yukarı
+DO $$ DECLARE c BIGINT; cm BIGINT; q RECORD; BEGIN
+  ASSERT fn_round_money(100.5, 'JPY') = 101 AND fn_round_money(1.005, 'USD') = 1.01 AND fn_round_money(1.2345, 'KWD') = 1.235;
+  INSERT INTO commission_rule (segment, applies_to, rate, valid_period)
+  SELECT segment, 'COMMUNITY_OWNER', 0.15, daterange('2025-01-01', NULL) FROM crm_account WHERE crm_account_id = 4;
+  INSERT INTO campaign (advertiser_id, title, budget_amount, currency_code) VALUES (3, 'JPY testi', 1000, 'JPY') RETURNING campaign_id INTO c;
+  INSERT INTO community (owner_id, telegram_chat_id, title, country_id, currency_code)
+  SELECT 4, -1, 'JPY topluluğu', country_id, 'JPY' FROM crm_account WHERE crm_account_id = 4 RETURNING community_id INTO cm;
+  SELECT * INTO q FROM fn_payout_quote(c, cm, 103);          -- 103 × 0,15 = 15,45 → 15 JPY
+  ASSERT q.commission = 15 AND q.share = 88 AND q.share_local = 88, 'JPY kuruşsuz olmalı';
+  RAISE NOTICE 'PASS 150-ROUND JPY 0, USD 2, KWD 3 hane';
 END $$;
