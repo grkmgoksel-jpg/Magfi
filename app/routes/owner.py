@@ -18,7 +18,9 @@ ROLE = ("COMMUNITY_OWNER",)
 @router.get("", response_class=HTMLResponse)
 def dashboard(request: Request):
     u = require(request, *ROLE)
-    wallets = db.query("SELECT * FROM wallet WHERE crm_account_id=%s ORDER BY currency_code", (u["id"],))
+    wallets = db.query("""SELECT w.*, (SELECT COALESCE(sum(h.share_amount), 0) FROM chargeback_hold h
+                                         WHERE h.wallet_id = w.wallet_id AND h.status = 'HELD') AS cb_held
+                             FROM wallet w WHERE w.crm_account_id=%s ORDER BY w.currency_code""", (u["id"],))
     earnings = db.query("""SELECT f.occurred_at, f.amount, f.currency_code, f.amount_local, f.local_currency_code, f.commission_rate, f.withholding_amount,
                                   cm.title AS community, c.title AS campaign, adv.display_name AS advertiser
                              FROM financial_transaction f JOIN community cm USING (community_id)

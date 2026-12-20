@@ -398,10 +398,61 @@ check("ters kayıt sonrası mutabakat tutarlı", recon_ok())
 check("ters çevrilen ödeme reklamverende işaretlenir", "Ters çevrildi" in adv.get("/reklamveren/islemler?tur=PAYOUT").text)
 check("yevmiye: geçersiz süzgeç hata vermez", fin.get("/finans/yevmiye?no=x&sayfa=-1").status_code == 200)
 
+# ---------- FR-24 ters ibraz: bakiyeden düşülür; kazanılınca geri açılır, kaybedilince kapanır ----------
+def usd_balance():
+    page = adv.get("/reklamveren/bakiye-yukle").text
+    return float(re.search(r'USD — bakiye ([\d.,]+)', page)[1].replace(".", "").replace(",", "."))
+
+
+adv_usd = re.search(r'<option value="(\d+)">USD', adv.get("/reklamveren/bakiye-yukle").text)[1]
+
+
+def card_topup(amount):
+    r = adv.post("/reklamveren/bakiye-yukle", data={"wallet_id": adv_usd, "amount": amount, "method": "CARD", "idem": uuid.uuid4().hex})
+    tid = r.headers["location"].rstrip("/").split("/")[-1]
+    adv.post(r.headers["location"], data={"result": "ok"})
+    return tid
+
+
+def chargeback_row(tid):
+    page = fin.get("/finans/ters-ibraz").text
+    return next((row for row in page.split('class="chargeback-row"')[1:] if f"#{tid}<" in row), "")
+
+
+tid = card_topup("100")
+before = usd_balance()
+r = fin.post("/finans/ters-ibraz", data={"topup_id": tid, "amount": "", "reason": "Duman testi itirazı"})
+row = chargeback_row(tid)
+check("ters ibraz: finans işler, tutar reklamverenin bakiyesinden düşülür",
+      "Ters ibraz işlendi" in flash(r) and abs(before - usd_balance() - 100) < 0.01 and "Açık" in row and "Kazanıldı" in row,
+      (flash(r), before, usd_balance()))
+r = fin.post("/finans/ters-ibraz", data={"topup_id": tid, "amount": "", "reason": ""})
+check("ters ibraz: aynı ödemeye ikinci kez işlenmez (MG035)", "işlenemez" in flash(r), flash(r))
+check("ters ibraz: ödemelerimde 'Ters ibraz' görünür, iade formu kalkar",
+      "Ters ibraz" in adv.get("/reklamveren/bakiye-yukle").text and f"/odemeler/{tid}/iade" not in adv.get("/reklamveren/bakiye-yukle").text)
+cb = re.search(r"/finans/ters-ibraz/(\d+)/sonuc", row)[1]
+r = fin.post(f"/finans/ters-ibraz/{cb}/sonuc", data={"won": "1", "note": "PSP itirazı kabul etti"})
+check("ters ibraz: kazanılınca düşülen bakiye geri gelir",
+      "kazanıldı" in flash(r) and abs(usd_balance() - before) < 0.01 and "Ters ibraz kazanıldı" in adv.get("/reklamveren/bakiye-yukle").text,
+      (flash(r), before, usd_balance()))
+r = fin.post(f"/finans/ters-ibraz/{cb}/sonuc", data={"won": "0"})
+check("ters ibraz: sonuçlanmış ters ibraz yeniden sonuçlandırılamaz", "işlenemez" in flash(r) or "sonuç" in flash(r).lower(), flash(r))
+tid = card_topup("50")
+before = usd_balance()
+fin.post("/finans/ters-ibraz", data={"topup_id": tid, "amount": "20", "reason": ""})
+cb = re.search(r"/finans/ters-ibraz/(\d+)/sonuc", chargeback_row(tid))[1]
+r = fin.post(f"/finans/ters-ibraz/{cb}/sonuc", data={"won": "0"})
+check("ters ibraz: kısmi tutar işlenir; kaybedilince bakiye düşük kalır",
+      "kaybedildi" in flash(r) and abs(before - usd_balance() - 20) < 0.01, (flash(r), before, usd_balance()))
+check("ters ibraz: reklamveren finans sayfasını açamaz, işlem yapamaz (403)",
+      adv.get("/finans/ters-ibraz").status_code == 403
+      and adv.post("/finans/ters-ibraz", data={"topup_id": tid}).status_code == 403)
+check("ters ibraz: işlemlerden sonra cüzdan = defter", recon_ok())
+
 # ---------- Denetçi: her şeyi okur, hiçbir şeyi değiştiremez ----------
 aud = login("denetci")
 FIN_PAGES = ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/yevmiye", "/finans/donemler", "/finans/mutabakat",
-             "/finans/raporlar", "/finans/e-belge", "/yonetim/denetim"]
+             "/finans/ters-ibraz", "/finans/raporlar", "/finans/e-belge", "/yonetim/denetim"]
 pages(aud, FIN_PAGES)
 check("denetçi: hiçbir finans sayfasında yazma formu görmez",
       all('method="post" action="/finans' not in aud.get(p).text for p in FIN_PAGES))

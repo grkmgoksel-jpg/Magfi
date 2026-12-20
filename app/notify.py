@@ -27,6 +27,12 @@ DEV_INBOX = deque(maxlen=200)   # geliştirme modunda gönderilen mesajlar (OTP 
 TEMPLATES = {
     "TOPUP_CONFIRMED": "Bakiyeniz yüklendi: {amount} {currency} (hizmet bedeli {fee} {currency}).",
     "REFUND_COMPLETED": "İadeniz yapıldı: {amount} {currency} ödediğiniz yönteme geri gönderildi.",
+    "CHARGEBACK_NOTICE": "Kart ödemenize ters ibraz geldi: {amount} {currency}. Cüzdanınızdan {taken} {currency} düşüldü; karşılanamayan {debt} {currency} borç olarak kaydedildi.",
+    "CHARGEBACK_HOLD": "Bir reklamverenin ödemesine ters ibraz geldi; bu paradan aldığınız {amount} {currency} kazanç inceleme bitene kadar bloke edildi.",
+    "CHARGEBACK_RELEASED": "Ters ibraz incelemesi bitti: bloke edilen {amount} {currency} kazancınız serbest bırakıldı.",
+    "CHARGEBACK_COLLECTED": "Ters ibraz kaybedildi: bloke edilen {amount} {currency} kazancınız geri alındı.",
+    "CHARGEBACK_WON": "Ters ibraz itirazı lehinize sonuçlandı: {amount} {currency} için düşülen bakiye ve borç geri alındı.",
+    "CHARGEBACK_LOST": "Ters ibraz kapandı: {amount} {currency} kart sağlayıcınıza geri ödendi.",
     "CAMPAIGN_FUNDED": "\"{title}\" kampanyasına {amount} {currency} bütçe ayrıldı.",
     "PAYOUT_RECEIVED": "{community} topluluğundaki yayın için cüzdanınıza {amount} {currency} eklendi.",
     "WITHDRAWAL_STATUS": "Çekim talebiniz tamamlandı: {amount} {currency} banka hesabınıza gönderildi.",

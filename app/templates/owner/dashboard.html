@@ -8,7 +8,9 @@
   <div class="col-sm-6 col-lg"><div class="stat card"><div class="card-body">
     <div class="stat-label">Kullanılabilir · {{ w.currency_code }}</div>
     <div class="stat-value text-success">{{ w.available_balance|money(w.currency_code) }}</div>
-    <div class="small text-muted">Çekimde blokeli {{ w.held_balance|money }}</div>
+    <div class="small text-muted">Çekimde blokeli {{ (w.held_balance - w.cb_held)|money }}</div>
+    {% if w.cb_held %}<div class="small text-danger wallet-cb-hold"><i class="bi bi-lock"></i> Ters ibraz blokesi {{ w.cb_held|money(w.currency_code) }}</div>{% endif %}
+    {% if w.receivable_balance %}<div class="small text-danger wallet-debt"><i class="bi bi-exclamation-triangle"></i> Borç {{ w.receivable_balance|money(w.currency_code) }}</div>{% endif %}
   </div></div></div>
   {% endfor %}
   <div class="col-sm-6 col-lg"><div class="stat card"><div class="card-body">

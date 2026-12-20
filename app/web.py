@@ -54,6 +54,9 @@ STATUS_TR = {
     "DUPLICATE": ("Mükerrer", "warning"), "COMPLETED_WITH_ERRORS": ("Hatalı satırlarla tamamlandı", "warning"),
     "RUNNING": ("Çalışıyor", "info"), "REFUNDED_FULL": ("İade edildi", "secondary"), "POSTED": ("Kaydedildi", "success"),
     "REFUNDED_PARTIAL": ("Kısmen iade edildi", "info"), "CHARGEBACK": ("Ters ibraz", "danger"),
+    "CHARGEBACK_DISPUTE": ("Ters ibraz incelemede", "warning"), "CHARGEBACK_WON": ("Ters ibraz kazanıldı", "success"),
+    "CHARGEBACK_LOST": ("Ters ibraz kaybedildi", "secondary"), "WON": ("Kazanıldı", "success"), "LOST": ("Kaybedildi", "secondary"),
+    "HELD": ("Bloke", "danger"), "RELEASED": ("Serbest", "success"), "COLLECTED": ("Geri alındı", "secondary"),
     "PUBLISHED": ("Yayınlandı · onay bekliyor", "info"), "PAID": ("Ödendi", "success"),
     "REVERSED": ("Ters çevrildi", "secondary"),
 }

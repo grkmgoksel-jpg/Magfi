@@ -10,6 +10,7 @@
     <div class="stat-label">{{ w.currency_code }} cüzdanı</div>
     <div class="stat-value">{{ w.available_balance|money(w.currency_code) }}</div>
     <div class="small text-muted">Blokeli {{ w.held_balance|money }}</div>
+    {% if w.receivable_balance %}<div class="small text-danger wallet-debt"><i class="bi bi-exclamation-triangle"></i> Ters ibraz borcu {{ w.receivable_balance|money(w.currency_code) }}</div>{% endif %}
   </div></div></div>
   {% endfor %}
 </div>

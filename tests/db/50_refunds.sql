@@ -4,8 +4,14 @@ SET magfi.audit_key = 'dev-only-audit-key';
 \set ON_ERROR_STOP 1
 
 BEGIN;
-DO $$ DECLARE v_bal NUMERIC; v_txn BIGINT; v_txn2 BIGINT; BEGIN
-  -- Fikstürdeki 100 USD'lik onaylı yükleme (bedelsiz), cüzdan 1, sahibi hesap 3
+DO $$ DECLARE v_bal NUMERIC; v_txn BIGINT; v_txn2 BIGINT; v_je BIGINT; BEGIN
+  -- Fikstürdeki 100 USD'lik onaylı yükleme (bedelsiz), cüzdan 1, sahibi hesap 3.
+  -- Cüzdan 100 USD'ye dengeli bir kayıtla tamamlanır; böylece testin sonunda cüzdan = defter beklenebilir.
+  SELECT 100 - available_balance INTO v_bal FROM wallet WHERE wallet_id = 1;
+  INSERT INTO journal_entry (legal_entity_id, entry_date, entry_type, description) VALUES (1, current_date, 'TOPUP', 'test hazırlık')
+  RETURNING journal_entry_id INTO v_je;
+  PERFORM fn_line(v_je, (SELECT available_account_id FROM wallet WHERE wallet_id = 1), 'USD', 0, v_bal, now());
+  PERFORM fn_line(v_je, fn_sys_account('PSP_CLEARING', 'USD'), 'USD', v_bal, 0, now());
   UPDATE wallet SET available_balance = 100 WHERE wallet_id = 1 RETURNING available_balance INTO v_bal;
 
   BEGIN

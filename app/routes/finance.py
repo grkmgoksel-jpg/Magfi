@@ -218,6 +218,50 @@ def reopen_period(request: Request, pid: int, reason: str = Form("")):
     return redirect("/finans/donemler", "warning", "Dönem gerekçeyle yeniden açıldı; işlem denetim izine yazıldı.")
 
 
+# ---------- Ters ibraz (FR-24) ----------
+@router.get("/ters-ibraz", response_class=HTMLResponse)
+def chargebacks(request: Request):
+    require_page(request, "/finans/ters-ibraz")
+    rows = db.query("""SELECT cb.*, t.psp_reference, t.payment_method, c.display_name AS advertiser,
+                              (SELECT count(*) FROM chargeback_hold h WHERE h.chargeback_id = cb.chargeback_id) AS holds,
+                              (SELECT string_agg(round(s, 2)::text || ' ' || cur, ' · ' ORDER BY cur)
+                                 FROM (SELECT h.currency_code AS cur, sum(h.share_amount) AS s FROM chargeback_hold h
+                                        WHERE h.chargeback_id = cb.chargeback_id GROUP BY 1) x) AS held
+                         FROM chargeback cb JOIN topup t USING (topup_id) JOIN wallet w ON w.wallet_id = t.wallet_id
+                         JOIN crm_account c ON c.crm_account_id = w.crm_account_id
+                        ORDER BY (cb.status = 'OPEN') DESC, cb.chargeback_id DESC LIMIT 50""")
+    holds = db.query("""SELECT h.*, o.display_name AS owner FROM chargeback_hold h JOIN wallet w USING (wallet_id)
+                          JOIN crm_account o ON o.crm_account_id = w.crm_account_id
+                         WHERE h.chargeback_id = ANY(%s) ORDER BY h.chargeback_hold_id""",
+                     ([r["chargeback_id"] for r in rows],))
+    topups = db.query("""SELECT t.topup_id, t.amount, t.currency_code, t.psp_reference, t.created_at, c.display_name AS advertiser,
+                                t.amount - fn_topup_refunded(t.topup_id) AS open_amount
+                           FROM topup t JOIN wallet w USING (wallet_id) JOIN crm_account c ON c.crm_account_id = w.crm_account_id
+                          WHERE t.status IN ('CONFIRMED','REFUNDED_PARTIAL') AND t.payment_method = 'CARD'
+                          ORDER BY t.topup_id DESC LIMIT 40""")
+    return render(request, "fin/chargebacks.html", rows=rows, holds=holds, topups=topups)
+
+
+@router.post("/ters-ibraz")
+def chargeback_open(request: Request, topup_id: int = Form(...), amount: str = Form(""), reason: str = Form("")):
+    u = require_page(request, "/finans/ters-ibraz", write=True)
+    value = Decimal(amount.replace(",", ".")) if amount.strip() else None
+    db.run("chargeback_open", lambda cur: cur.execute("SELECT fn_topup_chargeback(%s, %s, %s, %s)",
+                                                       (topup_id, value, reason[:300], u["id"])), u["id"], str(topup_id))
+    return redirect("/finans/ters-ibraz", "warning",
+                    "Ters ibraz işlendi: tutar reklamverenin bakiyesinden düşüldü, karşılanamayan kısım için kazançlar bloke edildi.")
+
+
+@router.post("/ters-ibraz/{cid}/sonuc")
+def chargeback_resolve(request: Request, cid: int, won: str = Form(...), note: str = Form("")):
+    u = require_page(request, "/finans/ters-ibraz", write=True)
+    db.run("chargeback_resolve", lambda cur: cur.execute("SELECT fn_chargeback_resolve(%s, %s, %s, %s)",
+                                                          (cid, won == "1", note[:300], u["id"])), u["id"], str(cid))
+    return redirect("/finans/ters-ibraz", "success",
+                    "Ters ibraz kazanıldı: bakiye, borç ve blokeler geri açıldı." if won == "1"
+                    else "Ters ibraz kaybedildi: bloke kazanç platforma geçti, reklamverenin karşılanamayan borcu silindi.")
+
+
 # ---------- Yevmiye (FR-11, FR-12, FR-55) ----------
 JOURNAL_PAGE = 25
 ENTRY_TR = {**TXN_TR, "REVERSAL": "Ters kayıt", "WRITE_OFF": "Silme", "FX_REVALUATION": "Kur değerlemesi", "TAX": "Vergi"}

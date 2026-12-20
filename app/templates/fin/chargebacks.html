@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Ters ibraz{% endblock %}
+{% block heading %}Ters ibraz (chargeback){% endblock %}
+{% block content %}
+<div class="alert alert-light border small"><i class="bi bi-info-circle"></i>
+  Kart sahibi bankasına itiraz edince ödeme sağlayıcısı parayı geri çeker. Tutar önce reklamverenin kullanılabilir bakiyesinden
+  düşülür; karşılanamayan kısım reklamverene borç yazılır ve bu paradan sonra yapılan yayın ödemelerinin topluluk sahibi payı
+  bloke edilir (bakiyesi yetmeyen sahibe borç yazılır). İnceleme kazanılırsa hepsi geri açılır; kaybedilirse bloke kazanç
+  platforma geçer, reklamverenin karşılanamayan borcu silinir.</div>
+
+{% if can_write %}
+<div class="card mb-4"><div class="card-body">
+  <h5 class="card-title">Ters ibraz işle</h5>
+  <form method="post" action="/finans/ters-ibraz" class="row g-2 align-items-end"
+        onsubmit="return confirm('Ters ibraz işlenecek: reklamverenin bakiyesi düşülür ve gerekirse topluluk kazançları bloke edilir. Onaylıyor musunuz?')">
+    <div class="col-md-5"><label class="form-label small">Kart ödemesi</label>
+      <select name="topup_id" class="form-select" required>
+        {% for t in topups %}<option value="{{ t.topup_id }}">#{{ t.topup_id }} · {{ t.advertiser }} · {{ t.amount|money(t.currency_code) }} · {{ t.created_at|dm }} · {{ t.psp_reference or '' }}</option>{% endfor %}
+      </select></div>
+    <div class="col-md-2"><label class="form-label small">Tutar</label>
+      <input name="amount" class="form-control" inputmode="decimal" placeholder="tamamı"></div>
+    <div class="col-md-3"><label class="form-label small">Gerekçe</label>
+      <input name="reason" class="form-control" maxlength="300" placeholder="Banka itiraz no / neden"></div>
+    <div class="col-md-2"><button class="btn btn-danger w-100">Ters ibrazı işle</button></div>
+  </form>
+</div></div>
+{% endif %}
+
+<div class="card"><div class="card-body">
+  <h5 class="card-title">Ters ibrazlar</h5>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Ödeme</th><th>Reklamveren</th><th class="text-end">Tutar</th><th class="text-end">Bakiyeden</th>
+      <th class="text-end">Borç</th><th>Bloke kazanç</th><th>Durum</th><th class="text-end"></th></tr></thead><tbody>
+    {% for c in rows %}<tr class="chargeback-row">
+      <td class="text-nowrap">#{{ c.topup_id }}<div class="small text-muted">{{ c.opened_at|dm }}</div></td>
+      <td>{{ c.advertiser }}{% if c.reason %}<div class="small text-muted"><bdi dir="auto">{{ c.reason }}</bdi></div>{% endif %}</td>
+      <td class="text-end text-nowrap">{{ c.amount|money(c.currency_code) }}</td>
+      <td class="text-end text-nowrap">{{ c.from_wallet|money(c.currency_code) }}</td>
+      <td class="text-end text-nowrap">{{ c.advertiser_debt|money(c.currency_code) if c.advertiser_debt else '–' }}</td>
+      <td class="small">{% if c.holds %}{{ c.holds }} ödeme · {{ c.held }}
+        <details><summary class="text-muted">ayrıntı</summary><ul class="list-unstyled mb-0">
+        {% for h in holds if h.chargeback_id == c.chargeback_id %}<li>{{ h.owner }}: {{ h.share_amount|money(h.currency_code) }}{% if h.debt_amount %} (borç {{ h.debt_amount|money(h.currency_code) }}){% endif %} {{ badge(h.status)|safe }}</li>{% endfor %}
+        </ul></details>{% else %}–{% endif %}</td>
+      <td>{{ badge(c.status)|safe }}{% if c.resolution_note %}<div class="small text-muted"><bdi dir="auto">{{ c.resolution_note }}</bdi></div>{% endif %}</td>
+      <td class="text-end">{% if can_write and c.status == 'OPEN' %}
+        <form method="post" action="/finans/ters-ibraz/{{ c.chargeback_id }}/sonuc" class="d-flex gap-1 justify-content-end">
+          <input name="note" class="form-control form-control-sm" style="max-width:9rem" placeholder="Not" aria-label="Not">
+          <button name="won" value="1" class="btn btn-sm btn-success">Kazanıldı</button>
+          <button name="won" value="0" class="btn btn-sm btn-outline-secondary">Kaybedildi</button></form>{% endif %}</td></tr>
+    {% else %}{% with cols=8, icon='bi-arrow-counterclockwise', text='Ters ibraz yok', hint='Ödeme sağlayıcısından gelen ters ibrazlar burada işlenir.', href='', action='' %}{% include "_empty.html" %}{% endwith %}{% endfor %}
+  </tbody></table></div>
+</div></div>
+{% endblock %}
