@@ -610,6 +610,16 @@ for name, path, data in (("dönem kapatma", f"/finans/donemler/{opened}/kapat", 
     check(f"denetçi: {name} engellenir (403)", r.status_code == 403, r.status_code)
 check("denetçi: düzeltme engellenir (403)", adjust(aud).status_code == 403)
 
+# FR-64 dönem kapanışı: kapatılınca finans ve yönetim ekibine bildirim; son kapanış günü görünür
+page = fin.get("/finans/donemler").text
+check("dönemler: son kapanış günü gösterilir", "Son kapanış" in page)
+last = re.findall(r"/finans/donemler/(\d+)/kapat", page)[0]   # en ileri (boş) açık dönem
+r = fin.post(f"/finans/donemler/{last}/kapat")
+check("dönem kapanışı: kapatılınca bildirim gider", "bildirildi" in flash(r)
+      and "dönemi kapatıldı" in fin.get("/bildirimler").text and "dönemi kapatıldı" in adm.get("/bildirimler").text, flash(r))
+r = fin.post(f"/finans/donemler/{last}/ac", data={"reason": "Duman testi: dönem yeniden açılıyor"})
+check("dönem kapanışı: test dönemi gerekçeyle yeniden açılır", "yeniden açıldı" in flash(r), flash(r))
+
 # ---------- DHV oranı (S1) ----------
 t = fin.get("/finans/kurallar").text
 check("DHV üç sürümle görünür: %7,5 → %5 → %2,5", t.count("TR-DHV") >= 3, t.count("TR-DHV"))

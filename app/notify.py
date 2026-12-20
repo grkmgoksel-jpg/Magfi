@@ -44,6 +44,8 @@ TEMPLATES = {
     "TELEGRAM_LINKED": "Telegram hesabınız Magfi'ye bağlandı. Bildirimler artık buraya gelecek.",
     "WELCOME": "Magfi'ye hoş geldiniz.",
     "EXPORT_READY": "Raporunuz hazır.",
+    "PERIOD_CLOSE_REMINDER": "Dönem kapanışı yaklaşıyor: {period} dönemi en geç {deadline} tarihinde kapatılmalı. Cüzdan-defter farkı {recon}, eşleşmemiş PSP satırı {psp}, bekleyen stopaj belgesi {wht}.",
+    "PERIOD_CLOSED": "{period} dönemi kapatıldı ({by}); {entries} yevmiye kaydı kesinleşti, bu döneme artık kayıt eklenemez.",
     "OFFER_RECEIVED": "{community} için yeni reklam teklifi: \"{campaign}\", {amount} {currency}. Magfi'de kabul edip yayınlayabilirsiniz.",
     "OFFER_ACCEPTED": "{community}, \"{campaign}\" teklifinizi kabul etti; reklam yayınlanınca haber vereceğiz.",
     "OFFER_REJECTED": "{community}, \"{campaign}\" teklifinizi reddetti. Tutar emanette kullanılabilir kaldı.",

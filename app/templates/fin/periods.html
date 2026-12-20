@@ -3,9 +3,10 @@
 {% block heading %}Muhasebe dönemleri{% endblock %}
 {% block content %}
 <div class="alert alert-light border small"><i class="bi bi-lock"></i> Kapalı döneme veritabanı kayıt eklenmesine izin vermez. Yeniden açma yalnız finans rolüyle ve gerekçeyle yapılır; işlem denetim izine yazılır.</div>
+<div class="alert alert-light border small"><i class="bi bi-bell"></i> Dönem, izleyen ayın 5'ine kadar kapatılmalı. Ay sonuna üç gün kala finans ekibine kapanış hatırlatması gider; dönem kapatılınca finans ve yönetim ekibine bildirim gönderilir.</div>
 <div class="card"><div class="card-body">
-<table class="table align-middle"><thead><tr><th>Dönem</th><th>Durum</th><th class="text-end">Kayıt sayısı</th><th>Kapatan</th><th>Gerekçe</th><th></th></tr></thead><tbody>
-{% for p in rows %}<tr><td class="fw-semibold">{{ p.period.lower|my }}</td><td>{{ badge(p.status)|safe }}</td><td class="text-end">{{ p.entries }}</td>
+<table class="table align-middle"><thead><tr><th>Dönem</th><th>Durum</th><th>Son kapanış</th><th class="text-end">Kayıt sayısı</th><th>Kapatan</th><th>Gerekçe</th><th></th></tr></thead><tbody>
+{% for p in rows %}<tr><td class="fw-semibold">{{ p.period.lower|my }}</td><td>{{ badge(p.status)|safe }}</td><td class="small {{ 'text-danger' if p.status == 'OPEN' and p.deadline < today }}">{{ p.deadline|d }}</td><td class="text-end">{{ p.entries }}</td>
 <td class="small">{{ p.closer or '' }} {{ p.closed_at|dt if p.closed_at else '' }}</td><td class="small">{{ p.reopen_reason or '' }}</td>
 <td>{% if can_write %}{% if p.status == 'OPEN' %}<form method="post" action="/finans/donemler/{{ p.accounting_period_id }}/kapat"><button class="btn btn-sm btn-outline-danger"><i class="bi bi-lock"></i> Kapat</button></form>
 {% else %}<form method="post" action="/finans/donemler/{{ p.accounting_period_id }}/ac" class="d-flex gap-1"><input name="reason" class="form-control form-control-sm" placeholder="Gerekçe"><button class="btn btn-sm btn-outline-secondary">Aç</button></form>{% endif %}{% endif %}</td></tr>{% endfor %}

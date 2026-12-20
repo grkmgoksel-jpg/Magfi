@@ -196,19 +196,22 @@ def add_commission(request: Request, segment: str = Form(...), rate: Decimal = F
 @router.get("/donemler", response_class=HTMLResponse)
 def periods(request: Request):
     require_page(request, "/finans/donemler")
-    rows = db.query("""SELECT p.*, c.display_name AS closer,
+    rows = db.query("""SELECT p.*, c.display_name AS closer, fn_period_close_deadline(p.period) AS deadline,
                               (SELECT count(*) FROM journal_entry je WHERE je.legal_entity_id=p.legal_entity_id
                                 AND p.period @> je.entry_date) AS entries
                          FROM accounting_period p LEFT JOIN crm_account c ON c.crm_account_id = p.closed_by
                         ORDER BY lower(p.period) DESC""")
-    return render(request, "fin/periods.html", rows=rows)
+    return render(request, "fin/periods.html", rows=rows, today=dt.date.today())
 
 
 @router.post("/donemler/{pid}/kapat")
 def close_period(request: Request, pid: int):
     u = require_page(request, "/finans/donemler", write=True)
-    db.run("period_close", lambda cur: cur.execute("SELECT fn_close_period(%s,%s)", (pid, u["id"])), u["id"], str(pid))
-    return redirect("/finans/donemler", "success", "Dönem kapatıldı; bu döneme artık kayıt eklenemez.")
+    def work(cur):
+        cur.execute("SELECT fn_close_period(%s,%s)", (pid, u["id"]))
+        cur.execute("SELECT fn_period_closed_notice(%s,%s)", (pid, u["id"]))   # FR-64 dönem kapanışı bildirimi
+    db.run("period_close", work, u["id"], str(pid))
+    return redirect("/finans/donemler", "success", "Dönem kapatıldı; bu döneme artık kayıt eklenemez. Finans ve yönetim ekibine bildirildi.")
 
 
 @router.post("/donemler/{pid}/ac")

@@ -19,6 +19,8 @@ def run_now() -> dict:
     with db.tx() as cur:
         cur.execute("SELECT fn_wht_mark_overdue() AS n")
         out["wht_overdue"] = cur.fetchone()["n"]
+        cur.execute("SELECT fn_period_close_reminders() AS n")
+        out["period_close"] = cur.fetchone()["n"]
     return out
 
 

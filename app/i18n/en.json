@@ -937,5 +937,10 @@
 "{} gecikmiş belge grubu için bildirim gönderildi.": "Notifications sent for {} overdue certificate groups.",
 "Gecikmiş ve bildirilmemiş stopaj belgesi yok.": "No overdue, unnotified withholding certificates.",
 "Tarih geçersiz.": "Invalid date.",
-"Geri": "Back"
+"Geri": "Back",
+"Dönem kapanışı yaklaşıyor: {period} dönemi en geç {deadline} tarihinde kapatılmalı. Cüzdan-defter farkı {recon}, eşleşmemiş PSP satırı {psp}, bekleyen stopaj belgesi {wht}.": "Period close is approaching: {period} must be closed by {deadline}. Wallet-ledger differences {recon}, unmatched PSP lines {psp}, pending withholding certificates {wht}.",
+"{period} dönemi kapatıldı ({by}); {entries} yevmiye kaydı kesinleşti, bu döneme artık kayıt eklenemez.": "Period {period} was closed ({by}); {entries} journal entries are final and no more entries can be added to this period.",
+"Dönem kapatıldı; bu döneme artık kayıt eklenemez. Finans ve yönetim ekibine bildirildi.": "Period closed; no more entries can be added. The finance and admin teams were notified.",
+"Dönem, izleyen ayın 5'ine kadar kapatılmalı. Ay sonuna üç gün kala finans ekibine kapanış hatırlatması gider; dönem kapatılınca finans ve yönetim ekibine bildirim gönderilir.": "A period must be closed by the 5th of the following month. Three days before month end the finance team gets a closing reminder; when a period is closed the finance and admin teams are notified.",
+"Son kapanış": "Close by"
 }

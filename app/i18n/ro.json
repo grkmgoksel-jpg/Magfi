@@ -937,5 +937,10 @@
 "{} gecikmiş belge grubu için bildirim gönderildi.": "S-au trimis notificări pentru {} grupuri de certificate întârziate.",
 "Gecikmiş ve bildirilmemiş stopaj belgesi yok.": "Nu există certificate de reținere întârziate nenotificate.",
 "Tarih geçersiz.": "Dată nevalidă.",
-"Geri": "Înapoi"
+"Geri": "Înapoi",
+"Dönem kapanışı yaklaşıyor: {period} dönemi en geç {deadline} tarihinde kapatılmalı. Cüzdan-defter farkı {recon}, eşleşmemiş PSP satırı {psp}, bekleyen stopaj belgesi {wht}.": "Se apropie închiderea: perioada {period} trebuie închisă cel târziu pe {deadline}. Diferențe portofel-registru {recon}, rânduri PSP neconciliate {psp}, certificate de reținere în așteptare {wht}.",
+"{period} dönemi kapatıldı ({by}); {entries} yevmiye kaydı kesinleşti, bu döneme artık kayıt eklenemez.": "Perioada {period} a fost închisă ({by}); {entries} înregistrări sunt definitive și nu se mai pot adăuga înregistrări.",
+"Dönem kapatıldı; bu döneme artık kayıt eklenemez. Finans ve yönetim ekibine bildirildi.": "Perioadă închisă; nu se mai pot adăuga înregistrări. Echipele financiară și de administrare au fost anunțate.",
+"Dönem, izleyen ayın 5'ine kadar kapatılmalı. Ay sonuna üç gün kala finans ekibine kapanış hatırlatması gider; dönem kapatılınca finans ve yönetim ekibine bildirim gönderilir.": "Perioada trebuie închisă până pe 5 ale lunii următoare. Cu trei zile înainte de sfârșitul lunii echipa financiară primește un memento; la închidere sunt anunțate echipele financiară și de administrare.",
+"Son kapanış": "Închidere până la"
 }

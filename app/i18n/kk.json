@@ -937,5 +937,10 @@
 "{} gecikmiş belge grubu için bildirim gönderildi.": "{} кешіккен құжат тобы үшін хабарлама жіберілді.",
 "Gecikmiş ve bildirilmemiş stopaj belgesi yok.": "Кешіккен әрі хабарланбаған құжат жоқ.",
 "Tarih geçersiz.": "Күн жарамсыз.",
-"Geri": "Артқа"
+"Geri": "Артқа",
+"Dönem kapanışı yaklaşıyor: {period} dönemi en geç {deadline} tarihinde kapatılmalı. Cüzdan-defter farkı {recon}, eşleşmemiş PSP satırı {psp}, bekleyen stopaj belgesi {wht}.": "Кезеңді жабу жақындады: {period} кезеңі {deadline} дейін жабылуы керек. Әмиян-кітап айырмасы {recon}, сәйкестендірілмеген PSP жолы {psp}, күтілетін ұстап қалу құжаты {wht}.",
+"{period} dönemi kapatıldı ({by}); {entries} yevmiye kaydı kesinleşti, bu döneme artık kayıt eklenemez.": "{period} кезеңі жабылды ({by}); {entries} журнал жазбасы бекітілді, бұл кезеңге енді жазба қосылмайды.",
+"Dönem kapatıldı; bu döneme artık kayıt eklenemez. Finans ve yönetim ekibine bildirildi.": "Кезең жабылды; енді жазба қосылмайды. Қаржы және басқару топтарына хабарланды.",
+"Dönem, izleyen ayın 5'ine kadar kapatılmalı. Ay sonuna üç gün kala finans ekibine kapanış hatırlatması gider; dönem kapatılınca finans ve yönetim ekibine bildirim gönderilir.": "Кезең келесі айдың 5-іне дейін жабылуы керек. Ай соңына үш күн қалғанда қаржы тобына еске салу жіберіледі; кезең жабылғанда қаржы және басқару топтарына хабарланады.",
+"Son kapanış": "Жабу мерзімі"
 }
