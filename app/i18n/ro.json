@@ -789,5 +789,21 @@
 "Teklif reddedildi.": "Oferta a fost respinsă.",
 "Bu Telegram hesabı bir Magfi hesabına bağlı değil.": "Acest cont Telegram nu este legat de un cont Magfi.",
 "son ödemeler": "plăți recente",
-"Son 7 günde biten teklifler ({})": "Oferte încheiate în ultimele 7 zile ({})"
+"Son 7 günde biten teklifler ({})": "Oferte încheiate în ultimele 7 zile ({})",
+"İadeniz yapıldı: {} ödediğiniz yönteme geri gönderildi.": "Rambursare efectuată: {} a fost trimis înapoi pe metoda de plată.",
+"İade talebiniz işlendi; tutar ödediğiniz yönteme geri gönderildi.": "Rambursarea a fost procesată; suma a fost trimisă înapoi pe metoda de plată.",
+"Ödemelerim": "Plățile mele",
+"iade isteyebilirsiniz": "puteți cere rambursare",
+"Harcanmamış bakiyenizi ödediğiniz yönteme geri isteyebilirsiniz. Yüklemede kesilen hizmet bedeli iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır.": "Puteți cere soldul necheltuit înapoi pe metoda de plată. Comisionul de serviciu de la alimentare nu se rambursează; suma alocată unei campanii este în escrow și trebuie mai întâi eliberată.",
+"Ödenen": "Plătit",
+"İade edilen": "Rambursat",
+"Kart": "Card",
+"İade onaylanınca tutar ödeme yönteminize geri gönderilir. Bu işlem geri alınamaz. Onaylıyor musunuz?": "După confirmare, suma este trimisă înapoi pe metoda de plată. Nu poate fi anulat. Confirmați?",
+"İade tutarı": "Suma de rambursat",
+"İade iste": "Cere rambursare",
+"en çok {}": "cel mult {}",
+"Yukarıdan bakiye yükleyebilirsiniz.": "Puteți alimenta mai sus.",
+"Kısmen iade edildi": "Rambursat parțial",
+"İade tutarı bu ödemeden iade edilebilecek tutarı aşıyor (hizmet bedeli ve önceki iadeler düşülür).": "Rambursarea depășește suma rambursabilă a acestei plăți (se scad comisionul și rambursările anterioare).",
+"Bu ödeme iade edilemez: yalnız onaylanmış ve tamamı iade edilmemiş ödemeler iade edilir.": "Această plată nu poate fi rambursată: doar plățile confirmate și nerambursate integral."
 }

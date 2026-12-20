@@ -79,7 +79,27 @@ def topup_form(request: Request):
     u = require(request, *ROLE)
     rules = db.query("SELECT currency_code, min_amount, max_amount, fee_rate, fee_min FROM limit_fee_rule "
                      "WHERE operation_type='TOPUP' AND valid_period @> current_date ORDER BY currency_code")
-    return render(request, "adv/topup.html", wallets=_wallets(u["id"]), rules=rules, idem=uuid.uuid4().hex)
+    payments = db.query("""SELECT t.topup_id, t.created_at, t.amount, t.fee_amount, t.currency_code, t.payment_method,
+                                  t.psp_reference, t.status, fn_topup_refunded(t.topup_id) AS refunded,
+                                  w.available_balance
+                             FROM topup t JOIN wallet w USING (wallet_id)
+                            WHERE w.crm_account_id=%s AND t.status <> 'PENDING'
+                            ORDER BY t.topup_id DESC LIMIT 12""", (u["id"],))
+    for t in payments:  # FR-23: hizmet bedeli iade edilmez; cüzdandaki harcanmamış bakiyeden fazlası da edilemez
+        t["refundable"] = max(min(t["amount"] - t["fee_amount"] - t["refunded"], t["available_balance"]), 0) \
+            if t["status"] in ("CONFIRMED", "REFUNDED_PARTIAL") else 0
+    return render(request, "adv/topup.html", wallets=_wallets(u["id"]), rules=rules, idem=uuid.uuid4().hex,
+                  payments=payments, new_key=lambda: uuid.uuid4().hex)
+
+
+@router.post("/odemeler/{tid}/iade")
+def topup_refund(request: Request, tid: int, amount: Decimal = Form(...), reason: str = Form(""), idem: str = Form(...)):
+    """FR-23: harcanmamış bakiyenin ödeme yöntemine iadesi (kısmi veya tam)."""
+    u = require(request, *ROLE)
+    db.run("topup_refund", lambda cur: cur.execute("SELECT fn_topup_refund('WEB', %s, %s, %s, %s, %s)",
+                                                    (idem, tid, amount, reason[:200], u["id"])), u["id"], idem)
+    return redirect("/reklamveren/bakiye-yukle#odemeler", "success",
+                    "İade talebiniz işlendi; tutar ödediğiniz yönteme geri gönderildi.")
 
 
 @router.post("/bakiye-yukle")

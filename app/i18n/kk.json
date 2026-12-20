@@ -789,5 +789,21 @@
 "Teklif reddedildi.": "Ұсыныстан бас тартылды.",
 "Bu Telegram hesabı bir Magfi hesabına bağlı değil.": "Бұл Telegram аккаунты Magfi аккаунтына байланбаған.",
 "son ödemeler": "соңғы төлемдер",
-"Son 7 günde biten teklifler ({})": "Соңғы 7 күнде аяқталған ұсыныстар ({})"
+"Son 7 günde biten teklifler ({})": "Соңғы 7 күнде аяқталған ұсыныстар ({})",
+"İadeniz yapıldı: {} ödediğiniz yönteme geri gönderildi.": "Қайтару жасалды: {} төлем әдісіңізге қайтарылды.",
+"İade talebiniz işlendi; tutar ödediğiniz yönteme geri gönderildi.": "Қайтару өңделді; сома төлем әдісіңізге қайтарылды.",
+"Ödemelerim": "Төлемдерім",
+"iade isteyebilirsiniz": "қайтаруды сұрай аласыз",
+"Harcanmamış bakiyenizi ödediğiniz yönteme geri isteyebilirsiniz. Yüklemede kesilen hizmet bedeli iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır.": "Жұмсалмаған қалдықты төлем әдісіңізге қайтаруды сұрай аласыз. Толтырудағы қызмет ақысы қайтарылмайды; науқанға бөлінген сома кепілдікте, алдымен науқаннан босатылуы керек.",
+"Ödenen": "Төленген",
+"İade edilen": "Қайтарылған",
+"Kart": "Карта",
+"İade onaylanınca tutar ödeme yönteminize geri gönderilir. Bu işlem geri alınamaz. Onaylıyor musunuz?": "Растағаннан кейін сома төлем әдісіңізге қайтарылады. Бұны болдырмау мүмкін емес. Растайсыз ба?",
+"İade tutarı": "Қайтару сомасы",
+"İade iste": "Қайтаруды сұрау",
+"en çok {}": "ең көбі {}",
+"Yukarıdan bakiye yükleyebilirsiniz.": "Жоғарыдан толтыра аласыз.",
+"Kısmen iade edildi": "Ішінара қайтарылды",
+"İade tutarı bu ödemeden iade edilebilecek tutarı aşıyor (hizmet bedeli ve önceki iadeler düşülür).": "Қайтару бұл төлемнің қайтарылатын сомасынан асады (қызмет ақысы мен бұрынғы қайтарулар шегеріледі).",
+"Bu ödeme iade edilemez: yalnız onaylanmış ve tamamı iade edilmemiş ödemeler iade edilir.": "Бұл төлемді қайтаруға болмайды: тек расталған әрі толық қайтарылмаған төлемдер қайтарылады."
 }

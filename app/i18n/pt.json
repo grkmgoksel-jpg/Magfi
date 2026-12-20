@@ -789,5 +789,21 @@
 "Teklif reddedildi.": "Oferta recusada.",
 "Bu Telegram hesabı bir Magfi hesabına bağlı değil.": "Esta conta do Telegram não está vinculada a uma conta Magfi.",
 "son ödemeler": "últimos pagamentos",
-"Son 7 günde biten teklifler ({})": "Ofertas encerradas nos últimos 7 dias ({})"
+"Son 7 günde biten teklifler ({})": "Ofertas encerradas nos últimos 7 dias ({})",
+"İadeniz yapıldı: {} ödediğiniz yönteme geri gönderildi.": "Reembolso feito: {} foi devolvido ao seu método de pagamento.",
+"İade talebiniz işlendi; tutar ödediğiniz yönteme geri gönderildi.": "Seu reembolso foi processado; o valor foi devolvido ao seu método de pagamento.",
+"Ödemelerim": "Meus pagamentos",
+"iade isteyebilirsiniz": "você pode pedir reembolso",
+"Harcanmamış bakiyenizi ödediğiniz yönteme geri isteyebilirsiniz. Yüklemede kesilen hizmet bedeli iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır.": "Você pode pedir o saldo não gasto de volta ao método de pagamento. A taxa de serviço da recarga não é reembolsada; o valor alocado a uma campanha está em custódia e deve ser liberado primeiro.",
+"Ödenen": "Pago",
+"İade edilen": "Reembolsado",
+"Kart": "Cartão",
+"İade onaylanınca tutar ödeme yönteminize geri gönderilir. Bu işlem geri alınamaz. Onaylıyor musunuz?": "Ao confirmar, o valor é devolvido ao seu método de pagamento. Não pode ser desfeito. Confirma?",
+"İade tutarı": "Valor do reembolso",
+"İade iste": "Pedir reembolso",
+"en çok {}": "até {}",
+"Yukarıdan bakiye yükleyebilirsiniz.": "Você pode recarregar acima.",
+"Kısmen iade edildi": "Reembolsado em parte",
+"İade tutarı bu ödemeden iade edilebilecek tutarı aşıyor (hizmet bedeli ve önceki iadeler düşülür).": "O reembolso excede o valor reembolsável deste pagamento (a taxa e reembolsos anteriores são descontados).",
+"Bu ödeme iade edilemez: yalnız onaylanmış ve tamamı iade edilmemiş ödemeler iade edilir.": "Este pagamento não pode ser reembolsado: apenas pagamentos confirmados e não totalmente reembolsados."
 }

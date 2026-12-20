@@ -789,5 +789,21 @@
 "Teklif reddedildi.": "Offer rejected.",
 "Bu Telegram hesabı bir Magfi hesabına bağlı değil.": "This Telegram account is not linked to a Magfi account.",
 "son ödemeler": "latest payments",
-"Son 7 günde biten teklifler ({})": "Offers closed in the last 7 days ({})"
+"Son 7 günde biten teklifler ({})": "Offers closed in the last 7 days ({})",
+"İadeniz yapıldı: {} ödediğiniz yönteme geri gönderildi.": "Your refund is done: {} was sent back to your payment method.",
+"İade talebiniz işlendi; tutar ödediğiniz yönteme geri gönderildi.": "Your refund was processed; the amount was sent back to your payment method.",
+"Ödemelerim": "My payments",
+"iade isteyebilirsiniz": "you can request a refund",
+"Harcanmamış bakiyenizi ödediğiniz yönteme geri isteyebilirsiniz. Yüklemede kesilen hizmet bedeli iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır.": "You can request your unspent balance back to the payment method you used. The service fee charged at top-up is not refunded; money allocated to a campaign is in escrow and must first be released from the campaign.",
+"Ödenen": "Paid",
+"İade edilen": "Refunded",
+"Kart": "Card",
+"İade onaylanınca tutar ödeme yönteminize geri gönderilir. Bu işlem geri alınamaz. Onaylıyor musunuz?": "Once confirmed, the amount is sent back to your payment method. This cannot be undone. Do you confirm?",
+"İade tutarı": "Refund amount",
+"İade iste": "Request refund",
+"en çok {}": "up to {}",
+"Yukarıdan bakiye yükleyebilirsiniz.": "You can top up above.",
+"Kısmen iade edildi": "Partly refunded",
+"İade tutarı bu ödemeden iade edilebilecek tutarı aşıyor (hizmet bedeli ve önceki iadeler düşülür).": "The refund exceeds the refundable amount of this payment (service fee and earlier refunds are deducted).",
+"Bu ödeme iade edilemez: yalnız onaylanmış ve tamamı iade edilmemiş ödemeler iade edilir.": "This payment cannot be refunded: only confirmed, not fully refunded payments can be refunded."
 }

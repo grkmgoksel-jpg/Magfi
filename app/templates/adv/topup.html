@@ -22,4 +22,31 @@
   <p class="small text-muted mb-0">Aynı form iki kez gönderilse bile ödeme bir kez oluşur (idempotency anahtarı).</p>
 </div></div></div>
 </div>
+
+<div class="card mt-4" id="odemeler"><div class="card-body">
+  <h5 class="card-title">Ödemelerim <span class="card-sub">iade isteyebilirsiniz</span></h5>
+  <p class="small text-muted">Harcanmamış bakiyenizi ödediğiniz yönteme geri isteyebilirsiniz. Yüklemede kesilen hizmet bedeli
+    iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır.</p>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Tarih</th><th class="text-end">Ödenen</th><th class="text-end d-none d-md-table-cell">Hizmet bedeli</th>
+      <th class="text-end d-none d-md-table-cell">İade edilen</th><th>Durum</th><th class="text-end">İade</th></tr></thead><tbody>
+    {% for t in payments %}<tr>
+      <td class="text-nowrap">{{ t.created_at|dm }}<div class="small text-muted">{{ 'Kart' if t.payment_method == 'CARD' else 'Havale / EFT' }}</div></td>
+      <td class="text-end text-nowrap">{{ t.amount|money(t.currency_code) }}</td>
+      <td class="text-end text-nowrap d-none d-md-table-cell text-muted">{{ t.fee_amount|money(t.currency_code) }}</td>
+      <td class="text-end text-nowrap d-none d-md-table-cell">{{ t.refunded|money(t.currency_code) if t.refunded else '–' }}</td>
+      <td>{{ badge(t.status)|safe }}</td>
+      <td class="text-end">{% if t.refundable > 0 %}
+        <form method="post" action="/reklamveren/odemeler/{{ t.topup_id }}/iade" class="input-group input-group-sm justify-content-end refund-form"
+              onsubmit="return confirm('İade onaylanınca tutar ödeme yönteminize geri gönderilir. Bu işlem geri alınamaz. Onaylıyor musunuz?')">
+          <input type="hidden" name="idem" value="{{ new_key() }}">
+          <input name="amount" type="number" step="0.01" min="0.01" max="{{ "%.2f"|format(t.refundable) }}" value="{{ "%.2f"|format(t.refundable) }}"
+                 class="form-control" style="max-width:8rem" aria-label="İade tutarı" required>
+          <span class="input-group-text">{{ t.currency_code }}</span>
+          <button class="btn btn-outline-primary">İade iste</button></form>
+        <div class="small text-muted mt-1">en çok {{ t.refundable|money(t.currency_code) }}</div>
+      {% else %}<span class="small text-muted">–</span>{% endif %}</td></tr>
+    {% else %}{% with cols=6, icon='bi-credit-card', text='Henüz ödeme yok', hint='Yukarıdan bakiye yükleyebilirsiniz.', href='', action='' %}{% include "_empty.html" %}{% endwith %}{% endfor %}
+  </tbody></table></div>
+</div></div>
 {% endblock %}

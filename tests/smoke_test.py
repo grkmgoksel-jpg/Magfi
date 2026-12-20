@@ -81,6 +81,38 @@ r = adv.post(r.headers["location"], data={"result": "ok"})
 check("ödeme onaylandı", "onaylandı" in flash(r), flash(r))
 r = adv.post("/reklamveren/bakiye-yukle", data={"wallet_id": wallet, "amount": "5", "method": "CARD", "idem": uuid.uuid4().hex})
 check("limit altı yükleme reddedilir (MG006)", "limit" in flash(r).lower(), flash(r))
+
+# ---------- FR-23 iade: kısmi, fazlası reddedilir, kalanı tam iade ----------
+r = adv.post("/reklamveren/bakiye-yukle", data={"wallet_id": wallet, "amount": "100", "method": "CARD", "idem": uuid.uuid4().hex})
+tid = r.headers["location"].rstrip("/").split("/")[-1]
+adv.post(r.headers["location"], data={"result": "ok"})
+
+
+def refund_row(tid):
+    """Ödemelerim tablosunda bu ödemenin satırı (iade formu olmasa da tarih sırasıyla ilk satırdır)."""
+    page = adv.get("/reklamveren/bakiye-yukle").text
+    rows = page.split('id="odemeler"')[1].split("<tbody>")[1].split("<tr>")[1:]
+    return next((row for row in rows if f"/odemeler/{tid}/iade" in row), rows[0] if rows else ""), page
+
+
+row, page = refund_row(tid)
+left = re.search(r'name="amount"[^>]*max="([\d.]+)"', row)
+check("iade: onaylı ödemede iade formu ve hizmet bedeli düşülmüş üst sınır görünür",
+      left and 0 < float(left[1]) < 100, row[:300])
+r = adv.post(f"/reklamveren/odemeler/{tid}/iade", data={"amount": "30", "reason": "duman testi", "idem": uuid.uuid4().hex})
+check("iade: kısmi iade yapılır", "İade talebiniz işlendi" in flash(r), flash(r))
+row, page = refund_row(tid)
+check("iade: ödeme 'Kısmen iade edildi' olur, kalan üst sınır düşer",
+      "Kısmen iade edildi" in row and f'max="{float(left[1]) - 30:.2f}' in row, row[:400])
+r = adv.post(f"/reklamveren/odemeler/{tid}/iade", data={"amount": "1000", "idem": uuid.uuid4().hex})
+check("iade: iade edilebilirden fazlası reddedilir (MG033)", "aşıyor" in flash(r), flash(r))
+idem = uuid.uuid4().hex
+r = adv.post(f"/reklamveren/odemeler/{tid}/iade", data={"amount": f"{float(left[1]) - 30:.2f}", "idem": idem})
+r2 = adv.post(f"/reklamveren/odemeler/{tid}/iade", data={"amount": f"{float(left[1]) - 30:.2f}", "idem": idem})
+check("iade: kalanın tamamı iade edilir; aynı istek ikinci kez işlenmez",
+      "İade talebiniz işlendi" in flash(r) and "İade talebiniz işlendi" in flash(r2), (flash(r), flash(r2)))
+r = adv.post(f"/reklamveren/odemeler/{tid}/iade", data={"amount": "1", "idem": uuid.uuid4().hex})
+check("iade: tamamı iade edilen ödeme tekrar iade edilemez (MG034)", "iade edilemez" in flash(r), flash(r))
 r = adv.post("/reklamveren/kampanyalar", data={"title": "Test Kampanyası", "currency": "USD", "budget": "800", "days": "10"})
 cid = r.headers["location"].split("/")[-1]
 check("kampanya oluşturuldu", cid.isdigit(), r.headers.get("location"))

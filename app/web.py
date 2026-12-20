@@ -53,6 +53,7 @@ STATUS_TR = {
     "AMOUNT_MISMATCH": ("Tutar farkı", "danger"), "MISSING_IN_LEDGER": ("Defterde yok", "danger"),
     "DUPLICATE": ("Mükerrer", "warning"), "COMPLETED_WITH_ERRORS": ("Hatalı satırlarla tamamlandı", "warning"),
     "RUNNING": ("Çalışıyor", "info"), "REFUNDED_FULL": ("İade edildi", "secondary"), "POSTED": ("Kaydedildi", "success"),
+    "REFUNDED_PARTIAL": ("Kısmen iade edildi", "info"), "CHARGEBACK": ("Ters ibraz", "danger"),
     "PUBLISHED": ("Yayınlandı · onay bekliyor", "info"), "PAID": ("Ödendi", "success"),
     "REVERSED": ("Ters çevrildi", "secondary"),
 }

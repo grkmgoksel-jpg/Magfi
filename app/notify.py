@@ -26,6 +26,7 @@ DEV_INBOX = deque(maxlen=200)   # geliştirme modunda gönderilen mesajlar (OTP 
 
 TEMPLATES = {
     "TOPUP_CONFIRMED": "Bakiyeniz yüklendi: {amount} {currency} (hizmet bedeli {fee} {currency}).",
+    "REFUND_COMPLETED": "İadeniz yapıldı: {amount} {currency} ödediğiniz yönteme geri gönderildi.",
     "CAMPAIGN_FUNDED": "\"{title}\" kampanyasına {amount} {currency} bütçe ayrıldı.",
     "PAYOUT_RECEIVED": "{community} topluluğundaki yayın için cüzdanınıza {amount} {currency} eklendi.",
     "WITHDRAWAL_STATUS": "Çekim talebiniz tamamlandı: {amount} {currency} banka hesabınıza gönderildi.",

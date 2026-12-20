@@ -789,5 +789,21 @@
 "Teklif reddedildi.": "تم رفض العرض.",
 "Bu Telegram hesabı bir Magfi hesabına bağlı değil.": "حساب Telegram هذا غير مرتبط بحساب Magfi.",
 "son ödemeler": "آخر المدفوعات",
-"Son 7 günde biten teklifler ({})": "العروض المنتهية في آخر 7 أيام ({})"
+"Son 7 günde biten teklifler ({})": "العروض المنتهية في آخر 7 أيام ({})",
+"İadeniz yapıldı: {} ödediğiniz yönteme geri gönderildi.": "تم الاسترداد: أُعيد {} إلى وسيلة الدفع.",
+"İade talebiniz işlendi; tutar ödediğiniz yönteme geri gönderildi.": "تمت معالجة الاسترداد؛ أُعيد المبلغ إلى وسيلة الدفع.",
+"Ödemelerim": "مدفوعاتي",
+"iade isteyebilirsiniz": "يمكنك طلب استرداد",
+"Harcanmamış bakiyenizi ödediğiniz yönteme geri isteyebilirsiniz. Yüklemede kesilen hizmet bedeli iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır.": "يمكنك طلب إعادة رصيدك غير المنفق إلى وسيلة الدفع. رسوم الخدمة عند الشحن لا تُسترد؛ المبلغ المخصص لحملة في الضمان ويجب تحريره أولاً.",
+"Ödenen": "المدفوع",
+"İade edilen": "المسترد",
+"Kart": "بطاقة",
+"İade onaylanınca tutar ödeme yönteminize geri gönderilir. Bu işlem geri alınamaz. Onaylıyor musunuz?": "عند التأكيد يُعاد المبلغ إلى وسيلة الدفع. لا يمكن التراجع. هل تؤكد؟",
+"İade tutarı": "مبلغ الاسترداد",
+"İade iste": "طلب استرداد",
+"en çok {}": "حتى {}",
+"Yukarıdan bakiye yükleyebilirsiniz.": "يمكنك الشحن من الأعلى.",
+"Kısmen iade edildi": "مسترد جزئيًا",
+"İade tutarı bu ödemeden iade edilebilecek tutarı aşıyor (hizmet bedeli ve önceki iadeler düşülür).": "الاسترداد يتجاوز المبلغ القابل للاسترداد من هذه الدفعة (تُخصم رسوم الخدمة والاستردادات السابقة).",
+"Bu ödeme iade edilemez: yalnız onaylanmış ve tamamı iade edilmemiş ödemeler iade edilir.": "لا يمكن استرداد هذه الدفعة: تُسترد فقط الدفعات المؤكدة غير المستردة بالكامل."
 }
