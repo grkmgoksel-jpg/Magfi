@@ -539,10 +539,39 @@ check("fraud: bildirilen vaka yeniden açılamaz (MG040)", "bildirilmiş" in fla
 check("fraud: reklamveren şüpheli işlemler sayfasını açamaz (403)", adv.get("/yonetim/supheli").status_code == 403)
 check("fraud: işlemlerden sonra cüzdan = defter", recon_ok())
 
+# ---------- Stopaj belgeleri: beklenir, finans işler, sahip yazdırır; gecikince bildirim ----------
+def wht_open_group():
+    page = fin.get("/finans/stopaj").text
+    return next((g for g in page.split('class="wht-group"')[1:] if me in g and 'name="document_ref"' in g), "")
+
+
+check("stopaj: sahip kendi stopaj dönemlerini görür", "wht-group" in own.get("/topluluk/stopaj").text)
+grp = wht_open_group()
+fields = dict(re.findall(r'name="(owner|month|currency)" value="([^"]+)"', grp))
+check("stopaj: finans bekleyen belgeyi görür", len(fields) == 3 and ("Bekleniyor" in grp or "Gecikti" in grp), grp[:300])
+r = fin.post("/finans/stopaj", data={**fields, "document_ref": "x", "received_on": ""})
+check("stopaj: çok kısa belge no reddedilir", "işlendi" not in flash(r), flash(r))
+doc = "TAH-" + uuid.uuid4().hex[:8].upper()
+r = fin.post("/finans/stopaj", data={**fields, "document_ref": doc, "received_on": ""})
+check("stopaj: finans belgeyi işler", "Stopaj belgesi işlendi" in flash(r), flash(r))
+r = fin.post("/finans/stopaj", data={**fields, "document_ref": doc, "received_on": ""})
+check("stopaj: aynı dönem ikinci kez işlenemez (MG041)", "bekleyen stopaj belgesi yok" in flash(r).lower(), flash(r))
+page = own.get("/topluluk/stopaj").text
+link = re.search(r'href="(/topluluk/stopaj/\d{4}-\d{2}/[A-Z]{3})"', page)
+check("stopaj: sahip belge numarasını ve yazdırma bağlantısını görür", doc in page and link, page[:200])
+r = own.get(link[1])
+check("stopaj: yazdırılabilir belge açılır", r.status_code == 200 and doc in r.text and 'id="wht-total"' in r.text, r.status_code)
+check("stopaj: başka biçimde dönem adresi reddedilir", own.get("/topluluk/stopaj/2026-1/USD").headers.get("location") == "/topluluk/stopaj")
+check("stopaj: hazır bildirimi sahibe gider", "stopaj belgeniz hazır" in own.get("/bildirimler").text.lower()
+      or "stopaj belgeniz hazır" in own.get("/gelistirici/gelen-kutusu").text.lower())
+r = fin.post("/finans/stopaj/denetle")
+check("stopaj: gecikme denetimi elle çalıştırılır", "stopaj belgesi yok" in flash(r) or "bildirim gönderildi" in flash(r), flash(r))
+check("stopaj: sahip finans stopaj ekranını açamaz (403)", own.get("/finans/stopaj").status_code == 403)
+
 # ---------- Denetçi: her şeyi okur, hiçbir şeyi değiştiremez ----------
 aud = login("denetci")
 FIN_PAGES = ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/yevmiye", "/finans/donemler", "/finans/mutabakat",
-             "/finans/ters-ibraz", "/finans/raporlar", "/finans/e-belge", "/yonetim/denetim"]
+             "/finans/ters-ibraz", "/finans/stopaj", "/finans/raporlar", "/finans/e-belge", "/yonetim/denetim"]
 pages(aud, FIN_PAGES)
 check("denetçi: hiçbir finans sayfasında yazma formu görmez",
       all('method="post" action="/finans' not in aud.get(p).text for p in FIN_PAGES))
@@ -552,7 +581,7 @@ check("denetçi: şüpheli işlemleri okur, karar veremez",
 # ---------- Her rol yalnız kendi alanını görür (menü = erişim) ----------
 AREAS = {
     "reklamveren": (adv, ["/reklamveren", "/reklamveren/bakiye-yukle", "/reklamveren/kampanyalar", "/reklamveren/islemler"]),
-    "topluluk": (own, ["/topluluk", "/topluluk/cekim", "/topluluk/kimlik", "/topluluk/faturalar"]),
+    "topluluk": (own, ["/topluluk", "/topluluk/cekim", "/topluluk/kimlik", "/topluluk/faturalar", "/topluluk/stopaj"]),
     "finans": (fin, FIN_PAGES[:-1]),
     "denetci": (aud, [*FIN_PAGES, "/yonetim/supheli"]),
     "admin": (adm, ["/yonetim", "/yonetim/topluluklar", "/yonetim/kimlik", "/yonetim/supheli", "/yonetim/hatalar", *FIN_PAGES]),

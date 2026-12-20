@@ -1,0 +1,35 @@
+"""Takvime bağlı hatırlatmalar (FR-64): eksik stopaj belgesi ve dönem kapanışı.
+
+Bildirim işçisi (yalnız lider süreç) her turda çağırır; işin kendisi saatte bir çalışır. Asıl kararlar
+veritabanı fonksiyonlarındadır; her bildirim bir kez gönderilir (tekrar çalıştırmak güvenlidir).
+"""
+import logging
+import time
+
+from .. import db
+
+log = logging.getLogger("magfi.reminders")
+EVERY_SECONDS = 3600
+_last_run = 0.0
+
+
+def run_now() -> dict:
+    """Hatırlatmaları hemen çalıştırır; kaç grup için bildirim üretildiğini döner."""
+    out = {}
+    with db.tx() as cur:
+        cur.execute("SELECT fn_wht_mark_overdue() AS n")
+        out["wht_overdue"] = cur.fetchone()["n"]
+    return out
+
+
+def maybe_run():
+    global _last_run
+    if _last_run and time.monotonic() - _last_run < EVERY_SECONDS:
+        return
+    _last_run = time.monotonic()
+    try:
+        result = run_now()
+        if any(result.values()):
+            log.info("hatırlatmalar: %s", result)
+    except Exception:  # noqa: BLE001 — hatırlatma hatası bildirim işçisini durdurmasın
+        log.exception("hatırlatma çalıştırılamadı")

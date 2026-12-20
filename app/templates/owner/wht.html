@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Stopaj belgeleri{% endblock %}
+{% block heading %}Stopaj belgeleri{% endblock %}
+{% block content %}
+<div class="alert alert-light border small"><i class="bi bi-info-circle"></i>
+  Size yapılan yayın ödemelerinden kesilen stopaj, Magfi tarafından beyan edilip ödenir. Belge, vergi döneminin ertesi
+  ayının 26'sına kadar düzenlenir; hazır olunca bildirim alırsınız ve buradan yazdırabilirsiniz. Gecikirse size
+  "eksik stopaj belgesi" bildirimi gider.</div>
+<div class="card"><div class="card-body">
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Dönem</th><th class="text-end">Matrah</th><th class="text-end">Kesilen stopaj</th><th>Son tarih</th><th>Durum</th><th>Belge</th></tr></thead><tbody>
+    {% for g in rows %}<tr class="wht-group">
+      <td class="text-nowrap">{{ g.period_month|my }}</td>
+      <td class="text-end text-nowrap">{{ g.base|money(g.currency_code) }}</td>
+      <td class="text-end text-nowrap">{{ g.amount|money(g.currency_code) }}</td>
+      <td class="small text-nowrap">{{ g.expected_by|d }}</td>
+      <td>{{ badge(g.status)|safe }}</td>
+      <td class="small">{% if g.documents %}<bdi dir="auto">{{ g.documents }}</bdi>
+        <a class="ms-1" href="/topluluk/stopaj/{{ g.period_month.strftime('%Y-%m') }}/{{ g.currency_code }}"><i class="bi bi-printer"></i> Belge</a>{% else %}–{% endif %}</td></tr>
+    {% else %}{% with cols=6, icon='bi-file-earmark-check', text='Henüz stopaj kesilmedi', hint='Stopajlı yayın ödemesi aldığınızda burada görünür.', href='', action='' %}{% include "_empty.html" %}{% endwith %}{% endfor %}
+  </tbody></table></div>
+</div></div>
+{% endblock %}

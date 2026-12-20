@@ -57,3 +57,8 @@ document.addEventListener('input', function (e) {
   var empty = table.querySelector('.filter-empty');
   if (empty) empty.classList.toggle('d-none', shown > 0);
 });
+
+// Yazdır düğmeleri (satır içi betik yerine)
+document.addEventListener('click', function (e) {
+  if (e.target.closest('[data-print]')) window.print();
+});

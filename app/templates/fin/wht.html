@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Stopaj belgeleri{% endblock %}
+{% block heading %}Stopaj belgeleri{% endblock %}
+{% block content %}
+<div class="alert alert-light border small"><i class="bi bi-info-circle"></i>
+  Topluluk sahiplerine yapılan ödemelerden kesilen her stopaj için, vergi döneminin ertesi ayının 26'sına kadar belge
+  (muhtasar tahakkuku / belge no) işlenir. Süresi geçen belgeler Gecikti olur; sahibe ve finans ekibine
+  "eksik stopaj belgesi" bildirimi bir kez gider. Kontrol saatte bir kendiliğinden çalışır.</div>
+{% if can_write %}
+<form method="post" action="/finans/stopaj/denetle" class="mb-3"><button class="btn btn-sm btn-outline-secondary"><i class="bi bi-alarm"></i> Gecikenleri şimdi denetle</button></form>
+{% endif %}
+<div class="card"><div class="card-body">
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Dönem</th><th>Topluluk sahibi</th><th class="text-end">Matrah</th><th class="text-end">Stopaj</th>
+      <th>Son tarih</th><th>Durum</th><th>Belge</th></tr></thead><tbody>
+    {% for g in rows %}<tr class="wht-group">
+      <td class="text-nowrap">{{ g.period_month|my }}</td>
+      <td>{{ g.owner }}<div class="small text-muted">{{ g.lines }} satır</div></td>
+      <td class="text-end text-nowrap">{{ g.base|money(g.currency_code) }}</td>
+      <td class="text-end text-nowrap">{{ g.amount|money(g.currency_code) }}
+        {% if g.open_amount and g.status != 'RECEIVED' and g.open_amount != g.amount %}<div class="small text-muted">açık {{ g.open_amount|money(g.currency_code) }}</div>{% endif %}</td>
+      <td class="small text-nowrap {{ 'text-danger' if g.status == 'OVERDUE' }}">{{ g.expected_by|d }}</td>
+      <td>{{ badge(g.status)|safe }}</td>
+      <td>{% if g.documents %}<div class="small"><bdi dir="auto">{{ g.documents }}</bdi>{% if g.received_on %} · {{ g.received_on|d }}{% endif %}</div>{% endif %}
+        {% if can_write and g.status != 'RECEIVED' %}
+        <form method="post" action="/finans/stopaj" class="d-flex flex-wrap gap-1 mt-1">
+          <input type="hidden" name="owner" value="{{ g.community_owner_id }}"><input type="hidden" name="month" value="{{ g.period_month }}">
+          <input type="hidden" name="currency" value="{{ g.currency_code }}">
+          <input name="document_ref" class="form-control form-control-sm" style="max-width:11rem" placeholder="Tahakkuk / belge no" aria-label="Belge no" minlength="3" maxlength="100" required>
+          <input name="received_on" type="date" class="form-control form-control-sm" style="max-width:10rem" value="{{ today }}" max="{{ today }}" aria-label="Belge tarihi">
+          <button class="btn btn-sm btn-primary">Belgeyi işle</button></form>{% endif %}</td></tr>
+    {% else %}{% with cols=7, icon='bi-file-earmark-check', text='Stopaj kaydı yok', hint='Stopajlı yayın ödemeleri yapılınca burada görünür.', href='', action='' %}{% include "_empty.html" %}{% endwith %}{% endfor %}
+  </tbody></table></div>
+</div></div>
+{% endblock %}

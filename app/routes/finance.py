@@ -7,7 +7,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from .. import db
 from ..access import can
-from ..services import fx_auto, transfer
+from ..services import fx_auto, reminders, transfer, withholding
 from ..web import TXN_TR, monthly_chart, redirect, render, require_page
 
 router = APIRouter(prefix="/finans")
@@ -216,6 +216,36 @@ def reopen_period(request: Request, pid: int, reason: str = Form("")):
     u = require_page(request, "/finans/donemler", write=True)
     db.run("period_reopen", lambda cur: cur.execute("SELECT fn_reopen_period(%s,%s,%s)", (pid, u["id"], reason)), u["id"], str(pid))
     return redirect("/finans/donemler", "warning", "Dönem gerekçeyle yeniden açıldı; işlem denetim izine yazıldı.")
+
+
+# ---------- Stopaj belgeleri (FR-64) ----------
+@router.get("/stopaj", response_class=HTMLResponse)
+def wht_certificates(request: Request):
+    require_page(request, "/finans/stopaj")
+    return render(request, "fin/wht.html", rows=withholding.groups(), today=dt.date.today())
+
+
+@router.post("/stopaj")
+def wht_record(request: Request, owner: int = Form(...), month: str = Form(...), currency: str = Form(...),
+               document_ref: str = Form(""), received_on: str = Form("")):
+    u = require_page(request, "/finans/stopaj", write=True)
+    try:
+        day = dt.date.fromisoformat(received_on) if received_on else dt.date.today()
+        period = dt.date.fromisoformat(month)
+    except ValueError:
+        return redirect("/finans/stopaj", "warning", "Tarih geçersiz.")
+    n = db.run("wht_record", lambda cur: cur.execute("SELECT fn_wht_record_certificate(%s,%s,%s,%s,%s,%s) AS n",
+                                                      (owner, period, currency, document_ref[:100], day, u["id"])).fetchone()["n"],
+               u["id"], f"{owner}:{month}")
+    return redirect("/finans/stopaj", "success", f"Stopaj belgesi işlendi: {n} stopaj satırı belgelendi, sahibine bildirildi.")
+
+
+@router.post("/stopaj/denetle")
+def wht_check(request: Request):
+    require_page(request, "/finans/stopaj", write=True)
+    n = reminders.run_now()["wht_overdue"]
+    return redirect("/finans/stopaj", "info" if n else "success",
+                    f"{n} gecikmiş belge grubu için bildirim gönderildi." if n else "Gecikmiş ve bildirilmemiş stopaj belgesi yok.")
 
 
 # ---------- Ters ibraz (FR-24) ----------

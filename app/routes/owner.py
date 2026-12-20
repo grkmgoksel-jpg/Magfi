@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from .. import db, notify, telegram_bot
 from ..config import settings
-from ..services import efatura, transfer
+from ..services import efatura, transfer, withholding
 from ..web import monthly_chart, redirect, render, require
 
 router = APIRouter(prefix="/topluluk")
@@ -263,6 +263,32 @@ def withdraw_cancel(request: Request, wid: int):
 
 
 # ---------- Faturalar ----------
+# ---------- Stopaj belgeleri ----------
+@router.get("/stopaj", response_class=HTMLResponse)
+def wht_certificates(request: Request):
+    u = require(request, *ROLE)
+    return render(request, "owner/wht.html", rows=withholding.groups(u["id"]))
+
+
+@router.get("/stopaj/{month}/{currency}", response_class=HTMLResponse)
+def wht_certificate(request: Request, month: str, currency: str):
+    u = require(request, *ROLE)
+    if not re.fullmatch(r"\d{4}-\d{2}", month) or not re.fullmatch(r"[A-Z]{3}", currency):
+        return redirect("/topluluk/stopaj", "warning", "Belge bulunamadı.")
+    lines = db.query("""SELECT w.*, t.rate, t.tax_point_date, j.name AS jurisdiction, le.legal_name, le.tax_number
+                          FROM withholding_certificate w
+                          JOIN tax_line t ON t.tax_line_id = w.tax_line_id AND t.transaction_occurred_at = w.tax_line_occurred_at
+                          JOIN jurisdiction j ON j.jurisdiction_id = t.jurisdiction_id
+                          JOIN legal_entity le ON le.legal_entity_id = w.legal_entity_id
+                         WHERE w.community_owner_id = %s AND w.period_month = %s::date AND w.currency_code = %s
+                           AND w.status = 'RECEIVED' ORDER BY t.tax_point_date, w.withholding_certificate_id""",
+                     (u["id"], month + "-01", currency))
+    if not lines:
+        return redirect("/topluluk/stopaj", "warning", "Bu dönem için düzenlenmiş stopaj belgesi yok.")
+    return render(request, "owner/wht_certificate.html", lines=lines, month=month, currency=currency,
+                  base=sum(x["taxable_base"] for x in lines), amount=sum(x["tax_amount"] for x in lines))
+
+
 @router.get("/faturalar", response_class=HTMLResponse)
 def invoices(request: Request):
     u = require(request, *ROLE)

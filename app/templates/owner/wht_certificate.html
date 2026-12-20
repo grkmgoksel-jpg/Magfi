@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Stopaj belgesi{% endblock %}
+{% block heading %}Stopaj kesinti belgesi{% endblock %}
+{% block content %}
+{% set first = lines[0] %}
+<div class="card" style="max-width:760px"><div class="card-body p-4">
+  <div class="d-flex justify-content-between flex-wrap gap-2 mb-3">
+    <div><div class="fw-semibold">{{ first.legal_name }}</div><div class="small text-muted">Vergi no {{ first.tax_number or '–' }}</div></div>
+    <div class="text-end"><div class="small text-muted">Dönem</div><div class="fw-semibold">{{ first.period_month|my }}</div></div>
+  </div>
+  <p class="mb-3">Stopajı kesilen: <b>{{ user.display_name }}</b></p>
+  <table class="table table-sm align-middle"><thead><tr><th>Tarih</th><th>Vergi</th><th class="text-end">Matrah</th><th class="text-end">Oran</th><th class="text-end">Stopaj</th><th>Belge no</th></tr></thead><tbody>
+    {% for x in lines %}<tr><td class="small">{{ x.tax_point_date|d }}</td><td class="small">{{ x.jurisdiction }}</td>
+      <td class="text-end">{{ x.taxable_base|money(currency) }}</td><td class="text-end">%{{ x.rate|percent }}</td>
+      <td class="text-end">{{ x.tax_amount|money(currency) }}</td><td class="small"><bdi dir="auto">{{ x.document_ref }}</bdi></td></tr>{% endfor %}
+  </tbody><tfoot><tr class="fw-semibold"><td colspan="2">Toplam</td><td class="text-end">{{ base|money(currency) }}</td><td></td>
+    <td class="text-end" id="wht-total">{{ amount|money(currency) }}</td><td></td></tr></tfoot></table>
+  <div class="d-flex gap-2 d-print-none"><button type="button" class="btn btn-primary" data-print><i class="bi bi-printer"></i> Yazdır</button>
+    <a class="btn btn-outline-secondary" href="/topluluk/stopaj">Geri</a></div>
+</div></div>
+{% endblock %}

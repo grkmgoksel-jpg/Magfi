@@ -28,6 +28,7 @@ PAGES = (
     Page("/topluluk/cekim", "Para çek", "bank", (OWN,), (OWN,)),
     Page("/topluluk/kimlik", "Kimlik doğrulama", "person-vcard", (OWN,), (OWN,)),   # FR-29
     Page("/topluluk/faturalar", "Faturalar", "file-earmark-text", (OWN,), (OWN,)),
+    Page("/topluluk/stopaj", "Stopaj belgeleri", "file-earmark-check", (OWN,)),
 
     Page("/yonetim", "Özet", "speedometer2", (ADM,)),
     Page("/yonetim/topluluklar", "Topluluk doğrulama", "patch-check", (ADM,), (ADM,)),
@@ -40,6 +41,7 @@ PAGES = (
     Page("/finans/yevmiye", "Yevmiye", "journal-text", (FIN, ADM, AUD), (FIN, ADM)),   # FR-25: düzeltmeyi yönetici de yapar
     Page("/finans/mutabakat", "Mutabakat", "check2-square", (FIN, ADM, AUD), (FIN,)),
     Page("/finans/ters-ibraz", "Ters ibraz", "arrow-counterclockwise", (FIN, ADM, AUD), (FIN,)),   # FR-24
+    Page("/finans/stopaj", "Stopaj belgeleri", "file-earmark-check", (FIN, ADM, AUD), (FIN,)),
     Page("/finans/donemler", "Dönemler", "calendar-check", (FIN, ADM, AUD), (FIN,)),
     Page("/finans/raporlar", "Raporlar", "bar-chart", (FIN, ADM, AUD)),
     Page("/finans/e-belge", "e-Fatura", "send-check", (FIN, ADM, AUD)),
