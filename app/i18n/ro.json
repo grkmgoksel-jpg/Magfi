@@ -951,5 +951,8 @@
 "İndir": "Descarcă",
 "Hazır": "Gata",
 "Rapor hazırlanıyor; hazır olunca bildirim alacaksınız.": "Raportul se pregătește; veți fi anunțat când este gata.",
-"Rapor bulunamadı.": "Raportul nu a fost găsit."
+"Rapor bulunamadı.": "Raportul nu a fost găsit.",
+"Ödeme para birimi": "Moneda plății",
+"Cüzdanla aynı": "La fel ca portofelul",
+"Farklı bir para birimi seçerseniz tutar talep anındaki kurla çevrilir; kur ve kaynağı kayda geçer.": "Dacă alegeți altă monedă, suma se convertește la cursul din momentul cererii; cursul și sursa lui sunt înregistrate."
 }

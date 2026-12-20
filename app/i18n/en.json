@@ -951,5 +951,8 @@
 "İndir": "Download",
 "Hazır": "Ready",
 "Rapor hazırlanıyor; hazır olunca bildirim alacaksınız.": "The report is being prepared; you will be notified when it is ready.",
-"Rapor bulunamadı.": "Report not found."
+"Rapor bulunamadı.": "Report not found.",
+"Ödeme para birimi": "Payout currency",
+"Cüzdanla aynı": "Same as wallet",
+"Farklı bir para birimi seçerseniz tutar talep anındaki kurla çevrilir; kur ve kaynağı kayda geçer.": "If you choose another currency, the amount is converted at the rate at request time; the rate and its source are recorded."
 }

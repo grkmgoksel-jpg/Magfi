@@ -951,5 +951,8 @@
 "İndir": "Baixar",
 "Hazır": "Pronto",
 "Rapor hazırlanıyor; hazır olunca bildirim alacaksınız.": "O relatório está sendo preparado; você será avisado quando estiver pronto.",
-"Rapor bulunamadı.": "Relatório não encontrado."
+"Rapor bulunamadı.": "Relatório não encontrado.",
+"Ödeme para birimi": "Moeda de pagamento",
+"Cüzdanla aynı": "Igual à carteira",
+"Farklı bir para birimi seçerseniz tutar talep anındaki kurla çevrilir; kur ve kaynağı kayda geçer.": "Se você escolher outra moeda, o valor é convertido pela taxa no momento da solicitação; a taxa e sua fonte são registradas."
 }

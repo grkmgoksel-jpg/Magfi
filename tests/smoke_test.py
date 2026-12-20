@@ -180,6 +180,12 @@ code = re.search(r"doğrulama kodunuz: (\d{6})", inbox).group(1)
 check("başka kullanıcı doğrulama kodunu göremez", code not in adv.get("/gelistirici/gelen-kutusu").text)
 r = own.post(verify, data={"code": code})
 check("doğru kodla çekim tamamlandı", "gönderildi" in flash(r), flash(r))
+# FR-06: TRY kazancı USD olarak çekilir; kur talep anında sabitlenir
+check("çekim: ödeme para birimi seçilebilir", '<option value="USD">USD</option>' in own.get("/topluluk/cekim").text)
+r = own.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "100", "account_no": hesap, "idem": uuid.uuid4().hex,
+                                       "target_currency": "USD"})
+check("çekim: TRY kazanç USD olarak gönderilir", "gönderildi" in flash(r), flash(r))
+check("çekim: panelde çevrilen tutar görünür", '<div class="small text-muted">→' in own.get("/topluluk").text)
 
 # FR-29: eşik üstü çekim kimlik ve ikametgah belgesi onaylanmadan yapılamaz
 PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"

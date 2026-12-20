@@ -172,7 +172,7 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 263 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 266 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
 python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpları, sağdan sola CSS (sunucu gerekmez)
 python tests/test_perf.py           # performans: statik önbellek ve gzip, sorgu planı ve ısıtma, TCMB süre bütçesi (sunucu gerekmez)
 python tests/test_telegram_offers.py  # bot: Kabul/Reddet düğmeleri, takip bağlantılı gönderi, tıklama sayımında bot ayrımı
@@ -203,10 +203,11 @@ psql -U postgres -d magfi_test -f tests/db/70_kyc.sql                 # FR-29 ç
 psql -U postgres -d magfi_test -f tests/db/80_fraud.sql               # NFR-12 aynı IP'den farklı ülke kartları
 psql -U postgres -d magfi_test -f tests/db/90_withholding.sql         # stopaj belgesi beklentisi, gecikme bildirimi
 psql -U postgres -d magfi_test -f tests/db/95_period_close.sql        # dönem kapanışı hatırlatması ve bildirimi
+psql -U postgres -d magfi_test -f tests/db/96_withdrawal_currency.sql # kazancı başka para biriminde çekme
 ```
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
-Windows, macOS ve Linux'ta Python 3.11 ve 3.13 ile; uçtan uca test (şema + demo verisi + 263 kontrol) Linux ve
+Windows, macOS ve Linux'ta Python 3.11 ve 3.13 ile; uçtan uca test (şema + demo verisi + 266 kontrol) Linux ve
 Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görünür.
 
 > Duman testi Telegram botunu da sınar: kanal gönderisi botun kendi koduyla (`telegram_bot.handle_post`) gerçek
@@ -325,6 +326,7 @@ db/
                      300 stopaj belgeleri: stopaj satırından belge beklentisi, gecikme ve hazır bildirimleri (fn_wht_mark_overdue)
                      310 dönem kapanışı: ay sonu hatırlatması ve kapanış bildirimi (fn_period_close_reminders)
                      320 arka planda hazırlanan rapor ve "rapor hazır" bildirimi (report_export); DR-12 para birimi FK
+                     330 çekimde ödeme para birimi seçimi: kur talepte sabitlenir, ödeme iki para biriminde dengeli (FR-06)
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
@@ -350,6 +352,7 @@ docs/ekran/          ekran görüntüleri
 | FR-29 son 30 günde eşiği aşan çekimde kimlik ve ikametgah belgesi zorunlu; FR-35 KYC tarihçesi | Topluluk → Kimlik doğrulama, Yönetim → Kimlik onayı, `fn_kyc_required`, `tests/db/70_kyc.sql` |
 | FR-24 ters ibraz: önce reklamverenin bakiyesi, yetmezse borç; o paradan kazanan sahibin payı bloke, bakiyesi yetmezse eksi bakiye | Finans → Ters ibraz, `fn_topup_chargeback`, `fn_chargeback_resolve`, `tests/db/60_chargebacks.sql` |
 | FR-04, FR-05, FR-13 kampanya, emanet, idempotency | Kampanyalar, `fn_campaign_fund`, `fn_wallet_spend` |
+| FR-06 kazancı seçilen tek para biriminde çekme (kur talep anında sabitlenir, FX_CLEARING üzerinden dengeli kayıt) | Topluluk → Çekim → *Ödeme para birimi*, `fn_withdrawal_set_target`, `tests/db/96_withdrawal_currency.sql` |
 | FR-06, FR-15–17, FR-22 komisyon, kur, KDV | Yayını onayla, `fn_payout_quote` (önizleme ve ödeme aynı hesap), `fn_campaign_payout`, `fn_fx_rate` |
 | FR-43, FR-41, FR-67 boşluksuz fatura, e-Fatura outbox, XML | Faturalar, e-Fatura sayfası |
 | FR-66 TCMB XML, PSP ekstresi xlsx/csv | Kurlar, Mutabakat |

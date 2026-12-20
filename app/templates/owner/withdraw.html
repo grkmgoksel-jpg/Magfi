@@ -14,6 +14,10 @@
     <div class="mb-3"><label class="form-label">Cüzdan</label>
       <select name="wallet_id" class="form-select">{% for w in wallets %}<option value="{{ w.wallet_id }}">{{ w.currency_code }} — kullanılabilir {{ w.available_balance|money }}</option>{% endfor %}</select></div>
     <div class="mb-3"><label class="form-label">Tutar</label><input name="amount" type="number" step="0.01" min="0.01" class="form-control form-control-lg" required></div>
+    <div class="mb-3"><label class="form-label" for="target_currency">Ödeme para birimi</label>
+      <select id="target_currency" name="target_currency" class="form-select" aria-describedby="target_help">
+        <option value="">Cüzdanla aynı</option>{% for c in currencies %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
+      <div class="form-text" id="target_help">Farklı bir para birimi seçerseniz tutar talep anındaki kurla çevrilir; kur ve kaynağı kayda geçer.</div></div>
     <div class="mb-3"><label class="form-label" for="account_no">{{ fmt.format_code }}</label>
       <input id="account_no" name="account_no" class="form-control num" placeholder="{{ fmt.example }}" autocomplete="off"
              {% if fmt.format_code == 'CLABE' %}inputmode="numeric"{% endif %} aria-describedby="account_help" required>

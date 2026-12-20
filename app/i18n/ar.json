@@ -951,5 +951,8 @@
 "İndir": "تنزيل",
 "Hazır": "جاهز",
 "Rapor hazırlanıyor; hazır olunca bildirim alacaksınız.": "جارٍ إعداد التقرير؛ ستتلقى إشعارًا عند جاهزيته.",
-"Rapor bulunamadı.": "التقرير غير موجود."
+"Rapor bulunamadı.": "التقرير غير موجود.",
+"Ödeme para birimi": "عملة الدفع",
+"Cüzdanla aynı": "نفس عملة المحفظة",
+"Farklı bir para birimi seçerseniz tutar talep anındaki kurla çevrilir; kur ve kaynağı kayda geçer.": "إذا اخترت عملة أخرى، يُحوَّل المبلغ بسعر الصرف وقت الطلب، ويُسجَّل السعر ومصدره."
 }
