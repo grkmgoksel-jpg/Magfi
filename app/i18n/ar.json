@@ -942,5 +942,14 @@
 "{period} dönemi kapatıldı ({by}); {entries} yevmiye kaydı kesinleşti, bu döneme artık kayıt eklenemez.": "أُقفلت الفترة {period} ({by})؛ أصبحت {entries} قيود يومية نهائية ولا يمكن إضافة قيود إلى هذه الفترة.",
 "Dönem kapatıldı; bu döneme artık kayıt eklenemez. Finans ve yönetim ekibine bildirildi.": "أُقفلت الفترة؛ لا يمكن إضافة قيود بعد الآن. أُبلغ فريقا المالية والإدارة.",
 "Dönem, izleyen ayın 5'ine kadar kapatılmalı. Ay sonuna üç gün kala finans ekibine kapanış hatırlatması gider; dönem kapatılınca finans ve yönetim ekibine bildirim gönderilir.": "يجب إقفال الفترة حتى اليوم الخامس من الشهر التالي. قبل نهاية الشهر بثلاثة أيام يتلقى فريق المالية تذكيرًا؛ وعند الإقفال يُبلَّغ فريقا المالية والإدارة.",
-"Son kapanış": "الإقفال قبل"
+"Son kapanış": "الإقفال قبل",
+"Raporunuz hazır: {title} ({rows} satır). Finans → Raporlar sayfasından indirebilirsiniz.": "تقريرك جاهز: {title} ({rows} صف). نزّله من المالية ← التقارير.",
+"Hazırla ve bildir": "إعداد وإشعار",
+"Hazırlanan raporlar": "التقارير المُعدّة",
+"Rapor": "التقرير",
+"İstek": "تاريخ الطلب",
+"İndir": "تنزيل",
+"Hazır": "جاهز",
+"Rapor hazırlanıyor; hazır olunca bildirim alacaksınız.": "جارٍ إعداد التقرير؛ ستتلقى إشعارًا عند جاهزيته.",
+"Rapor bulunamadı.": "التقرير غير موجود."
 }

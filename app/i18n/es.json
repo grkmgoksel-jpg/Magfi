@@ -942,5 +942,14 @@
 "{period} dönemi kapatıldı ({by}); {entries} yevmiye kaydı kesinleşti, bu döneme artık kayıt eklenemez.": "Se cerró el periodo {period} ({by}); {entries} asientos quedaron firmes y ya no se pueden añadir asientos.",
 "Dönem kapatıldı; bu döneme artık kayıt eklenemez. Finans ve yönetim ekibine bildirildi.": "Periodo cerrado; ya no se pueden añadir asientos. Se avisó a los equipos de finanzas y administración.",
 "Dönem, izleyen ayın 5'ine kadar kapatılmalı. Ay sonuna üç gün kala finans ekibine kapanış hatırlatması gider; dönem kapatılınca finans ve yönetim ekibine bildirim gönderilir.": "El periodo debe cerrarse antes del día 5 del mes siguiente. Tres días antes de fin de mes el equipo de finanzas recibe un recordatorio; al cerrarse se avisa a finanzas y administración.",
-"Son kapanış": "Cierre hasta"
+"Son kapanış": "Cierre hasta",
+"Raporunuz hazır: {title} ({rows} satır). Finans → Raporlar sayfasından indirebilirsiniz.": "Tu informe está listo: {title} ({rows} filas). Descárgalo en Finanzas → Informes.",
+"Hazırla ve bildir": "Preparar y avisar",
+"Hazırlanan raporlar": "Informes preparados",
+"Rapor": "Informe",
+"İstek": "Solicitado",
+"İndir": "Descargar",
+"Hazır": "Listo",
+"Rapor hazırlanıyor; hazır olunca bildirim alacaksınız.": "Se está preparando el informe; recibirás un aviso cuando esté listo.",
+"Rapor bulunamadı.": "Informe no encontrado."
 }

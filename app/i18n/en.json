@@ -942,5 +942,14 @@
 "{period} dönemi kapatıldı ({by}); {entries} yevmiye kaydı kesinleşti, bu döneme artık kayıt eklenemez.": "Period {period} was closed ({by}); {entries} journal entries are final and no more entries can be added to this period.",
 "Dönem kapatıldı; bu döneme artık kayıt eklenemez. Finans ve yönetim ekibine bildirildi.": "Period closed; no more entries can be added. The finance and admin teams were notified.",
 "Dönem, izleyen ayın 5'ine kadar kapatılmalı. Ay sonuna üç gün kala finans ekibine kapanış hatırlatması gider; dönem kapatılınca finans ve yönetim ekibine bildirim gönderilir.": "A period must be closed by the 5th of the following month. Three days before month end the finance team gets a closing reminder; when a period is closed the finance and admin teams are notified.",
-"Son kapanış": "Close by"
+"Son kapanış": "Close by",
+"Raporunuz hazır: {title} ({rows} satır). Finans → Raporlar sayfasından indirebilirsiniz.": "Your report is ready: {title} ({rows} rows). Download it from Finance → Reports.",
+"Hazırla ve bildir": "Prepare and notify",
+"Hazırlanan raporlar": "Prepared reports",
+"Rapor": "Report",
+"İstek": "Requested",
+"İndir": "Download",
+"Hazır": "Ready",
+"Rapor hazırlanıyor; hazır olunca bildirim alacaksınız.": "The report is being prepared; you will be notified when it is ready.",
+"Rapor bulunamadı.": "Report not found."
 }

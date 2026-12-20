@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Raporlar{% endblock %}
 {% block heading %}Raporlar{% endblock %}
-{% block actions %}<a href="/finans/raporlar/{{ current }}.xlsx" class="btn btn-success"><i class="bi bi-file-earmark-excel"></i> Excel'e aktar</a>{% endblock %}
+{% block actions %}<div class="d-flex flex-wrap gap-2">
+  {% if can_write %}<form method="post" action="/finans/raporlar/{{ current }}/hazirla"><button class="btn btn-outline-primary"><i class="bi bi-envelope"></i> Hazırla ve bildir</button></form>{% endif %}
+  <a href="/finans/raporlar/{{ current }}.xlsx" class="btn btn-success"><i class="bi bi-file-earmark-excel"></i> Excel'e aktar</a></div>{% endblock %}
 {% block content %}
 <ul class="nav nav-pills mb-3">{% for k, v in reports.items() %}<li class="nav-item"><a class="nav-link {{ 'active' if k == current }}" href="?r={{ k }}">{{ v[0] }}</a></li>{% endfor %}</ul>
 <div class="card"><div class="card-body">
@@ -9,4 +11,15 @@
 {% for r in rows %}<tr>{% for c in cols %}{% set v = r[c[0]] %}<td>{% if v is number and v is not integer %}{{ v|money }}{% elif v is not none and v.strftime is defined %}{{ v|d }}{% else %}{{ v if v is not none else '' }}{% endif %}</td>{% endfor %}</tr>
 {% else %}<tr><td colspan="{{ cols|length }}" class="text-muted">Veri yok.</td></tr>{% endfor %}
 </tbody></table></div></div>
+{% if exports %}
+<div class="card mt-4"><div class="card-body">
+  <h5 class="card-title">Hazırlanan raporlar</h5>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Rapor</th><th>İstek</th><th>Durum</th><th class="text-end">Satır</th><th></th></tr></thead><tbody>
+  {% for e in exports %}<tr class="report-export"><td>{{ e.title }}</td><td class="small">{{ e.created_at|dt }}</td>
+    <td>{% if e.status == 'READY' %}{{ badge('READY')|safe }}{% elif e.status == 'FAILED' %}{{ badge('FAILED')|safe }}{% else %}{{ badge('QUEUED')|safe }}{% endif %}</td>
+    <td class="text-end">{{ e.row_count if e.row_count is not none else '–' }}</td>
+    <td class="text-end">{% if e.status == 'READY' %}<a href="/finans/raporlar/indir/{{ e.report_export_id }}" class="btn btn-sm btn-outline-success"><i class="bi bi-download"></i> İndir</a>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+</div></div>
+{% endif %}
 {% endblock %}

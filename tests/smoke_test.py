@@ -7,6 +7,7 @@ import json
 import re
 import sys
 import urllib.parse
+import time
 import uuid
 
 import httpx
@@ -538,6 +539,22 @@ r = admin.post(f"/yonetim/supheli/{case2[1]}/karar", data={"action": "REVIEW"})
 check("fraud: bildirilen vaka yeniden açılamaz (MG040)", "bildirilmiş" in flash(r), flash(r))
 check("fraud: reklamveren şüpheli işlemler sayfasını açamaz (403)", adv.get("/yonetim/supheli").status_code == 403)
 check("fraud: işlemlerden sonra cüzdan = defter", recon_ok())
+
+# ---------- FR-64 rapor hazır: arka planda hazırlanır, bildirim gider, indirilir ----------
+r = fin.post("/finans/raporlar/vergi/hazirla")
+check("rapor: hazırlama isteği alınır", "hazırlanıyor" in flash(r), flash(r))
+for _ in range(40):
+    page = fin.get("/finans/raporlar?r=vergi").text
+    dl = re.search(r'href="(/finans/raporlar/indir/\d+)"', page)
+    if dl:
+        break
+    time.sleep(0.25)
+check("rapor: hazır olunca listede indirme bağlantısı çıkar", dl is not None)
+r = fin.get(dl[1]) if dl else None
+check("rapor: hazırlanan Excel indirilir", r is not None and r.status_code == 200 and r.content[:2] == b"PK")
+check("rapor: 'raporunuz hazır' bildirimi gider", "raporunuz hazır" in fin.get("/bildirimler").text.lower())
+check("rapor: başkasının hazırladığı rapor indirilemez", dl is not None and adm.get(dl[1]).headers.get("location") == "/finans/raporlar")
+check("rapor: denetçi rapor hazırlatamaz (403)", login("denetci").post("/finans/raporlar/vergi/hazirla").status_code == 403)
 
 # ---------- Stopaj belgeleri: beklenir, finans işler, sahip yazdırır; gecikince bildirim ----------
 def wht_open_group():

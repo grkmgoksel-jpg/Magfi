@@ -43,7 +43,7 @@ PAGES = (
     Page("/finans/ters-ibraz", "Ters ibraz", "arrow-counterclockwise", (FIN, ADM, AUD), (FIN,)),   # FR-24
     Page("/finans/stopaj", "Stopaj belgeleri", "file-earmark-check", (FIN, ADM, AUD), (FIN,)),
     Page("/finans/donemler", "Dönemler", "calendar-check", (FIN, ADM, AUD), (FIN,)),
-    Page("/finans/raporlar", "Raporlar", "bar-chart", (FIN, ADM, AUD)),
+    Page("/finans/raporlar", "Raporlar", "bar-chart", (FIN, ADM, AUD), (FIN,)),   # yazma: raporu hazırlat (FR-64)
     Page("/finans/e-belge", "e-Fatura", "send-check", (FIN, ADM, AUD)),
 
     Page("/yonetim/hatalar", "Hata günlüğü", "bug", (ADM,)),

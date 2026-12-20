@@ -942,5 +942,14 @@
 "{period} dönemi kapatıldı ({by}); {entries} yevmiye kaydı kesinleşti, bu döneme artık kayıt eklenemez.": "Perioada {period} a fost închisă ({by}); {entries} înregistrări sunt definitive și nu se mai pot adăuga înregistrări.",
 "Dönem kapatıldı; bu döneme artık kayıt eklenemez. Finans ve yönetim ekibine bildirildi.": "Perioadă închisă; nu se mai pot adăuga înregistrări. Echipele financiară și de administrare au fost anunțate.",
 "Dönem, izleyen ayın 5'ine kadar kapatılmalı. Ay sonuna üç gün kala finans ekibine kapanış hatırlatması gider; dönem kapatılınca finans ve yönetim ekibine bildirim gönderilir.": "Perioada trebuie închisă până pe 5 ale lunii următoare. Cu trei zile înainte de sfârșitul lunii echipa financiară primește un memento; la închidere sunt anunțate echipele financiară și de administrare.",
-"Son kapanış": "Închidere până la"
+"Son kapanış": "Închidere până la",
+"Raporunuz hazır: {title} ({rows} satır). Finans → Raporlar sayfasından indirebilirsiniz.": "Raportul este gata: {title} ({rows} rânduri). Descărcați-l din Finanțe → Rapoarte.",
+"Hazırla ve bildir": "Pregătește și anunță",
+"Hazırlanan raporlar": "Rapoarte pregătite",
+"Rapor": "Raport",
+"İstek": "Solicitat",
+"İndir": "Descarcă",
+"Hazır": "Gata",
+"Rapor hazırlanıyor; hazır olunca bildirim alacaksınız.": "Raportul se pregătește; veți fi anunțat când este gata.",
+"Rapor bulunamadı.": "Raportul nu a fost găsit."
 }

@@ -1,5 +1,8 @@
 """Finans paneli: özet, kurlar (TCMB), kurallar, yevmiye, dönemler, mutabakat, ekstre, raporlar, e-belge. Denetçi salt okur."""
 import datetime as dt
+import json
+import logging
+import threading
 from decimal import Decimal
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
@@ -9,6 +12,8 @@ from .. import db
 from ..access import can
 from ..services import fx_auto, reminders, transfer, withholding
 from ..web import TXN_TR, monthly_chart, redirect, render, require_page
+
+log = logging.getLogger("magfi.finance")
 
 router = APIRouter(prefix="/finans")
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -422,9 +427,52 @@ REPORTS = {
 
 @router.get("/raporlar", response_class=HTMLResponse)
 def reports(request: Request, r: str = "vergi"):
-    require_page(request, "/finans/raporlar")
+    u = require_page(request, "/finans/raporlar")
     title, sql, cols = REPORTS.get(r, REPORTS["vergi"])
-    return render(request, "fin/reports.html", reports=REPORTS, current=r, title=title, cols=cols, rows=db.query(sql))
+    exports = db.query("""SELECT report_export_id, title, status, row_count, created_at, ready_at, error FROM report_export
+                           WHERE crm_account_id = %s ORDER BY report_export_id DESC LIMIT 8""", (u["id"],))
+    return render(request, "fin/reports.html", reports=REPORTS, current=r, title=title, cols=cols, rows=db.query(sql),
+                  exports=exports)
+
+
+def _build_export(export_id: int, account: int, r: str):
+    """Arka planda raporu üretir, saklar ve isteyene "rapor hazır" bildirimi gönderir (FR-64)."""
+    title, sql, cols = REPORTS[r]
+    try:
+        rows = [{k: (v.replace(tzinfo=None) if isinstance(v, dt.datetime) else v) for k, v in row.items()} for row in db.query(sql)]
+        data = transfer.to_xlsx(title, cols, rows)
+        with db.tx(account) as cur:
+            cur.execute("UPDATE report_export SET status='READY', content=%s, row_count=%s, ready_at=now() WHERE report_export_id=%s",
+                        (data, len(rows), export_id))
+            cur.execute("SELECT fn_notify(%s, 'EXPORT_READY', %s::jsonb, 'REPORT_EXPORT', %s)",
+                        (account, json.dumps({"title": title, "rows": len(rows)}), export_id))
+        transfer.log_export("REPORT_XLSX", f"{r}.xlsx", len(rows), account)
+    except Exception as e:  # noqa: BLE001 — hata kayda geçer, kullanıcı listede görür
+        log.exception("rapor hazırlanamadı")
+        with db.tx(account) as cur:
+            cur.execute("UPDATE report_export SET status='FAILED', error=%s WHERE report_export_id=%s", (str(e)[:300], export_id))
+
+
+@router.post("/raporlar/{r}/hazirla")
+def report_prepare(request: Request, r: str):
+    u = require_page(request, "/finans/raporlar", write=True)
+    if r not in REPORTS:
+        return redirect("/finans/raporlar", "warning", "Rapor bulunamadı.")
+    export_id = db.one("INSERT INTO report_export (crm_account_id, report_code, title) VALUES (%s,%s,%s) RETURNING report_export_id",
+                       (u["id"], r, REPORTS[r][0]), actor=u["id"])["report_export_id"]
+    threading.Thread(target=_build_export, args=(export_id, u["id"], r), daemon=True, name=f"export-{export_id}").start()
+    return redirect(f"/finans/raporlar?r={r}", "info", "Rapor hazırlanıyor; hazır olunca bildirim alacaksınız.")
+
+
+@router.get("/raporlar/indir/{eid}")
+def report_download(request: Request, eid: int):
+    u = require_page(request, "/finans/raporlar")
+    e = db.one("SELECT report_code, content FROM report_export WHERE report_export_id=%s AND crm_account_id=%s AND status='READY'",
+               (eid, u["id"]))
+    if not e:
+        return redirect("/finans/raporlar", "warning", "Rapor bulunamadı.")
+    return Response(bytes(e["content"]), media_type=XLSX,
+                    headers={"Content-Disposition": f"attachment; filename=magfi_{e['report_code']}_{eid}.xlsx"})
 
 
 @router.get("/raporlar/{r}.xlsx")
