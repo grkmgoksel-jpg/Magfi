@@ -48,6 +48,11 @@ def main():
                     (settings.audit_key, settings.data_key))
         if args.reset:
             print("! magfi şeması siliniyor")
+            # Bölümler tek tek silinir: hepsi bir arada silinirse PostgreSQL'in kilit sınırı (max_locks_per_transaction) aşılabilir.
+            cur.execute("SELECT c.relname FROM pg_class c WHERE c.relnamespace = to_regnamespace('magfi') AND c.relispartition "
+                        "AND c.relkind = 'r'")
+            for (name,) in cur.fetchall():
+                cur.execute(sql.SQL("DROP TABLE IF EXISTS magfi.{} CASCADE").format(sql.Identifier(name)))
             cur.execute("DROP SCHEMA IF EXISTS magfi CASCADE")
             cur.execute("DROP TABLE IF EXISTS public.schema_migrations")
         cur.execute("CREATE TABLE IF NOT EXISTS public.schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ DEFAULT now())")
