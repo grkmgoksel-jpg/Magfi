@@ -205,9 +205,9 @@ def import_ecb(cur, fetch=fetch_ecb) -> str:
 
 
 # ---------------- Piyasa kuru (karşılaştırma + yedek kaynak) ----------------
-def fetch_market(symbols) -> list:
+def fetch_market(symbols, timeout=15) -> list:
     """[{'date': 'YYYY-MM-DD', 'base': 'USD', 'quote': 'TRY', 'rate': 51.36}, ...]"""
-    r = httpx.get(settings.fx_api_url, params={"base": "USD", "quotes": ",".join(symbols)}, timeout=15, follow_redirects=True)
+    r = httpx.get(settings.fx_api_url, params={"base": "USD", "quotes": ",".join(symbols)}, timeout=timeout, follow_redirects=True)
     r.raise_for_status()
     return r.json()
 
@@ -252,7 +252,8 @@ def import_market(cur, fetch=fetch_market, now=None) -> int:
 
 def update_market(actor=None) -> int:
     with db.tx(actor) as cur:
-        return import_market(cur)
+        # Düğmeye basan kullanıcı sayfada bekler; arka plandaki çekim daha sabırlıdır.
+        return import_market(cur, (lambda s: fetch_market(s, timeout=5)) if actor else fetch_market)
 
 
 def _market_tick():
