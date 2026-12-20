@@ -6,7 +6,9 @@
 
 Telegram ve WhatsApp topluluklarında reklam veren firmalarla topluluk sahiplerini buluşturan platformun finans uygulaması.
 Reklamveren istediği para biriminde bütçe yükler; topluluk sahibi kazancını kendi para biriminde, komisyonu ve
-vergisi kesilmiş olarak alır. Her kuruş çift taraflı kayıtla izlenir; iş kuralları PostgreSQL içinde çalışır.
+vergisi kesilmiş olarak alır. Reklamveren vitrinden topluluk seçip teklif gönderir; topluluk sahibi kabul edip
+yayınlar, reklamın tıklamaları sayılır, ödeme onayla emanetten yapılır. Her kuruş çift taraflı kayıtla izlenir;
+iş kuralları PostgreSQL içinde çalışır.
 
 **Teknoloji:** PostgreSQL 16 (PL/pgSQL, pgcrypto, btree_gist) · Python 3.11+ · FastAPI · Jinja2 + HTMX · Bootstrap 5 · Telegram Bot API · SMTP (Mailpit) · openpyxl / lxml · Docker Compose
 
@@ -89,8 +91,8 @@ Veritabanını baştan kurmak için: `python scripts/setup_db.py --reset --demo`
 
 | Kullanıcı | Rol | Ne görür |
 |---|---|---|
-| `reklamveren` | Reklamveren (Kuzey Kahve A.Ş., TR) | Cüzdanlar, bakiye yükleme, kampanyalar, yayın onayı |
-| `topluluk` | Topluluk sahibi (TR, TRY) | Kazançlar, para çekme (2FA), faturalar |
+| `reklamveren` | Reklamveren (Kuzey Kahve A.Ş., TR) | Cüzdanlar, bakiye yükleme, kampanyalar, topluluk vitrini ve teklifler, tıklama sayıları, yayın onayı |
+| `topluluk` | Topluluk sahibi (TR, TRY) | Kazançlar, reklam teklifleri (kabul / red / yayın), para çekme (2FA), faturalar |
 | `bucharest` | Topluluk sahibi (Romanya, RON) | Kur dönüşümüyle gelen kazanç |
 | `mexico` | Topluluk sahibi (Meksika, MXN) | WhatsApp kanalı, kodla doğrulama, CLABE ile çekim |
 | `finans` | Finans | Kurlar, vergi ve komisyon, yevmiye, mutabakat, dönemler, raporlar, e-Fatura |
@@ -108,6 +110,7 @@ Her rol yalnız kendi alanını görür. Menü ve erişim izni aynı tablodan (`
    ```
    TELEGRAM_BOT_TOKEN=123456:ABC...
    TELEGRAM_BOT_USERNAME=magfi_demo_bot
+   PUBLIC_URL=https://magfi.ornek.com    # reklam takip bağlantıları bu adresle verilir (varsayılan http://localhost:8000)
    ```
 3. Uygulamayı yeniden başlatın. Bot, uygulamanın içinde çalışır (long polling); alan adı gerekmez.
 4. Uygulamada **Profil → Telegram'ı bağla** → açılan bağlantıda **Başlat**.
@@ -117,7 +120,13 @@ Her rol yalnız kendi alanını görür. Menü ve erişim izni aynı tablodan (`
    - giriş ekranında **Telegram ile giriş** şifresiz girişi sağlar,
    - topluluk eklerken sahiplik doğrulanır: bot gruba/kanala yönetici olarak eklenmiş, bağlı Telegram
      hesabınız da o sohbetin kurucusu veya yöneticisi olmalıdır. Bot ayarlı değilse topluluk yalnız
-     geliştirme modunda (`DEV_MODE=1`) "doğrulanmadı" uyarısıyla eklenir; üretimde reddedilir.
+     geliştirme modunda (`DEV_MODE=1`) "doğrulanmadı" uyarısıyla eklenir; üretimde reddedilir,
+   - yeni reklam teklifi bildirimi **Kabul et / Reddet** düğmeleriyle gelir; düğmeye basmak teklifi karara bağlar
+     (yalnız teklifin topluluğunun sahibi; yetkiyi veritabanı denetler) ve düğmeler mesajdan kalkar,
+   - bot yönetici olduğu kanal veya grupta Magfi takip bağlantısı (`/r/<kod>`) içeren gönderiyi görünce kabul
+     edilmiş teklif kendiliğinden **yayınlandı** olur, gönderi bağlantısı yazılır ve "Bot doğruladı" işareti çıkar.
+     Bağlantı düz metinde, fotoğraf açıklamasında veya gizli bağlantı olarak yazılabilir. Başka bir sohbette
+     paylaşılan bağlantı teklifi değiştirmez. Bot gruplarda komut dışı mesajlara yanıt vermez.
 
 Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (menüde **Geliştirici → Gelen kutusu**; sunumda kodu buradan okuyabilirsiniz).
 
@@ -153,9 +162,9 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 157 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 201 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
 python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpları, sağdan sola CSS (sunucu gerekmez)
-python tests/test_perf.py           # performans: statik önbellek ve gzip, sorgu sayısı, TCMB süre bütçesi (sunucu gerekmez)
+python tests/test_perf.py           # performans: statik önbellek ve gzip, sorgu planı ve ısıtma, TCMB süre bütçesi (sunucu gerekmez)
 python tests/test_telegram_offers.py  # bot: Kabul/Reddet düğmeleri, takip bağlantılı gönderi, tıklama sayımında bot ayrımı
 python tests/test_telegram_verify.py  # topluluk sahipliği doğrulaması (Telegram taklit edilir, sunucu gerekmez)
 python tests/test_fx_auto.py        # otomatik kur çekme takvimi ve tekrar deneme (ağ ve veritabanı gerekmez)
@@ -176,14 +185,20 @@ psql -U postgres -d magfi_test -f tests/db/00_fixture.sql
 psql -U postgres -d magfi_test -f tests/db/10_tests.sql
 psql -U postgres -d magfi_test -f tests/db/15_regions_platforms.sql   # yeni ülke ve platform yalnız veriyle
 psql -U postgres -d magfi_test -f tests/db/20_explain_partition.sql   # EXPLAIN ANALYZE: yalnız ilgili ay bölümü taranır
+psql -U postgres -d magfi_test -f tests/db/30_country_taxes.sql       # ülkeye göre vergi, ters yükümlülük, stopaj
+psql -U postgres -d magfi_test -f tests/db/40_fx_fallback.sql         # TCMB kurunun süresi dolunca yedek kur
 ```
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
-Windows, macOS ve Linux'ta Python 3.11 ve 3.13 ile; uçtan uca test (şema + demo verisi + 157 kontrol) Linux ve
+Windows, macOS ve Linux'ta Python 3.11 ve 3.13 ile; uçtan uca test (şema + demo verisi + 201 kontrol) Linux ve
 Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görünür.
 
+> Duman testi Telegram botunu da sınar: kanal gönderisi botun kendi koduyla (`telegram_bot.handle_post`) gerçek
+> veritabanında işlenir; gerçek bir bot anahtarı gerekmez.
+>
 > Duman testi art arda çalıştırılabilir: yanlış şifre denemesi demo hesabıyla değil rastgele bir kullanıcı adıyla
-> yapılır, 15 dakikada 5 hatalı deneme kilidi demo hesaplarını etkilemez.
+> yapılır, 15 dakikada 5 hatalı deneme kilidi demo hesaplarını etkilemez. Her çalıştırma test kampanyaları ve
+> toplulukları ekler; sunumdan önce `python scripts/setup_db.py --reset --demo` ile temiz demo verisine dönün.
 
 ---
 
@@ -249,22 +264,27 @@ dengeleyicinin arkasında çalıştırılabilir; durum veritabanında tutulduğu
 | Önce, 800 kullanıcı | 44 bağlantı reddedildi, ortalama yanıt 10 sn |
 | Sonra, 800 kullanıcı | reddedilen bağlantı 0, 500 hatası 0; fazlası düzgün "yoğunuz" sayfası (503) aldı |
 | Sonra, 2 işçi, 100 kullanıcı | 1.128 isteğin hepsi 200, yük sonrası ilk istek normal |
+| Sorgu planı ayarından sonra, 2 işçi, 100 kullanıcı (15 sn) | 1.440 istek, saniyede 91 istek, hepsi 200; ortanca 673 ms (önce 78 istek/sn, 814 ms) |
+| Sorgu planı ayarından sonra, 2 işçi, 200 kullanıcı (20 sn) | 1.639 istek, saniyede 76 istek, hepsi 200, çökme yok; ortanca 1,8 sn (sınır veritabanı değil, 2 işçi) |
 
-Yük yokken sayfalar 7–53 ms'de açılır; işçi başına saniyede yaklaşık 40 sayfa işlenir. Gerçek kullanıcılar
+Yük yokken sayfalar 6–17 ms'de açılır (sorgu planı ayarından önce 30–55 ms). Bu ölçümlerde veritabanı ve sunucu
+aynı dizüstü bilgisayarda çalıştı; 200 kullanıcıda bekleme süresini işçi sayısı belirler. Gerçek kullanıcılar
 sayfalar arasında birkaç saniye geçirdiği için 4 işçi aynı anda yaklaşık 1.000–1.500 etkin kullanıcıya yeter.
 
 ## 7. Proje yapısı
 
 ```
 app/
-  main.py            giriş, kayıt, profil, Telegram ile giriş
+  main.py            giriş, kayıt, profil, Telegram ile giriş, reklam takip bağlantısı (/r/<kod>)
   routes/            advertiser.py · owner.py · finance.py · admin.py
   access.py          rol → sayfa tablosu (menü ve erişim izni buradan)
   services/          efatura.py (UBL-TR XML + ubl_tr_*.xsd doğrulaması) · transfer.py (TCMB XML, PSP ekstresi, xlsx)
                      fx_auto.py (TCMB + ECB kurları ve Frankfurter API piyasa kurunun otomatik çekilmesi)
   notify.py          bildirim + e-Fatura outbox çalışanı (+ otomatik kur)
-  telegram_bot.py    bot: hesap bağlama, /bakiye, Telegram ile giriş, topluluk sahipliği doğrulama
-  db.py              transaction, SERIALIZABLE + 3 kez yeniden deneme, SQLSTATE → Türkçe mesaj, hata günlüğü
+  telegram_bot.py    bot: hesap bağlama, /bakiye, Telegram ile giriş, topluluk sahipliği doğrulama,
+                     teklif Kabul/Reddet düğmeleri, takip bağlantılı gönderiden yayın doğrulama
+  db.py              transaction, SERIALIZABLE + 3 kez yeniden deneme, SQLSTATE → Türkçe mesaj, hata günlüğü,
+                     bağlantı havuzu (hazırlanan sorgular, genel plan, bölümlü tabloların ısıtılması)
   guard.py           yük koruması: eşzamanlı istek sınırı, giriş sınırı, arka plan işleri için liderlik
   templates/ static/ Jinja2 şablonları, Bootstrap/HTMX (çevrimdışı), app.js (tema, kutucuklar, "İşleniyor…")
   web.py             şablon yardımcıları, durum etiketleri, aylık grafik verisi
@@ -272,6 +292,7 @@ app/
 db/
   migrations/        001…099 şema, kısıtlar, tetikleyiciler, görünümler · 110 uygulama fonksiyonları
                      120 ek para birimleri + ECB · 130 fn_payout_quote (ödeme hesabı tek yerde)
+                     140 reklam teklifleri (vitrin, teklif, kabul, yayın, ödeme)
                      150 saklı yordamlar (ters kayıt, düzeltme) + para birimine göre yuvarlama
                      160 veri bölgesi, banka hesabı biçimi ve platform tabloları · 170 Meksika (yalnız veri)
                      180 WhatsApp kanalları ve kodla sahiplik doğrulaması · 190 ülkenin varsayılan dili
@@ -325,6 +346,10 @@ docs/ekran/          ekran görüntüleri
 | NFR-05 şifreli denetim izi | Denetim izi |
 | NFR-07 kişisel veri şifreleme | e-posta, IBAN, Telegram chat id (pgcrypto) |
 | NFR-14 VTYS hata yönetimi | `db.run`, `error_code`, Hata günlüğü |
+| NFR-09 yanıt süresi, NFR-03 ölçeklenebilirlik | Bölüm 6, `tests/load_test.py`, `tests/test_perf.py`, migration 250 |
+| Reklam teklifi: vitrin, teklif, kabul / red, yayın, ödeme | Kampanya detayı → Topluluk vitrini, Topluluk → Reklam teklifleri, `fn_offer_*` |
+| Reklam tıklama takibi (kişisel veri tutmadan) | `/r/<kod>`, `ad_click`, `fn_ad_click`, kampanyada "N tıklama · M tekil" |
+| Yayının bot tarafından doğrulanması, teklife Telegram'dan karar | `telegram_bot.py`, `fn_offer_seen_post`, `fn_offer_decide` |
 
 ## 9. Sınırlar (dürüst not)
 
@@ -337,3 +362,10 @@ docs/ekran/          ekran görüntüleri
 - Yayın ödemesi ters çevrildiğinde defter, bakiye ve vergi satırı düzelir; kesilmiş komisyon faturası için iade faturası (credit note) otomatik düzenlenmez. Çekim kayıtları ters çevrilemez, kendi iptal akışını kullanır.
 - Saklama süreleri ve yasal dayanakları örnektir; canlı kullanımdan önce hukuken doğrulanmalıdır.
 - Telegram ile giriş anahtarları tek sunucu için bellekte tutulur.
+- Gönderinin botla doğrulanması yalnız Telegram'da vardır (WhatsApp kanalları bot API'si sunmaz). Bot kanala yönetici
+  olarak eklenmemişse gönderiyi göremez; topluluk sahibi bağlantıyı elle girer. Tıklama sayımı tarayıcı bilgisine
+  bakarak önizleme botlarını ayırır; bilerek sahte tıklama üreten birini engellemez.
+- Gereksinim raporunda olup henüz yapılmayanlar: **FR-23** harcanmamış bakiyenin iadesi, **FR-24** ters ibraz ve
+  bloke, **FR-29** çekimde KYC tutar limiti, **NFR-12** şüpheli işlem (AML) tespiti, stopaj belgesi ekranı ve
+  "eksik stopaj belgesi" / "dönem kapanışı" bildirimleri. Tabloları (`credit_note`, `aml_case`,
+  `withholding_certificate`, `kyc_status_history`) şemada vardır, iş akışları yazılmadı.
