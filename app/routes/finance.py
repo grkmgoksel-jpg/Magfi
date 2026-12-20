@@ -399,7 +399,7 @@ def sample_statement(request: Request):
 
 # ---------- Raporlar (FR-39, FR-40, FR-67) ----------
 REPORTS = {
-    "vergi": ("Vergi toplamları", "SELECT * FROM v_tax_totals ORDER BY period_month DESC, iso_country_code, tax_type",
+    "vergi": ("Vergi toplamları", "SELECT * FROM mv_tax_totals_monthly ORDER BY period_month DESC, iso_country_code, tax_type",
               [("period_month", "Dönem"), ("iso_country_code", "Ülke"), ("tax_type", "Vergi"), ("tax_class", "Sınıf"),
                ("currency_code", "Para birimi"), ("tax_amount", "Vergi tutarı"), ("tax_amount_local", "Yerel tutar"),
                ("local_currency_code", "Yerel para"), ("liable_party", "Sorumlu"), ("line_count", "Satır")]),
@@ -407,10 +407,10 @@ REPORTS = {
             [("period_month", "Dönem"), ("iso_country_code", "Ülke"), ("rule_code", "Kural kodu"), ("version", "Sürüm"),
              ("revenue", "Aylık hasılat"), ("year_to_date", "Yıl toplamı"), ("threshold_amount", "Eşik"), ("due", "Eşik aşıldı mı"),
              ("tax_amount", "Vergi tutarı"), ("currency_code", "Para birimi")]),
-    "komisyon": ("Segment bazında komisyon", "SELECT * FROM v_commission_by_segment ORDER BY period_month DESC",
+    "komisyon": ("Segment bazında komisyon", "SELECT * FROM mv_commission_by_segment ORDER BY period_month DESC, segment",
                  [("period_month", "Dönem"), ("segment", "Segment"), ("currency_code", "Para birimi"),
                   ("commission_income", "Komisyon geliri (KDV hariç)")]),
-    "kur": ("Kur kaynağına göre dönüşüm", "SELECT * FROM v_fx_conversion_volume ORDER BY period_month DESC",
+    "kur": ("Kur kaynağına göre dönüşüm", "SELECT * FROM mv_fx_conversion_volume ORDER BY period_month DESC, provider_code",
             [("period_month", "Dönem"), ("provider_code", "Kaynak"), ("base_currency", "Kaynak para"),
              ("quote_currency", "Hedef para"), ("conversions", "Dönüşüm"), ("volume", "Hacim")]),
     "emanet": ("Emanet yaşlandırma", "SELECT * FROM v_escrow_aging ORDER BY currency_code, age_bucket",
@@ -425,20 +425,35 @@ REPORTS = {
 }
 
 
+# DR-06: bu raporlar materialized view'dan okunur; diğerleri anlık durum olduğu için canlıdır
+REPORT_MV = {"vergi": "mv_tax_totals_monthly", "komisyon": "mv_commission_by_segment", "kur": "mv_fx_conversion_volume"}
+
+
+@router.post("/raporlar/yenile")
+def reports_refresh(request: Request, r: str = Form("vergi")):
+    u = require_page(request, "/finans/raporlar", write=True)
+    db.run("report_refresh", lambda cur: cur.execute("SELECT fn_refresh_report_views(%s)", (u["id"],)), u["id"])
+    return redirect(f"/finans/raporlar?r={r if r in REPORTS else 'vergi'}", "success", "Rapor verileri güncellendi.")
+
+
 @router.get("/raporlar", response_class=HTMLResponse)
 def reports(request: Request, r: str = "vergi"):
     u = require_page(request, "/finans/raporlar")
     title, sql, cols = REPORTS.get(r, REPORTS["vergi"])
     exports = db.query("""SELECT report_export_id, title, status, row_count, created_at, ready_at, error FROM report_export
                            WHERE crm_account_id = %s ORDER BY report_export_id DESC LIMIT 8""", (u["id"],))
-    return render(request, "fin/reports.html", reports=REPORTS, current=r, title=title, cols=cols, rows=db.query(sql),
-                  exports=exports)
+    refreshed = db.one("SELECT refreshed_at FROM report_refresh WHERE view_name=%s", (REPORT_MV[r],)) if r in REPORT_MV else None
+    return render(request, "fin/reports.html", reports=REPORTS, current=r if r in REPORTS else "vergi", title=title, cols=cols,
+                  rows=db.query(sql), exports=exports, refreshed=refreshed)
 
 
 def _build_export(export_id: int, account: int, r: str):
     """Arka planda raporu üretir, saklar ve isteyene "rapor hazır" bildirimi gönderir (FR-64)."""
     title, sql, cols = REPORTS[r]
     try:
+        if r in REPORT_MV:   # hazırlanan rapor en güncel veriyle üretilir
+            with db.tx(account) as cur:
+                cur.execute("SELECT fn_refresh_report_views(%s)", (account,))
         rows = [{k: (v.replace(tzinfo=None) if isinstance(v, dt.datetime) else v) for k, v in row.items()} for row in db.query(sql)]
         data = transfer.to_xlsx(title, cols, rows)
         with db.tx(account) as cur:

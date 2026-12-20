@@ -954,5 +954,7 @@
 "Rapor bulunamadı.": "Relatório não encontrado.",
 "Ödeme para birimi": "Moeda de pagamento",
 "Cüzdanla aynı": "Igual à carteira",
-"Farklı bir para birimi seçerseniz tutar talep anındaki kurla çevrilir; kur ve kaynağı kayda geçer.": "Se você escolher outra moeda, o valor é convertido pela taxa no momento da solicitação; a taxa e sua fonte são registradas."
+"Farklı bir para birimi seçerseniz tutar talep anındaki kurla çevrilir; kur ve kaynağı kayda geçer.": "Se você escolher outra moeda, o valor é convertido pela taxa no momento da solicitação; a taxa e sua fonte são registradas.",
+"Özet verisi saatte bir yenilenir. Son yenileme:": "Os dados resumidos são atualizados a cada hora. Última atualização:",
+"Rapor verileri güncellendi.": "Dados do relatório atualizados."
 }

@@ -141,4 +141,4 @@ BEGIN
   PERFORM fn_withdrawal_complete(wd, own);
   UPDATE notification SET status = 'SENT', sent_at = now(), provider = 'SEED' WHERE status = 'QUEUED';
 END $$;
-REFRESH MATERIALIZED VIEW mv_tax_totals_monthly;
+SELECT fn_refresh_report_views();   -- DR-06: vergi, komisyon ve kur rapor özetleri

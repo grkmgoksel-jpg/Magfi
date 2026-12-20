@@ -7,6 +7,10 @@
 {% block content %}
 <ul class="nav nav-pills mb-3">{% for k, v in reports.items() %}<li class="nav-item"><a class="nav-link {{ 'active' if k == current }}" href="?r={{ k }}">{{ v[0] }}</a></li>{% endfor %}</ul>
 <div class="card"><div class="card-body">
+{% if refreshed %}<div class="d-flex flex-wrap align-items-center gap-2 small text-muted mb-2 report-asof">
+  <i class="bi bi-clock-history"></i><span>Özet verisi saatte bir yenilenir. Son yenileme:</span><span class="num">{{ refreshed.refreshed_at|dt }}</span>
+  {% if can_write %}<form method="post" action="/finans/raporlar/yenile" class="ms-auto"><input type="hidden" name="r" value="{{ current }}">
+    <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-clockwise"></i> Yenile</button></form>{% endif %}</div>{% endif %}
 <table class="table table-sm align-middle"><thead><tr>{% for c in cols %}<th>{{ c[1] }}</th>{% endfor %}</tr></thead><tbody>
 {% for r in rows %}<tr>{% for c in cols %}{% set v = r[c[0]] %}<td>{% if v is number and v is not integer %}{{ v|money }}{% elif v is not none and v.strftime is defined %}{{ v|d }}{% else %}{{ v if v is not none else '' }}{% endif %}</td>{% endfor %}</tr>
 {% else %}<tr><td colspan="{{ cols|length }}" class="text-muted">Veri yok.</td></tr>{% endfor %}

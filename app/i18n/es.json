@@ -954,5 +954,7 @@
 "Rapor bulunamadı.": "Informe no encontrado.",
 "Ödeme para birimi": "Moneda de pago",
 "Cüzdanla aynı": "Igual que la billetera",
-"Farklı bir para birimi seçerseniz tutar talep anındaki kurla çevrilir; kur ve kaynağı kayda geçer.": "Si eliges otra moneda, el importe se convierte al tipo vigente en el momento de la solicitud; el tipo y su fuente quedan registrados."
+"Farklı bir para birimi seçerseniz tutar talep anındaki kurla çevrilir; kur ve kaynağı kayda geçer.": "Si eliges otra moneda, el importe se convierte al tipo vigente en el momento de la solicitud; el tipo y su fuente quedan registrados.",
+"Özet verisi saatte bir yenilenir. Son yenileme:": "Los datos resumidos se actualizan cada hora. Última actualización:",
+"Rapor verileri güncellendi.": "Datos del informe actualizados."
 }

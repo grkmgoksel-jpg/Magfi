@@ -546,6 +546,14 @@ check("fraud: bildirilen vaka yeniden açılamaz (MG040)", "bildirilmiş" in fla
 check("fraud: reklamveren şüpheli işlemler sayfasını açamaz (403)", adv.get("/yonetim/supheli").status_code == 403)
 check("fraud: işlemlerden sonra cüzdan = defter", recon_ok())
 
+# ---------- DR-06: vergi, komisyon ve kur raporları materialized view'dan okunur, yenilenir ----------
+page = fin.get("/finans/raporlar?r=komisyon").text
+check("rapor: özet verisinin son yenileme zamanı gösterilir", "report-asof" in page)
+r = fin.post("/finans/raporlar/yenile", data={"r": "komisyon"})
+check("rapor: özet verisi elle yenilenir", "güncellendi" in flash(r) and r.headers.get("location") == "/finans/raporlar?r=komisyon", flash(r))
+check("rapor: anlık raporda (işlemler) yenileme bilgisi yok", "report-asof" not in fin.get("/finans/raporlar?r=islemler").text)
+check("rapor: denetçi özet verisini yenileyemez (403)", login("denetci").post("/finans/raporlar/yenile", data={"r": "vergi"}).status_code == 403)
+
 # ---------- FR-64 rapor hazır: arka planda hazırlanır, bildirim gider, indirilir ----------
 r = fin.post("/finans/raporlar/vergi/hazirla")
 check("rapor: hazırlama isteği alınır", "hazırlanıyor" in flash(r), flash(r))

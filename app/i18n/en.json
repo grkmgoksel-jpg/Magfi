@@ -954,5 +954,7 @@
 "Rapor bulunamadı.": "Report not found.",
 "Ödeme para birimi": "Payout currency",
 "Cüzdanla aynı": "Same as wallet",
-"Farklı bir para birimi seçerseniz tutar talep anındaki kurla çevrilir; kur ve kaynağı kayda geçer.": "If you choose another currency, the amount is converted at the rate at request time; the rate and its source are recorded."
+"Farklı bir para birimi seçerseniz tutar talep anındaki kurla çevrilir; kur ve kaynağı kayda geçer.": "If you choose another currency, the amount is converted at the rate at request time; the rate and its source are recorded.",
+"Özet verisi saatte bir yenilenir. Son yenileme:": "Summary data is refreshed hourly. Last refresh:",
+"Rapor verileri güncellendi.": "Report data refreshed."
 }
