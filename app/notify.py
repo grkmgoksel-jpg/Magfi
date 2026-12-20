@@ -32,6 +32,8 @@ TEMPLATES = {
     "CHARGEBACK_RELEASED": "Ters ibraz incelemesi bitti: bloke edilen {amount} {currency} kazancınız serbest bırakıldı.",
     "CHARGEBACK_COLLECTED": "Ters ibraz kaybedildi: bloke edilen {amount} {currency} kazancınız geri alındı.",
     "CHARGEBACK_WON": "Ters ibraz itirazı lehinize sonuçlandı: {amount} {currency} için düşülen bakiye ve borç geri alındı.",
+    "KYC_APPROVED": "Kimlik ve ikametgah belgeleriniz onaylandı; eşik üzerindeki çekimleri yapabilirsiniz.",
+    "KYC_REJECTED": "Kimlik belgeleriniz onaylanmadı: {note}. Kimlik doğrulama sayfasından yeniden yükleyebilirsiniz.",
     "CHARGEBACK_LOST": "Ters ibraz kapandı: {amount} {currency} kart sağlayıcınıza geri ödendi.",
     "CAMPAIGN_FUNDED": "\"{title}\" kampanyasına {amount} {currency} bütçe ayrıldı.",
     "PAYOUT_RECEIVED": "{community} topluluğundaki yayın için cüzdanınıza {amount} {currency} eklendi.",

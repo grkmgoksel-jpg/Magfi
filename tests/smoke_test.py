@@ -179,8 +179,58 @@ code = re.search(r"doğrulama kodunuz: (\d{6})", inbox).group(1)
 check("başka kullanıcı doğrulama kodunu göremez", code not in adv.get("/gelistirici/gelen-kutusu").text)
 r = own.post(verify, data={"code": code})
 check("doğru kodla çekim tamamlandı", "gönderildi" in flash(r), flash(r))
+
+# FR-29: eşik üstü çekim kimlik ve ikametgah belgesi onaylanmadan yapılamaz
+PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 64
+
+
+def kyc_upload(doc_type, name, content):
+    return own.post("/topluluk/kimlik", data={"doc_type": doc_type}, files={"file": (name, content, "application/pdf")})
+
+
+check("KYC: çekim sayfası eşiği ve belge bağlantısını gösterir",
+      "kimlik ve ikametgah belgesi gerekir" in own.get("/topluluk/cekim").text or "Doğrulandı" in own.get("/topluluk/kimlik").text)
+r = kyc_upload("IDENTITY", "sahte.pdf", b"MZ\x90\x00 bu bir program")
+check("KYC: PDF/JPEG/PNG olmayan dosya reddedilir (MG038)", "5 MB" in flash(r), flash(r))
+r = kyc_upload("IDENTITY", "kimlik.pdf", PDF)
+check("KYC: tek belge yüklenince inceleme başlamaz", "diğer belgeyi" in flash(r), flash(r))
+r = kyc_upload("ADDRESS", "ikametgah.png", PNG)
+check("KYC: iki belge yüklenince hesap incelemeye alınır", "incelemeye gönderildi" in flash(r), flash(r))
 r = own.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "999999", "account_no": hesap, "idem": uuid.uuid4().hex})
-check("bakiyeden fazla çekim → MG001", "yetersiz" in flash(r).lower(), flash(r))
+check("KYC: belge onaylanmadan eşik üstü çekim → MG037", "ikametgah belgeniz onaylanmış olmalı" in flash(r), flash(r))
+admin = login("admin")
+me = re.search(r'text-truncate" dir="auto">([^<]+)</div>', own.get("/topluluk").text)[1]
+
+
+def kyc_block():
+    page = admin.get("/yonetim/kimlik").text
+    return next((b for b in page.split('class="border rounded p-3 mb-2 kyc-pending"')[1:] if f"<b>{me}</b>" in b), "")
+
+
+block = kyc_block()
+acct = re.search(r"/yonetim/kimlik/(\d+)/karar", block)
+doc = re.search(r"/yonetim/kimlik/belge/(\d+)", block)
+check("KYC: yönetici bekleyen hesabı ve iki belgesini görür", acct and block.count("/yonetim/kimlik/belge/") == 2, block[:300])
+r = admin.get(f"/yonetim/kimlik/belge/{doc[1]}")
+check("KYC: belge şifresi çözülüp asıl içerikle açılır", r.status_code == 200 and r.content in (PDF, PNG)
+      and r.headers["content-type"] in ("application/pdf", "image/png"), r.status_code)
+check("KYC: belgeyi topluluk sahibi ve reklamveren açamaz (403)",
+      own.get(f"/yonetim/kimlik/belge/{doc[1]}").status_code == 403 and adv.get(f"/yonetim/kimlik/belge/{doc[1]}").status_code == 403)
+r = admin.post(f"/yonetim/kimlik/{acct[1]}/karar", data={"approve": "0", "note": ""})
+check("KYC: gerekçesiz ret reddedilir, hesap incelemede kalır", flash(r) and "reddedildi;" not in flash(r) and kyc_block() != "", flash(r))
+r = admin.post(f"/yonetim/kimlik/{acct[1]}/karar", data={"approve": "0", "note": "Adres belgesi okunmuyor"})
+check("KYC: gerekçeli ret; sahip gerekçeyi görür", "reddedildi" in flash(r) and "Adres belgesi okunmuyor" in own.get("/topluluk/kimlik").text, flash(r))
+r = admin.post(f"/yonetim/kimlik/{acct[1]}/karar", data={"approve": "1"})
+check("KYC: karar verilmiş hesap yeniden onaylanamaz (MG039)", "incelenecek belge yok" in flash(r).lower(), flash(r))
+kyc_upload("IDENTITY", "kimlik.pdf", PDF)
+kyc_upload("ADDRESS", "ikametgah.pdf", PDF)
+r = admin.post(f"/yonetim/kimlik/{acct[1]}/karar", data={"approve": "1"})
+check("KYC: yeniden yüklenen belgeler onaylanır", "onaylandı" in flash(r) and "Doğrulandı" in own.get("/topluluk/kimlik").text, flash(r))
+r = own.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "999999", "account_no": hesap, "idem": uuid.uuid4().hex})
+check("KYC onaylı: eşik kalkar, bakiyeden fazla çekim → MG001", "yetersiz" in flash(r).lower(), flash(r))
+check("KYC: onay bildirimi gelen kutusunda", "belgeleriniz onaylandı" in own.get("/gelistirici/gelen-kutusu").text.lower()
+      or "belgeleriniz onaylandı" in own.get("/bildirimler").text.lower())
 inv = re.search(r'/topluluk/faturalar/(\d+)\.xml', own.get("/topluluk/faturalar").text).group(1)
 r = own.get(f"/topluluk/faturalar/{inv}.xml")
 check("e-Fatura XML (UBL-TR)", r.status_code == 200 and b"TEMELFATURA" in r.content)
@@ -460,10 +510,10 @@ check("denetçi: hiçbir finans sayfasında yazma formu görmez",
 # ---------- Her rol yalnız kendi alanını görür (menü = erişim) ----------
 AREAS = {
     "reklamveren": (adv, ["/reklamveren", "/reklamveren/bakiye-yukle", "/reklamveren/kampanyalar", "/reklamveren/islemler"]),
-    "topluluk": (own, ["/topluluk", "/topluluk/cekim", "/topluluk/faturalar"]),
+    "topluluk": (own, ["/topluluk", "/topluluk/cekim", "/topluluk/kimlik", "/topluluk/faturalar"]),
     "finans": (fin, FIN_PAGES[:-1]),
     "denetci": (aud, FIN_PAGES),
-    "admin": (adm, ["/yonetim", "/yonetim/topluluklar", "/yonetim/hatalar", *FIN_PAGES]),
+    "admin": (adm, ["/yonetim", "/yonetim/topluluklar", "/yonetim/kimlik", "/yonetim/hatalar", *FIN_PAGES]),
 }
 EVERY = sorted({p for _, ps in AREAS.values() for p in ps})
 for name, (c, mine) in AREAS.items():

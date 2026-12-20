@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Kimlik doğrulama{% endblock %}
+{% block heading %}Kimlik doğrulama{% endblock %}
+{% block content %}
+<div class="row g-4">
+<div class="col-lg-6">
+  <div class="card"><div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h5 class="card-title mb-0">Durum</h5><span id="kyc-status">{{ badge(kyc.status)|safe }}</span></div>
+    {% if kyc.status == 'VERIFIED' %}
+      <p class="mb-0">Kimliğiniz doğrulandı; çekimlerde tutar eşiği uygulanmaz.</p>
+    {% elif kyc.status == 'PENDING' %}
+      <p class="mb-0">Belgeleriniz inceleniyor. Sonuç bildirim olarak gelecek; bu sırada eşiğin altındaki çekimler yapılabilir.</p>
+    {% else %}
+      <p>Son 30 gündeki çekimleriniz aşağıdaki eşiği aşacaksa kimlik ve ikametgah belgesi yüklemeniz ve belgelerin
+         onaylanması gerekir.</p>
+    {% endif %}
+    {% if kyc.status != 'VERIFIED' and kyc.limits %}
+    <table class="table table-sm mt-3 mb-0"><thead><tr><th>Cüzdan</th><th class="text-end">30 günde çekilen</th><th class="text-end">Eşik</th></tr></thead><tbody>
+      {% for l in kyc.limits %}<tr><td>{{ l.currency_code }}</td><td class="text-end">{{ l.used|money(l.currency_code) }}</td>
+        <td class="text-end">{{ l.threshold|money(l.currency_code) }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% endif %}
+  </div></div>
+</div>
+<div class="col-lg-6">
+  <div class="card"><div class="card-body">
+    <h5 class="card-title">Belge yükle</h5>
+    <form method="post" enctype="multipart/form-data" class="vstack gap-3">
+      <div><label class="form-label" for="doc_type">Belge</label>
+        <select id="doc_type" name="doc_type" class="form-select">
+          <option value="IDENTITY">Kimlik (nüfus cüzdanı, pasaport)</option>
+          <option value="ADDRESS">İkametgah (yerleşim yeri belgesi, fatura)</option></select></div>
+      <div><label class="form-label" for="file">Dosya</label>
+        <input id="file" name="file" type="file" class="form-control" accept="application/pdf,image/jpeg,image/png" required aria-describedby="file_help">
+        <div class="form-text" id="file_help">PDF, JPEG ya da PNG, en çok 5 MB. Belgeler şifreli saklanır; yalnız inceleme ekibi görür.</div></div>
+      <button class="btn btn-primary">Yükle</button>
+    </form>
+  </div></div>
+</div>
+</div>
+<div class="card mt-4"><div class="card-body">
+  <h5 class="card-title">Yüklenen belgeler</h5>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Belge</th><th>Dosya</th><th>Tarih</th><th>Durum</th></tr></thead><tbody>
+  {% for d in docs %}<tr class="kyc-doc"><td>{{ 'Kimlik' if d.doc_type == 'IDENTITY' else 'İkametgah' }}</td>
+    <td class="small"><bdi dir="auto">{{ d.file_name }}</bdi></td><td class="small">{{ d.uploaded_at|dt }}</td>
+    <td>{{ badge(d.status)|safe }}{% if d.review_note %}<div class="small text-muted"><bdi dir="auto">{{ d.review_note }}</bdi></div>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="4" class="text-muted small">Henüz belge yüklenmedi.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div></div>
+{% endblock %}

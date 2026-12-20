@@ -3,6 +3,12 @@
 {% block heading %}Para çek{% endblock %}
 {% block content %}
 <div class="card" style="max-width:560px"><div class="card-body">
+  {% if kyc.status != 'VERIFIED' and kyc.limits %}
+  <div class="alert alert-light border small kyc-note"><i class="bi bi-person-vcard"></i>
+    Son 30 günde {% for l in kyc.limits %}{{ l.threshold|money(l.currency_code) }}{{ ', ' if not loop.last }}{% endfor %} üzerindeki çekimler
+    için kimlik ve ikametgah belgesi gerekir.
+    {% if kyc.status == 'PENDING' %}Belgeleriniz inceleniyor.{% else %}<a href="/topluluk/kimlik">Belgelerinizi yükleyin</a>.{% endif %}</div>
+  {% endif %}
   <form method="post">
     <input type="hidden" name="idem" value="{{ idem }}">
     <div class="mb-3"><label class="form-label">Cüzdan</label>

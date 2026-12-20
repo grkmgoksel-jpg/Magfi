@@ -1,6 +1,6 @@
 """Yönetim paneli: platform özeti, topluluk doğrulama, hata günlüğü, denetim izi (denetçi de okur)."""
 from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 
 from .. import db
 from ..config import settings
@@ -38,6 +38,46 @@ def communities(request: Request):
                         ORDER BY COALESCE(c.reviewed_at, c.requested_at) DESC LIMIT 200""")
     return render(request, "admin/communities.html", pending=[r for r in rows if r["verification_status"] == "PENDING"][::-1],
                   done=[r for r in rows if r["verification_status"] != "PENDING"][:30])
+
+
+# ---------- Kimlik onayı (FR-29) ----------
+@router.get("/kimlik", response_class=HTMLResponse)
+def kyc_queue(request: Request):
+    require_page(request, "/yonetim/kimlik")
+    pending = db.query("""SELECT c.crm_account_id, c.display_name, j.name AS country, c.kyc_status,
+                                 (SELECT max(h.changed_at) FROM kyc_status_history h WHERE h.crm_account_id = c.crm_account_id) AS since
+                            FROM crm_account c JOIN jurisdiction j ON j.jurisdiction_id = c.country_id
+                           WHERE c.kyc_status = 'PENDING' ORDER BY since NULLS LAST LIMIT 50""")
+    docs = db.query("""SELECT kyc_document_id, crm_account_id, doc_type, file_name, mime_type, size_bytes, uploaded_at
+                         FROM kyc_document WHERE status = 'PENDING' AND crm_account_id = ANY(%s) ORDER BY doc_type""",
+                    ([p["crm_account_id"] for p in pending],))
+    recent = db.query("""SELECT h.*, c.display_name, r.display_name AS reviewer FROM kyc_status_history h
+                           JOIN crm_account c ON c.crm_account_id = h.crm_account_id
+                           LEFT JOIN crm_account r ON r.crm_account_id = h.changed_by
+                          WHERE h.new_status IN ('VERIFIED','REJECTED') ORDER BY h.changed_at DESC LIMIT 15""")
+    return render(request, "admin/kyc.html", pending=pending, docs=docs, recent=recent)
+
+
+@router.get("/kimlik/belge/{did}")
+def kyc_document(request: Request, did: int):
+    u = require_page(request, "/yonetim/kimlik")
+    d = db.one("""SELECT file_name, mime_type, pgp_sym_decrypt_bytea(content_enc, fn_data_key()) AS content
+                    FROM kyc_document WHERE kyc_document_id=%s""", (did,), actor=u["id"])
+    if d is None:
+        return redirect("/yonetim/kimlik", "warning", "Belge bulunamadı.")
+    ext = {"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png"}[d["mime_type"]]
+    return Response(bytes(d["content"]), media_type=d["mime_type"],
+                    headers={"Content-Disposition": f'inline; filename="kyc-{did}.{ext}"', "Cache-Control": "no-store",
+                             "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; img-src 'self'"})
+
+
+@router.post("/kimlik/{acct}/karar")
+def kyc_review(request: Request, acct: int, approve: str = Form(...), note: str = Form("")):
+    u = require_page(request, "/yonetim/kimlik", write=True)
+    ok = approve == "1"
+    db.run("kyc_review", lambda cur: cur.execute("SELECT fn_kyc_review(%s,%s,%s,%s)", (acct, ok, note[:300], u["id"])), u["id"])
+    return redirect("/yonetim/kimlik", "success" if ok else "info",
+                    "Kimlik belgeleri onaylandı; hesap eşik üzerinde çekim yapabilir." if ok else "Belgeler reddedildi; kullanıcıya gerekçe bildirildi.")
 
 
 @router.post("/topluluklar/{cmid}/karar")

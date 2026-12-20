@@ -140,6 +140,8 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 3. **Kampanyalar** → "Bahar Kampanyası", 1.500 USD → **Bütçe ayır** 1.000 USD.
 4. **Yayını onayla ve öde** → "Bucharest Tech" seç, 200 yaz: komisyon, Romanya KDV'si (%21) ve USD→RON kuru canlı hesaplanır → *Onayla ve öde*.
 5. Çıkış → `topluluk` ile giriş → **Para çek** → yeni IBAN → doğrulama kodu (Telegram / Mailpit / Geliştirici → Gelen kutusu) → kod → çekim tamamlanır. **Faturalar** → e-Fatura XML indir.
+   Son 30 günde 50.000 TRY'yi aşan bir çekim denerseniz kimlik ve ikametgah belgesi istenir: **Kimlik doğrulama**'dan
+   iki belgeyi (PDF/JPEG/PNG) yükleyin, `admin` ile **Kimlik onayı**'ndan açıp onaylayın; eşik kalkar.
 6. Çıkış → `finans`:
    - **Kurlar** → kurlar doğrudan TCMB'den gelir (otomatik; *TCMB'den şimdi çek* ile hemen) → tanımsız para birimleri için satır raporu.
    - **Vergi ve komisyon** → TR-KDV için 2025 başlangıçlı yeni bir sürüm ekleyin → "geçerlilik tarihleri çakışıyor" (veritabanı reddeder).
@@ -166,7 +168,7 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 216 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 230 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
 python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpları, sağdan sola CSS (sunucu gerekmez)
 python tests/test_perf.py           # performans: statik önbellek ve gzip, sorgu planı ve ısıtma, TCMB süre bütçesi (sunucu gerekmez)
 python tests/test_telegram_offers.py  # bot: Kabul/Reddet düğmeleri, takip bağlantılı gönderi, tıklama sayımında bot ayrımı
@@ -193,10 +195,11 @@ psql -U postgres -d magfi_test -f tests/db/30_country_taxes.sql       # ülkeye 
 psql -U postgres -d magfi_test -f tests/db/40_fx_fallback.sql         # TCMB kurunun süresi dolunca yedek kur
 psql -U postgres -d magfi_test -f tests/db/50_refunds.sql             # FR-23 kısmi ve tam iade
 psql -U postgres -d magfi_test -f tests/db/60_chargebacks.sql         # FR-24 ters ibraz, bloke ve borç
+psql -U postgres -d magfi_test -f tests/db/70_kyc.sql                 # FR-29 çekimde kimlik belgesi eşiği
 ```
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
-Windows, macOS ve Linux'ta Python 3.11 ve 3.13 ile; uçtan uca test (şema + demo verisi + 216 kontrol) Linux ve
+Windows, macOS ve Linux'ta Python 3.11 ve 3.13 ile; uçtan uca test (şema + demo verisi + 230 kontrol) Linux ve
 Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görünür.
 
 > Duman testi Telegram botunu da sınar: kanal gönderisi botun kendi koduyla (`telegram_bot.handle_post`) gerçek
@@ -310,6 +313,7 @@ db/
                      250 işlem tablosunda reklamveren, kampanya, topluluk ve sahip indeksleri
                      260 FR-23 kısmi ve tam iade (fn_topup_refund)
                      270 FR-24 ters ibraz: reklamveren borcu, sahip kazancının blokesi (fn_topup_chargeback, fn_chargeback_resolve)
+                     280 FR-29 çekimde KYC eşiği, şifreli kimlik/ikametgah belgesi, uyum incelemesi (fn_kyc_upload, fn_kyc_review)
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
@@ -328,6 +332,7 @@ docs/ekran/          ekran görüntüleri
 | FR-65 / FR-37 çekimde tek kullanımlık kod | Para çek → doğrulama |
 | FR-01, FR-08, FR-57 yükleme, durum makinesi, limit ve bedel | Bakiye yükle, `fn_topup_*` |
 | FR-23 kısmi ve tam iade (hizmet bedeli düşülür), FR-21 iade durumları | Bakiye yükle → Ödemelerim, `fn_topup_refund`, `tests/db/50_refunds.sql` |
+| FR-29 son 30 günde eşiği aşan çekimde kimlik ve ikametgah belgesi zorunlu; FR-35 KYC tarihçesi | Topluluk → Kimlik doğrulama, Yönetim → Kimlik onayı, `fn_kyc_required`, `tests/db/70_kyc.sql` |
 | FR-24 ters ibraz: önce reklamverenin bakiyesi, yetmezse borç; o paradan kazanan sahibin payı bloke, bakiyesi yetmezse eksi bakiye | Finans → Ters ibraz, `fn_topup_chargeback`, `fn_chargeback_resolve`, `tests/db/60_chargebacks.sql` |
 | FR-04, FR-05, FR-13 kampanya, emanet, idempotency | Kampanyalar, `fn_campaign_fund`, `fn_wallet_spend` |
 | FR-06, FR-15–17, FR-22 komisyon, kur, KDV | Yayını onayla, `fn_payout_quote` (önizleme ve ödeme aynı hesap), `fn_campaign_payout`, `fn_fx_rate` |
@@ -375,6 +380,6 @@ docs/ekran/          ekran görüntüleri
 - Gönderinin botla doğrulanması yalnız Telegram'da vardır (WhatsApp kanalları bot API'si sunmaz). Bot kanala yönetici
   olarak eklenmemişse gönderiyi göremez; topluluk sahibi bağlantıyı elle girer. Tıklama sayımı tarayıcı bilgisine
   bakarak önizleme botlarını ayırır; bilerek sahte tıklama üreten birini engellemez.
-- Gereksinim raporunda olup henüz yapılmayanlar: **FR-29** çekimde KYC tutar limiti, **NFR-12** şüpheli işlem (AML) tespiti, stopaj belgesi ekranı ve
+- Gereksinim raporunda olup henüz yapılmayanlar: **NFR-12** şüpheli işlem (AML) tespiti, stopaj belgesi ekranı ve
   "eksik stopaj belgesi" / "dönem kapanışı" bildirimleri. Tabloları (`aml_case`,
-  `withholding_certificate`, `kyc_status_history`) şemada vardır, iş akışları yazılmadı.
+  `withholding_certificate`) şemada vardır, iş akışları yazılmadı.

@@ -3,7 +3,7 @@ import re
 import uuid
 from decimal import Decimal
 
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
 
 from .. import db, notify, telegram_bot
@@ -154,7 +154,50 @@ def withdraw_form(request: Request):
     # Hesap biçimi ülkeden gelir: Meksika CLABE, diğerleri IBAN
     fmt = db.one("SELECT b.* FROM jurisdiction j JOIN bank_account_format b ON b.format_code = j.bank_account_format "
                  "WHERE j.jurisdiction_id=%s", (u["country_id"],))
-    return render(request, "owner/withdraw.html", wallets=wallets, fmt=fmt, idem=uuid.uuid4().hex)
+    kyc = kyc_state(u["id"])
+    return render(request, "owner/withdraw.html", wallets=wallets, fmt=fmt, idem=uuid.uuid4().hex, kyc=kyc)
+
+
+# ---------- Kimlik doğrulama (FR-29) ----------
+KYC_MAX = 5 * 1024 * 1024
+KYC_MAGIC = ((b"%PDF-", "application/pdf"), (b"\xff\xd8\xff", "image/jpeg"), (b"\x89PNG\r\n\x1a\n", "image/png"))
+
+
+def kyc_state(account: int) -> dict:
+    """Hesabın KYC durumu ve cüzdan başına son 30 günlük çekim eşiği."""
+    acc = db.one("SELECT kyc_status FROM crm_account WHERE crm_account_id=%s", (account,))
+    limits = db.query("""SELECT w.currency_code, t.amount AS threshold, t.window_days,
+                                COALESCE((SELECT sum(x.amount) FROM withdrawal x WHERE x.wallet_id = w.wallet_id
+                                           AND x.status NOT IN ('CANCELLED','FAILED')
+                                           AND x.created_at > now() - make_interval(days => t.window_days)), 0) AS used
+                           FROM wallet w JOIN kyc_withdrawal_threshold t USING (currency_code)
+                          WHERE w.crm_account_id=%s ORDER BY w.currency_code""", (account,))
+    return {"status": acc["kyc_status"], "limits": limits}
+
+
+@router.get("/kimlik", response_class=HTMLResponse)
+def kyc_form(request: Request):
+    u = require(request, *ROLE)
+    docs = db.query("""SELECT kyc_document_id, doc_type, file_name, mime_type, size_bytes, status, uploaded_at, review_note
+                         FROM kyc_document WHERE crm_account_id=%s AND status <> 'REPLACED'
+                        ORDER BY uploaded_at DESC LIMIT 10""", (u["id"],))
+    return render(request, "owner/kyc.html", kyc=kyc_state(u["id"]), docs=docs)
+
+
+@router.post("/kimlik")
+async def kyc_upload(request: Request, doc_type: str = Form(...), file: UploadFile = File(...)):
+    u = require(request, *ROLE)
+    data = await file.read(KYC_MAX + 1)
+    # Tür, tarayıcının söylediğine değil dosyanın ilk baytlarına bakılarak belirlenir
+    mime = next((m for magic, m in KYC_MAGIC if data.startswith(magic)), "application/octet-stream")
+    if len(data) > KYC_MAX:
+        mime = "application/octet-stream"
+    db.run("kyc_upload", lambda cur: cur.execute("SELECT fn_kyc_upload(%s, %s, %s, %s, %s)",
+                                                  (u["id"], doc_type, (file.filename or "")[:200], mime, data)), u["id"])
+    st = db.one("SELECT kyc_status FROM crm_account WHERE crm_account_id=%s", (u["id"],))["kyc_status"]
+    return redirect("/topluluk/kimlik", "success",
+                    "Belgeleriniz incelemeye gönderildi; sonuç bildirim olarak gelecek." if st == "PENDING"
+                    else "Belge yüklendi. İncelemeye gönderilmesi için diğer belgeyi de yükleyin.")
 
 
 @router.post("/cekim")

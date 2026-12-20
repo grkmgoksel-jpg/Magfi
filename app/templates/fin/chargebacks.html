@@ -30,7 +30,7 @@
   <h5 class="card-title">Ters ibrazlar</h5>
   <div class="table-responsive"><table class="table table-sm align-middle mb-0">
     <thead><tr><th>Ödeme</th><th>Reklamveren</th><th class="text-end">Tutar</th><th class="text-end">Bakiyeden</th>
-      <th class="text-end">Borç</th><th>Bloke kazanç</th><th>Durum</th><th class="text-end"></th></tr></thead><tbody>
+      <th class="text-end">Karşılanamayan</th><th>Bloke kazanç</th><th>Durum</th><th class="text-end"></th></tr></thead><tbody>
     {% for c in rows %}<tr class="chargeback-row">
       <td class="text-nowrap">#{{ c.topup_id }}<div class="small text-muted">{{ c.opened_at|dm }}</div></td>
       <td>{{ c.advertiser }}{% if c.reason %}<div class="small text-muted"><bdi dir="auto">{{ c.reason }}</bdi></div>{% endif %}</td>

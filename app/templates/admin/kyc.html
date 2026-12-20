@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Kimlik onayı{% endblock %}
+{% block heading %}Kimlik onayı (KYC){% endblock %}
+{% block content %}
+<div class="alert alert-light border small"><i class="bi bi-info-circle"></i>
+  Topluluk sahipleri son 30 gündeki çekimleri eşiği aşınca kimlik ve ikametgah belgesi yükler. Belgeyi açın; ad, belge
+  geçerliliği ve adresin hesap bilgileriyle uyuştuğunu kontrol edin. Uymuyorsa gerekçe yazarak reddedin: gerekçe
+  kullanıcıya bildirim olarak gider. Belgeler şifreli saklanır, her karar KYC tarihçesine yazılır.</div>
+<div class="card mb-4"><div class="card-body">
+  <h5 class="card-title">İnceleme bekleyenler <span class="card-sub">{{ pending|length }}</span></h5>
+  {% for p in pending %}
+  <div class="border rounded p-3 mb-2 kyc-pending">
+    <div class="d-flex justify-content-between flex-wrap gap-2">
+      <div><b>{{ p.display_name }}</b><div class="small text-muted">{{ p.country }}{% if p.since %} · {{ p.since|dt }}{% endif %}</div></div>
+      <div class="d-flex flex-wrap gap-2">
+        {% for d in docs if d.crm_account_id == p.crm_account_id %}
+        <a class="btn btn-sm btn-outline-primary" href="/yonetim/kimlik/belge/{{ d.kyc_document_id }}" target="_blank" rel="noopener">
+          <i class="bi bi-file-earmark-{{ 'pdf' if d.mime_type == 'application/pdf' else 'image' }}"></i>
+          {{ 'Kimlik' if d.doc_type == 'IDENTITY' else 'İkametgah' }} · {{ (d.size_bytes / 1024)|round|int }} KB</a>
+        {% endfor %}
+      </div>
+    </div>
+    {% if can_write %}
+    <div class="d-flex flex-wrap gap-2 align-items-center mt-3">
+      <form method="post" action="/yonetim/kimlik/{{ p.crm_account_id }}/karar"><input type="hidden" name="approve" value="1">
+        <button class="btn btn-sm btn-success">Belgeler uygun, onayla</button></form>
+      <form method="post" action="/yonetim/kimlik/{{ p.crm_account_id }}/karar" class="d-flex gap-2 flex-grow-1 review-reject"><input type="hidden" name="approve" value="0">
+        <input name="note" class="form-control form-control-sm" placeholder="Ret gerekçesi" aria-label="Ret gerekçesi" maxlength="300" required>
+        <button class="btn btn-sm btn-outline-danger">Reddet</button></form>
+    </div>
+    {% endif %}
+  </div>
+  {% else %}<div class="text-muted small">İnceleme bekleyen belge yok.</div>{% endfor %}
+</div></div>
+<div class="card"><div class="card-body">
+  <h5 class="card-title">Son kararlar</h5>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Hesap</th><th>Durum</th><th>Karar veren</th><th>Gerekçe</th></tr></thead><tbody>
+  {% for h in recent %}<tr><td>{{ h.display_name }}</td><td>{{ badge(h.new_status)|safe }}</td>
+    <td class="small">{{ h.reviewer or '' }}<div class="text-muted">{{ h.changed_at|dt }}</div></td><td class="small"><bdi dir="auto">{{ h.reason or '–' }}</bdi></td></tr>
+  {% else %}<tr><td colspan="4" class="text-muted small">Henüz karar yok.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div></div>
+{% endblock %}
