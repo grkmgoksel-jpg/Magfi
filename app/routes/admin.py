@@ -121,13 +121,17 @@ def errors(request: Request):
     return render(request, "admin/errors.html", rows=rows, summary=summary, codes=codes)
 
 
+AUDIT_PAGE = 50  # her satırın şifresi tek tek çözülür; sayfa kısa tutulursa hızlı açılır
+
+
 @router.get("/denetim", response_class=HTMLResponse)
-def audit(request: Request):
+def audit(request: Request, sayfa: str = "1"):
     require_page(request, "/yonetim/denetim")
+    page = max(1, int(sayfa)) if sayfa.isdecimal() and len(sayfa) <= 6 else 1
     rows = db.query("""SELECT a.audit_log_id, a.table_name, a.record_id, a.action, a.changed_at, a.reason, c.display_name,
-                              fn_try_decrypt(a.new_value_enc, %s) AS new_value,
-                              fn_try_decrypt(a.old_value_enc, %s) AS old_value
-                         FROM audit_log a LEFT JOIN crm_account c ON c.crm_account_id = a.changed_by
-                        WHERE a.table_name <> 'error_code' ORDER BY a.audit_log_id DESC LIMIT 100""",
-                    (settings.audit_key, settings.audit_key))
-    return render(request, "admin/audit.html", rows=rows)
+                              fn_try_decrypt(a.new_value_enc, %s) AS new_value
+                         FROM (SELECT * FROM audit_log WHERE table_name <> 'error_code'
+                                ORDER BY audit_log_id DESC LIMIT %s OFFSET %s) a
+                         LEFT JOIN crm_account c ON c.crm_account_id = a.changed_by ORDER BY a.audit_log_id DESC""",
+                    (settings.audit_key, AUDIT_PAGE + 1, (page - 1) * AUDIT_PAGE))
+    return render(request, "admin/audit.html", rows=rows[:AUDIT_PAGE], page=page, has_next=len(rows) > AUDIT_PAGE)

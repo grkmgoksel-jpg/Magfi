@@ -311,13 +311,15 @@ def journal(request: Request, no: str = "", sayfa: str = "1"):
     # Geçersiz değerler yok sayılır; 18 hane BIGINT sınırının içinde kalır.
     number = int(no) if no.isdecimal() and len(no) <= 18 else None
     page = max(1, int(sayfa)) if sayfa.isdecimal() and len(sayfa) <= 6 else 1
-    rows = db.query("""SELECT je.*, m.display_name AS maker, c.display_name AS checker, rv.journal_entry_id AS reversed_by
+    # Koşul sorguya yalnız gerektiğinde eklenir: "numara boş VEYA eşit" yazımı dizini kullanamaz.
+    where = "WHERE je.journal_entry_id = %(no)s" if number is not None else ""
+    rows = db.query(f"""SELECT je.*, m.display_name AS maker, c.display_name AS checker, rv.journal_entry_id AS reversed_by
                          FROM journal_entry je LEFT JOIN crm_account m ON m.crm_account_id = je.created_by
                          LEFT JOIN crm_account c ON c.crm_account_id = je.approved_by
                          LEFT JOIN journal_entry rv ON rv.reverses_entry_id = je.journal_entry_id
-                        WHERE %(no)s::bigint IS NULL OR je.journal_entry_id = %(no)s::bigint
+                        {where}
                         ORDER BY je.journal_entry_id DESC LIMIT %(limit)s OFFSET %(offset)s""",
-                    {"no": number, "limit": JOURNAL_PAGE + 1, "offset": 0 if number else (page - 1) * JOURNAL_PAGE})
+                    {"no": number, "limit": JOURNAL_PAGE + 1, "offset": 0 if number is not None else (page - 1) * JOURNAL_PAGE})
     has_next, rows = len(rows) > JOURNAL_PAGE, rows[:JOURNAL_PAGE]
     lines = {}
     for ln in db.query("""SELECT l.journal_entry_id, a.account_code AS code, o.display_name AS owner, l.debit, l.credit,

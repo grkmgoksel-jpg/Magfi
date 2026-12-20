@@ -290,6 +290,8 @@ check("defter mutabakatı tutarlı", page.count("bi-check-circle") >= 3)
 
 adm = login("admin")
 r = adm.get("/yonetim/denetim")
+check("denetim izi sayfalara bölünür", 'href="?sayfa=2"' in r.text and r.text.count("<tr>") <= 51
+      and adm.get("/yonetim/denetim?sayfa=2").status_code == 200 and adm.get("/yonetim/denetim?sayfa=x").status_code == 200)
 check("yönetici denetim izinde şifre çözülmüş değeri görür", "tax_rule" in r.text and "{" in r.text)
 
 # ---------- Reklam teklifi: vitrin → teklif → kabul → yayın → ödeme ----------

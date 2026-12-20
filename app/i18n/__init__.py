@@ -15,6 +15,7 @@ Ayrıca şu kalıplar kendiliğinden tanınır: "48.200 üye", "Ayrılmamış 30
 Çevrilmeyen yerler: <script>, <style>, <textarea> içleri ve form değerleri (kullanıcı verisi).
 """
 import contextvars
+import functools
 import html
 import json
 import pathlib
@@ -183,6 +184,7 @@ def _lookup(cat, s, depth=0):
     return None
 
 
+@functools.lru_cache(maxsize=20000)  # aynı etiketler her sayfada yeniden çevrilmesin
 def text(code: str, s: str) -> str:
     """Tek bir metni çevirir; bulunamazsa olduğu gibi döner. Baştaki/sondaki boşluk korunur."""
     cat = CATALOGS.get(code)
