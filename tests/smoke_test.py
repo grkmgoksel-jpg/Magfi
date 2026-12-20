@@ -499,6 +499,46 @@ check("ters ibraz: reklamveren finans sayfasını açamaz, işlem yapamaz (403)"
       and adv.post("/finans/ters-ibraz", data={"topup_id": tid}).status_code == 403)
 check("ters ibraz: işlemlerden sonra cüzdan = defter", recon_ok())
 
+# ---------- NFR-12: aynı IP'den farklı ülke kartlarıyla yükleme → otomatik fraud vakası ----------
+def card_attempt(amount, country):
+    r = adv.post("/reklamveren/bakiye-yukle", data={"wallet_id": adv_usd, "amount": amount, "method": "CARD", "idem": uuid.uuid4().hex})
+    return adv.post(r.headers["location"], data={"result": "ok", "card_country": country})
+
+
+adv_name = re.search(r'text-truncate" dir="auto">([^<]+)</div>', adv.get("/reklamveren").text)[1]
+
+
+def open_case():
+    page = admin.get("/yonetim/supheli").text
+    return next((row for row in page.split('class="aml-case"')[1:] if adv_name in row and "/karar" in row), "")
+
+
+check("fraud: test ödeme sayfası kartın ülkesini sorar",
+      'name="card_country"' in adv.get(re.sub(r"^https?://[^/]+", "", adv.post("/reklamveren/bakiye-yukle", data={
+          "wallet_id": adv_usd, "amount": "10", "method": "CARD", "idem": uuid.uuid4().hex}).headers["location"])).text)
+card_attempt("10", "TR")
+r = card_attempt("10", "US")
+row = open_case()
+check("fraud: aynı IP'den TR ve US kartı → vaka açılır, ödeme engellenmez",
+      "Ödeme onaylandı" in flash(r) and "TR" in row and "US" in row, (flash(r), row[:300]))
+case_id = re.search(r"/yonetim/supheli/(\d+)/karar", row)[1]
+r = admin.post(f"/yonetim/supheli/{case_id}/karar", data={"action": "REVIEW"})
+check("fraud: vaka incelemeye alınır", "incelemeye alındı" in flash(r) and "İncelemede" in open_case(), flash(r))
+r = admin.post(f"/yonetim/supheli/{case_id}/karar", data={"action": "CLOSE", "note": ""})
+check("fraud: gerekçesiz kapatma reddedilir", "kapatıldı" not in flash(r) and open_case() != "", flash(r))
+r = admin.post(f"/yonetim/supheli/{case_id}/karar", data={"action": "CLOSE", "note": "Müşteri yurt dışı şirket kartı kullanıyor"})
+check("fraud: gerekçeyle kapatılır", "kapatıldı" in flash(r) and open_case() == "", flash(r))
+card_attempt("10", "DE")
+row = open_case()
+case2 = re.search(r"/yonetim/supheli/(\d+)/karar", row)
+check("fraud: kapanan vakadan sonra yeni ülke kartı yeni vaka açar", case2 and case2[1] != case_id and "DE" in row, row[:300])
+r = admin.post(f"/yonetim/supheli/{case2[1]}/karar", data={"action": "REPORT", "note": "Üç ülke kartı bir saatte"})
+check("fraud: vaka şüpheli işlem bildirimi (STR) kuyruğuna alınır", "kuyruğa alındı" in flash(r) and "Bildirildi" in admin.get("/yonetim/supheli").text, flash(r))
+r = admin.post(f"/yonetim/supheli/{case2[1]}/karar", data={"action": "REVIEW"})
+check("fraud: bildirilen vaka yeniden açılamaz (MG040)", "bildirilmiş" in flash(r), flash(r))
+check("fraud: reklamveren şüpheli işlemler sayfasını açamaz (403)", adv.get("/yonetim/supheli").status_code == 403)
+check("fraud: işlemlerden sonra cüzdan = defter", recon_ok())
+
 # ---------- Denetçi: her şeyi okur, hiçbir şeyi değiştiremez ----------
 aud = login("denetci")
 FIN_PAGES = ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/yevmiye", "/finans/donemler", "/finans/mutabakat",
@@ -506,14 +546,16 @@ FIN_PAGES = ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/yevmiye",
 pages(aud, FIN_PAGES)
 check("denetçi: hiçbir finans sayfasında yazma formu görmez",
       all('method="post" action="/finans' not in aud.get(p).text for p in FIN_PAGES))
+check("denetçi: şüpheli işlemleri okur, karar veremez",
+      "aml-case" in aud.get("/yonetim/supheli").text and 'action="/yonetim/supheli' not in aud.get("/yonetim/supheli").text)
 
 # ---------- Her rol yalnız kendi alanını görür (menü = erişim) ----------
 AREAS = {
     "reklamveren": (adv, ["/reklamveren", "/reklamveren/bakiye-yukle", "/reklamveren/kampanyalar", "/reklamveren/islemler"]),
     "topluluk": (own, ["/topluluk", "/topluluk/cekim", "/topluluk/kimlik", "/topluluk/faturalar"]),
     "finans": (fin, FIN_PAGES[:-1]),
-    "denetci": (aud, FIN_PAGES),
-    "admin": (adm, ["/yonetim", "/yonetim/topluluklar", "/yonetim/kimlik", "/yonetim/hatalar", *FIN_PAGES]),
+    "denetci": (aud, [*FIN_PAGES, "/yonetim/supheli"]),
+    "admin": (adm, ["/yonetim", "/yonetim/topluluklar", "/yonetim/kimlik", "/yonetim/supheli", "/yonetim/hatalar", *FIN_PAGES]),
 }
 EVERY = sorted({p for _, ps in AREAS.values() for p in ps})
 for name, (c, mine) in AREAS.items():

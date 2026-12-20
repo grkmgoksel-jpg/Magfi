@@ -9,6 +9,10 @@
   <p class="small">Durum: {{ badge(t.status)|safe }}</p>
   {% if t.status == 'PENDING' %}
   <form method="post" class="d-grid gap-2">
+    <div class="text-start mb-2"><label class="form-label small" for="card_country">Kartın ülkesi (test: sağlayıcı karttan okur)</label>
+      <select id="card_country" name="card_country" class="form-select">
+        {% for c in countries %}<option value="{{ c.code }}" {{ 'selected' if c.code == own_country }}>{{ c.name }} ({{ c.code }})</option>{% endfor %}
+      </select></div>
     <button name="result" value="ok" class="btn btn-success btn-lg"><i class="bi bi-credit-card"></i> Ödemeyi onayla</button>
     <button name="result" value="fail" class="btn btn-outline-danger">Kart reddedildi (test)</button>
   </form>

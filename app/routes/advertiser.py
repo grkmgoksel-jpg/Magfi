@@ -1,4 +1,5 @@
 """Reklamveren paneli: cüzdanlar, bakiye yükleme (test PSP), kampanyalar, yayın onayı/ödeme, işlemler."""
+import re
 import uuid
 from decimal import Decimal
 
@@ -118,12 +119,29 @@ def psp_page(request: Request, tid: int):
     t = db.one("SELECT t.* FROM topup t JOIN wallet w USING (wallet_id) WHERE t.topup_id=%s AND w.crm_account_id=%s", (tid, u["id"]))
     if not t:
         return redirect("/reklamveren", "danger", "Ödeme bulunamadı.")
-    return render(request, "adv/psp.html", t=t)
+    countries = db.query("SELECT iso_country_code AS code, name FROM jurisdiction WHERE level = 'COUNTRY' "
+                         "AND iso_country_code IS NOT NULL ORDER BY name")
+    own = db.one("SELECT iso_country_code FROM jurisdiction WHERE jurisdiction_id=%s", (u["country_id"],))
+    return render(request, "adv/psp.html", t=t, countries=countries + [{"code": c, "name": n} for c, n in CARD_COUNTRIES],
+                  own_country=own["iso_country_code"] if own else "TR")
+
+
+# Test sağlayıcısında seçilebilen, platformun hizmet vermediği kart ülkeleri
+CARD_COUNTRIES = (("DE", "Almanya"), ("US", "ABD"), ("GB", "Birleşik Krallık"), ("NG", "Nijerya"))
+
+
+def client_ip(request: Request) -> str | None:
+    return request.client.host if request.client else None
 
 
 @router.post("/odeme/{tid}")
-def psp_result(request: Request, tid: int, result: str = Form(...)):
+def psp_result(request: Request, tid: int, result: str = Form(...), card_country: str = Form("")):
     u = require(request, *ROLE)
+    # NFR-12: sonuç ne olursa olsun deneme kaydedilir; aynı IP'den farklı ülke kartları fraud uyarısı açar
+    country = card_country.strip().upper()[:2]
+    if re.fullmatch(r"[A-Z]{2}", country):
+        db.run("card_attempt", lambda cur: cur.execute("SELECT fn_card_attempt(%s, %s, %s, %s)",
+                                                        (tid, country, client_ip(request), u["id"])), u["id"], str(tid))
     if result == "ok":
         ref = "PSP-" + uuid.uuid4().hex[:10].upper()
         db.run("topup_confirm", lambda cur: cur.execute("SELECT fn_topup_confirm(%s, %s, %s)", (tid, ref, u["id"])), u["id"], str(tid))

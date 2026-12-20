@@ -153,6 +153,8 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
      platforma geçirir.
    - **Raporlar** → Excel'e aktar. **Hata günlüğü** → az önceki hatalar, kodları ve kullanıcıya gösterilen mesaj.
 7. `admin` → **Denetim izi**: kural değişikliğinin şifresi çözülmüş eski/yeni değeri.
+   **Şüpheli işlemler**: reklamveren olarak iki küçük yükleme yapın, test ödeme sayfasında birinde kart ülkesi
+   Türkiye, diğerinde ABD seçin → vaka açılır; gerekçeyle kapatın ya da STR olarak bildirin.
 8. Arayüz: menünün altındaki düğmeyle **karanlık tema**; tarayıcıyı daraltın ya da telefondan açın → menü
    soldan açılan panele dönüşür. `reklamveren` → **İşlemler** → yalnız "Yayın ödemesi" süzün, Excel'e aktarın.
 9. **Reklam teklifi ve takip:** `reklamveren` → kampanyada reklam metni ve bağlantısı → vitrinden teklif. `topluluk` →
@@ -168,7 +170,7 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 230 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 241 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
 python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpları, sağdan sola CSS (sunucu gerekmez)
 python tests/test_perf.py           # performans: statik önbellek ve gzip, sorgu planı ve ısıtma, TCMB süre bütçesi (sunucu gerekmez)
 python tests/test_telegram_offers.py  # bot: Kabul/Reddet düğmeleri, takip bağlantılı gönderi, tıklama sayımında bot ayrımı
@@ -196,10 +198,11 @@ psql -U postgres -d magfi_test -f tests/db/40_fx_fallback.sql         # TCMB kur
 psql -U postgres -d magfi_test -f tests/db/50_refunds.sql             # FR-23 kısmi ve tam iade
 psql -U postgres -d magfi_test -f tests/db/60_chargebacks.sql         # FR-24 ters ibraz, bloke ve borç
 psql -U postgres -d magfi_test -f tests/db/70_kyc.sql                 # FR-29 çekimde kimlik belgesi eşiği
+psql -U postgres -d magfi_test -f tests/db/80_fraud.sql               # NFR-12 aynı IP'den farklı ülke kartları
 ```
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
-Windows, macOS ve Linux'ta Python 3.11 ve 3.13 ile; uçtan uca test (şema + demo verisi + 230 kontrol) Linux ve
+Windows, macOS ve Linux'ta Python 3.11 ve 3.13 ile; uçtan uca test (şema + demo verisi + 241 kontrol) Linux ve
 Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görünür.
 
 > Duman testi Telegram botunu da sınar: kanal gönderisi botun kendi koduyla (`telegram_bot.handle_post`) gerçek
@@ -314,6 +317,7 @@ db/
                      260 FR-23 kısmi ve tam iade (fn_topup_refund)
                      270 FR-24 ters ibraz: reklamveren borcu, sahip kazancının blokesi (fn_topup_chargeback, fn_chargeback_resolve)
                      280 FR-29 çekimde KYC eşiği, şifreli kimlik/ikametgah belgesi, uyum incelemesi (fn_kyc_upload, fn_kyc_review)
+                     290 NFR-12 kart ülkesi + IP kuralı, otomatik aml_case, STR kuyruğu (fn_card_attempt, fn_aml_case_review)
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
@@ -332,6 +336,7 @@ docs/ekran/          ekran görüntüleri
 | FR-65 / FR-37 çekimde tek kullanımlık kod | Para çek → doğrulama |
 | FR-01, FR-08, FR-57 yükleme, durum makinesi, limit ve bedel | Bakiye yükle, `fn_topup_*` |
 | FR-23 kısmi ve tam iade (hizmet bedeli düşülür), FR-21 iade durumları | Bakiye yükle → Ödemelerim, `fn_topup_refund`, `tests/db/50_refunds.sql` |
+| NFR-12 aynı IP'den 60 dakikada farklı ülke kartlarıyla yükleme denemesi → otomatik fraud vakası ve yönetici bildirimi | Yönetim → Şüpheli işlemler, `fn_card_attempt`, `fraud_rule`, `tests/db/80_fraud.sql` |
 | FR-29 son 30 günde eşiği aşan çekimde kimlik ve ikametgah belgesi zorunlu; FR-35 KYC tarihçesi | Topluluk → Kimlik doğrulama, Yönetim → Kimlik onayı, `fn_kyc_required`, `tests/db/70_kyc.sql` |
 | FR-24 ters ibraz: önce reklamverenin bakiyesi, yetmezse borç; o paradan kazanan sahibin payı bloke, bakiyesi yetmezse eksi bakiye | Finans → Ters ibraz, `fn_topup_chargeback`, `fn_chargeback_resolve`, `tests/db/60_chargebacks.sql` |
 | FR-04, FR-05, FR-13 kampanya, emanet, idempotency | Kampanyalar, `fn_campaign_fund`, `fn_wallet_spend` |
@@ -380,6 +385,7 @@ docs/ekran/          ekran görüntüleri
 - Gönderinin botla doğrulanması yalnız Telegram'da vardır (WhatsApp kanalları bot API'si sunmaz). Bot kanala yönetici
   olarak eklenmemişse gönderiyi göremez; topluluk sahibi bağlantıyı elle girer. Tıklama sayımı tarayıcı bilgisine
   bakarak önizleme botlarını ayırır; bilerek sahte tıklama üreten birini engellemez.
-- Gereksinim raporunda olup henüz yapılmayanlar: **NFR-12** şüpheli işlem (AML) tespiti, stopaj belgesi ekranı ve
-  "eksik stopaj belgesi" / "dönem kapanışı" bildirimleri. Tabloları (`aml_case`,
-  `withholding_certificate`) şemada vardır, iş akışları yazılmadı.
+- Gereksinim raporunda olup henüz yapılmayanlar: stopaj belgesi ekranı ve "eksik stopaj belgesi" / "dönem kapanışı"
+  bildirimleri. Tablosu (`withholding_certificate`) şemada vardır, iş akışı yazılmadı.
+- Şüpheli işlem kuralı şimdilik yalnız NFR-12'deki örüntüyü (aynı IP, farklı ülke kartları) arar; kartın ülkesini
+  test ödeme sayfası sorar, gerçek sağlayıcıda BIN sorgusundan gelir. STR kuyruğu dış sisteme gönderilmez.

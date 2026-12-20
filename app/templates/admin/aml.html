@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Şüpheli işlemler{% endblock %}
+{% block heading %}Şüpheli işlemler (fraud / AML){% endblock %}
+{% block content %}
+<div class="alert alert-light border small"><i class="bi bi-shield-exclamation"></i>
+  Aynı IP adresinden kısa sürede farklı ülkelerin kartlarıyla bakiye yüklenmeye çalışılınca sistem bu IP'den deneme yapan
+  her hesap için otomatik vaka açar ve yöneticilere bildirim gönderir. Ödeme engellenmez; vakayı inceleyip gerekçeyle
+  kapatın ya da şüpheli işlem bildirimi (STR) olarak kuyruğa alın.</div>
+<div class="card"><div class="card-body">
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Vaka</th><th>Hesap</th><th>IP</th><th>Kart ülkeleri</th><th class="text-end">Deneme</th><th>Durum</th><th class="text-end"></th></tr></thead><tbody>
+    {% for a in rows %}<tr class="aml-case">
+      <td class="text-nowrap">#{{ a.aml_case_id }}<div class="small text-muted">{{ a.opened_at|dt }}</div></td>
+      <td>{{ a.display_name }}</td>
+      <td class="num small">{{ a.ip or '–' }}</td>
+      <td><span class="aml-countries">{{ a.countries or '–' }}</span></td>
+      <td class="text-end">{{ a.attempts }}</td>
+      <td>{{ badge(a.status)|safe }}{% if a.review_result %}<div class="small text-muted"><bdi dir="auto">{{ a.review_result }}</bdi>{% if a.reviewer %} · {{ a.reviewer }}{% endif %}</div>{% endif %}</td>
+      <td class="text-end">{% if can_write and a.status in ('OPEN', 'UNDER_REVIEW') %}
+        <form method="post" action="/yonetim/supheli/{{ a.aml_case_id }}/karar" class="d-flex flex-wrap gap-1 justify-content-end">
+          {% if a.status == 'OPEN' %}<button name="action" value="REVIEW" class="btn btn-sm btn-outline-secondary" formnovalidate>İncelemeye al</button>{% endif %}
+          <input name="note" class="form-control form-control-sm" style="max-width:12rem" placeholder="Karar gerekçesi" aria-label="Karar gerekçesi" maxlength="500">
+          <button name="action" value="CLOSE" class="btn btn-sm btn-success">Sorun yok, kapat</button>
+          <button name="action" value="REPORT" class="btn btn-sm btn-danger">Bildir (STR)</button></form>{% endif %}</td></tr>
+    {% else %}{% with cols=7, icon='bi-shield-check', text='Şüpheli işlem yok', hint='Kural tetiklenince vakalar burada görünür.', href='', action='' %}{% include "_empty.html" %}{% endwith %}{% endfor %}
+  </tbody></table></div>
+</div></div>
+{% endblock %}

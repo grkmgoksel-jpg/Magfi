@@ -40,6 +40,29 @@ def communities(request: Request):
                   done=[r for r in rows if r["verification_status"] != "PENDING"][:30])
 
 
+# ---------- Şüpheli işlemler (NFR-12) ----------
+@router.get("/supheli", response_class=HTMLResponse)
+def aml_cases(request: Request):
+    require_page(request, "/yonetim/supheli")
+    rows = db.query("""SELECT a.*, host(a.client_ip) AS ip, c.display_name, r.display_name AS reviewer,
+                              (SELECT string_agg(x, ', ') FROM jsonb_array_elements_text(a.details -> 'countries') x) AS countries,
+                              jsonb_array_length(COALESCE(a.details -> 'topups', '[]')) AS attempts
+                         FROM aml_case a JOIN crm_account c USING (crm_account_id)
+                         LEFT JOIN crm_account r ON r.crm_account_id = a.reviewed_by
+                        ORDER BY (a.status IN ('OPEN','UNDER_REVIEW')) DESC, a.opened_at DESC LIMIT 100""")
+    return render(request, "admin/aml.html", rows=rows)
+
+
+@router.post("/supheli/{cid}/karar")
+def aml_case_review(request: Request, cid: int, action: str = Form(...), note: str = Form("")):
+    u = require_page(request, "/yonetim/supheli", write=True)
+    db.run("aml_case_review", lambda cur: cur.execute("SELECT fn_aml_case_review(%s,%s,%s,%s)",
+                                                       (cid, action, note[:500], u["id"])), u["id"], str(cid))
+    msg = {"REVIEW": "Vaka incelemeye alındı.", "CLOSE": "Vaka kapatıldı: işlem gerekmiyor.",
+           "REPORT": "Vaka şüpheli işlem bildirimi olarak kuyruğa alındı."}.get(action, "")
+    return redirect("/yonetim/supheli", "danger" if action == "REPORT" else "success", msg)
+
+
 # ---------- Kimlik onayı (FR-29) ----------
 @router.get("/kimlik", response_class=HTMLResponse)
 def kyc_queue(request: Request):

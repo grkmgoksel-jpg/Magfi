@@ -32,6 +32,7 @@ PAGES = (
     Page("/yonetim", "Özet", "speedometer2", (ADM,)),
     Page("/yonetim/topluluklar", "Topluluk doğrulama", "patch-check", (ADM,), (ADM,)),
     Page("/yonetim/kimlik", "Kimlik onayı", "person-check", (ADM,), (ADM,)),   # FR-29
+    Page("/yonetim/supheli", "Şüpheli işlemler", "shield-exclamation", (ADM, AUD), (ADM,)),   # NFR-12
 
     Page("/finans", "Finans özeti", "speedometer2", (FIN, ADM, AUD)),
     Page("/finans/kurlar", "Kurlar", "currency-exchange", (FIN, ADM, AUD), (FIN,)),
