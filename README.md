@@ -205,6 +205,7 @@ psql -U postgres -d magfi_test -f tests/db/90_withholding.sql         # stopaj b
 psql -U postgres -d magfi_test -f tests/db/95_period_close.sql        # dönem kapanışı hatırlatması ve bildirimi
 psql -U postgres -d magfi_test -f tests/db/96_withdrawal_currency.sql # kazancı başka para biriminde çekme
 psql -U postgres -d magfi_test -f tests/db/97_report_matviews.sql     # rapor özetleri (materialized view) ve yenileme
+psql -U postgres -d magfi_test -f tests/db/98_fx_difference.sql       # kambiyo farkı raporu
 ```
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
@@ -329,6 +330,7 @@ db/
                      320 arka planda hazırlanan rapor ve "rapor hazır" bildirimi (report_export); DR-12 para birimi FK
                      330 çekimde ödeme para birimi seçimi: kur talepte sabitlenir, ödeme iki para biriminde dengeli (FR-06)
                      340 vergi, komisyon ve kur raporları materialized view'dan; CONCURRENTLY yenileme (DR-06)
+                     360 kambiyo farkı raporu: FX_CLEARING bakiyelerinin güncel kurla değeri (v_fx_difference)
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
@@ -356,6 +358,7 @@ docs/ekran/          ekran görüntüleri
 | FR-04, FR-05, FR-13 kampanya, emanet, idempotency | Kampanyalar, `fn_campaign_fund`, `fn_wallet_spend` |
 | DR-06 raporlar materialized view'dan okunur, canlı tablolar kilitlenmez (saatte bir ve elle CONCURRENTLY yenileme) | Finans → Raporlar (son yenileme zamanı, *Yenile*), `fn_refresh_report_views`, `tests/db/97_report_matviews.sql` |
 | FR-06 kazancı seçilen tek para biriminde çekme (kur talep anında sabitlenir, FX_CLEARING üzerinden dengeli kayıt) | Topluluk → Çekim → *Ödeme para birimi*, `fn_withdrawal_set_target`, `tests/db/96_withdrawal_currency.sql` |
+| DR-13 kambiyo farkı (kesinleşmemiş, yalnız rapor; deftere ve `fx_ledger`'a kayıt atmaz) | Finans → Raporlar → *Kambiyo farkı*, `v_fx_difference`, `tests/db/98_fx_difference.sql` |
 | FR-06, FR-15–17, FR-22 komisyon, kur, KDV | Yayını onayla, `fn_payout_quote` (önizleme ve ödeme aynı hesap), `fn_campaign_payout`, `fn_fx_rate` |
 | FR-43, FR-41, FR-67 boşluksuz fatura, e-Fatura outbox, XML | Faturalar, e-Fatura sayfası |
 | FR-66 TCMB XML, PSP ekstresi xlsx/csv | Kurlar, Mutabakat |

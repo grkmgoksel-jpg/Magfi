@@ -245,7 +245,7 @@ check("e-Fatura XML (UBL-TR)", r.status_code == 200 and b"TEMELFATURA" in r.cont
 # --- finans ---
 fin = login("finans")
 pages(fin, ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/yevmiye", "/finans/donemler", "/finans/mutabakat", "/finans/raporlar",
-            "/finans/raporlar?r=komisyon", "/finans/raporlar?r=islemler", "/finans/e-belge"])
+            "/finans/raporlar?r=komisyon", "/finans/raporlar?r=kambiyo", "/finans/raporlar?r=islemler", "/finans/e-belge"])
 # Ödeme kuru TCMB'den: kurulum zaten bugünün bültenini çekti, tekrar çekmek yeni kayıt yazmaz. Aynı düğme piyasa kurunu da çeker.
 r = fin.post("/finans/kurlar/tcmb", data={"source": "online"})
 if "ulaşılamadı" in flash(r):

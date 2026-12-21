@@ -956,5 +956,9 @@
 "Cüzdanla aynı": "Әмиянмен бірдей",
 "Farklı bir para birimi seçerseniz tutar talep anındaki kurla çevrilir; kur ve kaynağı kayda geçer.": "Басқа валюта таңдасаңыз, сома сұрау сәтіндегі бағаммен айырбасталады; бағам мен оның көзі тіркеледі.",
 "Özet verisi saatte bir yenilenir. Son yenileme:": "Жиынтық деректер сағат сайын жаңартылады. Соңғы жаңарту:",
-"Rapor verileri güncellendi.": "Есеп деректері жаңартылды."
+"Rapor verileri güncellendi.": "Есеп деректері жаңартылды.",
+"Kambiyo farkı": "Бағамдық айырма",
+"Kaynak tutar": "Бастапқы сома",
+"Hedef tutar": "Мақсатты сома",
+"Kur tarihi": "Бағам күні"
 }

@@ -956,5 +956,9 @@
 "Cüzdanla aynı": "La fel ca portofelul",
 "Farklı bir para birimi seçerseniz tutar talep anındaki kurla çevrilir; kur ve kaynağı kayda geçer.": "Dacă alegeți altă monedă, suma se convertește la cursul din momentul cererii; cursul și sursa lui sunt înregistrate.",
 "Özet verisi saatte bir yenilenir. Son yenileme:": "Datele sintetice se actualizează în fiecare oră. Ultima actualizare:",
-"Rapor verileri güncellendi.": "Datele raportului au fost actualizate."
+"Rapor verileri güncellendi.": "Datele raportului au fost actualizate.",
+"Kambiyo farkı": "Diferență de curs valutar",
+"Kaynak tutar": "Suma sursă",
+"Hedef tutar": "Suma țintă",
+"Kur tarihi": "Data cursului"
 }

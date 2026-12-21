@@ -956,5 +956,9 @@
 "Cüzdanla aynı": "نفس عملة المحفظة",
 "Farklı bir para birimi seçerseniz tutar talep anındaki kurla çevrilir; kur ve kaynağı kayda geçer.": "إذا اخترت عملة أخرى، يُحوَّل المبلغ بسعر الصرف وقت الطلب، ويُسجَّل السعر ومصدره.",
 "Özet verisi saatte bir yenilenir. Son yenileme:": "تُحدَّث البيانات الموجزة كل ساعة. آخر تحديث:",
-"Rapor verileri güncellendi.": "تم تحديث بيانات التقرير."
+"Rapor verileri güncellendi.": "تم تحديث بيانات التقرير.",
+"Kambiyo farkı": "فرق سعر الصرف",
+"Kaynak tutar": "المبلغ المصدر",
+"Hedef tutar": "المبلغ المستهدف",
+"Kur tarihi": "تاريخ السعر"
 }
