@@ -3,6 +3,7 @@
 -- uyarı, son tarih bugün + 20 gün. Kayıtla devreye giren %3 vergi: komisyon %20 → 1.000 USD için 200 USD komisyon;
 -- ödemede başka vergi yoksa net 200 ÷ 1,03 = 194,17, vergi 194,17 × 0,03 = 5,83 USD düzeltme satırı.
 SET search_path = magfi, public;
+SET TIME ZONE 'Europe/Istanbul';   -- current_date tüzel kişiliğin günüyle aynı olsun (CI UTC gece yarısı çalışabilir)
 SET magfi.audit_key = 'dev-only-audit-key';
 SET magfi.data_key = 'dev-only-data-key';
 \set ON_ERROR_STOP 1

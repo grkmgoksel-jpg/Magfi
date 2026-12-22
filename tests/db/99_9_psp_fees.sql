@@ -2,6 +2,7 @@
 -- Elle hesap: işlem ücreti %2,5 + 0,30 EUR → 200 EUR kart yüklemesinde 200 × 0,025 + 0,30 = 5,30 EUR;
 -- ters ibraz ücreti sabit 15 EUR. İkisi de PSP ücret gideri (B) / PSP takas (A); reklamveren cüzdanı ve hizmet bedeli değişmez.
 SET search_path = magfi, public;
+SET TIME ZONE 'Europe/Istanbul';   -- current_date tüzel kişiliğin günüyle aynı olsun (CI UTC gece yarısı çalışabilir)
 SET magfi.audit_key = 'dev-only-audit-key';
 SET magfi.data_key = 'dev-only-data-key';
 \set ON_ERROR_STOP 1

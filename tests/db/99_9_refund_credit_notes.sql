@@ -2,6 +2,7 @@
 -- Elle hesap: 200,00 USD yükleme, hizmet bedeli %2 = 4,00 USD → cüzdana 196,00 USD; bakiye yükleme belgesi 200,00 USD
 -- (satır 1: 196,00 bakiye, satır 2: 4,00 hizmet bedeli). 50,00 + 146,00 USD iade → iki düzeltme belgesi, toplam 196,00 USD.
 SET search_path = magfi, public;
+SET TIME ZONE 'Europe/Istanbul';   -- current_date tüzel kişiliğin günüyle aynı olsun (CI UTC gece yarısı çalışabilir)
 SET magfi.audit_key = 'dev-only-audit-key';
 SET magfi.data_key = 'dev-only-data-key';
 \set ON_ERROR_STOP 1

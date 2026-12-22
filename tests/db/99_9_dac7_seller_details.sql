@@ -2,6 +2,7 @@
 -- Romanya'da bireysel topluluk sahibi: 1000 RON yayın ödemesi; tam adres, doğum tarihi ve son çekimin IBAN'ı DAC7 satırında
 -- ve gönderim yükünde görünür; şirket satıcıda doğum tarihi yerine sicil numarası istenir.
 SET search_path = magfi, public;
+SET TIME ZONE 'Europe/Istanbul';   -- current_date tüzel kişiliğin günüyle aynı olsun (CI UTC gece yarısı çalışabilir)
 SET magfi.audit_key = 'dev-only-audit-key';
 SET magfi.data_key = 'dev';
 \set ON_ERROR_STOP 1
