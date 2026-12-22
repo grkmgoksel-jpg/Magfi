@@ -182,12 +182,13 @@ python tests/test_fx_auto.py        # otomatik kur çekme takvimi ve tekrar dene
 python tests/test_efatura_xsd.py    # e-Fatura XSD doğrulaması (sunucu ve veritabanı gerekmez)
 python tests/test_vies.py           # KDV numarası doğrulaması (VIES taklit edilir, ağ gerekmez)
 python tests/test_guard.py          # yük koruması: eşzamanlı istek sınırı, giriş sınırı, tek lider
+python tests/test_report_totals.py # S33: rapor xlsx toplamları kaynak tablolarla aynı (sunucu çalışırken, demo verisiyle)
 python tests/load_test.py --users 300 --seconds 20   # yük testi (sunucu çalışırken)
 python tests/screenshots.py         # docs/ekran/*.png ekran görüntüleri (playwright gerekir)
 ```
 
 Veritabanı birim testleri: `tests/db/` (S6 kısmen, S7, S8, S10, S12, S14, S15, S21, S28, S30–S32, 150-*).
-Diğer senaryolar: S6 tek bacak (TRY → USD) duman testinde, S33'ün XML kısmı `tests/test_efatura_xsd.py`'de. Demo verisi olmayan **boş** bir
+Diğer senaryolar: S6 tek bacak (TRY → USD) duman testinde, S33'ün XML kısmı `tests/test_efatura_xsd.py`'de, rapor toplamı kısmı `tests/test_report_totals.py`'de. Demo verisi olmayan **boş** bir
 veritabanında, migration'lardan sonra sırayla çalıştırılır:
 
 ```bash

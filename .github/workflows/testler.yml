@@ -143,6 +143,7 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://localhost:8000/giris > /dev/null && break; sleep 1; done
           # Çıktı dosyaya da yazılır; kırılırsa son satırlar çalıştırma sayfasında hata notu olarak görünür.
           python tests/smoke_test.py 2>&1 | tee test.log
+          python tests/test_report_totals.py 2>&1 | tee test.log   # S33: xlsx toplamları kaynak tablolarla aynı
           python tests/test_guard.py 2>&1 | tee test.log          # liderlik: sunucu kilidi tutarken başka süreç lider olmaz
           python tests/load_test.py --users 100 --seconds 15 2>&1 | tee test.log
       - name: Hatanın özeti
