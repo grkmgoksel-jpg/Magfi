@@ -541,7 +541,9 @@ REPORTS = {
               ("q3_consideration", "3. çeyrek kazanç"), ("q3_activities", "3. çeyrek işlem"),
               ("q4_consideration", "4. çeyrek kazanç"), ("q4_activities", "4. çeyrek işlem"),
               ("total_consideration", "Yıllık kazanç"), ("total_activities", "Yıllık işlem"), ("fees", "Kesilen komisyon"),
-              ("taxes_withheld", "Kesilen vergi"), ("consideration_eur", "Kazanç (EUR)"), ("reportable_label", "Raporlanır mı")]),
+              ("taxes_withheld", "Kesilen vergi"), ("consideration_eur", "Kazanç (EUR)"), ("reportable_label", "Raporlanır mı"),
+              ("address", "Tam adres"), ("birth_date", "Doğum tarihi"), ("registration_no", "Sicil no"), ("iban", "IBAN"),
+              ("complete_label", "Satıcı bilgisi")]),
     "abb2b": ("AB B2B ters yükümlülük", """SELECT *, CASE WHEN is_reversal THEN 'Evet' ELSE 'Hayır' END AS reversal_label
                     FROM v_eu_b2b_reverse_charge ORDER BY tax_point_date DESC, transaction_id DESC""",
               [("tax_point_date", "Vergi doğum tarihi"), ("iso_country_code", "Ülke"), ("customer", "Müşteri"),
@@ -579,6 +581,7 @@ def _report_rows(r, yil):
     if r == "dac7":
         for row in rows:
             row["reportable_label"] = "Evet" if row["reportable"] else "Hayır (alt sınırın altında)"
+            row["complete_label"] = "Tam" if row["details_complete"] else "Eksik"
     return rows
 
 

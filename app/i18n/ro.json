@@ -1245,5 +1245,18 @@
 "PSP ücret gideri": "Cheltuieli cu comisioane PSP",
 "aylık; ayrı gider kalemi olarak deftere yazılır": "lunar; înregistrat în registru ca linie de cheltuială separată",
 "Adet": "Număr",
-"Henüz PSP ücreti yazılmadı.": "Niciun comision PSP înregistrat încă."
+"Henüz PSP ücreti yazılmadı.": "Niciun comision PSP înregistrat încă.",
+"DAC7 satıcı bilgileri": "Date vânzător DAC7",
+"Tamam": "Complet",
+"Eksik": "Incomplet",
+"AB'de vergi mukimi olduğunuz için kazancınız yılda bir DAC7 kapsamında vergi idaresine bildirilir. Bilgiler şifreli saklanır; IBAN son tamamlanan çekiminizden alınır": "Deoarece sunteți rezident fiscal în UE, câștigurile dvs. sunt raportate anual autorității fiscale conform DAC7. Datele sunt stocate criptat; IBAN-ul este preluat din ultima retragere finalizată",
+" (henüz çekiminiz yok)": " (încă nicio retragere)",
+"Tam adres": "Adresa completă",
+"Ticaret sicil no": "Nr. registrul comerțului",
+"Doğum tarihi": "Data nașterii",
+"Satıcı bilgileriniz kaydedildi.": "Datele dvs. de vânzător au fost salvate.",
+"Sicil no": "Nr. înregistrare",
+"IBAN": "IBAN",
+"Satıcı bilgisi": "Date vânzător",
+"Tam": "Complet"
 }

@@ -1245,5 +1245,18 @@
 "PSP ücret gideri": "PSP ақысы шығыны",
 "aylık; ayrı gider kalemi olarak deftere yazılır": "ай сайын; кітапқа жеке шығын бабы ретінде жазылады",
 "Adet": "Саны",
-"Henüz PSP ücreti yazılmadı.": "Әзірге PSP ақысы жазылмаған."
+"Henüz PSP ücreti yazılmadı.": "Әзірге PSP ақысы жазылмаған.",
+"DAC7 satıcı bilgileri": "DAC7 сатушы деректері",
+"Tamam": "Толық",
+"Eksik": "Толық емес",
+"AB'de vergi mukimi olduğunuz için kazancınız yılda bir DAC7 kapsamında vergi idaresine bildirilir. Bilgiler şifreli saklanır; IBAN son tamamlanan çekiminizden alınır": "ЕО-да салық резиденті болғандықтан, табысыңыз жылына бір рет DAC7 бойынша салық органына хабарланады. Деректер шифрланып сақталады; IBAN соңғы аяқталған шығаруыңыздан алынады",
+" (henüz çekiminiz yok)": " (әзірге шығару жоқ)",
+"Tam adres": "Толық мекенжай",
+"Ticaret sicil no": "Сауда тізілімі нөмірі",
+"Doğum tarihi": "Туған күні",
+"Satıcı bilgileriniz kaydedildi.": "Сатушы деректеріңіз сақталды.",
+"Sicil no": "Тіркеу нөмірі",
+"IBAN": "IBAN",
+"Satıcı bilgisi": "Сатушы деректері",
+"Tam": "Толық"
 }

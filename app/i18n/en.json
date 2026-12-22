@@ -1245,5 +1245,18 @@
 "PSP ücret gideri": "PSP fee expense",
 "aylık; ayrı gider kalemi olarak deftere yazılır": "monthly; posted to the ledger as a separate expense line",
 "Adet": "Count",
-"Henüz PSP ücreti yazılmadı.": "No PSP fee recorded yet."
+"Henüz PSP ücreti yazılmadı.": "No PSP fee recorded yet.",
+"DAC7 satıcı bilgileri": "DAC7 seller details",
+"Tamam": "Complete",
+"Eksik": "Incomplete",
+"AB'de vergi mukimi olduğunuz için kazancınız yılda bir DAC7 kapsamında vergi idaresine bildirilir. Bilgiler şifreli saklanır; IBAN son tamamlanan çekiminizden alınır": "Because you are tax resident in the EU, your earnings are reported to the tax authority once a year under DAC7. The details are stored encrypted; the IBAN is taken from your last completed withdrawal",
+" (henüz çekiminiz yok)": " (no withdrawal yet)",
+"Tam adres": "Full address",
+"Ticaret sicil no": "Trade register no.",
+"Doğum tarihi": "Date of birth",
+"Satıcı bilgileriniz kaydedildi.": "Your seller details were saved.",
+"Sicil no": "Registration no.",
+"IBAN": "IBAN",
+"Satıcı bilgisi": "Seller details",
+"Tam": "Complete"
 }

@@ -39,6 +39,24 @@
     </div></div>
   </div>
   {% endif %}
+  {% if seller %}
+  <div class="col-12">
+    <div class="card" id="seller-details"><div class="card-body">
+      <h5 class="card-title">DAC7 satıcı bilgileri {% if seller.address and (seller.birth_date or seller.registration_no) %}<span class="badge text-bg-success">Tamam</span>{% else %}<span class="badge text-bg-warning">Eksik</span>{% endif %}</h5>
+      <p class="small text-muted">AB'de vergi mukimi olduğunuz için kazancınız yılda bir DAC7 kapsamında vergi idaresine bildirilir.
+        Bilgiler şifreli saklanır; IBAN son tamamlanan çekiminizden alınır{% if not seller.has_iban %} (henüz çekiminiz yok){% endif %}.</p>
+      <form method="post" action="/profil/satici-bilgisi" class="row g-2">
+        <div class="col-md-6"><input name="address" class="form-control" value="{{ seller.address or '' }}" minlength="10" maxlength="300" placeholder="Tam adres" aria-label="Tam adres" required></div>
+        {% if seller.party_type == 'COMPANY' %}
+        <div class="col-md-3"><input name="registration_no" class="form-control num" value="{{ seller.registration_no or '' }}" maxlength="40" placeholder="Ticaret sicil no" aria-label="Ticaret sicil no" required></div>
+        {% else %}
+        <div class="col-md-3"><input name="birth_date" type="date" class="form-control" value="{{ seller.birth_date or '' }}" aria-label="Doğum tarihi" required></div>
+        {% endif %}
+        <div class="col-md-3"><button class="btn btn-primary w-100">Kaydet</button></div>
+      </form>
+    </div></div>
+  </div>
+  {% endif %}
   {% if dsr is not none %}
   <div class="col-12">
     <div class="card"><div class="card-body">

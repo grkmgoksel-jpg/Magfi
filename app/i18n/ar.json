@@ -1245,5 +1245,18 @@
 "PSP ücret gideri": "مصروف رسوم مزود الدفع",
 "aylık; ayrı gider kalemi olarak deftere yazılır": "شهريًا؛ يُقيَّد في الدفتر كبند مصروف منفصل",
 "Adet": "العدد",
-"Henüz PSP ücreti yazılmadı.": "لم تُسجَّل أي رسوم لمزود الدفع بعد."
+"Henüz PSP ücreti yazılmadı.": "لم تُسجَّل أي رسوم لمزود الدفع بعد.",
+"DAC7 satıcı bilgileri": "بيانات البائع وفق DAC7",
+"Tamam": "مكتمل",
+"Eksik": "غير مكتمل",
+"AB'de vergi mukimi olduğunuz için kazancınız yılda bir DAC7 kapsamında vergi idaresine bildirilir. Bilgiler şifreli saklanır; IBAN son tamamlanan çekiminizden alınır": "لأنك مقيم ضريبي في الاتحاد الأوروبي، تُبلَّغ أرباحك سنويًا إلى مصلحة الضرائب وفق DAC7. تُحفظ البيانات مشفرة؛ ويؤخذ رقم IBAN من آخر عملية سحب مكتملة",
+" (henüz çekiminiz yok)": " (لا توجد عمليات سحب بعد)",
+"Tam adres": "العنوان الكامل",
+"Ticaret sicil no": "رقم السجل التجاري",
+"Doğum tarihi": "تاريخ الميلاد",
+"Satıcı bilgileriniz kaydedildi.": "تم حفظ بيانات البائع الخاصة بك.",
+"Sicil no": "رقم السجل",
+"IBAN": "IBAN",
+"Satıcı bilgisi": "بيانات البائع",
+"Tam": "مكتمل"
 }

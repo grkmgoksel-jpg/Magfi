@@ -652,6 +652,15 @@ check("rapor: başkasının hazırladığı rapor indirilemez", dl is not None a
 check("rapor: denetçi rapor hazırlatamaz (403)", login("denetci").post("/finans/raporlar/vergi/hazirla").status_code == 403)
 
 # ---------- FR-42 DAC7 ve AB B2B raporu, FR-62 şirketler arası raporları ----------
+seller_page = other.get("/profil").text
+check("DAC7 satıcı bilgisi: AB'deki bireysel sahip profilde adres ve doğum tarihi formunu görür",
+      'id="seller-details"' in seller_page and 'name="birth_date"' in seller_page and "Eksik" in seller_page.split('id="seller-details"')[1][:600])
+check("DAC7 satıcı bilgisi: Türkiye'deki sahipte form yok", 'id="seller-details"' not in own.get("/profil").text)
+r = other.post("/profil/satici-bilgisi", data={"address": "Kısa", "birth_date": "1990-05-17"})
+check("DAC7 satıcı bilgisi: kısa adres reddedilir (MG063)", "Satıcı bilgisi geçersiz" in flash(r), flash(r))
+r = other.post("/profil/satici-bilgisi", data={"address": "Strada Lungă 12, 500036 Brașov", "birth_date": "1990-05-17"})
+check("DAC7 satıcı bilgisi kaydedilir", "Satıcı bilgileriniz kaydedildi" in flash(r)
+      and "Tamam" in other.get("/profil").text.split('id="seller-details"')[1][:600], flash(r))
 pages(fin, ["/finans/raporlar?r=abb2b", "/finans/raporlar?r=sirketlerarasi", "/finans/raporlar?r=tpkurallar", "/finans/raporlar?r=dac7"])
 year = datetime.date.today().year
 page = fin.get(f"/finans/raporlar?r=dac7&yil={year}").text
@@ -664,6 +673,8 @@ check("DAC7: gerekçesiz kapsam kararı reddedilir", "açıldı" not in flash(r)
 r = fin.post("/finans/raporlar/dac7/kapsam", data={"yil": year, "kapsam": "1", "gerekce": "AB yerleşik satıcı var (duman testi)"})
 check("DAC7: kapsam açılır", "kapsamı açıldı" in flash(r) and r.headers.get("location") == f"/finans/raporlar?r=dac7&yil={year}", flash(r))
 check("DAC7: kapsam kararı gerekçesiyle gösterilir", "Kapsamda" in fin.get(f"/finans/raporlar?r=dac7&yil={year}").text)
+check("DAC7: satıcı satırında tam adres ve doğum tarihi (FR-42)",
+      all(x in fin.get(f"/finans/raporlar?r=dac7&yil={year}").text for x in ("Strada Lungă 12, 500036 Brașov", "17.05.1990", "Satıcı bilgisi")))
 r = fin.get(f"/finans/raporlar/dac7.xlsx?yil={year}")
 check("DAC7: satıcı verisi xlsx olarak indirilir", r.status_code == 200 and r.content[:2] == b"PK"
       and f"magfi_dac7_{year}.xlsx" in r.headers.get("content-disposition", ""))

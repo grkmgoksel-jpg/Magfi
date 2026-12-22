@@ -1245,5 +1245,18 @@
 "PSP ücret gideri": "Despesa com tarifas do PSP",
 "aylık; ayrı gider kalemi olarak deftere yazılır": "mensal; lançada no razão como linha de despesa separada",
 "Adet": "Quantidade",
-"Henüz PSP ücreti yazılmadı.": "Nenhuma tarifa do PSP registrada ainda."
+"Henüz PSP ücreti yazılmadı.": "Nenhuma tarifa do PSP registrada ainda.",
+"DAC7 satıcı bilgileri": "Dados do vendedor DAC7",
+"Tamam": "Completo",
+"Eksik": "Incompleto",
+"AB'de vergi mukimi olduğunuz için kazancınız yılda bir DAC7 kapsamında vergi idaresine bildirilir. Bilgiler şifreli saklanır; IBAN son tamamlanan çekiminizden alınır": "Como você é residente fiscal na UE, seus ganhos são informados uma vez por ano à autoridade fiscal no âmbito da DAC7. Os dados são guardados criptografados; o IBAN é obtido do seu último saque concluído",
+" (henüz çekiminiz yok)": " (ainda sem saques)",
+"Tam adres": "Endereço completo",
+"Ticaret sicil no": "N.º de registro comercial",
+"Doğum tarihi": "Data de nascimento",
+"Satıcı bilgileriniz kaydedildi.": "Seus dados de vendedor foram salvos.",
+"Sicil no": "N.º de registro",
+"IBAN": "IBAN",
+"Satıcı bilgisi": "Dados do vendedor",
+"Tam": "Completo"
 }

@@ -383,6 +383,7 @@ db/
                      445 şüpheli işlem kuralları (yükleme–çekim döngüsü, çok hesaba çekim) ve yapılı STR yükü (fn_aml_str_payload)
                      480 sahtekârlık kuralında yüklemeyi Beklemede tutma, vaka kararıyla onay ya da ret (FR-38)
                      485 PSP ücret tarifesi ve ücretin ayrı gider kaydı (FR-55)
+                     490 DAC7 satıcı verisi: şifreli adres, doğum tarihi, sicil no, IBAN (FR-42)
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
@@ -509,9 +510,10 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
   Kapanış kuru olarak dönem sonundan önceki en son alış kuru (en çok 10 gün geriye) kullanılır; yalnız para birimi →
   fonksiyonel para birimi kuru doğrudan varsa çalışır (çapraz kur hesaplanmaz). `Kambiyo sonucu` raporuna girmez.
 - DAC7 (FR-42) verisinde ad, vergi numarası, adres ülkesi, vergi mukimliği, çeyrek bazında kazanç ve işlem sayısı, kesilen
-  komisyon ve vergi vardır. DAC7'nin istediği **tam adres, doğum tarihi, IBAN** ve tüzel kişi satıcının sicil numarası
-  sistemde tutulmadığı için raporda yoktur; yeni şifreli kişisel alan açılmadı, çünkü veri sahibi silme akışına (390)
-  bağlanması gerekir. Kazanç işlemin para birimindedir; EUR karşılığı yalnız alt sınır için yıl sonu TCMB kurlarıyla
+  komisyon ve vergi, ayrıca tam adres, doğum tarihi (bireysel) ya da sicil numarası (tüzel) ve IBAN vardır. Adres, doğum
+  tarihi ve sicil numarasını satıcı Profil → DAC7 satıcı bilgileri'nden girer (şifreli; erişim dökümünde yer alır,
+  anonimleştirmede silinir). IBAN ayrı tutulmaz, son tamamlanan çekimin banka hesabından alınır; çekimi olmayan satıcının
+  satırı "Eksik" görünür ve yine raporlanır. Kazanç işlemin para birimindedir; EUR karşılığı yalnız alt sınır için yıl sonu TCMB kurlarıyla
   hesaplanır, kur bulunamazsa satıcı ihtiyatla raporlanır. Ters çevrilmiş yayın ödemeleri kazanca girmez; gönderilmiş
   beyanın düzeltilmesi yoktur. `DAC7` kuyruğundaki kayıtlar dış sisteme iletilmez (outbox işçisi yalnız e-Fatura işler).
   AB B2B raporu müşterinin AB ülkesinde olmasına bakar; Magfi'nin tüzel kişiliği Türkiye'de olduğundan iki tarafın da

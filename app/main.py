@@ -2,6 +2,7 @@
 
 Çalıştırma:  uvicorn app.main:app --reload
 """
+import datetime as dt
 import logging
 import re
 import pathlib
@@ -315,7 +316,34 @@ def profile(request: Request):
     dsr = db.query("""SELECT data_subject_request_id, request_type, legal_basis, received_at, due_at, status, review_note,
                              retention_reason, has_export FROM v_dsr_queue WHERE crm_account_id=%s ORDER BY received_at DESC""",
                    (user["id"],)) if user["role"] in ("ADVERTISER", "COMMUNITY_OWNER") else None
-    return render(request, "profile.html", contacts=contacts, sessions=sessions, tg=tg, vat=_vat_id(user), dsr=dsr)
+    return render(request, "profile.html", contacts=contacts, sessions=sessions, tg=tg, vat=_vat_id(user), dsr=dsr,
+                  seller=_seller_details(user))
+
+
+def _seller_details(user):
+    """FR-42: AB'de vergi mukimi topluluk sahibinden DAC7'nin istediği tam adres, doğum tarihi ya da sicil numarası."""
+    if user["role"] != "COMMUNITY_OWNER":
+        return None
+    return db.run("seller_details_read", lambda cur: cur.execute(
+        """SELECT c.party_type,
+                  CASE WHEN c.address_enc IS NOT NULL THEN pgp_sym_decrypt(c.address_enc, fn_data_key()) END AS address,
+                  CASE WHEN c.birth_date_enc IS NOT NULL THEN pgp_sym_decrypt(c.birth_date_enc, fn_data_key()) END AS birth_date,
+                  CASE WHEN c.registration_no_enc IS NOT NULL THEN pgp_sym_decrypt(c.registration_no_enc, fn_data_key()) END AS registration_no,
+                  fn_seller_iban(c.crm_account_id) IS NOT NULL AS has_iban
+             FROM crm_account c JOIN jurisdiction j ON j.jurisdiction_id = COALESCE(c.tax_residence_country_id, c.country_id)
+            WHERE c.crm_account_id = %s AND j.residency_region = 'EU'""", (user["id"],)).fetchone(), user["id"], serializable=False)
+
+
+@app.post("/profil/satici-bilgisi")
+def seller_details_save(request: Request, address: str = Form(...), birth_date: str = Form(""), registration_no: str = Form("")):
+    user = require(request, "COMMUNITY_OWNER")
+    try:
+        birth = dt.date.fromisoformat(birth_date) if birth_date else None
+    except ValueError:
+        birth = None
+    db.run("seller_details_set", lambda cur: cur.execute("SELECT fn_seller_details_set(%s, %s, %s, %s, %s)",
+           (user["id"], address[:300], birth, registration_no[:40], user["id"])), user["id"])
+    return redirect("/profil", "success", "Satıcı bilgileriniz kaydedildi.")
 
 
 @app.post("/profil/veri-talebi")
