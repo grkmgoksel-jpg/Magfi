@@ -228,8 +228,10 @@ def periods(request: Request):
     require_page(request, "/finans/donemler")
     rows = db.query("""SELECT p.*, c.display_name AS closer, fn_period_close_deadline(p.period) AS deadline,
                               (SELECT count(*) FROM journal_entry je WHERE je.legal_entity_id=p.legal_entity_id
-                                AND p.period @> je.entry_date) AS entries
+                                AND p.period @> je.entry_date) AS entries,
+                              v.gain, v.loss, v.functional_currency
                          FROM accounting_period p LEFT JOIN crm_account c ON c.crm_account_id = p.closed_by
+                         LEFT JOIN v_fx_revaluation v ON v.accounting_period_id = p.accounting_period_id
                         ORDER BY lower(p.period) DESC""")
     return render(request, "fin/periods.html", rows=rows, today=dt.date.today())
 

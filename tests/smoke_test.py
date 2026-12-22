@@ -783,6 +783,7 @@ check("denetçi: düzeltme engellenir (403)", adjust(aud).status_code == 403)
 # FR-64 dönem kapanışı: kapatılınca finans ve yönetim ekibine bildirim; son kapanış günü görünür
 page = fin.get("/finans/donemler").text
 check("dönemler: son kapanış günü gösterilir", "Son kapanış" in page)
+check("dönemler: kur değerlemesi sütunu (FR-20)", "Kur değerlemesi" in page and "kapanış kuruyla değerlenir" in page)
 last = re.findall(r"/finans/donemler/(\d+)/kapat", page)[0]   # en ileri (boş) açık dönem
 r = fin.post(f"/finans/donemler/{last}/kapat")
 check("dönem kapanışı: kapatılınca bildirim gider", "bildirildi" in flash(r)
