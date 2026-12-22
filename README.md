@@ -211,6 +211,7 @@ psql -U postgres -d magfi_test -f tests/db/97_report_matviews.sql     # rapor ö
 psql -U postgres -d magfi_test -f tests/db/98_fx_difference.sql       # kambiyo farkı raporu
 psql -U postgres -d magfi_test -f tests/db/99_1_realized_fx.sql       # FR-18 gerçekleşen kur farkı (fx_ledger)
 psql -U postgres -d magfi_test -f tests/db/99_2_credit_note.sql       # FR-49 ters çevrilen ödemenin düzeltme belgesi
+psql -U postgres -d magfi_test -f tests/db/99_3_data_subject_requests.sql  # FR-61 başvuru ve ihlal, FR-46 anonimleştirme, FR-45 saklama
 ```
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
@@ -339,6 +340,7 @@ db/
                      360 kambiyo farkı raporu: FX_CLEARING bakiyelerinin güncel kurla değeri (v_fx_difference)
                      370 gerçekleşen kur farkı: fx_ledger kaydı ve FX_REVALUATION / FX_GAIN_LOSS satırları (fn_fx_realize, v_fx_result)
                      380 düzeltme belgesi: ters kayıtta faturaya bağlı credit note, CREDIT_NOTE serisi (fn_credit_note_issue)
+                     390 veri koruma: veri sahibi başvurusu, anonimleştirme, ihlal kaydı, saklama süresi koruması, segment tarihçesi
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
@@ -365,6 +367,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 | FR-64 "dönem kapanışı" bildirimi: ay sonuna üç gün kala finansa hatırlatma, kapatılınca finans ve yönetime bilgi | Finans → Dönemler (son kapanış günü), `fn_period_close_reminders`, `fn_period_closed_notice`, `tests/db/95_period_close.sql` |
 | FR-64 "eksik stopaj belgesi" bildirimi; sahip panelinde stopaj belgeleri | Topluluk → Stopaj belgeleri, Finans → Stopaj belgeleri, `fn_wht_mark_overdue` (bildirim işçisi saatte bir), `tests/db/90_withholding.sql` |
 | FR-38 aynı IP'den 60 dakikada farklı ülke kartlarıyla yükleme denemesi → otomatik fraud vakası ve yönetici bildirimi | Yönetim → Şüpheli işlemler, `fn_card_attempt`, `fraud_rule`, `tests/db/80_fraud.sql` |
+| FR-34 / DR-14 segment değişikliği `fn_account_set_segment` ile ve `segment_history`'ye tarihçeli yazılır | `tests/db/99_3_data_subject_requests.sql` 390-f |
 | FR-35 son 30 günde eşiği aşan çekimde kimlik ve ikametgah belgesi zorunlu; FR-34 KYC durum tarihçesi | Topluluk → Kimlik doğrulama, Yönetim → Kimlik onayı, `fn_kyc_required`, `tests/db/70_kyc.sql` |
 | FR-11 ters ibraz: önce reklamverenin bakiyesi, yetmezse borç; o paradan kazanan sahibin payı bloke, bakiyesi yetmezse eksi bakiye; FR-55 itiraz sonucu | Finans → Ters ibraz, `fn_topup_chargeback`, `fn_chargeback_resolve`, `tests/db/60_chargebacks.sql` |
 | FR-04, FR-05, FR-13 kampanya, emanet, idempotency | Kampanyalar, `fn_campaign_fund`, `fn_wallet_spend` |
@@ -382,7 +385,10 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 | FR-39/40 raporlar + xlsx | Raporlar |
 | NFR-04 / DR-07 ters kayıt: özgün kayda dokunulmaz, yevmiye, defter, vergi, kur defteri ve denetim izi yalnız eklenir (MG005) | Yevmiye, `CALL sp_reverse_journal_entry`, `fn_append_only`, `tests/db/10_tests.sql` S10, 150-REV |
 | FR-12, FR-55 çift onaylı manuel düzeltme | Yevmiye, `CALL sp_create_manual_adjustment` |
-| FR-44 / DR-19 yasal saklama süreleri (ülke × kayıt türü, örnek değerler) | `retention_policy`, `db/seed/demo.sql`, migration 170 |
+| FR-44 / DR-19 yasal saklama süreleri (ülke × kayıt türü, örnek değerler) | `retention_policy`, migration 390 (önceden `db/seed/demo.sql`), 170 |
+| FR-45 saklama süresi dolmamış hesap ve KYC belgesi silinemez (MG042) | `fn_retention_until`, `fn_account_retention_until`, `fn_retention_guard`, 390-e |
+| FR-61 veri sahibi başvurusu (erişim, silme, taşınabilirlik): süre ve yasal dayanak ülkeden, gerekçeli yönetici kararı, şifreli JSON döküm; kişisel veri ihlali kaydı ve ülkenin bildirim süresi (KVKK/GDPR 72 s, KZ 24 s) | Profil → Kişisel verilerim, Yönetim → Veri koruma, `fn_dsr_*`, `fn_breach_*`, `v_dsr_queue`, `v_breach_status`, 390-a, b, g |
+| FR-46 onaylı silme başvurusunda anonimleştirme: ad, vergi no, iletişim, giriş ve oturumlar geri döndürülemez kapatılır, `anonymized_at` dolar; bakiye veya açık çekim varsa reddedilir (MG043) | `fn_dsr_anonymize`, 390-c, d |
 | FR-23, FR-24 S1 DHV oranı işlem tarihine göre (%7,5 → %5 → %2,5) | Vergi ve komisyon, `tax_rule`, `tests/db/15_regions_platforms.sql` |
 | FR-21, FR-22, FR-27, FR-28, FR-33, S2–S5 ülkeye göre vergi, ters yükümlülük, stopaj ve brüte iblağ | Vergi ve komisyon, `fn_applicable_taxes`, `fn_payout_quote`, `tests/db/30_country_taxes.sql` |
 | FR-29 KDV numarası doğrulaması (AB VIES) | Profil (Romanya, B2B topluluk sahibi), `services/vies.py` |
@@ -414,6 +420,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 - Stopajı Magfi yalnız Türkiye ve Suudi Arabistan'da keser (varsayım; *Vergi ve komisyon* sayfasından ülke bazında değiştirilir). Türkiye'de B2B hesap tam mükellef kurum sayılır (%0); şahıs şirketi ayrımı yoktur. Kazakistan stopajı için %10–15 aralığının üst sınırı tanımlıdır.
 - DHV raporu hesap gösterir, beyan veya defter kaydı oluşturmaz; eşik yalnız Türkiye'deki hasılata göre denetlenir (dünya geneli eşiği yoktur). Meksika CFDI e-faturası ve Meksika stopajı yoktur.
 - WhatsApp'ta yalnız **kanallar** desteklenir; sahiplik botla değil, kanal açıklamasındaki kodu yöneticinin görmesiyle doğrulanır. WhatsApp üzerinden bildirim ve giriş yoktur. Gönderi bağlantısı biçimi gerçek bir kanalla doğrulanmalıdır.
+- Anonimleştirme (FR-46) şifreli alanların **şifreli metnini silerek** yapılır. Tüm hesaplar tek veri anahtarını paylaştığı için hesap başına anahtar imhası (gerçek crypto-shredding) yoktur; `data_key_ref` yalnız imha tarihini tutar. Veritabanı yedeklerinde eski şifreli metin yedek saklama süresi boyunca kalır. Finansal kayıtlar, defter ve denetim izi DR-22 gereği yalnız `crm_account_id` ile bağlı olduğu için bozulmaz; denetim izinde önceden yazılmış değerler (şifreli) değiştirilemez olduğundan silinmez. İhlalin otoriteye ve kişilere gerçek bildirimi yapılmaz; sistem yalnız süreyi ve referansı izler.
 - Yayın ödemesi ters çevrildiğinde defter, bakiye ve vergi satırı düzelir; kesilmiş komisyon faturası için düzeltme belgesi (credit note, MGI serisi) otomatik ve boşluksuz numarayla düzenlenir. Belge faturanın tamamı içindir (kısmi düzeltme yoktur) ve e-Fatura kuyruğuna gönderilmez; GİB'e iade faturası iletimi tasarım aşamasındadır. Reklamverene yükleme faturası kesilmediği için bakiye iadesinde (FR-10) düzeltme belgesi doğmaz. Çekim kayıtları ters çevrilemez, kendi iptal akışını kullanır.
 - Saklama süreleri ve yasal dayanakları örnektir; canlı kullanımdan önce hukuken doğrulanmalıdır.
 - Telegram ile giriş anahtarları tek sunucu için bellekte tutulur.

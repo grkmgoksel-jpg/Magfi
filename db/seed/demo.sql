@@ -39,39 +39,8 @@ INSERT INTO limit_fee_rule (currency_code, operation_type, min_amount, max_amoun
  ('TRY','WITHDRAWAL', 100, 1000000, 0, 0, daterange('2025-01-01', NULL)),
  ('RON','WITHDRAWAL', 50, 100000, 0, 0, daterange('2025-01-01', NULL));
 
--- Yasal saklama süreleri (FR-44, DR-19): 5 ülke × 5 kayıt türü. Süreler ve dayanaklar ÖRNEKTİR; canlıya
--- almadan önce her ülke için hukuk danışmanına doğrulatılmalıdır.
-INSERT INTO retention_policy (jurisdiction_id, record_type, retention_years, start_rule, legal_basis, valid_period)
-SELECT j.jurisdiction_id, v.record_type, v.years, v.start_rule, v.basis, daterange('2025-01-01', NULL)
-  FROM (VALUES
-    ('TR','FINANCIAL', 5,'NEXT_CALENDAR_YEAR','VUK (213) m. 253'),
-    ('TR','INVOICE',   5,'NEXT_CALENDAR_YEAR','VUK (213) m. 253'),
-    ('TR','KYC',       8,'EVENT_DATE',        '5549 sayılı Kanun m. 8'),
-    ('TR','AML',       8,'EVENT_DATE',        '5549 sayılı Kanun m. 8'),
-    ('TR','AUDIT',    10,'NEXT_CALENDAR_YEAR','TTK (6102) m. 82'),
-    ('BR','FINANCIAL', 5,'NEXT_CALENDAR_YEAR','CTN art. 173, 195'),
-    ('BR','INVOICE',   5,'NEXT_CALENDAR_YEAR','CTN art. 173, 195'),
-    ('BR','KYC',       5,'EVENT_DATE',        'Lei 9.613/1998 art. 10'),
-    ('BR','AML',       5,'EVENT_DATE',        'Lei 9.613/1998 art. 10'),
-    ('BR','AUDIT',     5,'NEXT_CALENDAR_YEAR','CTN art. 173, 195'),
-    ('RO','FINANCIAL', 5,'NEXT_FY_JULY_1',    'Legea 82/1991 art. 25'),
-    ('RO','INVOICE',   5,'NEXT_FY_JULY_1',    'Legea 82/1991 art. 25'),
-    ('RO','KYC',       5,'EVENT_DATE',        'Legea 129/2019 art. 21'),
-    ('RO','AML',       5,'EVENT_DATE',        'Legea 129/2019 art. 21'),
-    ('RO','AUDIT',     5,'NEXT_FY_JULY_1',    'Legea 82/1991 art. 25'),
-    ('KZ','FINANCIAL', 5,'PERIOD_END',        'Vergi Kanunu (zamanaşımı süresi)'),
-    ('KZ','INVOICE',   5,'PERIOD_END',        'Vergi Kanunu (zamanaşımı süresi)'),
-    ('KZ','KYC',       5,'EVENT_DATE',        '191-IV sayılı Kanun (AML/CFT)'),
-    ('KZ','AML',       5,'EVENT_DATE',        '191-IV sayılı Kanun (AML/CFT)'),
-    ('KZ','AUDIT',     5,'PERIOD_END',        'Vergi Kanunu (zamanaşımı süresi)'),
-    ('SA','FINANCIAL',10,'PERIOD_END',        'Ticari Defterler Kanunu'),
-    ('SA','INVOICE',  10,'PERIOD_END',        'Ticari Defterler Kanunu'),
-    ('SA','KYC',      10,'EVENT_DATE',        'Kara Paranın Aklanmasıyla Mücadele Kanunu'),
-    ('SA','AML',      10,'EVENT_DATE',        'Kara Paranın Aklanmasıyla Mücadele Kanunu'),
-    ('SA','AUDIT',    10,'PERIOD_END',        'Ticari Defterler Kanunu')
-  ) AS v(iso, record_type, years, start_rule, basis)
-  JOIN jurisdiction j ON j.iso_country_code = v.iso AND j.level = 'COUNTRY'
-ON CONFLICT DO NOTHING;
+-- Yasal saklama süreleri (FR-44, DR-19) artık 370_data_subject_requests.sql'de: anonimleştirme ve silme koruması
+-- bu kurallara dayandığı için demo verisi olmayan kurulumda da bulunmaları gerekir.
 
 -- Kurlar burada yazılmaz: scripts/setup_db.py --demo bu dosyayı çalıştırmadan önce TCMB'den gerçek kurları çeker.
 

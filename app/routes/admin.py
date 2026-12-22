@@ -111,6 +111,81 @@ def community_review(request: Request, cmid: int, approve: str = Form(...), note
     return redirect("/yonetim/topluluklar", "success" if ok else "info", "Topluluk onaylandı." if ok else "Başvuru reddedildi.")
 
 
+# ---------- Veri koruma: veri sahibi başvuruları, anonimleştirme, ihlal kaydı (FR-61, FR-46, FR-45) ----------
+@router.get("/veri-koruma", response_class=HTMLResponse)
+def privacy(request: Request):
+    require_page(request, "/yonetim/veri-koruma")
+    requests_ = db.query("""SELECT * FROM v_dsr_queue
+                             ORDER BY (status IN ('RECEIVED','IN_PROGRESS')) DESC, due_at LIMIT 100""")
+    breaches = db.query("SELECT * FROM v_breach_status ORDER BY (status <> 'CLOSED') DESC, detected_at DESC LIMIT 50")
+    countries = db.query("""SELECT jurisdiction_id, name, breach_notify_hours FROM jurisdiction
+                             WHERE level = 'COUNTRY' AND breach_notify_hours IS NOT NULL ORDER BY name""")
+    return render(request, "admin/privacy.html", requests=requests_, breaches=breaches, countries=countries)
+
+
+@router.post("/veri-koruma/basvuru/{rid}/karar")
+def dsr_review(request: Request, rid: int, decision: str = Form(...), note: str = Form("")):
+    u = require_page(request, "/yonetim/veri-koruma", write=True)
+    st = db.run("dsr_review", lambda cur: cur.execute("SELECT fn_dsr_review(%s,%s,%s,%s) AS s",
+                                                      (rid, "APPROVE" if decision == "1" else "REJECT", note[:500], u["id"])).fetchone()["s"],
+                u["id"])
+    msg = {"COMPLETED": "Başvuru tamamlandı; veri dökümü hazırlandı ve kişiye bildirildi.",
+           "IN_PROGRESS": "Silme başvurusu onaylandı. Anonimleştirmeyi ayrıca başlatın.",
+           "REJECTED": "Başvuru reddedildi; gerekçe kişiye bildirildi."}[st]
+    return redirect("/yonetim/veri-koruma", "info" if st == "REJECTED" else "success", msg)
+
+
+@router.post("/veri-koruma/basvuru/{rid}/anonimlestir")
+def dsr_anonymize(request: Request, rid: int, confirm: str = Form("")):
+    u = require_page(request, "/yonetim/veri-koruma", write=True)
+    if confirm != "ANONIMLESTIR":
+        return redirect("/yonetim/veri-koruma", "warning", "Onay için kutuya ANONIMLESTIR yazın; bu işlem geri alınamaz.")
+    st = db.run("dsr_anonymize", lambda cur: cur.execute("SELECT fn_dsr_anonymize(%s,%s) AS s", (rid, u["id"])).fetchone()["s"], u["id"])
+    return redirect("/yonetim/veri-koruma", "success",
+                    "Kişisel veriler anonimleştirildi." if st == "COMPLETED"
+                    else "Kişisel veriler anonimleştirildi; yasal saklama süresindeki finansal kayıtlar takma adla korunuyor.")
+
+
+@router.get("/veri-koruma/basvuru/{rid}.json")
+def dsr_export_admin(request: Request, rid: int):
+    u = require_page(request, "/yonetim/veri-koruma", write=True)
+    return _dsr_json(rid, u["id"])
+
+
+def _dsr_json(rid: int, actor: int) -> Response:
+    data = db.run("dsr_export", lambda cur: cur.execute("SELECT fn_dsr_export_get(%s,%s)::text AS j", (rid, actor)).fetchone()["j"],
+                  actor, serializable=False)
+    return Response(data, media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="magfi-veri-dokumu-{rid}.json"', "Cache-Control": "no-store",
+                             "X-Content-Type-Options": "nosniff"})
+
+
+@router.post("/veri-koruma/ihlal")
+def breach_open(request: Request, jurisdiction_id: int = Form(...), detected_at: str = Form(...),
+                description: str = Form(""), affected: int = Form(0)):
+    u = require_page(request, "/yonetim/veri-koruma", write=True)
+    db.run("breach_open", lambda cur: cur.execute(
+        "SELECT fn_breach_open(%s, (%s::timestamp AT TIME ZONE 'Europe/Istanbul'), %s, %s, %s)",
+        (jurisdiction_id, detected_at, description[:1000], max(affected, 0), u["id"])), u["id"])
+    return redirect("/yonetim/veri-koruma", "success", "İhlal kaydı açıldı; bildirim süresi işlemeye başladı.")
+
+
+@router.post("/veri-koruma/ihlal/{bid}/bildirildi")
+def breach_notified(request: Request, bid: int, reference: str = Form("")):
+    u = require_page(request, "/yonetim/veri-koruma", write=True)
+    in_time = db.run("breach_notified", lambda cur: cur.execute("SELECT fn_breach_notified(%s,%s,%s) AS t",
+                                                                 (bid, reference[:100], u["id"])).fetchone()["t"], u["id"])
+    return redirect("/yonetim/veri-koruma", "success" if in_time else "warning",
+                    "Otoriteye bildirim kaydedildi." if in_time else "Bildirim kaydedildi; yasal süre aşılmıştı.")
+
+
+@router.post("/veri-koruma/ihlal/{bid}/kapat")
+def breach_close(request: Request, bid: int, note: str = Form("")):
+    u = require_page(request, "/yonetim/veri-koruma", write=True)
+    db.run("breach_close", lambda cur: cur.execute("SELECT fn_breach_close(%s,%s,%s)", (bid, note[:500], u["id"])), u["id"])
+    return redirect("/yonetim/veri-koruma", "success", "İhlal kaydı kapatıldı.")
+
+
 @router.get("/hatalar", response_class=HTMLResponse)
 def errors(request: Request):
     require_page(request, "/yonetim/hatalar")

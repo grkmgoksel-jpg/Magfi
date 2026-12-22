@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Veri koruma{% endblock %}
+{% block heading %}Veri koruma{% endblock %}
+{% block content %}
+<div class="alert alert-light border small"><i class="bi bi-info-circle"></i>
+  Kullanıcılar Profil sayfasından erişim, taşınabilirlik ve silme başvurusu yapar. Yanıt süresi ve yasal dayanak hesabın
+  ülkesinden gelir. Her kararda gerekçe zorunludur ve kişiye bildirilir. Silme onaylanınca anonimleştirme ayrıca başlatılır:
+  ad, vergi numarası, iletişim adresleri ve giriş bilgileri geri döndürülemez biçimde kapatılır. Finansal kayıtlar, defter ve
+  denetim izi yasal saklama süresi boyunca takma adla korunur.</div>
+
+<div class="card mb-4"><div class="card-body">
+  <h5 class="card-title">Veri sahibi başvuruları <span class="card-sub">{{ requests|selectattr('status', 'in', ['RECEIVED', 'IN_PROGRESS'])|list|length }} açık</span></h5>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr>
+    <th>Başvuru</th><th>Hesap</th><th>Tür</th><th class="d-none d-md-table-cell">Son gün</th><th>Durum</th><th>Karar</th></tr></thead><tbody>
+  {% for r in requests %}
+  {% set kind = {'ACCESS': 'Erişim', 'ERASURE': 'Silme', 'PORTABILITY': 'Taşınabilirlik'}[r.request_type] %}
+  <tr class="dsr-row" id="basvuru-{{ r.data_subject_request_id }}">
+    <td class="num">#{{ r.data_subject_request_id }}<div class="small text-muted">{{ r.received_at|dt }}</div></td>
+    <td>{{ r.display_name }}<div class="small text-muted">{{ r.iso_country_code }} · {{ r.legal_basis }}</div></td>
+    <td>{{ kind }}{% if r.request_note %}<div class="small text-muted"><bdi dir="auto">{{ r.request_note }}</bdi></div>{% endif %}</td>
+    <td class="d-none d-md-table-cell">{{ r.due_at|d }}{% if r.is_overdue %} <span class="badge text-bg-danger">Süre aşıldı</span>{% endif %}</td>
+    <td>{{ badge(r.status)|safe }}
+      {% if r.review_note %}<div class="small text-muted"><bdi dir="auto">{{ r.review_note }}</bdi>{% if r.reviewed_by_name %} · {{ r.reviewed_by_name }}{% endif %}</div>{% endif %}
+      {% if r.retention_reason %}<div class="small text-muted">{{ r.retention_reason }}</div>{% endif %}</td>
+    <td>
+      {% if can_write and r.status == 'RECEIVED' %}
+      <form method="post" action="/yonetim/veri-koruma/basvuru/{{ r.data_subject_request_id }}/karar" class="d-flex flex-wrap gap-1">
+        <input name="note" class="form-control form-control-sm" style="min-width:180px" placeholder="Karar gerekçesi" aria-label="Karar gerekçesi" minlength="5" maxlength="500" required>
+        <button class="btn btn-sm btn-success" name="decision" value="1">Onayla</button>
+        <button class="btn btn-sm btn-outline-danger" name="decision" value="0">Reddet</button></form>
+      {% elif can_write and r.status == 'IN_PROGRESS' and r.request_type == 'ERASURE' %}
+      <form method="post" action="/yonetim/veri-koruma/basvuru/{{ r.data_subject_request_id }}/anonimlestir" class="d-flex flex-wrap gap-1">
+        <input name="confirm" class="form-control form-control-sm" style="max-width:160px" placeholder="ANONIMLESTIR" aria-label="Onay için ANONIMLESTIR yazın" required>
+        <button class="btn btn-sm btn-danger"><i class="bi bi-eraser"></i> Anonimleştir</button></form>
+      <div class="small text-muted mt-1">Geri alınamaz.</div>
+      {% elif can_write and r.has_export %}
+      <a class="btn btn-sm btn-outline-secondary" href="/yonetim/veri-koruma/basvuru/{{ r.data_subject_request_id }}.json"><i class="bi bi-filetype-json"></i> Döküm</a>
+      {% else %}<span class="text-muted small">–</span>{% endif %}
+    </td></tr>
+  {% else %}<tr><td colspan="6" class="text-muted small">Başvuru yok.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div></div>
+
+<div class="card"><div class="card-body">
+  <h5 class="card-title">Kişisel veri ihlalleri</h5>
+  {% if can_write %}
+  <form method="post" action="/yonetim/veri-koruma/ihlal" class="row g-2 align-items-end mb-3 breach-form">
+    <div class="col-md-3"><label class="form-label small" for="b-country">Ülke</label>
+      <select id="b-country" name="jurisdiction_id" class="form-select form-select-sm">
+        {% for c in countries %}<option value="{{ c.jurisdiction_id }}">{{ c.name }} · {{ c.breach_notify_hours }} saat</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label small" for="b-at">Tespit zamanı</label>
+      <input id="b-at" type="datetime-local" name="detected_at" class="form-control form-control-sm" required></div>
+    <div class="col-md-2"><label class="form-label small" for="b-n">Etkilenen hesap</label>
+      <input id="b-n" type="number" min="0" name="affected" value="0" class="form-control form-control-sm"></div>
+    <div class="col-md-4"><label class="form-label small" for="b-desc">Açıklama</label>
+      <input id="b-desc" name="description" class="form-control form-control-sm" minlength="10" maxlength="1000" required></div>
+    <div class="col-12"><button class="btn btn-sm btn-outline-danger"><i class="bi bi-exclamation-octagon"></i> İhlal kaydı aç</button></div>
+  </form>
+  {% endif %}
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr>
+    <th>Kayıt</th><th>Ülke</th><th>Açıklama</th><th>Bildirim süresi</th><th>Durum</th><th></th></tr></thead><tbody>
+  {% for b in breaches %}<tr id="ihlal-{{ b.data_breach_incident_id }}">
+    <td class="num">#{{ b.data_breach_incident_id }}<div class="small text-muted">{{ b.detected_at|dt }}</div></td>
+    <td>{{ b.iso_country_code }}</td>
+    <td class="small"><bdi dir="auto">{{ b.description }}</bdi>{% if b.affected_accounts %}<div class="text-muted">{{ b.affected_accounts }} hesap</div>{% endif %}</td>
+    <td class="small">{{ b.notification_deadline|dt }}
+      {% if b.is_overdue %}<span class="badge text-bg-danger">Süre aşıldı</span>
+      {% elif b.status == 'OPEN' %}<span class="badge text-bg-warning">{{ b.hours_left }} saat kaldı</span>
+      {% elif b.notified_in_time == false %}<span class="badge text-bg-danger">Geç bildirildi</span>{% endif %}</td>
+    <td>{{ badge(b.status)|safe }}{% if b.authority_reference %}<div class="small text-muted num">{{ b.authority_reference }}</div>{% endif %}
+      {% if b.closing_note %}<div class="small text-muted"><bdi dir="auto">{{ b.closing_note }}</bdi></div>{% endif %}</td>
+    <td>{% if can_write and b.status == 'OPEN' %}
+      <form method="post" action="/yonetim/veri-koruma/ihlal/{{ b.data_breach_incident_id }}/bildirildi" class="d-flex gap-1">
+        <input name="reference" class="form-control form-control-sm" placeholder="Bildirim referansı" aria-label="Bildirim referansı" minlength="3" maxlength="100" required>
+        <button class="btn btn-sm btn-outline-primary">Bildirildi</button></form>
+      {% elif can_write and b.status == 'NOTIFIED' %}
+      <form method="post" action="/yonetim/veri-koruma/ihlal/{{ b.data_breach_incident_id }}/kapat" class="d-flex gap-1">
+        <input name="note" class="form-control form-control-sm" placeholder="Kapanış gerekçesi" aria-label="Kapanış gerekçesi" minlength="5" maxlength="500" required>
+        <button class="btn btn-sm btn-outline-secondary">Kapat</button></form>
+      {% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="text-muted small">İhlal kaydı yok.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div></div>
+{% endblock %}

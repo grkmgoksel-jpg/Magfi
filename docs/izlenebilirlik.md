@@ -13,9 +13,8 @@ Sütunlar:
 Veritabanı testleri CI'da (`.github/workflows/testler.yml`, *veritabani* işi) temiz bir PostgreSQL 16 üzerinde her
 gönderimde çalışır. Duman testi (`tests/smoke_test.py`) ve diğer `tests/*.py` testleri *uctan-uca* ve *birim* işlerindedir.
 
-Durum özeti (bu sürümde): 115 gereksinimden **85 Karşılanıyor, 21 Kısmen, 9 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, FR-34, FR-36, FR-45, FR-46, FR-48, FR-52, FR-61,
-NFR-06, NFR-10, DR-14, DR-19, DR-30. Bunlardan FR-61/FR-46/FR-45
-(DR-19, DR-30, FR-34/DR-14) ve FR-36 sırayla kapatılıyor; satırlar her iş bittikçe güncellenir.
+Durum özeti (bu sürümde): 115 gereksinimden **92 Karşılanıyor, 15 Kısmen, 8 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, FR-36, FR-48, FR-52,
+NFR-06, NFR-10. Bunlardan FR-36 sıradaki iştir; satırlar her iş bittikçe güncellenir.
 
 ## Fonksiyonel gereksinimler (FR)
 
@@ -54,7 +53,7 @@ NFR-06, NFR-10, DR-14, DR-19, DR-30. Bunlardan FR-61/FR-46/FR-45
 | FR-31 | M | Kod değişmeden yeni yargı alanı | Karşılanıyor | 170 Meksika verisi; 160 `data_region` | `tests/db/15_regions_platforms.sql` S8(a…c) | Test |
 | FR-32 | S | Kayıt eşiği ve yükümlülük takibi | Kısmen | 030 `entity_jurisdiction_obligation` (eşik, kayıt durumu). Eksik: tetikleyici uyarısı (REGISTRATION_DEADLINE şablonu tanımlı, kullanılmıyor) | – | Test |
 | FR-33 | M | Tüzel kişilik ve yükümlülük tanımı | Karşılanıyor | 030 `legal_entity`, `entity_jurisdiction_obligation`; Finans → stopaj sorumlusu | `tests/db/30_country_taxes.sql` S2–S5 | Test |
-| FR-34 | M | CRM ve vergi profili (tarihçeli) | Kısmen | 020 `crm_account`, `kyc_status_history`; Profil. Eksik: `segment_history` yazılmıyor | `tests/db/70_kyc.sql` 280-e | Test |
+| FR-34 | M | CRM ve vergi profili (tarihçeli) | Karşılanıyor | 020 `crm_account`, `kyc_status_history`; 390 `fn_account_set_segment`, `segment_history` tetikleyicisi; Profil | `tests/db/70_kyc.sql` 280-e; `tests/db/99_3_data_subject_requests.sql` 390-f | Test |
 | FR-35 | M | KYC eşiği | Karşılanıyor | 280 `fn_kyc_required`, `fn_kyc_upload`, `fn_kyc_review`; Topluluk → Kimlik doğrulama, Yönetim → Kimlik onayı | `tests/db/70_kyc.sql` 280-a…e | Test |
 | FR-36 | M | Yaptırım ve AML taraması | Yok | Kayıt ve çekimde tarama yok | – | Test |
 | FR-37 | M | Çekimde iki faktörlü doğrulama | Karşılanıyor | 080 `fn_issue_otp`, `fn_verify_otp`; 040 `withdrawal` kısıtı; Para çek → doğrulama | `tests/db/10_tests.sql` S30(a…c) | Test |
@@ -65,8 +64,8 @@ NFR-06, NFR-10, DR-14, DR-19, DR-30. Bunlardan FR-61/FR-46/FR-45
 | FR-42 | C | DAC7 ve AB B2B raporlama verisi | Yok | Outbox hedefleri arasında DAC7 adı geçiyor; veri üretimi yok | – | Test |
 | FR-43 | M | Fatura numaralandırma (boşluksuz) | Karşılanıyor | 030 `invoice_series`; 080 `fn_next_document_number` | `tests/db/10_tests.sql` FR-43 | Test |
 | FR-44 | M | Saklama politikası | Karşılanıyor | 030 `retention_policy`; 170, 200 süreleri | – (veri; bkz. FR-45) | Test |
-| FR-45 | M | Saklama süresi koruması | Kısmen | 080 `fn_append_only` (finansal tablolar silinmez, MG005); 095 yetkiler. Eksik: `retention_policy`'ye bakan silme denetimi | `tests/db/10_tests.sql` S10, S28 | Test |
-| FR-46 | M | Süre sonunda anonimleştirme | Yok | `crm_account.anonymized_at`, `data_key_ref` sütunları var, dolduran fonksiyon yok | – | Test |
+| FR-45 | M | Saklama süresi koruması | Karşılanıyor | 080 `fn_append_only` (MG005); 390 `fn_retention_until`, `fn_retention_guard` (hesap ve KYC belgesi silinmez, MG042) | `tests/db/10_tests.sql` S10, S28; `tests/db/99_3_data_subject_requests.sql` 390-e | Test |
+| FR-46 | M | Süre sonunda anonimleştirme | Karşılanıyor | 390 `fn_dsr_anonymize` (kişisel alanlar kapatılır, `anonymized_at`; bakiye/açık çekim varsa MG043); Yönetim → Veri koruma. Not: hesap başına anahtar yok, şifreli metin silinir | `tests/db/99_3_data_subject_requests.sql` 390-c, d | Test |
 | FR-47 | M | Dönem kapanışı ve kilitleme | Karşılanıyor | 080 `fn_close_period`, `fn_reopen_period`, dönem kilidi tetikleyicisi; 310 hatırlatma; Finans → Dönemler | `tests/db/10_tests.sql` S21; `tests/db/95_period_close.sql` | Test |
 | FR-48 | M | Belge yönü ve alıcı adına belge (self-billing) | Kısmen | 050 `invoice.document_type`, `direction`. Eksik: SELF_BILLED belge üreten akış (yalnız Magfi'nin komisyon faturası kesiliyor) | – | Test |
 | FR-49 | M | Düzeltme belgesi (credit note) | Karşılanıyor | 380 `fn_credit_note_issue`, ters kayıt tetikleyicisi (CREDIT_NOTE serisi, `fn_next_document_number`); Topluluk → Faturalar | `tests/db/99_2_credit_note.sql` 380-a…d; `tests/smoke_test.py` | Test |
@@ -81,7 +80,7 @@ NFR-06, NFR-10, DR-14, DR-19, DR-30. Bunlardan FR-61/FR-46/FR-45
 | FR-58 | S | İndirilecek KDV (girdi KDV'si) | Yok | Yalnız `tax_line.is_input_vat` sütunu | – | Test + İnceleme |
 | FR-59 | S | Hizmetin yeri verisi | Karşılanıyor | 040 `financial_transaction.place_of_supply_id`; 210 ödeme kaydı | İnceleme (şema); `tests/db/30_country_taxes.sql` | Test |
 | FR-60 | S | Şüpheli işlem izleme ve bildirim verisi | Kısmen | 290 `aml_case` → STR outbox (`fn_aml_case_review`). Eksik: tek kural (FR-38); STR biçimi yok | `tests/db/80_fraud.sql` 290-d | Test |
-| FR-61 | M | Veri sahibi hakları, rıza ve ihlal bildirimi | Kısmen | 020 `consent_record`. Eksik: başvuru ve ihlal kaydı akışı (`data_subject_request`, `data_breach_incident` kullanılmıyor) | – | Test |
+| FR-61 | M | Veri sahibi hakları, rıza ve ihlal bildirimi | Karşılanıyor | 020 `consent_record`; 390 `fn_dsr_create/review/export`, `fn_breach_open/notified/close`, `v_dsr_queue`, `v_breach_status`; Profil → Kişisel verilerim, Yönetim → Veri koruma | `tests/db/99_3_data_subject_requests.sql` 390-a, b, g | Test |
 | FR-62 | C | Şirketler arası işlemler | Yok | Yalnız `financial_transaction` sütunları | – | Test + İnceleme |
 | FR-63 | M | Telegram ile giriş (v3.0) | Karşılanıyor | 020 `auth_identity`; `app/auth.py`; Giriş → Telegram ile giriş | `tests/test_telegram_login.py`; `tests/test_telegram_verify.py` | Test |
 | FR-64 | M | E-posta / Telegram bildirimleri (v3.0) | Karşılanıyor | 070 `notification`; `fn_notify`; `app/notify.py`; 300, 310, 320 | `tests/db/90_withholding.sql`; `tests/db/95_period_close.sql`; `tests/smoke_test.py` | Test |
@@ -98,7 +97,7 @@ NFR-06, NFR-10, DR-14, DR-19, DR-30. Bunlardan FR-61/FR-46/FR-45
 | NFR-03 | M | ACID ve eşzamanlılık | Karşılanıyor | `app/db.py` `run` (SERIALIZABLE, yeniden deneme); satır kilitleri | `tests/test_perf.py`; `tests/load_test.py` | Test |
 | NFR-04 | M | Değiştirilemezlik | Karşılanıyor | 080 `fn_append_only` (MG005); 150 `sp_reverse_journal_entry`; 095 yetkiler | `tests/db/10_tests.sql` S10, S28, 150-REV | Test |
 | NFR-05 | M | Denetim izi | Karşılanıyor | 060 `audit_log`; 080 `fn_audit_row` (şifreli eski/yeni değer); Yönetim → Denetim izi | `tests/db/10_tests.sql` S10, S21(c); `tests/smoke_test.py` | Test |
-| NFR-06 | M | Veri koruma ve veri ikameti | Kısmen | 160 `data_region`, `residency_region`; pgcrypto. Eksik: bölge düğümlerine fiilî ayrım, veri sahibi hakları (FR-61) | `tests/db/15_regions_platforms.sql` S8(c) | Test |
+| NFR-06 | M | Veri koruma ve veri ikameti | Kısmen | 160 `data_region`, `residency_region`; pgcrypto; 390 veri sahibi hakları ve anonimleştirme. Eksik: bölge düğümlerine fiilî ayrım | `tests/db/15_regions_platforms.sql` S8(c) | Test |
 | NFR-07 | M | Güvenlik ve yetkilendirme | Karşılanıyor | 095 roller; `app/access.py`; `fn_login` (bcrypt, kilit); `*_enc` alanlar | `tests/db/10_tests.sql` S28; `tests/test_guard.py`; `tests/smoke_test.py` | Test |
 | NFR-08 | S | Performans | Kısmen | 250 indeksler; README bölüm 6. Eksik: 50 milyon satırlık referans yükte ölçüm | `tests/test_perf.py`; `tests/load_test.py` | Test |
 | NFR-09 | S | Ölçeklenebilirlik | Kısmen | 040 aylık bölümleme; 250, 350 indeksler. Eksik: 10 kat hacimde ölçüm | `tests/db/20_explain_partition.sql` DR-17 | Test |
@@ -127,12 +126,12 @@ Ek C'deki tasarım öğeleri esas alındı; durum, öğenin şemada var olduğu 
 | DR-11 | M | Çift para birimli tutar sütunları | Karşılanıyor | 040 `amount`, `amount_local`, `fx_rate_id` | `tests/db/30_country_taxes.sql` | Test |
 | DR-12 | M | Vergi satırı tablosu | Karşılanıyor | 040 `tax_line` | `tests/db/30_country_taxes.sql` S2–S5 | Test |
 | DR-13 | M | Kur farkı tablosu (fx_ledger) | Karşılanıyor | 040 `fx_ledger` (append-only); 370 REALIZED kayıtları (tüzel kişilik, dönem, journal_entry, fonksiyonel tutar); gerçekleşmemiş fark 360 `v_fx_difference`, ikisi birlikte `v_fx_result` | `tests/db/99_1_realized_fx.sql`; `tests/db/98_fx_difference.sql` | Test |
-| DR-14 | M | CRM ve profil tabloları | Kısmen | 020 `crm_account`, `tax_id_validation_history`, `kyc_status_history`, `segment_history`. Eksik: `segment_history` yazılmıyor | `tests/db/70_kyc.sql` 280-e | Test |
+| DR-14 | M | CRM ve profil tabloları | Karşılanıyor | 020 `crm_account`, `tax_id_validation_history`, `kyc_status_history`, `segment_history` (390: tetikleyiciyle yazılır) | `tests/db/70_kyc.sql` 280-e; `tests/db/99_3_data_subject_requests.sql` 390-f | Test |
 | DR-15 | M | Silinmez denetim izi tablosu | Karşılanıyor | 060 `audit_log` (yalnız INSERT) | `tests/db/10_tests.sql` S10 | Test |
 | DR-16 | M | Dış bildirim kuyruğu | Karşılanıyor | 050 `external_compliance_queue` | `tests/test_efatura_xsd.py`; `tests/db/80_fraud.sql` 290-d | Test |
 | DR-17 | S | Bölümlendirme | Karşılanıyor | 040 aylık RANGE bölümler | `tests/db/20_explain_partition.sql` DR-17 | Test |
 | DR-18 | S | Raporlama veri modeli | Karşılanıyor | 340 materialized view'lar, `fn_refresh_report_views` (CONCURRENTLY) | `tests/db/97_report_matviews.sql` 340-a, 340-b | Test |
-| DR-19 | M | Saklama politikası tablosu | Kısmen | 030 `retention_policy`. Eksik: tabloya bakan bir denetim | – | Test |
+| DR-19 | M | Saklama politikası tablosu | Karşılanıyor | 030 `retention_policy` (390: tohum migration'da, `fn_retention_until` okur) | `tests/db/99_3_data_subject_requests.sql` 390-e | Test |
 | DR-20 | M | Durum makinesi tabloları | Karşılanıyor | 040 `state_transition_rule`, `state_history` | `tests/db/10_tests.sql` S14(a) | Test |
 | DR-21 | M | Idempotency kısıtı | Karşılanıyor | 040 `idempotency_key` (UNIQUE) | `tests/db/50_refunds.sql` 260-b | Test |
 | DR-22 | M | Veri ikamet bölgesi | Karşılanıyor | `residency_region` (crm_account, wallet, invoice, outbox); 160 `data_region` | `tests/db/15_regions_platforms.sql` S8(c) | Test |
@@ -143,7 +142,7 @@ Ek C'deki tasarım öğeleri esas alındı; durum, öğenin şemada var olduğu 
 | DR-27 | S | Belge takip tabloları | Kısmen | 050 `withholding_certificate` (kullanılıyor); 020 `residency_certificate` (kullanılmıyor) | `tests/db/90_withholding.sql` | Test |
 | DR-28 | S | Dış mutabakat tabloları | Karşılanıyor | 050 `psp_statement`, `psp_statement_line` | `tests/smoke_test.py` (ekstre) | Test |
 | DR-29 | S | AML vaka tablosu | Karşılanıyor | 060 `aml_case` | `tests/db/80_fraud.sql` | Test |
-| DR-30 | M | Gizlilik kayıt tabloları | Kısmen | 020 `consent_record` (kullanılıyor); 060 `data_subject_request`, `data_breach_incident` (kullanılmıyor) | – | Test |
+| DR-30 | M | Gizlilik kayıt tabloları | Karşılanıyor | 020 `consent_record`; 060 `data_subject_request`, `data_breach_incident` (390: başvuru ve ihlal akışları) | `tests/db/99_3_data_subject_requests.sql` | Test |
 | DR-31 | M | Kimlik ve oturum tabloları (v3.0) | Karşılanıyor | 020 `auth_identity`, `auth_session` | `tests/test_telegram_login.py`; `tests/smoke_test.py` | Test |
 | DR-32 | M | İletişim, bildirim ve kod tabloları (v3.0) | Karşılanıyor | 020 `contact_point`; 070 `notification`, `one_time_code` | `tests/db/10_tests.sql` S30 | Test |
 | DR-33 | S | İçe / dışa aktarım tabloları (v3.0) | Karşılanıyor | 070 `data_exchange_job`, `data_exchange_error` | `tests/db/10_tests.sql` S31 | Test |
@@ -155,6 +154,5 @@ v3.0 DR-31–34'ü birlikte "[M/S]" olarak verir; buradaki öncelikler bağlı o
 ## E/R tablosu → gereksinim (Ek D)
 
 Ek D'deki 45 tablonun eşlemesi şemayla aynıdır; her tablo yukarıdaki DR satırlarından birinde geçer. Uygulamada
-hiçbir fonksiyonun yazmadığı tablolar: `residency_certificate` (DR-27),
-`data_subject_request` ve `data_breach_incident` (DR-30), `segment_history` (DR-14).
+hiçbir fonksiyonun yazmadığı tablo: `residency_certificate` (DR-27, FR-51 [S]).
 v3.0 ile gelen 8 tablo (DR-31–34) Ek D'de yoktur; yukarıda ayrıca listelenmiştir.

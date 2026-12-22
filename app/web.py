@@ -43,6 +43,7 @@ def money(v, cur=None, digits=2):
 
 
 STATUS_TR = {
+    "IN_PROGRESS": ("Uygulanıyor", "info"), "PARTIALLY_COMPLETED": ("Kısmen tamamlandı", "info"), "NOTIFIED": ("Bildirildi", "info"),
     "PENDING": ("Bekliyor", "warning"), "CONFIRMED": ("Onaylandı", "success"), "FAILED": ("Başarısız", "danger"),
     "REQUESTED": ("Talep edildi", "warning"), "PROCESSING": ("İşleniyor", "info"), "COMPLETED": ("Tamamlandı", "success"),
     "CANCELLED": ("İptal", "secondary"), "PENDING_APPROVAL": ("Onay bekliyor", "warning"),

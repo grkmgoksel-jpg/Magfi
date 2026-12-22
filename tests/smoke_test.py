@@ -3,6 +3,7 @@
 Kullanım:  python tests/smoke_test.py [http://localhost:8000]
 Önkoşul:   python scripts/setup_db.py --reset --demo  ve  uvicorn app.main:app
 """
+import datetime
 import json
 import re
 import sys
@@ -615,13 +616,64 @@ check("denetçi: hiçbir finans sayfasında yazma formu görmez",
 check("denetçi: şüpheli işlemleri okur, karar veremez",
       "aml-case" in aud.get("/yonetim/supheli").text and 'action="/yonetim/supheli' not in aud.get("/yonetim/supheli").text)
 
+# ---------- FR-61 / FR-46 / FR-45: veri sahibi başvurusu, anonimleştirme, ihlal kaydı ----------
+dname = "dsr" + uuid.uuid4().hex[:8]
+httpx.post(f"{BASE}/kayit", data={"role": "ADVERTISER", "username": dname, "password": "demo1234", "display_name": f"Silinecek {dname}",
+                                  "country": "TR", "b2b": "B2C", "email": f"{dname}@ornek.local", "consent": "1"})
+ds = login(dname)
+check("veri: profilde kişisel veri başvurusu formu var", 'action="/profil/veri-talebi"' in ds.get("/profil").text)
+r = ds.post("/profil/veri-talebi", data={"request_type": "ACCESS", "note": "Verilerimi görmek istiyorum"})
+check("veri: erişim başvurusu alınır", "Başvurunuz alındı" in flash(r), flash(r))
+
+
+def dsr_row(text=None):
+    page = text or adm.get("/yonetim/veri-koruma").text
+    row = next((x for x in page.split('<tr class="dsr-row"')[1:] if dname in x.split("</tr>")[0]), "")
+    return row.split("</tr>")[0]
+
+
+rid = re.search(r'id="basvuru-(\d+)"', dsr_row())[1]
+r = adm.post(f"/yonetim/veri-koruma/basvuru/{rid}/karar", data={"decision": "1", "note": "  "}, headers={"referer": f"{BASE}/yonetim/veri-koruma"})
+check("veri: gerekçesiz karar reddedilir (23514)", "kurallara uymuyor" in flash(r), flash(r))
+r = adm.post(f"/yonetim/veri-koruma/basvuru/{rid}/karar", data={"decision": "1", "note": "Kimlik doğrulandı, döküm hazır"})
+check("veri: erişim onayı dökümü hazırlar", "döküm" in flash(r).lower(), flash(r))
+r = ds.get(f"/profil/veri-talebi/{rid}.json")
+check("veri: kişi kendi dökümünü JSON olarak indirir", r.status_code == 200 and r.headers["content-type"].startswith("application/json")
+      and f"Silinecek {dname}" in r.text and "secret" not in r.text, r.status_code)
+check("veri: başkasının dökümü indirilemez", not adv.get(f"/profil/veri-talebi/{rid}.json").headers.get("content-type", "").startswith("application/json"))
+r = ds.post("/profil/veri-talebi", data={"request_type": "ERASURE", "note": ""})
+eid = re.search(r'id="basvuru-(\d+)"', dsr_row())[1]
+adm.post(f"/yonetim/veri-koruma/basvuru/{eid}/karar", data={"decision": "1", "note": "Silme talebi uygun"})
+r = adm.post(f"/yonetim/veri-koruma/basvuru/{eid}/anonimlestir", data={"confirm": "evet"})
+check("veri: onay yazılmadan anonimleştirme başlamaz", "ANONIMLESTIR" in flash(r), flash(r))
+r = adm.post(f"/yonetim/veri-koruma/basvuru/{eid}/anonimlestir", data={"confirm": "ANONIMLESTIR"})
+check("veri: silme başvurusu anonimleştirmeyle tamamlanır", "anonimleştirildi" in flash(r), flash(r))
+lc2 = httpx.Client(base_url=BASE, follow_redirects=False, timeout=20, limits=LIMITS, cookies={"lang": "tr"})
+r = lc2.post("/giris", data={"username": dname, "password": "demo1234"})
+check("veri: anonimleştirilen hesapla giriş yapılamaz", "magfi_session" not in r.headers.get("set-cookie", ""))
+check("veri: açık oturum da sonlanır", ds.get("/reklamveren").status_code in (303, 401, 403))
+check("veri: yönetici listesinde ad kalmaz", dsr_row() == "" and "Anonim hesap #" in adm.get("/yonetim/veri-koruma").text)
+detected = (datetime.datetime.now() - datetime.timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M")
+r = adm.post("/yonetim/veri-koruma/ihlal", data={"jurisdiction_id": "1", "detected_at": detected, "affected": "2",
+                                               "description": f"Duman testi ihlali {dname}"})
+check("ihlal: kayıt açılır, süre işler", "İhlal kaydı açıldı" in flash(r), flash(r))
+page = adm.get("/yonetim/veri-koruma").text
+bid = re.search(rf'id="ihlal-(\d+)">(?:(?!</tr>).)*?{dname}', page, re.S)[1]
+check("ihlal: kalan süre gösterilir (TR 72 saat)", "saat kaldı" in page.split(f'id="ihlal-{bid}"')[1].split("</tr>")[0])
+r = adm.post(f"/yonetim/veri-koruma/ihlal/{bid}/bildirildi", data={"reference": "KVKK-DUMAN-1"})
+check("ihlal: otoriteye bildirim süresinde kaydedilir", "bildirim kaydedildi" in flash(r).lower(), flash(r))
+r = adm.post(f"/yonetim/veri-koruma/ihlal/{bid}/kapat", data={"note": "Etki giderildi"})
+check("ihlal: kayıt gerekçeyle kapatılır", "kapatıldı" in flash(r), flash(r))
+t = aud.get("/yonetim/veri-koruma").text
+check("denetçi: veri koruma sayfasını okur, karar veremez", "ihlal-" in t and 'action="/yonetim/veri-koruma' not in t)
+
 # ---------- Her rol yalnız kendi alanını görür (menü = erişim) ----------
 AREAS = {
     "reklamveren": (adv, ["/reklamveren", "/reklamveren/bakiye-yukle", "/reklamveren/kampanyalar", "/reklamveren/islemler"]),
     "topluluk": (own, ["/topluluk", "/topluluk/cekim", "/topluluk/kimlik", "/topluluk/faturalar", "/topluluk/stopaj"]),
     "finans": (fin, FIN_PAGES[:-1]),
-    "denetci": (aud, [*FIN_PAGES, "/yonetim/supheli"]),
-    "admin": (adm, ["/yonetim", "/yonetim/topluluklar", "/yonetim/kimlik", "/yonetim/supheli", "/yonetim/hatalar", *FIN_PAGES]),
+    "denetci": (aud, [*FIN_PAGES, "/yonetim/supheli", "/yonetim/veri-koruma"]),
+    "admin": (adm, ["/yonetim", "/yonetim/topluluklar", "/yonetim/kimlik", "/yonetim/supheli", "/yonetim/veri-koruma", "/yonetim/hatalar", *FIN_PAGES]),
 }
 EVERY = sorted({p for _, ps in AREAS.values() for p in ps})
 for name, (c, mine) in AREAS.items():
