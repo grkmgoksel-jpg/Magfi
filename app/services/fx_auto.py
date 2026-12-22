@@ -75,7 +75,9 @@ def fetch_and_import(actor=None, budget=None) -> str:
     """
     import time
     deadline = time.monotonic() + budget if budget else None
-    content = transfer.fetch_tcmb(attempts=2, pause=0.5, deadline=deadline) if deadline else transfer.fetch_tcmb()
+    from .breaker import guard
+    with guard("FX_TCMB"):   # NFR-10: TCMB yanıt vermiyorsa açık devrede beklenmez
+        content = transfer.fetch_tcmb(attempts=2, pause=0.5, deadline=deadline) if deadline else transfer.fetch_tcmb()
     d = bulletin_date(content)
     if d is None:
         raise ValueError("TCMB yanıtında bülten tarihi bulunamadı")
@@ -106,10 +108,12 @@ ECB_PUBLISH_TZ = ZoneInfo("Europe/Berlin")
 
 def fetch_ecb(symbols, timeout=15) -> dict:
     """ECB referans kurları (EUR tabanlı): {'date': 'YYYY-MM-DD', 'rates': {'BRL': 6.12, ...}}."""
-    r = httpx.get(settings.ecb_url, params={"base": "EUR", "symbols": ",".join(sorted(symbols))}, timeout=timeout,
-                  follow_redirects=True)
-    r.raise_for_status()
-    return r.json()
+    from .breaker import guard
+    with guard("FX_ECB"):
+        r = httpx.get(settings.ecb_url, params={"base": "EUR", "symbols": ",".join(sorted(symbols))}, timeout=timeout,
+                      follow_redirects=True)
+        r.raise_for_status()
+        return r.json()
 
 
 def _tcmb_eur_try(cur):
@@ -207,9 +211,12 @@ def import_ecb(cur, fetch=fetch_ecb) -> str:
 # ---------------- Piyasa kuru (karşılaştırma + yedek kaynak) ----------------
 def fetch_market(symbols, timeout=15) -> list:
     """[{'date': 'YYYY-MM-DD', 'base': 'USD', 'quote': 'TRY', 'rate': 51.36}, ...]"""
-    r = httpx.get(settings.fx_api_url, params={"base": "USD", "quotes": ",".join(symbols)}, timeout=timeout, follow_redirects=True)
-    r.raise_for_status()
-    return r.json()
+    from .breaker import guard
+    with guard("FX_MARKET"):
+        r = httpx.get(settings.fx_api_url, params={"base": "USD", "quotes": ",".join(symbols)}, timeout=timeout,
+                      follow_redirects=True)
+        r.raise_for_status()
+        return r.json()
 
 
 def import_market(cur, fetch=fetch_market, now=None) -> int:

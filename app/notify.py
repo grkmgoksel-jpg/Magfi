@@ -19,7 +19,7 @@ import httpx
 
 from . import db
 from .config import settings
-from .services import alarms, fx_auto, reminders, sanctions
+from .services import alarms, breaker, fx_auto, reminders, sanctions
 
 log = logging.getLogger("magfi.notify")
 DEV_INBOX = deque(maxlen=200)   # geliştirme modunda gönderilen mesajlar (OTP dahil)
@@ -145,8 +145,15 @@ def process_notifications():
                               n.related_type, n.related_id,
                               fn_contact_address(n.contact_point_id) AS address, {LANG_SQL} AS lang
                          FROM notification n {LANG_JOIN} WHERE n.status = 'QUEUED' AND n.template_code NOT LIKE 'OTP_%'
+                          AND n.next_attempt_at <= now()
                         ORDER BY n.created_at LIMIT 20""")
+    closed = {}   # NFR-10: kanal başına devre kesici kararı bu tur için bir kez alınır
     for r in rows:
+        ch = r["channel"]
+        if ch not in closed:
+            closed[ch] = breaker.allow(ch)
+        if not closed[ch]:
+            continue   # devre açık: bildirim beklemede kalır, deneme hakkı harcanmaz
         try:
             # Metin üretimi de try içinde: hatalı parametreli tek bildirim kuyruğu ve işçinin diğer işlerini kilitlemesin
             text = render(r["template_code"], r["template_params"], r["lang"])
@@ -154,35 +161,40 @@ def process_notifications():
                 if r["channel"] == "TELEGRAM" else None
             provider = send(r["channel"], r["address"], text, localize("Magfi bildirimi", r["lang"]), account=r["crm_account_id"],
                             buttons=buttons)
-            db.query("UPDATE notification SET status='SENT', sent_at=now(), provider=%s, attempts=attempts+1 "
-                     "WHERE notification_id=%s", (provider, r["notification_id"]))
+            db.query("SELECT fn_notification_result(%s, TRUE, %s)", (r["notification_id"], provider))
+            breaker.record(ch, True)
         except Exception as e:  # noqa: BLE001
-            new_status = "MANUAL_REVIEW" if r["attempts"] + 1 >= 5 else "QUEUED"
-            db.query("UPDATE notification SET attempts=attempts+1, status=%s WHERE notification_id=%s",
-                     (new_status, r["notification_id"]))
+            # Üstel geri çekilmeyle yeniden denenir, 5. başarısızlıkta MANUAL_REVIEW (fn_notification_result)
+            db.query("SELECT fn_notification_result(%s, FALSE, NULL)", (r["notification_id"],))
+            if not isinstance(e, (KeyError, ValueError, TypeError)):   # şablon hatası servis hatası değildir
+                breaker.record(ch, False, str(e))
+                closed[ch] = breaker.allow(ch)
             db.log_error("MGN01", "notification_worker", str(e), request_ref=str(r["notification_id"]), handling="RETRIED")
 
 
 def process_outbox():
     from .services.efatura import build_invoice_xml, validate
+    if not breaker.allow("GIB_EFATURA"):
+        return   # NFR-10: devre açık; kayıtlar PENDING kalır, deneme hakkı harcanmaz, harcamalar etkilenmez
     rows = db.query("SELECT queue_id, reference_id FROM external_compliance_queue "
                     "WHERE status='PENDING' AND target_system='GIB_EFATURA' AND next_attempt_at <= now() LIMIT 10")
     for r in rows:
         try:
             xml = build_invoice_xml(r["reference_id"])
             problems = validate(xml)
-            if problems:
-                db.query("UPDATE external_compliance_queue SET status='MANUAL_REVIEW', attempts=attempts+1, updated_at=now() "
-                         "WHERE queue_id=%s", (r["queue_id"],))
+            if problems:   # belge kendisi hatalı: yeniden denemek düzeltmez, doğrudan elle incelemeye
+                db.query("SELECT fn_outbox_result(%s, FALSE, NULL, %s, TRUE)", (r["queue_id"], "; ".join(problems)[:500]))
                 db.log_error("MGI01", "efatura_outbox", "; ".join(problems), request_ref=str(r["queue_id"]))
                 continue
-            db.query("UPDATE external_compliance_queue SET status='ACCEPTED', attempts=attempts+1, updated_at=now(), "
-                     "external_ref=%s WHERE queue_id=%s", ("TEST-" + uuid.uuid4().hex[:10].upper(), r["queue_id"]))
+            db.query("SELECT fn_outbox_result(%s, TRUE, %s)", (r["queue_id"], "TEST-" + uuid.uuid4().hex[:10].upper()))
+            breaker.record("GIB_EFATURA", True)
         except Exception as e:  # noqa: BLE001
-            db.query("UPDATE external_compliance_queue SET attempts=attempts+1, next_attempt_at=now()+interval '1 minute', "
-                     "status=CASE WHEN attempts+1>=max_attempts THEN 'MANUAL_REVIEW' ELSE status END WHERE queue_id=%s",
-                     (r["queue_id"],))
+            # Üstel geri çekilme (60, 120, 240 … sn), deneme sınırında MANUAL_REVIEW (fn_outbox_result)
+            db.query("SELECT fn_outbox_result(%s, FALSE, NULL, %s)", (r["queue_id"], str(e)[:500]))
+            breaker.record("GIB_EFATURA", False, str(e))
             db.log_error("MGX01", "efatura_outbox", str(e), request_ref=str(r["queue_id"]), handling="RETRIED")
+            if not breaker.allow("GIB_EFATURA"):
+                return
 
 
 JOBS = (  # adlar çağrı anında çözülür (testler işleri değiştirebilsin)

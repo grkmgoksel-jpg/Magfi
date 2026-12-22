@@ -1161,5 +1161,19 @@
 "Mutabakat sorgularından biri satır döndürürse": "Se alguma consulta de conciliação devolver linhas",
 "Bu günlük denetim izinden ayrı tutulur; iletilerdeki IBAN, kart, e-posta, telefon ve kimlik numaraları yazılırken maskelenir.": "Este registo é mantido separado da trilha de auditoria; IBAN, cartões, e-mails, telefones e números de identificação nas mensagens são mascarados ao serem gravados.",
 "Eşik güncellendi; değişiklik denetim izine yazıldı.": "Limite atualizado; a alteração foi registada na auditoria.",
-"Eşikler ölçüldü.": "Limites medidos."
+"Eşikler ölçüldü.": "Limites medidos.",
+"Dış servisler": "Serviços externos",
+"ardışık hatalarda devre açılır, servis bekleme süresince çağrılmaz; harcamalar beklemeden sürer, bekleyen gönderimler üstel aralıklarla yeniden denenir": "o circuito abre após falhas consecutivas e o serviço não é chamado durante a espera; os gastos continuam sem esperar e os envios pendentes são repetidos em intervalos exponenciais",
+"Servis": "Serviço",
+"Ardışık hata": "Falhas consecutivas",
+"Son başarılı": "Último sucesso",
+"Son hata": "Última falha",
+"Kapalı (çalışıyor)": "Fechado (funcionando)",
+"dk bekleme": "min de espera",
+"Deneniyor": "Testando",
+"Devreyi kapat": "Fechar circuito",
+"Devre kapatıldı; servis bir sonraki turda yeniden denenecek.": "Circuito fechado; o serviço será tentado novamente na próxima rodada.",
+"Açık devre kesici": "Disjuntor aberto",
+"servis": "serviço",
+"Bir dış servisin devre kesicisi açılırsa": "Se o disjuntor de um serviço externo abrir"
 }

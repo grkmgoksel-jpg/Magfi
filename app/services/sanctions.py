@@ -77,14 +77,17 @@ def check(name: str, country: str | None) -> dict:
     if not settings.sanctions_url:
         m = _match_test(name, country)
         return {"result": "MATCH" if m else "CLEAR", "list": current_list(), "matches": m}
+    from .breaker import Open, guard
     try:
-        r = httpx.post(f"{settings.sanctions_url}/screen", json={"name": name, "country": country}, timeout=10, headers=_headers())
-        r.raise_for_status()
-        j = r.json()
+        with guard("SANCTIONS"):   # NFR-10: sağlayıcı yanıt vermiyorsa açık devrede beklenmez
+            r = httpx.post(f"{settings.sanctions_url}/screen", json={"name": name, "country": country}, timeout=10,
+                           headers=_headers())
+            r.raise_for_status()
+            j = r.json()
         matches = [{"ref": str(x["ref"]), "name": x.get("name"), "program": x.get("program"), "score": x.get("score")}
                    for x in j.get("matches", [])]
         lst = {"provider": "API", "version": str(j["version"]), "published_at": j.get("published_at"), "entries": j.get("entries")}
-    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+    except (Open, httpx.HTTPError, ValueError, KeyError, TypeError):
         return {"result": "UNAVAILABLE", "list": None, "matches": []}
     return {"result": "MATCH" if matches else "CLEAR", "list": lst, "matches": matches}
 

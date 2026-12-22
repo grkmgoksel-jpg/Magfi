@@ -1161,5 +1161,19 @@
 "Mutabakat sorgularından biri satır döndürürse": "Dacă o interogare de reconciliere returnează rânduri",
 "Bu günlük denetim izinden ayrı tutulur; iletilerdeki IBAN, kart, e-posta, telefon ve kimlik numaraları yazılırken maskelenir.": "Acest jurnal este separat de jurnalul de audit; IBAN-urile, cardurile, e-mailurile, telefoanele și numerele de identificare din mesaje sunt mascate la scriere.",
 "Eşik güncellendi; değişiklik denetim izine yazıldı.": "Pragul a fost actualizat; modificarea a fost scrisă în jurnalul de audit.",
-"Eşikler ölçüldü.": "Pragurile au fost măsurate."
+"Eşikler ölçüldü.": "Pragurile au fost măsurate.",
+"Dış servisler": "Servicii externe",
+"ardışık hatalarda devre açılır, servis bekleme süresince çağrılmaz; harcamalar beklemeden sürer, bekleyen gönderimler üstel aralıklarla yeniden denenir": "circuitul se deschide după erori consecutive, iar serviciul nu este apelat în timpul așteptării; cheltuielile continuă fără așteptare, iar trimiterile în așteptare sunt reîncercate la intervale exponențiale",
+"Servis": "Serviciu",
+"Ardışık hata": "Erori consecutive",
+"Son başarılı": "Ultimul succes",
+"Son hata": "Ultima eroare",
+"Kapalı (çalışıyor)": "Închis (funcționează)",
+"dk bekleme": "min de așteptare",
+"Deneniyor": "Se încearcă",
+"Devreyi kapat": "Închide circuitul",
+"Devre kapatıldı; servis bir sonraki turda yeniden denenecek.": "Circuit închis; serviciul va fi reîncercat la următoarea rundă.",
+"Açık devre kesici": "Întrerupător deschis",
+"servis": "serviciu",
+"Bir dış servisin devre kesicisi açılırsa": "Dacă se deschide întrerupătorul unui serviciu extern"
 }

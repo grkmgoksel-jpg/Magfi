@@ -355,7 +355,13 @@ def vat_id_save(request: Request, number: str = Form(...)):
     no = vies.normalize(info["country"], number)
     if not no:
         return redirect("/profil", "warning", "KDV numarasının biçimi geçersiz.")
-    result = vies.check(info["country"], no)
+    from .services import breaker
+    # NFR-10: VIES devresi açıksa beklenmez; numara kaydedilir, standart KDV uygulanır (FR-29)
+    if breaker.allow("VIES"):
+        result = vies.check(info["country"], no)
+        breaker.record("VIES", result != "UNAVAILABLE", None if result != "UNAVAILABLE" else "VIES yanıt vermedi")
+    else:
+        result = "UNAVAILABLE"
     db.run("vat_id_save", lambda cur: cur.execute("SELECT fn_tax_id_record(%s,%s,'VIES',%s,NULL)", (user["id"], no, result)), user["id"])
     kind, msg = {"VALID": ("success", "KDV numaranız doğrulandı; komisyon faturanıza KDV eklenmez (ters yükümlülük)."),
                  "INVALID": ("danger", "KDV numarası VIES'te geçerli görünmüyor; standart KDV uygulanır."),

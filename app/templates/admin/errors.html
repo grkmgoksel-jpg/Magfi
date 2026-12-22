@@ -23,6 +23,19 @@
   </tbody></table></details>{% endif %}
   <p class="small text-muted mb-0 mt-2">Bu günlük denetim izinden ayrı tutulur; iletilerdeki IBAN, kart, e-posta, telefon ve kimlik numaraları yazılırken maskelenir.</p>
 </div></div>
+<div class="card mb-4" id="breakers"><div class="card-body">
+  <h5 class="card-title">Dış servisler <span class="card-sub">ardışık hatalarda devre açılır, servis bekleme süresince çağrılmaz; harcamalar beklemeden sürer, bekleyen gönderimler üstel aralıklarla yeniden denenir</span></h5>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Servis</th><th>Durum</th><th class="text-end">Ardışık hata</th><th class="text-end">Bekleyen</th><th>Son başarılı</th><th>Son hata</th><th></th></tr></thead><tbody>
+  {% for b in breakers %}<tr{% if b.state != 'CLOSED' %} class="table-warning"{% endif %}>
+    <td><code>{{ b.service_code }}</code><div class="small text-muted">{{ b.description }}</div></td>
+    <td class="text-nowrap">{% if b.state == 'CLOSED' %}<span class="badge text-bg-success">Kapalı (çalışıyor)</span>{% elif b.state == 'OPEN' %}<span class="badge text-bg-danger"><i class="bi bi-slash-circle"></i> Açık</span><div class="small text-muted">{{ b.opened_at|dms }} · {{ b.open_seconds // 60 }} dk bekleme</div>{% else %}<span class="badge text-bg-warning">Deneniyor</span>{% endif %}</td>
+    <td class="text-end">{{ b.failure_count }} / {{ b.failure_threshold }}</td>
+    <td class="text-end">{{ b.pending }}</td>
+    <td class="small text-nowrap">{{ b.last_success_at|dms if b.last_success_at else '–' }}</td>
+    <td class="small text-muted">{% if b.last_failure_at %}{{ b.last_failure_at|dms }}{% if b.last_error %} · {{ b.last_error[:80] }}{% endif %}{% else %}–{% endif %}</td>
+    <td class="text-end">{% if can_write and b.state != 'CLOSED' %}<form method="post" action="/yonetim/hatalar/devre/{{ b.service_code }}"><button class="btn btn-sm btn-outline-primary">Devreyi kapat</button></form>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+</div></div>
 <div class="row g-4">
 <div class="col-lg-8"><div class="card"><div class="card-body">
 <table class="table table-sm align-middle"><thead><tr><th>Ref</th><th>Zaman</th><th>Kod</th><th>Yer</th><th>Kullanıcıya gösterilen</th><th>Teknik ayrıntı</th><th>İşlem</th></tr></thead><tbody>

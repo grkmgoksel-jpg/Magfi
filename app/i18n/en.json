@@ -1161,5 +1161,19 @@
 "Mutabakat sorgularından biri satır döndürürse": "If any reconciliation query returns rows",
 "Bu günlük denetim izinden ayrı tutulur; iletilerdeki IBAN, kart, e-posta, telefon ve kimlik numaraları yazılırken maskelenir.": "This log is kept separate from the audit trail; IBANs, card, email, phone and ID numbers in messages are masked when written.",
 "Eşik güncellendi; değişiklik denetim izine yazıldı.": "Threshold updated; the change was written to the audit trail.",
-"Eşikler ölçüldü.": "Thresholds measured."
+"Eşikler ölçüldü.": "Thresholds measured.",
+"Dış servisler": "External services",
+"ardışık hatalarda devre açılır, servis bekleme süresince çağrılmaz; harcamalar beklemeden sürer, bekleyen gönderimler üstel aralıklarla yeniden denenir": "the circuit opens after consecutive failures and the service is not called during the wait; spending continues without waiting, and pending submissions are retried at exponential intervals",
+"Servis": "Service",
+"Ardışık hata": "Consecutive failures",
+"Son başarılı": "Last success",
+"Son hata": "Last failure",
+"Kapalı (çalışıyor)": "Closed (working)",
+"dk bekleme": "min wait",
+"Deneniyor": "Trying",
+"Devreyi kapat": "Close circuit",
+"Devre kapatıldı; servis bir sonraki turda yeniden denenecek.": "Circuit closed; the service will be retried in the next round.",
+"Açık devre kesici": "Open circuit breaker",
+"servis": "service",
+"Bir dış servisin devre kesicisi açılırsa": "If an external service's circuit breaker opens"
 }

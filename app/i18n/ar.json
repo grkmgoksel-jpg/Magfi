@@ -1161,5 +1161,19 @@
 "Mutabakat sorgularından biri satır döndürürse": "إذا أعاد أي استعلام مطابقة صفوفًا",
 "Bu günlük denetim izinden ayrı tutulur; iletilerdeki IBAN, kart, e-posta, telefon ve kimlik numaraları yazılırken maskelenir.": "يُحفظ هذا السجل منفصلًا عن سجل التدقيق؛ وتُخفى أرقام IBAN والبطاقات والبريد والهاتف والهوية في الرسائل عند كتابتها.",
 "Eşik güncellendi; değişiklik denetim izine yazıldı.": "حُدّثت العتبة؛ وكُتب التغيير في سجل التدقيق.",
-"Eşikler ölçüldü.": "قيست العتبات."
+"Eşikler ölçüldü.": "قيست العتبات.",
+"Dış servisler": "الخدمات الخارجية",
+"ardışık hatalarda devre açılır, servis bekleme süresince çağrılmaz; harcamalar beklemeden sürer, bekleyen gönderimler üstel aralıklarla yeniden denenir": "تُفتح الدائرة بعد أخطاء متتالية ولا تُستدعى الخدمة أثناء الانتظار؛ يستمر الإنفاق دون انتظار، وتُعاد محاولة الإرسالات المعلقة بفواصل أُسّية",
+"Servis": "الخدمة",
+"Ardışık hata": "أخطاء متتالية",
+"Son başarılı": "آخر نجاح",
+"Son hata": "آخر خطأ",
+"Kapalı (çalışıyor)": "مغلقة (تعمل)",
+"dk bekleme": "دقيقة انتظار",
+"Deneniyor": "قيد التجربة",
+"Devreyi kapat": "إغلاق الدائرة",
+"Devre kapatıldı; servis bir sonraki turda yeniden denenecek.": "أُغلقت الدائرة؛ ستُعاد محاولة الخدمة في الجولة التالية.",
+"Açık devre kesici": "قاطع دائرة مفتوح",
+"servis": "خدمة",
+"Bir dış servisin devre kesicisi açılırsa": "إذا فُتح قاطع دائرة خدمة خارجية"
 }

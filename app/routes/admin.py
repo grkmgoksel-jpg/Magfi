@@ -216,14 +216,23 @@ def errors(request: Request):
     alarms = db.query("""SELECT s.*, fn_metric_value(s.metric_code, s.window_minutes) AS value FROM v_alarm_status s
                           ORDER BY (s.alarm_id IS NULL), s.metric_code""")
     history = db.query("SELECT * FROM alarm ORDER BY alarm_id DESC LIMIT 20")
+    breakers = db.query("SELECT * FROM v_breaker_status ORDER BY (state = 'CLOSED'), service_code")
     return render(request, "admin/errors.html", rows=rows, summary=summary, codes=codes, alarms=alarms, history=history,
-                  metric_tr=METRIC_TR)
+                  metric_tr=METRIC_TR, breakers=breakers)
 
 
 # NFR-13: ölçüt adları ve birimleri
 METRIC_TR = {"OUTBOX_PENDING": ("Outbox birikimi", "kayıt"), "NOTIFY_LAG": ("Bildirim gecikmesi", "dakika"),
              "ERROR_RATE": ("Sistem hatası", "adet"), "FX_RATE_AGE": ("Son kur çekimi", "dakika"),
-             "RECON_ROWS": ("Mutabakat sapması", "satır")}
+             "RECON_ROWS": ("Mutabakat sapması", "satır"), "BREAKER_OPEN": ("Açık devre kesici", "servis")}
+
+
+@router.post("/hatalar/devre/{service}")
+def breaker_reset(request: Request, service: str):
+    """NFR-10: servis düzeldiyse yönetici devreyi beklemeden kapatır."""
+    u = require_page(request, "/yonetim/hatalar", write=True)
+    db.run("breaker_reset", lambda cur: cur.execute("SELECT fn_breaker_reset(%s,%s)", (service, u["id"])), u["id"])
+    return redirect("/yonetim/hatalar#breakers", "success", "Devre kapatıldı; servis bir sonraki turda yeniden denenecek.")
 
 
 @router.post("/hatalar/esik/{metric}")

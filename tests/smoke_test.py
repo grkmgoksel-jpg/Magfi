@@ -763,6 +763,11 @@ adm.post("/yonetim/hatalar/esik/OUTBOX_PENDING", data={"threshold": "50", "windo
 check("eşikler elle ölçülür", "Eşikler ölçüldü" in flash(adm.post("/yonetim/hatalar/kontrol")))
 check("finans alarm eşiğini değiştiremez (403)",
       fin.post("/yonetim/hatalar/esik/OUTBOX_PENDING", data={"threshold": "1", "window": "0", "active": "1"}).status_code == 403)
+# NFR-10 devre kesici: servis durumları görünür; devreyi yalnız yönetici kapatır
+page = adm.get("/yonetim/hatalar").text
+check("hata günlüğünde dış servis devreleri", all(x in page for x in ("Dış servisler", "GIB_EFATURA", "VIES", "Açık devre kesici")))
+check("yönetici devreyi kapatabilir", "Devre kapatıldı" in flash(adm.post("/yonetim/hatalar/devre/VIES")))
+check("finans devreyi kapatamaz (403)", fin.post("/yonetim/hatalar/devre/VIES").status_code == 403)
 check("yönetici yalnız yevmiyede işlem yapar, diğer finans sayfalarını okur",
       all('method="post" action="/finans' not in adm.get(p).text for p in FIN_PAGES if p != "/finans/yevmiye"))
 check("yönetici yevmiyede düzeltme formunu görür", "/finans/yevmiye/duzeltme" in adm.get("/finans/yevmiye").text)

@@ -1161,5 +1161,19 @@
 "Mutabakat sorgularından biri satır döndürürse": "Салыстыру сұрауларының бірі жол қайтарса",
 "Bu günlük denetim izinden ayrı tutulur; iletilerdeki IBAN, kart, e-posta, telefon ve kimlik numaraları yazılırken maskelenir.": "Бұл журнал аудит ізінен бөлек сақталады; хабарламалардағы IBAN, карта, e-mail, телефон және жеке нөмірлер жазылғанда жасырылады.",
 "Eşik güncellendi; değişiklik denetim izine yazıldı.": "Шек жаңартылды; өзгеріс аудит ізіне жазылды.",
-"Eşikler ölçüldü.": "Шектер өлшенді."
+"Eşikler ölçüldü.": "Шектер өлшенді.",
+"Dış servisler": "Сыртқы қызметтер",
+"ardışık hatalarda devre açılır, servis bekleme süresince çağrılmaz; harcamalar beklemeden sürer, bekleyen gönderimler üstel aralıklarla yeniden denenir": "қатарынан қателерден кейін тізбек ашылады, күту кезінде қызмет шақырылмайды; шығындар күтпей жалғасады, күтудегі жіберулер экспоненциалды аралықпен қайталанады",
+"Servis": "Қызмет",
+"Ardışık hata": "Қатарынан қателер",
+"Son başarılı": "Соңғы сәтті",
+"Son hata": "Соңғы қате",
+"Kapalı (çalışıyor)": "Жабық (жұмыс істейді)",
+"dk bekleme": "мин күту",
+"Deneniyor": "Сыналуда",
+"Devreyi kapat": "Тізбекті жабу",
+"Devre kapatıldı; servis bir sonraki turda yeniden denenecek.": "Тізбек жабылды; қызмет келесі айналымда қайта сыналады.",
+"Açık devre kesici": "Ашық тізбек үзгіш",
+"servis": "қызмет",
+"Bir dış servisin devre kesicisi açılırsa": "Сыртқы қызметтің тізбек үзгіші ашылса"
 }

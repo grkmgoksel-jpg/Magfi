@@ -49,12 +49,15 @@ check("kur çekimi çökse de sonraki işler çalışır", calls == ["hatırlatm
 import importlib  # noqa: E402
 
 notify = importlib.reload(notify)
+notify.breaker.allow = lambda service: True
+notify.breaker.record = lambda *a, **k: None
 rows = [{"notification_id": 1, "channel": "EMAIL", "template_code": "BOZUK", "template_params": {}, "attempts": 0,
          "crm_account_id": 7, "related_type": None, "related_id": None, "address": "a@b", "lang": "tr"},
         {"notification_id": 2, "channel": "EMAIL", "template_code": "IYI", "template_params": {}, "attempts": 0,
          "crm_account_id": 7, "related_type": None, "related_id": None, "address": "a@b", "lang": "tr"}]
 updates, errors, sent = [], [], []
-notify.db.query = lambda sql, params=None, actor=None: rows if sql.lstrip().startswith("SELECT") else updates.append((sql, params))
+notify.db.query = lambda sql, params=None, actor=None: \
+    rows if sql.lstrip().startswith("SELECT n.") else updates.append((sql, params))
 notify.db.log_error = lambda *a, **k: errors.append(a)
 notify.render = lambda template, params, lang="tr": boom() if template == "BOZUK" else "metin"
 notify.send = lambda *a, **k: sent.append(a) or "SMTP"
@@ -65,8 +68,17 @@ except Exception:  # noqa: BLE001
     raised = True
 check("metni üretilemeyen bildirim işçiyi düşürmez", not raised)
 check("sonraki bildirim yine gönderilir", len(sent) == 1, sent)
-check("bozuk bildirimin deneme sayısı artar (5'te elle incelemeye düşer)",
-      any("attempts=attempts+1, status" in s and p[1] == 1 for s, p in updates), updates)
+check("bozuk bildirimin deneme sayısı artar (üstel geri çekilme, 5'te elle incelemeye düşer)",
+      any("fn_notification_result(%s, FALSE" in s and p[0] == 1 for s, p in updates), updates)
+check("sonraki bildirim gönderildi olarak işlenir", any("fn_notification_result(%s, TRUE" in s and p[0] == 2 for s, p in updates),
+      updates)
+
+# --- NFR-10: kanalın devresi açıkken bildirim denenmez, deneme hakkı harcanmaz ---
+updates.clear(); sent.clear()
+notify.breaker.allow = lambda service: service != "EMAIL"
+notify.process_notifications()
+check("devre açıkken gönderim yapılmaz", sent == [], sent)
+check("devre açıkken deneme sayısı artmaz", not any("fn_notification_result" in s for s, p in updates), updates)
 check("hata günlüğe yazılır", len(errors) == 1, errors)
 
 print(f"\n{sum(results)}/{len(results)} kontrol geçti")
