@@ -1,3 +1,4 @@
+-- S19 (Performans ve Raporlama Yükü) rapor bacağı; süre ölçümü tests/test_volume.py ve test_perf.py'de.
 -- DR-18 raporlar materialized view'dan (migration 340). 00_fixture.sql sonrası çalışır; her şey geri alınır.
 -- GBP komisyon geliri başka testte kullanılmaz.
 SET search_path = magfi, public;

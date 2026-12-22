@@ -1,3 +1,4 @@
+-- S20 (İade, Çekim İptali ve Düzeltme Belgesi) belge bacağı; iade bacağı 50_refunds.sql'de.
 -- FR-49, DR-25 düzeltme belgesi (credit note) (migration 380). 00_fixture.sql sonrası çalışır; her şey geri alınır.
 -- Ödeme işlemi, komisyon faturası ve yevmiye kaydı burada elle kurulur; ters çevirme gerçek yordamla yapılır.
 SET search_path = magfi, public;

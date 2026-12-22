@@ -14,7 +14,8 @@ Sütunlar:
 Veritabanı testleri CI'da (`.github/workflows/testler.yml`, *veritabani* işi) temiz bir PostgreSQL 16 üzerinde her
 gönderimde çalışır. Duman testi (`tests/smoke_test.py`) ve diğer `tests/*.py` testleri *uctan-uca* ve *birim* işlerindedir.
 
-Durum özeti (bu sürümde): 115 gereksinimden **111 Karşılanıyor, 1 Kısmen, 3 Yok**. [M] öncelikli olup tam karşılanmayanlar: NFR-06.
+Durum özeti (bu sürümde): 115 gereksinimden **111 Karşılanıyor, 1 Kısmen, 3 Yok**. Tam karşılanmayan [M] öncelikli gereksinim yoktur;
+dördü de [S]: FR-30, FR-51, FR-58 (Yok) ve DR-27 (Kısmen). Üçü aynı kökten gelir: mukimlik belgesi akışı olmadığı için DTT indirimi de uygulanamaz.
 Satırlar her iş bittikçe güncellenir.
 
 ## Fonksiyonel gereksinimler (FR)
@@ -156,4 +157,4 @@ v3.0 DR-31–34'ü birlikte "[M/S]" olarak verir; buradaki öncelikler bağlı o
 
 Ek D'deki 45 tablonun eşlemesi şemayla aynıdır; her tablo yukarıdaki DR satırlarından birinde geçer. Uygulamada
 hiçbir fonksiyonun yazmadığı tablo: `residency_certificate` (DR-27, FR-51 [S]).
-v3.0 ile gelen 8 tablo (DR-31–34) Ek D'de yoktur; yukarıda ayrıca listelenmiştir.
+v3.0 ile gelen 9 tablo (DR-31–34) Ek D'de yoktur; yukarıda ayrıca listelenmiştir (45 + 9 = 54, v3.0 bölüm 1.4 ile aynı).

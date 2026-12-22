@@ -330,6 +330,7 @@ r = fin.post("/finans/kurallar/psp-ucret", data={"fee_type": "CHARGEBACK", "curr
              "valid_from": (datetime.date(2031, 1, 1) + datetime.timedelta(days=random.randint(0, 3000))).isoformat()})
 check("PSP ücreti: kural eklendi ve listede", "PSP ücret kuralı eklendi" in flash(r)
       and fin.get("/finans/kurallar").text.count('class="psp-rule"') >= 7, flash(r))
+# S26 (PSP Mutabakatı, Limit ve Ücret): ekstre ve limit bacağı; ücret bacağı tests/db/99_9_psp_fees.sql'de.
 statement = fin.get("/finans/mutabakat/ornek-ekstre.xlsx").content
 check("örnek ekstre indirildi", statement[:2] == b"PK")
 r = fin.post("/finans/mutabakat/ekstre", files={"file": ("ekstre.xlsx", statement)})

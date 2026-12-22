@@ -1,3 +1,4 @@
+-- S19 (Performans ve Raporlama Yükü) bölümleme bacağı.
 -- DR-17: tarih süzgeçli sorgu aylık bölümlerden yalnız ilgili olanı tarar (partition pruning).
 -- Önce okunur EXPLAIN çıktısı, sonra aynı planın JSON'u üzerinde otomatik denetim.
 SET search_path = magfi, public;

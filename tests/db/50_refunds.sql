@@ -1,3 +1,4 @@
+-- S14 ve S20 (İade, Çekim İptali ve Düzeltme Belgesi) iade bacağı; belge bacağı 99_2_credit_note.sql'de.
 -- FR-10 iade (migration 260). 00_fixture.sql sonrası çalışır; her şey geri alınır.
 SET search_path = magfi, public;
 SET magfi.audit_key = 'dev-only-audit-key';

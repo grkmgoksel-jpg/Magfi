@@ -1,3 +1,4 @@
+-- S26 (PSP Mutabakatı, Limit ve Ücret) ücret bacağı; mutabakat ve limit bacağı tests/smoke_test.py'de.
 -- FR-55 PSP ücretleri ayrı gider kalemi (migration 485). 00_fixture.sql sonrası; her şey geri alınır.
 -- Elle hesap: işlem ücreti %2,5 + 0,30 EUR → 200 EUR kart yüklemesinde 200 × 0,025 + 0,30 = 5,30 EUR;
 -- ters ibraz ücreti sabit 15 EUR. İkisi de PSP ücret gideri (B) / PSP takas (A); reklamveren cüzdanı ve hizmet bedeli değişmez.

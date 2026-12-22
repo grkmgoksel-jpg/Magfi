@@ -1,3 +1,4 @@
+-- S16 (Saklama, Silme Talebi ve Anonimleştirme).
 -- FR-61 veri sahibi başvurusu ve ihlal kaydı, FR-46 anonimleştirme, FR-45 / DR-19 saklama süresi koruması,
 -- FR-34 / DR-14 segment tarihçesi (migration 390).
 -- 00_fixture.sql sonrası çalışır; testin açtığı hesaplar dahil her şey geri alınır.

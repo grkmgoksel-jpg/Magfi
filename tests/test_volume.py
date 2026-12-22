@@ -1,4 +1,6 @@
-"""NFR-08, NFR-09: büyük defter hacminde kritik işlem ve rapor süreleri (p95), hacim artınca süre büyümesi.
+"""S19 (Performans ve Raporlama Yükü) süre bacağı.
+
+NFR-08, NFR-09: büyük defter hacminde kritik işlem ve rapor süreleri (p95), hacim artınca süre büyümesi.
 
 Demo veritabanının bir kopyası (magfi_hacim_<süreç no>) açılır; kopyaya 24 aya yayılmış sentetik ama dengeli geçmiş
 yüklenir (yevmiye kaydı başına iki defter satırı, sentetik kasa hesapları arasında; işlem tablosuna da satır). Her hacim

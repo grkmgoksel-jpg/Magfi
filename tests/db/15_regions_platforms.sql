@@ -1,4 +1,4 @@
--- 160–180: yeni ülke ve platform yalnız veriyle (S8), CLABE denetimi
+-- 160–180: yeni ülke ve platform yalnız veriyle (S8), alt yargı alanı ve hizmetin yeri (S27), CLABE denetimi
 -- (10_tests.sql'den sonra çalışır; aynı fikstürü kullanır)
 SET search_path = magfi, public;
 SET magfi.audit_key = 'dev-only-audit-key';

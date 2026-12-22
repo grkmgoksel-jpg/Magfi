@@ -1,3 +1,4 @@
+-- S24 (Kur Teklifi ve Kur Sapma Kontrolü) yedek kaynak bacağı; sapma bacağı 10_tests.sql S31(c)'de.
 -- 220: yedek kur (FR-17). Her şey geri alınır.
 SET search_path = magfi, public;
 \set ON_ERROR_STOP 1
