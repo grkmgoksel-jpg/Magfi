@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from .. import db, notify, telegram_bot
 from ..config import settings
-from ..services import efatura, transfer, withholding
+from ..services import efatura, sanctions, transfer, withholding
 from ..web import monthly_chart, redirect, render, require
 
 router = APIRouter(prefix="/topluluk")
@@ -31,7 +31,8 @@ def dashboard(request: Request):
                            "AND f.transaction_type='PAYOUT' AND f.status='POSTED') AS posts FROM community cm WHERE owner_id=%s "
                            "AND (verification_status <> 'REJECTED' OR reviewed_at > now() - INTERVAL '30 days') ORDER BY title", (u["id"],))
     platforms = db.query("SELECT * FROM platform WHERE is_active ORDER BY platform_code")
-    withdrawals = db.query("SELECT w.* FROM withdrawal w JOIN wallet USING (wallet_id) WHERE wallet.crm_account_id=%s "
+    withdrawals = db.query("SELECT w.*, fn_sanctions_blocked(w.withdrawal_id) AS sanctions_block "
+                           "FROM withdrawal w JOIN wallet USING (wallet_id) WHERE wallet.crm_account_id=%s "
                            "ORDER BY w.created_at DESC LIMIT 10", (u["id"],))
     cur = wallets[0]["currency_code"] if wallets else "TRY"
     monthly = db.query("""SELECT date_trunc('month', occurred_at) AS m,
@@ -215,28 +216,53 @@ def withdraw_request(request: Request, wallet_id: int = Form(...), amount: Decim
         wid = cur.fetchone()["id"]
         if target:   # FR-07: seçilen para biriminde ödeme, kur talep anında sabitlenir
             cur.execute("SELECT fn_withdrawal_set_target(%s, %s, %s)", (wid, target, u["id"]))
-        cur.execute("SELECT is_new_bank_account, two_factor_verified_at FROM withdrawal WHERE withdrawal_id=%s", (wid,))
-        w = cur.fetchone()
-        code = notif = None
-        if w["is_new_bank_account"] and not w["two_factor_verified_at"]:
-            cur.execute("SELECT contact_point_id FROM contact_point WHERE crm_account_id=%s AND is_verified "
-                        "ORDER BY (channel='TELEGRAM') DESC LIMIT 1", (u["id"],))
-            cp = cur.fetchone()
-            if cp is None:
-                raise db.AppError("MG011", db.user_message("MG011"))
-            cur.execute("SELECT fn_issue_otp(%s, 'WITHDRAWAL_2FA', 'WITHDRAWAL', %s, %s) AS code", (u["id"], wid, cp["contact_point_id"]))
-            code = cur.fetchone()["code"]
-            cur.execute("SELECT notification_id FROM one_time_code WHERE related_id=%s AND purpose='WITHDRAWAL_2FA' "
-                        "AND consumed_at IS NULL", (wid,))
-            notif = cur.fetchone()["notification_id"]
-        return wid, code, notif
-    wid, code, notif = db.run("withdrawal_request", work, u["id"], idem)
+        # FR-36: çekim anında yaptırım taraması; eşleşme ya da taranamama çekimi Onay Bekliyor'a alır
+        if sanctions.screen(cur, u["id"], "WITHDRAWAL", wid, u["id"]) != "CLEAR":
+            return wid, None, None, True
+        return (wid, *_issue_2fa(cur, u["id"], wid), False)
+    wid, code, notif, held = db.run("withdrawal_request", work, u["id"], idem)
+    if held:
+        return redirect("/topluluk", "warning", "Çekim talebiniz uyum incelemesine alındı (Onay bekliyor). İnceleme bitince size haber vereceğiz.")
+    return _after_2fa_issue(u, wid, code, notif)
+
+
+def _issue_2fa(cur, uid, wid):
+    """Yeni banka hesabına ilk çekimde doğrulama kodu üretir; gerekmiyorsa (None, None)."""
+    cur.execute("SELECT is_new_bank_account, two_factor_verified_at FROM withdrawal WHERE withdrawal_id=%s", (wid,))
+    w = cur.fetchone()
+    if not (w["is_new_bank_account"] and not w["two_factor_verified_at"]):
+        return None, None
+    cur.execute("SELECT contact_point_id FROM contact_point WHERE crm_account_id=%s AND is_verified "
+                "ORDER BY (channel='TELEGRAM') DESC LIMIT 1", (uid,))
+    cp = cur.fetchone()
+    if cp is None:
+        raise db.AppError("MG011", db.user_message("MG011"))
+    cur.execute("SELECT fn_issue_otp(%s, 'WITHDRAWAL_2FA', 'WITHDRAWAL', %s, %s) AS code", (uid, wid, cp["contact_point_id"]))
+    code = cur.fetchone()["code"]
+    cur.execute("SELECT notification_id FROM one_time_code WHERE related_id=%s AND purpose='WITHDRAWAL_2FA' "
+                "AND consumed_at IS NULL", (wid,))
+    return code, cur.fetchone()["notification_id"]
+
+
+def _after_2fa_issue(u, wid, code, notif):
     if code:
         notify.send_direct(notif, f"Magfi çekim doğrulama kodunuz: {code}. 5 dakika geçerlidir. Kimseyle paylaşmayın.")
         return redirect(f"/topluluk/cekim/{wid}/dogrula", "info",
                         "Bu banka hesabına ilk kez çekim yapıyorsunuz. Telegram veya e-posta ile gelen 6 haneli kodu girin.")
     db.run("withdrawal_complete", lambda cur: cur.execute("SELECT fn_withdrawal_complete(%s,%s)", (wid, u["id"])), u["id"], str(wid))
     return redirect("/topluluk", "success", "Çekim talebiniz işlendi ve banka hesabınıza gönderildi (test).")
+
+
+@router.post("/cekim/{wid}/devam")
+def withdraw_resume(request: Request, wid: int):
+    """Uyum incelemesi biten (Onay bekliyor) çekime devam: gerekirse doğrulama kodu istenir."""
+    u = require(request, *ROLE)
+    w = db.one("SELECT w.status FROM withdrawal w JOIN wallet USING (wallet_id) WHERE w.withdrawal_id=%s AND wallet.crm_account_id=%s",
+               (wid, u["id"]))
+    if not w or w["status"] != "PENDING_APPROVAL":
+        return redirect("/topluluk", "danger", "Çekim bulunamadı.")
+    code, notif = db.run("withdrawal_resume", lambda cur: _issue_2fa(cur, u["id"], wid), u["id"], str(wid))
+    return _after_2fa_issue(u, wid, code, notif)
 
 
 @router.get("/cekim/{wid}/dogrula", response_class=HTMLResponse)

@@ -13,8 +13,8 @@ Sütunlar:
 Veritabanı testleri CI'da (`.github/workflows/testler.yml`, *veritabani* işi) temiz bir PostgreSQL 16 üzerinde her
 gönderimde çalışır. Duman testi (`tests/smoke_test.py`) ve diğer `tests/*.py` testleri *uctan-uca* ve *birim* işlerindedir.
 
-Durum özeti (bu sürümde): 115 gereksinimden **92 Karşılanıyor, 15 Kısmen, 8 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, FR-36, FR-48, FR-52,
-NFR-06, NFR-10. Bunlardan FR-36 sıradaki iştir; satırlar her iş bittikçe güncellenir.
+Durum özeti (bu sürümde): 115 gereksinimden **93 Karşılanıyor, 15 Kısmen, 7 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, FR-48, FR-52, NFR-06, NFR-10.
+Satırlar her iş bittikçe güncellenir.
 
 ## Fonksiyonel gereksinimler (FR)
 
@@ -55,7 +55,7 @@ NFR-06, NFR-10. Bunlardan FR-36 sıradaki iştir; satırlar her iş bittikçe g�
 | FR-33 | M | Tüzel kişilik ve yükümlülük tanımı | Karşılanıyor | 030 `legal_entity`, `entity_jurisdiction_obligation`; Finans → stopaj sorumlusu | `tests/db/30_country_taxes.sql` S2–S5 | Test |
 | FR-34 | M | CRM ve vergi profili (tarihçeli) | Karşılanıyor | 020 `crm_account`, `kyc_status_history`; 390 `fn_account_set_segment`, `segment_history` tetikleyicisi; Profil | `tests/db/70_kyc.sql` 280-e; `tests/db/99_3_data_subject_requests.sql` 390-f | Test |
 | FR-35 | M | KYC eşiği | Karşılanıyor | 280 `fn_kyc_required`, `fn_kyc_upload`, `fn_kyc_review`; Topluluk → Kimlik doğrulama, Yönetim → Kimlik onayı | `tests/db/70_kyc.sql` 280-a…e | Test |
-| FR-36 | M | Yaptırım ve AML taraması | Yok | Kayıt ve çekimde tarama yok | – | Test |
+| FR-36 | M | Yaptırım ve AML taraması | Karşılanıyor | 400 `sanctions_screening`, `sanctions_list_version`, `fn_sanctions_record`, `fn_sanctions_rescreen_targets`, çekim tetikleyicisi (MG046); `app/services/sanctions.py` (test modunda taklit); Yönetim → Şüpheli işlemler | `tests/db/99_4_sanctions.sql` 400-a…e; `tests/test_sanctions.py` | Test |
 | FR-37 | M | Çekimde iki faktörlü doğrulama | Karşılanıyor | 080 `fn_issue_otp`, `fn_verify_otp`; 040 `withdrawal` kısıtı; Para çek → doğrulama | `tests/db/10_tests.sql` S30(a…c) | Test |
 | FR-38 | S | Sahtekârlık uyarısı | Kısmen | 290 `fraud_rule`, `fn_card_attempt` (vaka + bildirim). Eksik: ilgili yüklemenin Beklemede tutulması | `tests/db/80_fraud.sql` 290-a…d | Test |
 | FR-39 | M | Aktör bazlı finansal raporlama | Karşılanıyor | Finans → Raporlar; Reklamveren ve Topluluk özetleri | `tests/test_report_totals.py`; `tests/smoke_test.py` | Test |
@@ -141,7 +141,7 @@ Ek C'deki tasarım öğeleri esas alındı; durum, öğenin şemada var olduğu 
 | DR-26 | M | Dönem tablosu | Karşılanıyor | 030 `accounting_period` | `tests/db/10_tests.sql` S21 | Test |
 | DR-27 | S | Belge takip tabloları | Kısmen | 050 `withholding_certificate` (kullanılıyor); 020 `residency_certificate` (kullanılmıyor) | `tests/db/90_withholding.sql` | Test |
 | DR-28 | S | Dış mutabakat tabloları | Karşılanıyor | 050 `psp_statement`, `psp_statement_line` | `tests/smoke_test.py` (ekstre) | Test |
-| DR-29 | S | AML vaka tablosu | Karşılanıyor | 060 `aml_case` | `tests/db/80_fraud.sql` | Test |
+| DR-29 | S | AML vaka tablosu | Karşılanıyor | 060 `aml_case` (290 kart kuralı, 400 yaptırım eşleşmesi) | `tests/db/80_fraud.sql`; `tests/db/99_4_sanctions.sql` | Test |
 | DR-30 | M | Gizlilik kayıt tabloları | Karşılanıyor | 020 `consent_record`; 060 `data_subject_request`, `data_breach_incident` (390: başvuru ve ihlal akışları) | `tests/db/99_3_data_subject_requests.sql` | Test |
 | DR-31 | M | Kimlik ve oturum tabloları (v3.0) | Karşılanıyor | 020 `auth_identity`, `auth_session` | `tests/test_telegram_login.py`; `tests/smoke_test.py` | Test |
 | DR-32 | M | İletişim, bildirim ve kod tabloları (v3.0) | Karşılanıyor | 020 `contact_point`; 070 `notification`, `one_time_code` | `tests/db/10_tests.sql` S30 | Test |

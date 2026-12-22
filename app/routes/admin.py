@@ -46,11 +46,29 @@ def aml_cases(request: Request):
     require_page(request, "/yonetim/supheli")
     rows = db.query("""SELECT a.*, host(a.client_ip) AS ip, c.display_name, r.display_name AS reviewer,
                               (SELECT string_agg(x, ', ') FROM jsonb_array_elements_text(a.details -> 'countries') x) AS countries,
-                              jsonb_array_length(COALESCE(a.details -> 'topups', '[]')) AS attempts
+                              jsonb_array_length(COALESCE(a.details -> 'topups', '[]')) AS attempts,
+                              (SELECT string_agg(m ->> 'ref', ', ') FROM jsonb_array_elements(COALESCE(a.details -> 'matches', '[]')) m) AS refs,
+                              a.details ->> 'list' AS list_version,
+                              jsonb_array_length(COALESCE(a.details -> 'held_withdrawals', '[]')) AS held
                          FROM aml_case a JOIN crm_account c USING (crm_account_id)
                          LEFT JOIN crm_account r ON r.crm_account_id = a.reviewed_by
                         ORDER BY (a.status IN ('OPEN','UNDER_REVIEW')) DESC, a.opened_at DESC LIMIT 100""")
-    return render(request, "admin/aml.html", rows=rows)
+    lists = db.query("""SELECT provider, version, published_at, seen_at, rescreened_at, rescreened_count
+                          FROM sanctions_list_version ORDER BY seen_at DESC LIMIT 3""")
+    return render(request, "admin/aml.html", rows=rows, lists=lists)
+
+
+@router.post("/supheli/yaptirim-tara")
+def sanctions_rescreen(request: Request):
+    """FR-36: güncel liste sürümüyle taranmamış hesapları ve taranamamış bekleyen çekimleri hemen tarar."""
+    from ..services import sanctions
+    u = require_page(request, "/yonetim/supheli", write=True)
+    out = sanctions.rescreen(actor=u["id"])
+    if out["version"] is None:
+        return redirect("/yonetim/supheli", "warning", "Yaptırım listesi servisine şu an ulaşılamıyor; daha sonra yeniden deneyin.")
+    if out["matches"]:
+        return redirect("/yonetim/supheli", "danger", "Yaptırım taraması tamamlandı; eşleşen hesaplar için uyum vakası açıldı.")
+    return redirect("/yonetim/supheli", "success", "Yaptırım taraması tamamlandı; yeni eşleşme yok.")
 
 
 @router.post("/supheli/{cid}/karar")

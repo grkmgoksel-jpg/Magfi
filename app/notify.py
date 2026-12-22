@@ -19,7 +19,7 @@ import httpx
 
 from . import db
 from .config import settings
-from .services import fx_auto, reminders
+from .services import fx_auto, reminders, sanctions
 
 log = logging.getLogger("magfi.notify")
 DEV_INBOX = deque(maxlen=200)   # geliştirme modunda gönderilen mesajlar (OTP dahil)
@@ -38,6 +38,9 @@ TEMPLATES = {
     "DSR_COMPLETED": "Kişisel veri başvurunuz tamamlandı. Verilerinizin dökümünü Profil sayfasından indirebilirsiniz.",
     "DSR_APPROVED": "Silme başvurunuz onaylandı: {note}. Kişisel verileriniz kısa süre içinde anonimleştirilecek.",
     "DSR_REJECTED": "Kişisel veri başvurunuz reddedildi: {note}.",
+    "SANCTIONS_MATCH": "Yaptırım listesi eşleşmesi: uyum vakası #{case} açıldı ({list}). Hesabın çekimleri inceleme bitene kadar bekletiliyor.",
+    "WITHDRAWAL_HELD": "{amount} {currency} tutarındaki çekiminiz (#{withdrawal}) uyum incelemesine alındı. İnceleme bitince size haber vereceğiz.",
+    "WITHDRAWAL_RELEASED": "Uyum incelemesi tamamlandı: {amount} {currency} tutarındaki çekiminize (#{withdrawal}) panelinizden devam edebilirsiniz.",
     "BREACH_OPENED": "Kişisel veri ihlali kaydı #{incident} açıldı. Otoriteye bildirim için son zaman {deadline} ({hours} saat).",
     "KYC_APPROVED": "Kimlik ve ikametgah belgeleriniz onaylandı; eşik üzerindeki çekimleri yapabilirsiniz.",
     "KYC_REJECTED": "Kimlik belgeleriniz onaylanmadı: {note}. Kimlik doğrulama sayfasından yeniden yükleyebilirsiniz.",
@@ -188,6 +191,7 @@ def worker(stop: threading.Event):
             process_outbox()
             fx_auto.maybe_fetch()
             reminders.maybe_run()
+            sanctions.maybe_rescreen()   # FR-36: liste güncellenince yeniden tarama
         except Exception:  # noqa: BLE001
             log.exception("çalışan hatası")
         stop.wait(3)

@@ -43,6 +43,8 @@ jobs:
         run: python tests/test_efatura_xsd.py
       - name: KDV numarası doğrulaması (VIES taklit edilir)
         run: python tests/test_vies.py
+      - name: Yaptırım taraması (sağlayıcı taklit edilir)
+        run: python tests/test_sanctions.py
       - name: Performans ayarları (önbellek, sıkıştırma, sorgu sayısı, TCMB süre bütçesi)
         run: python tests/test_perf.py
       - name: Telegram teklif işleri (Kabul/Reddet düğmeleri, takip bağlantılı gönderi)

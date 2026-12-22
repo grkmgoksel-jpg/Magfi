@@ -5,16 +5,33 @@
 <div class="alert alert-light border small"><i class="bi bi-shield-exclamation"></i>
   Aynı IP adresinden kısa sürede farklı ülkelerin kartlarıyla bakiye yüklenmeye çalışılınca sistem bu IP'den deneme yapan
   her hesap için otomatik vaka açar ve yöneticilere bildirim gönderir. Ödeme engellenmez; vakayı inceleyip gerekçeyle
-  kapatın ya da şüpheli işlem bildirimi (STR) olarak kuyruğa alın.</div>
+  kapatın ya da şüpheli işlem bildirimi (STR) olarak kuyruğa alın.
+  <div class="mt-1">Kayıt ve çekim anında hesaplar yaptırım listesinde
+  taranır; eşleşmede vaka açılır ve hesabın çekimleri inceleme bitene kadar Onay bekliyor'da kalır. Vaka kapanınca
+  çekimler serbest kalır; bildirilen (STR) vakada bekler. Liste yeni sürüm yayımlayınca bütün hesaplar yeniden taranır.</div></div>
+<div class="d-flex flex-wrap gap-3 align-items-center small mb-3 sanctions-list">
+  <span><i class="bi bi-list-check"></i> <span>Yaptırım listesi</span>
+  {% for l in lists %}{% if loop.first %}<b class="num">{{ l.provider }} {{ l.version }}</b> ·
+    {% if l.rescreened_at %}<span>son tarama</span> <span class="num">{{ l.rescreened_at|dt }}</span> · <span class="num">{{ l.rescreened_count }}</span> <span>kayıt</span>{% else %}<span>henüz taranmadı</span>{% endif %}{% endif %}
+  {% else %}<span>henüz sorulmadı</span>{% endfor %}</span>
+  {% if can_write %}<form method="post" action="/yonetim/supheli/yaptirim-tara" class="ms-auto">
+    <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-repeat"></i> Taranmamış hesapları tara</button></form>{% endif %}
+</div>
 <div class="card"><div class="card-body">
   <div class="table-responsive"><table class="table table-sm align-middle mb-0">
     <thead><tr><th>Vaka</th><th>Hesap</th><th>IP</th><th>Kart ülkeleri</th><th class="text-end">Deneme</th><th>Durum</th><th class="text-end"></th></tr></thead><tbody>
     {% for a in rows %}<tr class="aml-case">
       <td class="text-nowrap">#{{ a.aml_case_id }}<div class="small text-muted">{{ a.opened_at|dt }}</div></td>
       <td>{{ a.display_name }}</td>
+      {% if a.rule_code == 'SANCTIONS_MATCH' %}
+      <td colspan="2"><span class="badge text-bg-danger">Yaptırım eşleşmesi</span>
+        <div class="small text-muted num">{{ a.refs }} · {{ a.list_version }}</div></td>
+      <td class="text-end">{% if a.held %}<span class="num">{{ a.held }}</span> <span>çekim bekliyor</span>{% else %}–{% endif %}</td>
+      {% else %}
       <td class="num small">{{ a.ip or '–' }}</td>
       <td><span class="aml-countries">{{ a.countries or '–' }}</span></td>
       <td class="text-end">{{ a.attempts }}</td>
+      {% endif %}
       <td>{{ badge(a.status)|safe }}{% if a.review_result %}<div class="small text-muted"><bdi dir="auto">{{ a.review_result }}</bdi>{% if a.reviewer %} · {{ a.reviewer }}{% endif %}</div>{% endif %}</td>
       <td class="text-end">{% if can_write and a.status in ('OPEN', 'UNDER_REVIEW') %}
         <form method="post" action="/yonetim/supheli/{{ a.aml_case_id }}/karar" class="d-flex flex-wrap gap-1 justify-content-end">

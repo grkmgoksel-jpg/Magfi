@@ -283,9 +283,13 @@ def register(request: Request, role: str = Form(...), username: str = Form(...),
         return redirect("/kayit", "danger", "Geçersiz rol.")
     if not consent:
         return redirect("/kayit", "warning", "Devam etmek için aydınlatma metnini onaylayın.")
-    db.run("register", lambda cur: cur.execute("SELECT fn_register_user(%s,%s,%s,%s,%s,%s,%s)",
-                                                (role, username, password, display_name, country, b2b, email)),
-           request_ref=username.strip().lower())
+    from .services import sanctions
+
+    def work(cur):
+        cur.execute("SELECT fn_register_user(%s,%s,%s,%s,%s,%s,%s) AS id", (role, username, password, display_name, country, b2b, email))
+        uid = cur.fetchone()["id"]
+        sanctions.screen(cur, uid, "REGISTRATION", actor=uid)   # FR-36: kayıt anında tarama; eşleşme uyum vakası açar
+    db.run("register", work, request_ref=username.strip().lower())
     return redirect("/giris", "success", "Hesabınız oluşturuldu. Şimdi giriş yapabilirsiniz.")
 
 

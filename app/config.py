@@ -48,6 +48,9 @@ class Settings:
     ecb_url = os.getenv("ECB_URL", "https://api.frankfurter.dev/v1/latest")
     # Piyasa kuru: karşılaştırma ve TCMB'ye ulaşılamadığında yedek (ücretsiz, anahtarsız, hafta sonu da güncellenir)
     fx_api_url = os.getenv("FX_API_URL", "https://api.frankfurter.dev/v2/rates")
+    # Yaptırım listesi taraması (FR-36): adres verilmezse test modunda yerleşik test listesiyle taranır
+    sanctions_url = os.getenv("SANCTIONS_URL", "").rstrip("/")
+    sanctions_api_key = os.getenv("SANCTIONS_API_KEY", "")
 
     # Yük altında dayanıklılık (bkz. app/guard.py). İşçi başına değerlerdir: toplam veritabanı bağlantısı
     # ≈ işçi sayısı × DB_POOL_MAX olur ve PostgreSQL'in max_connections değerinin (varsayılan 100) altında kalmalıdır.

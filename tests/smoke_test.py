@@ -667,6 +667,23 @@ check("ihlal: kayıt gerekçeyle kapatılır", "kapatıldı" in flash(r), flash(
 t = aud.get("/yonetim/veri-koruma").text
 check("denetçi: veri koruma sayfasını okur, karar veremez", "ihlal-" in t and 'action="/yonetim/veri-koruma' not in t)
 
+# ---------- FR-36: yaptırım taraması (sağlayıcı test modunda taklit edilir) ----------
+sname = "sanc" + uuid.uuid4().hex[:8]
+httpx.post(f"{BASE}/kayit", data={"role": "COMMUNITY_OWNER", "username": sname, "password": "demo1234",
+                                  "display_name": "Test Yaptırım Kişisi", "country": "TR", "b2b": "B2C", "consent": "1"})
+sc = login(sname)
+page = adm.get("/yonetim/supheli").text
+row = next((x.split("</tr>")[0] for x in page.split('<tr class="aml-case">')[1:] if "Yaptırım eşleşmesi" in x and "TEST-SDN-0001" in x), "")
+check("yaptırım: kayıt anında taranır, eşleşmede uyum vakası açılır", "Test Yaptırım Kişisi" in row, page[:300])
+check("yaptırım: liste sürümü yönetim ekranında görünür", "TEST TEST-" in page and 'class="d-flex flex-wrap gap-3 align-items-center small mb-3 sanctions-list"' in page)
+r = adm.post("/yonetim/supheli/yaptirim-tara")
+check("yaptırım: taranmamış hesaplar elle taranır", "Yaptırım taraması tamamlandı" in flash(r), flash(r))
+check("yaptırım: eşleşen sahibin panelinde çekim formu açılır (bakiye yok)", sc.get("/topluluk").status_code == 200)
+t = aud.get("/yonetim/supheli").text
+check("denetçi: yaptırım vakasını görür, tarama başlatamaz", "Yaptırım eşleşmesi" in t and "yaptirim-tara" not in t)
+check("yaptırım: denetçi elle tarama yapamaz (403)", aud.post("/yonetim/supheli/yaptirim-tara").status_code == 403)
+check("yaptırım: temiz demo sahibinin çekimi bekletilmez", "Uyum incelemesinde" not in own.get("/topluluk").text)
+
 # ---------- Her rol yalnız kendi alanını görür (menü = erişim) ----------
 AREAS = {
     "reklamveren": (adv, ["/reklamveren", "/reklamveren/bakiye-yukle", "/reklamveren/kampanyalar", "/reklamveren/islemler"]),
