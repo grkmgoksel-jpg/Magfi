@@ -386,6 +386,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 | FR-17 yedek kur: TCMB kurunun süresi dolarsa Frankfurter API (ücretsiz, anahtarsız) | Kurlar, `fn_fx_rate`, `services/fx_auto.py`, `tests/db/40_fx_fallback.sql` |
 | TCMB'nin yayımlamadığı para birimleri (ör. BRL): ECB referans kuru × TCMB EUR/TRY | `services/fx_auto.py`, migration 120 |
 | FR-39/40 raporlar + xlsx | Raporlar |
+| FR-42 DAC7: yıl bazında kapsam kararı (gerekçeli, denetim izinde); AB'de yerleşik topluluk sahiplerinin çeyrek bazında kazancı ve işlem sayısı (ad ve vergi no şifreli alandan), 30 işlem / 2.000 EUR alt sınırı; gönderim kuyruğuna `DAC7` (şifreli yük, satıcı yoksa boş beyan, yıl başına bir kez, MG054); AB B2B ters yükümlülük raporu (S3) | Finans → Raporlar → *DAC7 satıcı verisi* (yıl seçimi, *Kapsamı aç*, *DAC7'ye gönder*), *AB B2B ters yükümlülük*; `fn_dac7_sellers`, `fn_dac7_enqueue`, `v_eu_b2b_reverse_charge`, `tests/db/99_7_1_dac7_eu_b2b.sql` |
 | NFR-04 / DR-07 ters kayıt: özgün kayda dokunulmaz, yevmiye, defter, vergi, kur defteri ve denetim izi yalnız eklenir (MG005) | Yevmiye, `CALL sp_reverse_journal_entry`, `fn_append_only`, `tests/db/10_tests.sql` S10, 150-REV |
 | FR-12, FR-55 çift onaylı manuel düzeltme | Yevmiye, `CALL sp_create_manual_adjustment` |
 | FR-44 / DR-19 yasal saklama süreleri (ülke × kayıt türü, örnek değerler) | `retention_policy`, migration 390 (önceden `db/seed/demo.sql`), 170 |
@@ -435,5 +436,13 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 - Gerçekleşen kur farkında taşıma kuru, paranın cüzdana girdiği tarihlerdeki kurların **ağırlıklı ortalamasıdır** (FIFO değil).
   O tarihte kur kaydı yoksa ilk kayıtlı kur alınır. Gerçekleşmemiş fark (`v_fx_difference`) yalnız rapordur; dönem sonunda
   deftere değerleme kaydı (FR-20) atılmaz.
+- DAC7 (FR-42) verisinde ad, vergi numarası, adres ülkesi, vergi mukimliği, çeyrek bazında kazanç ve işlem sayısı, kesilen
+  komisyon ve vergi vardır. DAC7'nin istediği **tam adres, doğum tarihi, IBAN** ve tüzel kişi satıcının sicil numarası
+  sistemde tutulmadığı için raporda yoktur; yeni şifreli kişisel alan açılmadı, çünkü veri sahibi silme akışına (390)
+  bağlanması gerekir. Kazanç işlemin para birimindedir; EUR karşılığı yalnız alt sınır için yıl sonu TCMB kurlarıyla
+  hesaplanır, kur bulunamazsa satıcı ihtiyatla raporlanır. Ters çevrilmiş yayın ödemeleri kazanca girmez; gönderilmiş
+  beyanın düzeltilmesi yoktur. `DAC7` kuyruğundaki kayıtlar dış sisteme iletilmez (outbox işçisi yalnız e-Fatura işler).
+  AB B2B raporu müşterinin AB ülkesinde olmasına bakar; Magfi'nin tüzel kişiliği Türkiye'de olduğundan iki tarafın da
+  AB'de olduğu "AB içi" ayrımı yapılmaz.
 - Şüpheli işlem kuralı şimdilik yalnız FR-38'deki örüntüyü (aynı IP, farklı ülke kartları) arar; kartın ülkesini
   test ödeme sayfası sorar, gerçek sağlayıcıda BIN sorgusundan gelir. STR kuyruğu dış sisteme gönderilmez.

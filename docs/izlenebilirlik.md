@@ -14,7 +14,7 @@ Sütunlar:
 Veritabanı testleri CI'da (`.github/workflows/testler.yml`, *veritabani* işi) temiz bir PostgreSQL 16 üzerinde her
 gönderimde çalışır. Duman testi (`tests/smoke_test.py`) ve diğer `tests/*.py` testleri *uctan-uca* ve *birim* işlerindedir.
 
-Durum özeti (bu sürümde): 115 gereksinimden **93 Karşılanıyor, 15 Kısmen, 7 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, FR-48, FR-52, NFR-06, NFR-10.
+Durum özeti (bu sürümde): 115 gereksinimden **93 Karşılanıyor, 16 Kısmen, 6 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, FR-48, FR-52, NFR-06, NFR-10.
 Satırlar her iş bittikçe güncellenir.
 
 ## Fonksiyonel gereksinimler (FR)
@@ -62,7 +62,7 @@ Satırlar her iş bittikçe güncellenir.
 | FR-39 | M | Aktör bazlı finansal raporlama | Karşılanıyor | Finans → Raporlar; Reklamveren ve Topluluk özetleri | `tests/test_report_totals.py`; `tests/smoke_test.py` | Test |
 | FR-40 | S | Tanımlı analitik sorgular | Karşılanıyor | 090 FR-40 (1)–(5) görünümleri; 340 materialized view'lar | `tests/db/97_report_matviews.sql`; `tests/test_report_totals.py` | Test |
 | FR-41 | M | Beyana hazır veri ve outbox | Karşılanıyor | 050 `external_compliance_queue`; `app/notify.py` (GİB e-Fatura işçisi) | `tests/test_efatura_xsd.py`; `tests/smoke_test.py` | Test |
-| FR-42 | C | DAC7 ve AB B2B raporlama verisi | Yok | Outbox hedefleri arasında DAC7 adı geçiyor; veri üretimi yok | – | Test |
+| FR-42 | C | DAC7 ve AB B2B raporlama verisi | Kısmen | 430 `dac7_scope` + `fn_dac7_set_scope` (yıl bazında kapsam, gerekçe, denetim izi), `fn_dac7_sellers` (AB yerleşik satıcı: şifreli ad ve vergi no, adres ülkesi, çeyrek bazında kazanç ve işlem sayısı, 30 işlem / 2.000 EUR alt sınırı), `v_eu_b2b_reverse_charge`, `fn_dac7_enqueue` (outbox `target_system='DAC7'`, şifreli yük, `dac7_filing`); Finans → Raporlar → *DAC7 satıcı verisi*, *AB B2B ters yükümlülük* (xlsx). Eksik: tam adres, doğum tarihi, IBAN (README 9) | `tests/db/99_7_1_dac7_eu_b2b.sql` 430-a…i (S3: 430-a); `tests/smoke_test.py` (DAC7) | Test |
 | FR-43 | M | Fatura numaralandırma (boşluksuz) | Karşılanıyor | 030 `invoice_series`; 080 `fn_next_document_number` | `tests/db/10_tests.sql` FR-43 | Test |
 | FR-44 | M | Saklama politikası | Karşılanıyor | 030 `retention_policy`; 170, 200 süreleri | – (veri; bkz. FR-45) | Test |
 | FR-45 | M | Saklama süresi koruması | Karşılanıyor | 080 `fn_append_only` (MG005); 390 `fn_retention_until`, `fn_retention_guard` (hesap ve KYC belgesi silinmez, MG042) | `tests/db/10_tests.sql` S10, S28; `tests/db/99_3_data_subject_requests.sql` 390-e | Test |

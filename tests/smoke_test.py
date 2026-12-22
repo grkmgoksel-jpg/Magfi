@@ -577,6 +577,32 @@ check("rapor: 'raporunuz hazır' bildirimi gider", "raporunuz hazır" in fin.get
 check("rapor: başkasının hazırladığı rapor indirilemez", dl is not None and adm.get(dl[1]).headers.get("location") == "/finans/raporlar")
 check("rapor: denetçi rapor hazırlatamaz (403)", login("denetci").post("/finans/raporlar/vergi/hazirla").status_code == 403)
 
+# ---------- FR-42 DAC7 ve AB B2B raporu ----------
+pages(fin, ["/finans/raporlar?r=abb2b", "/finans/raporlar?r=dac7"])
+year = datetime.date.today().year
+page = fin.get(f"/finans/raporlar?r=dac7&yil={year}").text
+check("DAC7: yıl seçilir, kapsam kararı verilmemiş yıl kapsam dışıdır", 'class="d-flex flex-wrap align-items-center gap-2 mb-3 report-year"' in page
+      and f'<option value="{year}" selected' in page and "Kapsam dışı" in page)
+r = fin.post("/finans/raporlar/dac7/gonder", data={"yil": year})
+check("DAC7: kapsam kapalıyken gönderim reddedilir (MG053)", "kapsamında değil" in flash(r), flash(r))
+r = fin.post("/finans/raporlar/dac7/kapsam", data={"yil": year, "kapsam": "1", "gerekce": " "})
+check("DAC7: gerekçesiz kapsam kararı reddedilir", "açıldı" not in flash(r), flash(r))
+r = fin.post("/finans/raporlar/dac7/kapsam", data={"yil": year, "kapsam": "1", "gerekce": "AB yerleşik satıcı var (duman testi)"})
+check("DAC7: kapsam açılır", "kapsamı açıldı" in flash(r) and r.headers.get("location") == f"/finans/raporlar?r=dac7&yil={year}", flash(r))
+check("DAC7: kapsam kararı gerekçesiyle gösterilir", "Kapsamda" in fin.get(f"/finans/raporlar?r=dac7&yil={year}").text)
+r = fin.get(f"/finans/raporlar/dac7.xlsx?yil={year}")
+check("DAC7: satıcı verisi xlsx olarak indirilir", r.status_code == 200 and r.content[:2] == b"PK"
+      and f"magfi_dac7_{year}.xlsx" in r.headers.get("content-disposition", ""))
+check("AB B2B raporu xlsx olarak indirilir", fin.get("/finans/raporlar/abb2b.xlsx").content[:2] == b"PK")
+r = fin.post("/finans/raporlar/dac7/gonder", data={"yil": year})
+check("DAC7: veri gönderim kuyruğuna alınır", "gönderim kuyruğuna alındı" in flash(r), flash(r))
+r = fin.post("/finans/raporlar/dac7/gonder", data={"yil": year})
+check("DAC7: aynı yıl ikinci kez kuyruğa alınamaz (MG054)", "zaten gönderim kuyruğunda" in flash(r), flash(r))
+den = login("denetci")
+check("DAC7: denetçi raporu görür, kapsam kararı veremez (403)", den.get("/finans/raporlar?r=dac7").status_code == 200
+      and den.post("/finans/raporlar/dac7/kapsam", data={"yil": year, "kapsam": "0", "gerekce": "x"}).status_code == 403)
+check("bilinmeyen rapor xlsx isteği rapor sayfasına döner", fin.get("/finans/raporlar/yok.xlsx").status_code == 303)
+
 # ---------- Stopaj belgeleri: beklenir, finans işler, sahip yazdırır; gecikince bildirim ----------
 def wht_open_group():
     page = fin.get("/finans/stopaj").text

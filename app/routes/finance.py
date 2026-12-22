@@ -432,7 +432,47 @@ REPORTS = {
                  [("occurred_at", "Tarih"), ("transaction_type", "Tür"), ("amount", "Tutar"), ("currency_code", "Para"),
                   ("amount_local", "Yerel tutar"), ("local_currency_code", "Yerel para"), ("advertiser", "Reklamveren"),
                   ("owner", "Topluluk sahibi")]),
+    # FR-42: yıllık; kapsam kapalı yılda boş döner (430 fn_dac7_sellers)
+    "dac7": ("DAC7 satıcı verisi", "SELECT * FROM fn_dac7_sellers(%(yil)s)",
+             [("seller_name", "Satıcı"), ("party_type", "Kişi türü"), ("tax_number", "Vergi no"), ("address_country", "Adres ülkesi"),
+              ("tax_residence", "Vergi mukimliği"), ("currency_code", "Para birimi"),
+              ("q1_consideration", "1. çeyrek kazanç"), ("q1_activities", "1. çeyrek işlem"),
+              ("q2_consideration", "2. çeyrek kazanç"), ("q2_activities", "2. çeyrek işlem"),
+              ("q3_consideration", "3. çeyrek kazanç"), ("q3_activities", "3. çeyrek işlem"),
+              ("q4_consideration", "4. çeyrek kazanç"), ("q4_activities", "4. çeyrek işlem"),
+              ("total_consideration", "Yıllık kazanç"), ("total_activities", "Yıllık işlem"), ("fees", "Kesilen komisyon"),
+              ("taxes_withheld", "Kesilen vergi"), ("consideration_eur", "Kazanç (EUR)"), ("reportable_label", "Raporlanır mı")]),
+    "abb2b": ("AB B2B ters yükümlülük", """SELECT *, CASE WHEN is_reversal THEN 'Evet' ELSE 'Hayır' END AS reversal_label
+                    FROM v_eu_b2b_reverse_charge ORDER BY tax_point_date DESC, transaction_id DESC""",
+              [("tax_point_date", "Vergi doğum tarihi"), ("iso_country_code", "Ülke"), ("customer", "Müşteri"),
+               ("customer_vat_number", "KDV no"), ("tax_type", "Vergi"), ("taxable_base", "Matrah"), ("rate", "Oran"),
+               ("tax_amount", "Vergi tutarı"), ("currency_code", "Para birimi"), ("liable_party", "Sorumlu"),
+               ("invoice_number", "Fatura no"), ("legal_entity", "Tüzel kişilik"), ("reversal_label", "Ters kayıt")]),
 }
+YEAR_REPORTS = {"dac7"}   # yıl seçilerek açılan raporlar
+
+
+def _report_year(yil):
+    """Yıllık raporun yılı: verilmezse geçen yıl (DAC7 bir önceki yılı raporlar); 2023 ile bu yıl arasında."""
+    this = dt.date.today().year
+    try:
+        y = int(yil)
+    except (TypeError, ValueError):
+        return this - 1
+    return min(max(y, 2023), this)
+
+
+def _report_rows(r, yil):
+    sql = REPORTS[r][1]
+    rows = db.query(sql, {"yil": yil} if r in YEAR_REPORTS else None)
+    if r == "dac7":
+        for row in rows:
+            row["reportable_label"] = "Evet" if row["reportable"] else "Hayır (alt sınırın altında)"
+    return rows
+
+
+def _report_title(r, yil):
+    return f"{REPORTS[r][0]} {yil}" if r in YEAR_REPORTS else REPORTS[r][0]
 
 
 # DR-18: bu raporlar materialized view'dan okunur; diğerleri anlık durum olduğu için canlıdır
@@ -447,24 +487,59 @@ def reports_refresh(request: Request, r: str = Form("vergi")):
 
 
 @router.get("/raporlar", response_class=HTMLResponse)
-def reports(request: Request, r: str = "vergi"):
+def reports(request: Request, r: str = "vergi", yil: str = None):
     u = require_page(request, "/finans/raporlar")
-    title, sql, cols = REPORTS.get(r, REPORTS["vergi"])
+    r = r if r in REPORTS else "vergi"
+    title, _sql, cols = REPORTS[r]
+    year = _report_year(yil)
     exports = db.query("""SELECT report_export_id, title, status, row_count, created_at, ready_at, error FROM report_export
                            WHERE crm_account_id = %s ORDER BY report_export_id DESC LIMIT 8""", (u["id"],))
     refreshed = db.one("SELECT refreshed_at FROM report_refresh WHERE view_name=%s", (REPORT_MV[r],)) if r in REPORT_MV else None
-    return render(request, "fin/reports.html", reports=REPORTS, current=r if r in REPORTS else "vergi", title=title, cols=cols,
-                  rows=db.query(sql), exports=exports, refreshed=refreshed)
+    dac7 = None
+    if r == "dac7":   # FR-42: kapsam kararı ve gönderim durumu
+        dac7 = db.one("""SELECT fn_dac7_in_scope(%(y)s) AS in_scope, s.note, s.decided_at, a.display_name AS decided_by,
+                                (SELECT seller_count FROM dac7_filing WHERE reporting_year = %(y)s) AS queued
+                           FROM (SELECT 1) x LEFT JOIN dac7_scope s ON s.reporting_year = %(y)s
+                           LEFT JOIN crm_account a ON a.crm_account_id = s.decided_by""", {"y": year})
+    return render(request, "fin/reports.html", reports=REPORTS, current=r, title=title, cols=cols,
+                  rows=_report_rows(r, year), exports=exports, refreshed=refreshed, year=year,
+                  yearly=r in YEAR_REPORTS, years=list(range(dt.date.today().year, 2022, -1)), dac7=dac7)
 
 
-def _build_export(export_id: int, account: int, r: str):
+@router.post("/raporlar/dac7/kapsam")
+def dac7_scope(request: Request, yil: int = Form(...), kapsam: str = Form(...), gerekce: str = Form("")):
+    """FR-42: kapsam analizinin sonucu yıl için kaydedilir (gerekçe zorunlu, denetim izine düşer)."""
+    u = require_page(request, "/finans/raporlar", write=True)
+    year = _report_year(yil)
+    db.run("dac7_scope", lambda cur: cur.execute("SELECT fn_dac7_set_scope(%s,%s,%s,%s)",
+                                                 (year, kapsam == "1", gerekce[:500], u["id"])), u["id"])
+    return redirect(f"/finans/raporlar?r=dac7&yil={year}", "success",
+                    f"{year} DAC7 kapsamı {'açıldı' if kapsam == '1' else 'kapatıldı'}.")
+
+
+@router.post("/raporlar/dac7/gonder")
+def dac7_enqueue(request: Request, yil: int = Form(...)):
+    """FR-42: raporlanacak satıcıların verisi dış sisteme gönderim kuyruğuna (target_system='DAC7') yazılır."""
+    u = require_page(request, "/finans/raporlar", write=True)
+    year = _report_year(yil)
+
+    def work(cur):
+        cur.execute("SELECT fn_dac7_enqueue(%s,%s) AS n", (year, u["id"]))
+        return cur.fetchone()["n"]
+    n = db.run("dac7_enqueue", work, u["id"])
+    return redirect(f"/finans/raporlar?r=dac7&yil={year}", "success", f"{year} DAC7 verisi gönderim kuyruğuna alındı: {n} satıcı.")
+
+
+def _build_export(export_id: int, account: int, r: str, year: int = None):
     """Arka planda raporu üretir, saklar ve isteyene "rapor hazır" bildirimi gönderir (FR-64)."""
-    title, sql, cols = REPORTS[r]
+    _title, _sql, cols = REPORTS[r]
+    title = _report_title(r, year)
     try:
         if r in REPORT_MV:   # hazırlanan rapor en güncel veriyle üretilir
             with db.tx(account) as cur:
                 cur.execute("SELECT fn_refresh_report_views(%s)", (account,))
-        rows = [{k: (v.replace(tzinfo=None) if isinstance(v, dt.datetime) else v) for k, v in row.items()} for row in db.query(sql)]
+        rows = [{k: (v.replace(tzinfo=None) if isinstance(v, dt.datetime) else v) for k, v in row.items()}
+                for row in _report_rows(r, year)]
         data = transfer.to_xlsx(title, cols, rows)
         with db.tx(account) as cur:
             cur.execute("UPDATE report_export SET status='READY', content=%s, row_count=%s, ready_at=now() WHERE report_export_id=%s",
@@ -479,14 +554,16 @@ def _build_export(export_id: int, account: int, r: str):
 
 
 @router.post("/raporlar/{r}/hazirla")
-def report_prepare(request: Request, r: str):
+def report_prepare(request: Request, r: str, yil: str = Form(None)):
     u = require_page(request, "/finans/raporlar", write=True)
     if r not in REPORTS:
         return redirect("/finans/raporlar", "warning", "Rapor bulunamadı.")
+    year = _report_year(yil)
     export_id = db.one("INSERT INTO report_export (crm_account_id, report_code, title) VALUES (%s,%s,%s) RETURNING report_export_id",
-                       (u["id"], r, REPORTS[r][0]), actor=u["id"])["report_export_id"]
-    threading.Thread(target=_build_export, args=(export_id, u["id"], r), daemon=True, name=f"export-{export_id}").start()
-    return redirect(f"/finans/raporlar?r={r}", "info", "Rapor hazırlanıyor; hazır olunca bildirim alacaksınız.")
+                       (u["id"], r, _report_title(r, year)), actor=u["id"])["report_export_id"]
+    threading.Thread(target=_build_export, args=(export_id, u["id"], r, year), daemon=True, name=f"export-{export_id}").start()
+    back = f"/finans/raporlar?r={r}" + (f"&yil={year}" if r in YEAR_REPORTS else "")
+    return redirect(back, "info", "Rapor hazırlanıyor; hazır olunca bildirim alacaksınız.")
 
 
 @router.get("/raporlar/indir/{eid}")
@@ -501,13 +578,17 @@ def report_download(request: Request, eid: int):
 
 
 @router.get("/raporlar/{r}.xlsx")
-def report_xlsx(request: Request, r: str):
+def report_xlsx(request: Request, r: str, yil: str = None):
     u = require_page(request, "/finans/raporlar")
-    title, sql, cols = REPORTS[r]
-    rows = [{k: (v.replace(tzinfo=None) if isinstance(v, dt.datetime) else v) for k, v in row.items()} for row in db.query(sql)]
-    transfer.log_export("REPORT_XLSX", f"{r}.xlsx", len(rows), u["id"])
-    return Response(transfer.to_xlsx(title, cols, rows), media_type=XLSX,
-                    headers={"Content-Disposition": f"attachment; filename=magfi_{r}.xlsx"})
+    if r not in REPORTS:
+        return redirect("/finans/raporlar", "warning", "Rapor bulunamadı.")
+    year = _report_year(yil)
+    cols = REPORTS[r][2]
+    rows = [{k: (v.replace(tzinfo=None) if isinstance(v, dt.datetime) else v) for k, v in row.items()} for row in _report_rows(r, year)]
+    name = f"magfi_{r}_{year}.xlsx" if r in YEAR_REPORTS else f"magfi_{r}.xlsx"
+    transfer.log_export("REPORT_XLSX", name, len(rows), u["id"])
+    return Response(transfer.to_xlsx(_report_title(r, year), cols, rows), media_type=XLSX,
+                    headers={"Content-Disposition": f"attachment; filename={name}"})
 
 
 # ---------- e-Belge, hatalar, denetim ----------

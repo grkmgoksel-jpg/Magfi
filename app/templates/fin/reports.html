@@ -2,10 +2,30 @@
 {% block title %}Raporlar{% endblock %}
 {% block heading %}Raporlar{% endblock %}
 {% block actions %}<div class="d-flex flex-wrap gap-2">
-  {% if can_write %}<form method="post" action="/finans/raporlar/{{ current }}/hazirla"><button class="btn btn-outline-primary"><i class="bi bi-envelope"></i> Hazırla ve bildir</button></form>{% endif %}
-  <a href="/finans/raporlar/{{ current }}.xlsx" class="btn btn-success"><i class="bi bi-file-earmark-excel"></i> Excel'e aktar</a></div>{% endblock %}
+  {% if can_write %}<form method="post" action="/finans/raporlar/{{ current }}/hazirla">{% if yearly %}<input type="hidden" name="yil" value="{{ year }}">{% endif %}<button class="btn btn-outline-primary"><i class="bi bi-envelope"></i> Hazırla ve bildir</button></form>{% endif %}
+  <a href="/finans/raporlar/{{ current }}.xlsx{% if yearly %}?yil={{ year }}{% endif %}" class="btn btn-success"><i class="bi bi-file-earmark-excel"></i> Excel'e aktar</a></div>{% endblock %}
 {% block content %}
 <ul class="nav nav-pills mb-3">{% for k, v in reports.items() %}<li class="nav-item"><a class="nav-link {{ 'active' if k == current }}" href="?r={{ k }}">{{ v[0] }}</a></li>{% endfor %}</ul>
+{% if yearly %}<form method="get" class="d-flex flex-wrap align-items-center gap-2 mb-3 report-year"><input type="hidden" name="r" value="{{ current }}">
+  <label for="yil" class="form-label mb-0">Raporlama yılı</label>
+  <select id="yil" name="yil" class="form-select form-select-sm w-auto" onchange="this.form.submit()">{% for y in years %}<option value="{{ y }}" {{ 'selected' if y == year }}>{{ y }}</option>{% endfor %}</select>
+  <noscript><button class="btn btn-sm btn-outline-secondary">Göster</button></noscript></form>{% endif %}
+{% if dac7 %}<div class="card mb-3 dac7-scope"><div class="card-body">
+  <h5 class="card-title">DAC7 kapsamı</h5>
+  {% if dac7.in_scope %}<p class="mb-2"><span class="badge text-bg-success">Kapsamda</span> {{ year }} yılı DAC7 kapsamında; AB'de yerleşik topluluk sahiplerinin satıcı verisi ve kazançları aşağıda.</p>
+  {% else %}<p class="mb-2"><span class="badge text-bg-secondary">Kapsam dışı</span> {{ year }} yılı DAC7 kapsamında değil; kapsam analizi uygulanacağını gösterirse açın.</p>{% endif %}
+  {% if dac7.decided_at %}<p class="small text-muted mb-2">Gerekçe: {{ dac7.note }} · {{ dac7.decided_by }} · {{ dac7.decided_at|dt }}</p>{% endif %}
+  {% if dac7.queued is not none %}<p class="small mb-2"><i class="bi bi-send-check"></i> Gönderim kuyruğunda: {{ dac7.queued }} satıcı</p>{% endif %}
+  {% if can_write %}<div class="d-flex flex-wrap gap-2 align-items-end">
+    <form method="post" action="/finans/raporlar/dac7/kapsam" class="d-flex flex-wrap gap-2 align-items-end"><input type="hidden" name="yil" value="{{ year }}">
+      <input type="hidden" name="kapsam" value="{{ '0' if dac7.in_scope else '1' }}">
+      <div><label for="gerekce" class="form-label small mb-1">Kapsam analizi gerekçesi</label>
+        <input id="gerekce" name="gerekce" class="form-control form-control-sm" required maxlength="500" placeholder="Kapsam analizinin sonucu"></div>
+      <button class="btn btn-sm {{ 'btn-outline-danger' if dac7.in_scope else 'btn-outline-primary' }}">{{ 'Kapsamı kapat' if dac7.in_scope else 'Kapsamı aç' }}</button></form>
+    {% if dac7.in_scope and dac7.queued is none %}<form method="post" action="/finans/raporlar/dac7/gonder"><input type="hidden" name="yil" value="{{ year }}">
+      <button class="btn btn-sm btn-primary"><i class="bi bi-send"></i> DAC7'ye gönder</button></form>{% endif %}
+  </div>{% endif %}
+</div></div>{% endif %}
 <div class="card"><div class="card-body">
 {% if refreshed %}<div class="d-flex flex-wrap align-items-center gap-2 small text-muted mb-2 report-asof">
   <i class="bi bi-clock-history"></i><span>Özet verisi saatte bir yenilenir. Son yenileme:</span><span class="num">{{ refreshed.refreshed_at|dt }}</span>
