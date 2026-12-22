@@ -14,7 +14,7 @@ Sütunlar:
 Veritabanı testleri CI'da (`.github/workflows/testler.yml`, *veritabani* işi) temiz bir PostgreSQL 16 üzerinde her
 gönderimde çalışır. Duman testi (`tests/smoke_test.py`) ve diğer `tests/*.py` testleri *uctan-uca* ve *birim* işlerindedir.
 
-Durum özeti (bu sürümde): 115 gereksinimden **102 Karşılanıyor, 10 Kısmen, 3 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, NFR-06.
+Durum özeti (bu sürümde): 115 gereksinimden **103 Karşılanıyor, 9 Kısmen, 3 Yok**. [M] öncelikli olup tam karşılanmayanlar: NFR-06.
 Satırlar her iş bittikçe güncellenir.
 
 ## Fonksiyonel gereksinimler (FR)
@@ -30,7 +30,7 @@ Satırlar her iş bittikçe güncellenir.
 | FR-07 | M | Tek para biriminde çekim | Karşılanıyor | 330 `fn_withdrawal_set_target`, `fn_withdrawal_complete`; Topluluk → Çekim | `tests/db/96_withdrawal_currency.sql` 330-a, 330-b | Test |
 | FR-08 | M | Yükleme durum makinesi | Karşılanıyor | 080 `fn_transition_state`; 099 `state_transition_rule` (TOPUP); 260, 270 | `tests/db/10_tests.sql` S14(a); `tests/db/50_refunds.sql` 260-b | Test |
 | FR-09 | M | Çekim durum makinesi | Karşılanıyor | 080 `fn_transition_state`; 099 `state_transition_rule` (WITHDRAWAL) | `tests/db/10_tests.sql` S30; `tests/smoke_test.py` | Test |
-| FR-10 | M | Kısmi ve tam iade | Kısmen | 260 `fn_topup_refund`; Reklamveren → Ödemelerim. Eksik: iadeye bağlı düzeltme belgesi (reklamverene yükleme faturası kesilmiyor; FR-49 komisyon faturası için çalışır) | `tests/db/50_refunds.sql` 260-a…e | Test |
+| FR-10 | M | Kısmi ve tam iade | Karşılanıyor | 260 `fn_topup_refund`; `470_refund_credit_notes.sql`: onaylanan yüklemeye bakiye yükleme belgesi (PREPAYMENT, bakiye + hizmet bedeli satırı, kendi boşluksuz serisi), her kısmi/tam iadeye belgeye bağlı düzeltme belgesi (reason REFUND) aynı işlemde; toplam belgeyi aşamaz (MG033). Reklamveren → Ödemelerim | `tests/db/50_refunds.sql` 260-a…e; `tests/db/99_9_refund_credit_notes.sql` 470-a…c | Test |
 | FR-11 | M | Ters ibraz (chargeback) | Karşılanıyor | 270 `fn_topup_chargeback`, `fn_chargeback_resolve`; Finans → Ters ibraz | `tests/db/60_chargebacks.sql` 270-a…f | Test |
 | FR-12 | M | Manuel finansal düzeltme (maker-checker) | Karşılanıyor | 150 `sp_create_manual_adjustment`; Finans → Yevmiye | `tests/db/10_tests.sql` S15, 150-ADJ | Test |
 | FR-13 | M | Tekrarlanan işlem koruması (idempotency) | Karşılanıyor | 040 `idempotency_key`; 080 `fn_wallet_spend` | `tests/db/50_refunds.sql` 260-b; `tests/db/10_tests.sql` 150-ADJ | Test |

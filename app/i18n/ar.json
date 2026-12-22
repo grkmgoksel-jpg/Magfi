@@ -1215,5 +1215,7 @@
 "Belge kuralı eklendi; yalnız sonraki ödemeleri etkiler.": "أُضيفت قاعدة المستند؛ تؤثر في المدفوعات اللاحقة فقط.",
 "Faturalar ve belgeler": "الفواتير والمستندات",
 "sizin adınıza Magfi düzenledi": "أصدرته Magfi نيابةً عنك",
-"Ülkenize ve statünüze göre Magfi ödemeniz için sizin adınıza gider pusulası ya da alıcı adına fatura düzenleyebilir; bu belgeler kendi serisinden numaralanır.": "بحسب بلدك وحالتك قد تُصدر Magfi نيابةً عنك إيصال مصروفات أو فاتورة ذاتية عن دفعتك؛ وتُرقّم هذه المستندات في سلسلتها الخاصة."
+"Ülkenize ve statünüze göre Magfi ödemeniz için sizin adınıza gider pusulası ya da alıcı adına fatura düzenleyebilir; bu belgeler kendi serisinden numaralanır.": "بحسب بلدك وحالتك قد تُصدر Magfi نيابةً عنك إيصال مصروفات أو فاتورة ذاتية عن دفعتك؛ وتُرقّم هذه المستندات في سلسلتها الخاصة.",
+"İade düzeltmesi": "إشعار دائن للاسترداد",
+"Harcanmamış bakiyenizi ödediğiniz yönteme geri isteyebilirsiniz. Yüklemede kesilen hizmet bedeli iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır. Her yükleme için bakiye yükleme belgesi, her iade için bu belgeye bağlı düzeltme belgesi düzenlenir.": "يمكنك طلب إعادة رصيدك غير المُنفق إلى وسيلة الدفع التي استخدمتها. لا تُسترد رسوم الخدمة المقتطعة عند الشحن؛ والمبلغ المخصص لحملة محتجز في الضمان ويجب استرداده من الحملة أولًا. يُصدر لكل شحن مستند شحن رصيد، ولكل استرداد إشعار دائن مرتبط به."
 }

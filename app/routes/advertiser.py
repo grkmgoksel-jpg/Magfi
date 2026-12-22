@@ -82,8 +82,12 @@ def topup_form(request: Request):
                      "WHERE operation_type='TOPUP' AND valid_period @> current_date ORDER BY currency_code")
     payments = db.query("""SELECT t.topup_id, t.created_at, t.amount, t.fee_amount, t.currency_code, t.payment_method,
                                   t.psp_reference, t.status, fn_topup_refunded(t.topup_id) AS refunded,
+                                  i.invoice_number AS document_no,
+                                  (SELECT string_agg(cn.credit_note_number, ', ' ORDER BY cn.credit_note_id) FROM credit_note cn
+                                    WHERE cn.original_invoice_id = i.invoice_id AND cn.status = 'ISSUED') AS credit_notes,
                                   w.available_balance
                              FROM topup t JOIN wallet w USING (wallet_id)
+                             LEFT JOIN invoice i ON i.topup_id = t.topup_id
                             WHERE w.crm_account_id=%s AND t.status <> 'PENDING'
                             ORDER BY t.topup_id DESC LIMIT 12""", (u["id"],))
     for t in payments:  # FR-10: hizmet bedeli iade edilmez; cüzdandaki harcanmamış bakiyeden fazlası da edilemez

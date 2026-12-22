@@ -26,12 +26,15 @@
 <div class="card mt-4" id="odemeler"><div class="card-body">
   <h5 class="card-title">Ödemelerim <span class="card-sub">iade isteyebilirsiniz</span></h5>
   <p class="small text-muted">Harcanmamış bakiyenizi ödediğiniz yönteme geri isteyebilirsiniz. Yüklemede kesilen hizmet bedeli
-    iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır.</p>
+    iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır. Her yükleme için bakiye
+    yükleme belgesi, her iade için bu belgeye bağlı düzeltme belgesi düzenlenir.</p>
   <div class="table-responsive"><table class="table table-sm align-middle mb-0">
     <thead><tr><th>Tarih</th><th class="text-end">Ödenen</th><th class="text-end d-none d-md-table-cell">Hizmet bedeli</th>
       <th class="text-end d-none d-md-table-cell">İade edilen</th><th>Durum</th><th class="text-end">İade</th></tr></thead><tbody>
     {% for t in payments %}<tr>
-      <td class="text-nowrap">{{ t.created_at|dm }}<div class="small text-muted">{{ 'Kart' if t.payment_method == 'CARD' else 'Havale / EFT' }}</div></td>
+      <td class="text-nowrap">{{ t.created_at|dm }}<div class="small text-muted">{{ 'Kart' if t.payment_method == 'CARD' else 'Havale / EFT' }}</div>
+        {% if t.document_no %}<div class="small"><span class="text-muted">Belge</span> <span class="num">{{ t.document_no }}</span></div>{% endif %}
+        {% if t.credit_notes %}<div class="small"><span class="badge text-bg-warning">İade düzeltmesi</span> <span class="num">{{ t.credit_notes }}</span></div>{% endif %}</td>
       <td class="text-end text-nowrap">{{ t.amount|money(t.currency_code) }}</td>
       <td class="text-end text-nowrap d-none d-md-table-cell text-muted">{{ t.fee_amount|money(t.currency_code) }}</td>
       <td class="text-end text-nowrap d-none d-md-table-cell">{{ t.refunded|money(t.currency_code) if t.refunded else '–' }}</td>

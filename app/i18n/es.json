@@ -1215,5 +1215,7 @@
 "Belge kuralı eklendi; yalnız sonraki ödemeleri etkiler.": "Regla de documento añadida; solo afecta a pagos posteriores.",
 "Faturalar ve belgeler": "Facturas y documentos",
 "sizin adınıza Magfi düzenledi": "emitido por Magfi en su nombre",
-"Ülkenize ve statünüze göre Magfi ödemeniz için sizin adınıza gider pusulası ya da alıcı adına fatura düzenleyebilir; bu belgeler kendi serisinden numaralanır.": "Según su país y estado, Magfi puede emitir en su nombre un comprobante de gasto o una autofactura por su pago; estos documentos se numeran en su propia serie."
+"Ülkenize ve statünüze göre Magfi ödemeniz için sizin adınıza gider pusulası ya da alıcı adına fatura düzenleyebilir; bu belgeler kendi serisinden numaralanır.": "Según su país y estado, Magfi puede emitir en su nombre un comprobante de gasto o una autofactura por su pago; estos documentos se numeran en su propia serie.",
+"İade düzeltmesi": "Nota de crédito por reembolso",
+"Harcanmamış bakiyenizi ödediğiniz yönteme geri isteyebilirsiniz. Yüklemede kesilen hizmet bedeli iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır. Her yükleme için bakiye yükleme belgesi, her iade için bu belgeye bağlı düzeltme belgesi düzenlenir.": "Puede solicitar la devolución de su saldo no gastado al método con el que pagó. La tarifa de servicio cobrada en la recarga no se reembolsa; el importe asignado a una campaña está en depósito y primero debe retirarse de la campaña. Cada recarga recibe un documento de recarga y cada reembolso una nota de crédito vinculada a él."
 }

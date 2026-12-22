@@ -1215,5 +1215,7 @@
 "Belge kuralı eklendi; yalnız sonraki ödemeleri etkiler.": "Document rule added; it affects only later payouts.",
 "Faturalar ve belgeler": "Invoices and documents",
 "sizin adınıza Magfi düzenledi": "issued by Magfi on your behalf",
-"Ülkenize ve statünüze göre Magfi ödemeniz için sizin adınıza gider pusulası ya da alıcı adına fatura düzenleyebilir; bu belgeler kendi serisinden numaralanır.": "Depending on your country and status, Magfi may issue an expense voucher or a self-billed invoice on your behalf for your payout; these documents are numbered in their own series."
+"Ülkenize ve statünüze göre Magfi ödemeniz için sizin adınıza gider pusulası ya da alıcı adına fatura düzenleyebilir; bu belgeler kendi serisinden numaralanır.": "Depending on your country and status, Magfi may issue an expense voucher or a self-billed invoice on your behalf for your payout; these documents are numbered in their own series.",
+"İade düzeltmesi": "Refund credit note",
+"Harcanmamış bakiyenizi ödediğiniz yönteme geri isteyebilirsiniz. Yüklemede kesilen hizmet bedeli iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır. Her yükleme için bakiye yükleme belgesi, her iade için bu belgeye bağlı düzeltme belgesi düzenlenir.": "You can request your unspent balance back to the method you paid with. The service fee charged at top-up is not refunded; money allocated to a campaign is held in escrow and must first be taken back from the campaign. Each top-up gets a top-up document, and each refund a credit note linked to it."
 }

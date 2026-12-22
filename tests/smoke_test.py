@@ -107,6 +107,9 @@ check("iade: kısmi iade yapılır", "İade talebiniz işlendi" in flash(r), fla
 row, page = refund_row(tid)
 check("iade: ödeme 'Kısmen iade edildi' olur, kalan üst sınır düşer",
       "Kısmen iade edildi" in row and f'max="{float(left[1]) - 30:.2f}' in row, row[:400])
+check("iade: ödemenin bakiye yükleme belgesi ve iadenin düzeltme belgesi görünür (FR-10)",
+      re.search(r"Belge</span> <span class=\"num\">MGB\d{13}", row) is not None
+      and re.search(r"İade düzeltmesi</span> <span class=\"num\">MGI\d{13}", row) is not None, row[:600])
 r = adv.post(f"/reklamveren/odemeler/{tid}/iade", data={"amount": "1000", "idem": uuid.uuid4().hex})
 check("iade: iade edilebilirden fazlası reddedilir (MG033)", "aşıyor" in flash(r), flash(r))
 idem = uuid.uuid4().hex
@@ -114,6 +117,8 @@ r = adv.post(f"/reklamveren/odemeler/{tid}/iade", data={"amount": f"{float(left[
 r2 = adv.post(f"/reklamveren/odemeler/{tid}/iade", data={"amount": f"{float(left[1]) - 30:.2f}", "idem": idem})
 check("iade: kalanın tamamı iade edilir; aynı istek ikinci kez işlenmez",
       "İade talebiniz işlendi" in flash(r) and "İade talebiniz işlendi" in flash(r2), (flash(r), flash(r2)))
+row, page = refund_row(tid)
+check("iade: iki iade için iki düzeltme belgesi", len(re.findall(r"MGI\d{13}", row)) == 2, row[:600])
 r = adv.post(f"/reklamveren/odemeler/{tid}/iade", data={"amount": "1", "idem": uuid.uuid4().hex})
 check("iade: tamamı iade edilen ödeme tekrar iade edilemez (MG034)", "iade edilemez" in flash(r), flash(r))
 r = adv.post("/reklamveren/kampanyalar", data={"title": "Test Kampanyası", "currency": "USD", "budget": "800", "days": "10"})

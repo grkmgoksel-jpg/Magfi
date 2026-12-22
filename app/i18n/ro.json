@@ -1215,5 +1215,7 @@
 "Belge kuralı eklendi; yalnız sonraki ödemeleri etkiler.": "Regula de document a fost adăugată; afectează doar plățile ulterioare.",
 "Faturalar ve belgeler": "Facturi și documente",
 "sizin adınıza Magfi düzenledi": "emis de Magfi în numele dvs.",
-"Ülkenize ve statünüze göre Magfi ödemeniz için sizin adınıza gider pusulası ya da alıcı adına fatura düzenleyebilir; bu belgeler kendi serisinden numaralanır.": "În funcție de țara și statutul dvs., Magfi poate emite în numele dvs. un bon de cheltuieli sau o autofactură pentru plată; aceste documente sunt numerotate în propria serie."
+"Ülkenize ve statünüze göre Magfi ödemeniz için sizin adınıza gider pusulası ya da alıcı adına fatura düzenleyebilir; bu belgeler kendi serisinden numaralanır.": "În funcție de țara și statutul dvs., Magfi poate emite în numele dvs. un bon de cheltuieli sau o autofactură pentru plată; aceste documente sunt numerotate în propria serie.",
+"İade düzeltmesi": "Notă de credit pentru rambursare",
+"Harcanmamış bakiyenizi ödediğiniz yönteme geri isteyebilirsiniz. Yüklemede kesilen hizmet bedeli iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır. Her yükleme için bakiye yükleme belgesi, her iade için bu belgeye bağlı düzeltme belgesi düzenlenir.": "Puteți cere returnarea soldului necheltuit pe metoda cu care ați plătit. Taxa de serviciu percepută la alimentare nu se rambursează; suma alocată unei campanii este în escrow și trebuie mai întâi retrasă din campanie. Fiecare alimentare primește un document de alimentare, iar fiecare rambursare o notă de credit legată de acesta."
 }
