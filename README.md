@@ -185,7 +185,8 @@ python tests/load_test.py --users 300 --seconds 20   # yük testi (sunucu çalı
 python tests/screenshots.py         # docs/ekran/*.png ekran görüntüleri (playwright gerekir)
 ```
 
-Veritabanı birim testleri: `tests/db/` (S7, S8, S10, S12, S14, S15, S21, S28, S30–S32, 150-*). Demo verisi olmayan **boş** bir
+Veritabanı birim testleri: `tests/db/` (S6 kısmen, S7, S8, S10, S12, S14, S15, S21, S28, S30–S32, 150-*).
+Diğer senaryolar: S6 tek bacak (TRY → USD) duman testinde, S33'ün XML kısmı `tests/test_efatura_xsd.py`'de. Demo verisi olmayan **boş** bir
 veritabanında, migration'lardan sonra sırayla çalıştırılır:
 
 ```bash

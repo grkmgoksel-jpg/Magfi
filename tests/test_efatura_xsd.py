@@ -61,6 +61,8 @@ check("birden çok vergi ayrı satırlarda (Brezilya)", efatura.validate(x) == [
 FakeDb.taxes = [("VAT", "0", "0", "REVERSE_CHARGE")]
 x = efatura.build_invoice_xml(1)
 check("ters yükümlülük gerekçesi yazılır", efatura.validate(x) == [] and b"Reverse charge" in x and b"<cbc:Percent>0<" in x, efatura.validate(x))
+# S33 (XML kısmı): hatalı e-Fatura XML'i doğrulamadan geçmez. Doğrulamadan geçmeyen belgeyi notify.process_outbox
+# göndermez, MANUAL_REVIEW'a alır; o dal burada değil, yalnız validate() sınanır.
 r = problems("<cbc:IssueDate>2026-12-19</cbc:IssueDate>", "")
 check("eksik etiket XSD ile reddedilir", r and r[0].startswith("XSD") and "IssueDate" in r[0], r)
 r = problems("2026-12-19", "19.12.2026")
