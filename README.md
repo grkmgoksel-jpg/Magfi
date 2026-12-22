@@ -306,8 +306,8 @@ sayfalar arasında birkaç saniye geçirdiği için 4 işçi aynı anda yaklaş�
 | Hedef (öneri, şirketle kesinleşecek) | Değer | Bu depodaki durum |
 |---|---|---|
 | Erişilebilirlik | %99,9 | Ölçülmedi; üretim kurulumu yok |
-| RPO (en çok veri kaybı) | ≤ 5 dakika | Yalnız `pg_dump` ile **sağlanmaz**: kayıp son yedeğe kadardır. Aşağıdaki WAL arşivi gerekir |
-| RTO (geri dönüş süresi) | ≤ 1 saat | CI'da her gönderimde denenir; demo verisiyle birkaç saniye |
+| RPO (en çok veri kaybı) | ≤ 5 dakika | WAL arşiviyle: son işlem `archive_timeout` içinde arşive geçer; `tests/test_pitr.py` ölçer (yerelde 10 sn). Yalnız `pg_dump` ile kayıp son yedeğe kadardır |
+| RTO (geri dönüş süresi) | ≤ 1 saat | `pg_dump` geri yüklemesi ve zamana dönük kurtarma CI'da her gönderimde denenir; demo verisiyle birkaç saniye (PITR yerelde 10,6 sn) |
 
 ```bash
 python scripts/backup_db.py                                                    # yedekler/magfi_<tarih>.dump + .json
@@ -322,17 +322,30 @@ hata koduyla biter. Canlı yedekte açık outbox ve PSP kalemleri uyarı olarak 
 > `MAGFI_DATA_KEY` ve `MAGFI_AUDIT_KEY` yedeğe girmez. Bunlar ayrı ve güvenli bir yerde saklanmazsa geri yüklenen
 > şifreli alanlar (IBAN, e-posta, denetim izi) açılamaz.
 
-**RPO ≤ 5 dakika için öneri: WAL arşivi** (üretimde kurulmadı ve denenmedi). `postgresql.conf`:
+**RPO ≤ 5 dakika: WAL arşivi ve zamana dönük kurtarma (PITR).** `postgresql.conf`:
 
 ```ini
 wal_level = replica
 archive_mode = on
 archive_timeout = 60          # az işlem olsa da WAL parçası en geç dakikada bir arşive gider
-archive_command = 'test ! -f /arsiv/%f && cp %p /arsiv/%f'   # /arsiv ayrı bir makine ya da depolama alanı olmalı
+archive_command = 'python scripts/wal_archive.py push "%p" "/arsiv/%f"'   # /arsiv ayrı bir makine ya da depolama alanı olmalı
 ```
 
-Buna haftalık `pg_basebackup` ve günlük `backup_db.py` eklenir; kurtarmada temel yedek açılır, WAL istenen ana kadar
-oynatılır (`restore_command`, `recovery_target_time`).
+`scripts/wal_archive.py` Windows, Linux ve macOS'ta aynı çalışır: önce geçici dosyaya yazar, diske zorlar, sonra adını
+değiştirir; aynı adla farklı içerik gelirse reddeder. Buna haftalık `pg_basebackup` ve günlük `backup_db.py` eklenir.
+Kurtarmada temel yedek açılır, `recovery.signal` konur ve WAL istenen ana kadar oynatılır:
+
+```ini
+restore_command = 'python scripts/wal_archive.py pull "/arsiv/%f" "%p"'
+recovery_target_time = '2026-12-22 14:05:00+03'   # ör. yanlışlıkla silmeden hemen önce
+recovery_target_action = 'promote'
+```
+
+`tests/test_pitr.py` bunu uçtan uca dener: geçici bir kümede (initdb, ayrı port) demo yedeğini yükler, temel yedek alır,
+işlem yapar, hedef andan sonra "yanlışlıkla" kayıt siler, kümeyi silip temel yedek + WAL arşivinden hedef ana döner.
+Korunacak işlemler gelir, hatalı silme gelmez, DR-09 defter mutabakatı 0 satırdır; RPO ve RTO ölçülür. CI'da Windows
+uçtan uca işinde çalışır (Linux işinde PostgreSQL kapsayıcıda olduğu için initdb yoktur). Erişilebilirlik (%99,9) ancak
+üretimde, yedekli sunucu ve izleme ile ölçülebilir; bu depoda ölçülmedi.
 
 ## 7. Proje yapısı
 
@@ -402,7 +415,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 |---|---|
 | NFR-07 kullanıcı girişi (şifre, bcrypt) + 5 hatalı denemede 15 dk kilit | `fn_login`, Giriş ekranı |
 | FR-63 Telegram ile giriş / hesap bağlama | Profil → Telegram'ı bağla, Giriş → Telegram ile giriş, bot |
-| NFR-12 yedekleme ve geri yükleme denemesi (kısmen: WAL arşivi ve erişilebilirlik ölçümü üretim kurulumuna kalır) | `scripts/backup_db.py`, `scripts/restore_db.py`, `tests/test_backup_restore.py`, CI |
+| NFR-12 yedekleme ve geri yükleme denemesi; WAL arşivi ve zamana dönük kurtarma, RPO ve RTO ölçümü (erişilebilirlik üretimde ölçülür) | `scripts/backup_db.py`, `scripts/restore_db.py`, `scripts/wal_archive.py`, `tests/test_backup_restore.py`, `tests/test_pitr.py`, CI |
 | FR-64 bildirimler (Telegram, e-posta yedek); şablon kodları tabloda, yeni şablon tek satırla eklenir | `fn_notify`, `notify.py`, `notification_template`, Bildirimler, `tests/db/99_8_0_notification_templates.sql` |
 | FR-65 / FR-37 çekimde tek kullanımlık kod; yeni banka hesabına kodsuz çekim veritabanında reddedilir | Para çek → doğrulama, `fn_withdrawal_complete` → MG015, `tests/db/10_tests.sql` S30 |
 | FR-01, FR-08, FR-57 yükleme, durum makinesi, limit ve bedel | Bakiye yükle, `fn_topup_*` |
@@ -493,9 +506,10 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
   Dışarıya (Prometheus, PagerDuty vb.) aktarım yoktur.
   "Kritik işlem gecikmesi" en eski bekleyen bildirimin yaşıyla ölçülür; istek başına yanıt süresi tutulmaz. Hata günlüğü
   maskesi kalıp tabanlıdır (IBAN, 11+ haneli sayı, e-posta, uluslararası telefon); serbest metindeki ad soyad maskelenmez.
-- Yedekleme (NFR-12) mantıksal yedektir (`pg_dump`) ve elle ya da zamanlayıcıyla çalıştırılır; depoda zamanlanmış görev yoktur.
-  RPO ≤ 5 dakika için gereken WAL arşivi yalnız öneridir, %99,9 erişilebilirlik ölçülmedi. Geri yükleme süresi küçük demo
-  verisiyle ölçülür; gerçek veri hacminde ayrıca denenmelidir.
+- Yedekleme (NFR-12): mantıksal yedek (`pg_dump`) elle ya da zamanlayıcıyla çalıştırılır; depoda zamanlanmış görev yoktur.
+  WAL arşivi ve zamana dönük kurtarma geçici bir kümede denenir (`tests/test_pitr.py`); üretim sunucusunda arşivin ayrı bir
+  makineye yazılması kurulum işidir. %99,9 erişilebilirlik ölçülmedi. RPO/RTO küçük demo verisiyle ölçülür; gerçek veri
+  hacminde ayrıca denenmelidir.
 - Saklama süreleri ve yasal dayanakları örnektir; canlı kullanımdan önce hukuken doğrulanmalıdır.
 - Telegram ile giriş anahtarları tek sunucu için bellekte tutulur.
 - Gönderinin botla doğrulanması yalnız Telegram'da vardır (WhatsApp kanalları bot API'si sunmaz). Bot kanala yönetici

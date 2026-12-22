@@ -145,6 +145,10 @@ jobs:
         env:
           BACKUP_DOCKER: ${{ runner.os == 'Linux' && 'pg' || '' }}   # Linux: araçlar kapsayıcıda; Windows: PGBIN
         run: python tests/test_backup_restore.py
+      - name: "WAL arşivi ve zamana dönük kurtarma (NFR-12: RPO ≤ 5 dk, RTO ≤ 1 sa, mutabakat 0 satır)"
+        if: runner.os == 'Windows'   # Linux işinde PostgreSQL kapsayıcıda; geçici küme için initdb yok
+        shell: bash
+        run: python tests/test_pitr.py
       - name: Sunucuyu başlat ve duman testini çalıştır
         shell: bash
         run: |
