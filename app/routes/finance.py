@@ -154,6 +154,8 @@ def rules(request: Request):
                                 LEFT JOIN jurisdiction ja ON ja.jurisdiction_id = r.advertiser_country_id
                                 LEFT JOIN jurisdiction jo ON jo.jurisdiction_id = r.owner_country_id
                                ORDER BY r.role, lower(r.valid_period), r.entity_rule_id""")
+    doc_rules = db.query("""SELECT r.*, j.iso_country_code FROM payout_document_rule r LEFT JOIN jurisdiction j USING (jurisdiction_id)
+                            ORDER BY j.iso_country_code NULLS FIRST, r.party_status NULLS FIRST, lower(r.valid_period)""")
     entities = db.query("""SELECT le.legal_entity_id, le.legal_name, j.iso_country_code, le.legal_entity_id = fn_default_entity() AS is_default
                             FROM legal_entity le JOIN jurisdiction j ON j.jurisdiction_id = le.registration_country_id
                            WHERE le.is_active ORDER BY le.legal_entity_id""")
@@ -164,7 +166,7 @@ def rules(request: Request):
                            FROM entity_jurisdiction_obligation o JOIN jurisdiction j USING (jurisdiction_id)
                           WHERE o.valid_period @> current_date ORDER BY j.jurisdiction_id""")
     return render(request, "fin/rules.html", tax=tax, comm=comm, spread=spread, hold_rules=holds, limits=limits, countries=countries,
-                  duties=duties, entity_rules=entity_rules, entities=entities)
+                  duties=duties, entity_rules=entity_rules, entities=entities, doc_rules=doc_rules)
 
 
 @router.post("/kurallar/stopaj/{oid}")
@@ -242,6 +244,16 @@ def add_entity_rule(request: Request, role: str = Form(...), legal_entity_id: in
         (role, int(advertiser_country_id) if advertiser_country_id else None, int(owner_country_id) if owner_country_id else None,
          party_status, currency_code, legal_entity_id, valid_from, u["id"], note[:200])), u["id"])
     return redirect("/finans/kurallar", "success", "Tüzel kişilik kuralı eklendi; yalnız sonraki işlemleri etkiler.")
+
+
+@router.post("/kurallar/belge")
+def add_document_rule(request: Request, jurisdiction_id: str = Form(""), party_status: str = Form(""), document_type: str = Form(...),
+                      valid_from: dt.date = Form(...)):
+    """FR-48: topluluk sahibine ödemede hangi belgenin düzenleneceği. Kayıtlı ödemeler kendi kuralını taşır."""
+    u = require_page(request, "/finans/kurallar", write=True)
+    db.run("payout_document_rule_set", lambda cur: cur.execute("SELECT fn_payout_document_rule_set(%s, %s, %s, %s, %s)",
+           (int(jurisdiction_id) if jurisdiction_id else None, party_status, document_type, valid_from, u["id"])), u["id"])
+    return redirect("/finans/kurallar", "success", "Belge kuralı eklendi; yalnız sonraki ödemeleri etkiler.")
 
 
 # ---------- Dönemler (FR-47, DR-26) ----------

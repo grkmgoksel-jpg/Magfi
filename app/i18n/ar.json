@@ -1203,5 +1203,17 @@
 "Tüzel kişilik kuralı eklendi; yalnız sonraki işlemleri etkiler.": "أُضيفت قاعدة الكيان؛ تؤثر في المعاملات اللاحقة فقط.",
 "{} topluluğundaki yayın için bekleyen {} hakedişiniz kullanılabilir bakiyenize geçti; artık çekebilirsiniz.": "انتقلت أرباحك المعلقة البالغة {2} عن المنشور في {1} إلى رصيدك المتاح؛ يمكنك سحبها الآن.",
 "{} topluluğundaki yayın için bekleyen hakedişinizden {} reklamverenin itirazıyla geri alındı.": "استُرد {2} من أرباحك المعلقة عن المنشور في {1} بعد اعتراض المعلن.",
-"Eşik alarmı: {} ölçütü eşiği aştı ({} > {}). Yönetim › Hata günlüğünden izleyin.": "تنبيه عتبة: تجاوز المؤشر {1} عتبته ({2} > {3}). تابعه في الإدارة › سجل الأخطاء."
+"Eşik alarmı: {} ölçütü eşiği aştı ({} > {}). Yönetim › Hata günlüğünden izleyin.": "تنبيه عتبة: تجاوز المؤشر {1} عتبته ({2} > {3}). تابعه في الإدارة › سجل الأخطاء.",
+"Topluluk sahibi adına belge": "مستندات نيابةً عن مالك المجتمع",
+"ödemede Magfi'nin sahip adına düzenlediği belge; komisyon faturası ayrıca kesilir": "المستند الذي تُصدره Magfi نيابةً عن المالك عند الدفع؛ وتُصدر فاتورة العمولة بشكل منفصل",
+"Gider pusulası": "إيصال مصروفات",
+"Alıcı adına fatura": "فاتورة ذاتية",
+"Belge yok (sahip kendi faturasını keser)": "لا مستند (يُصدر المالك فاتورته بنفسه)",
+"Kural tanımlı değil; sahip adına belge düzenlenmez.": "لا توجد قاعدة؛ لا يُصدر مستند نيابةً عن المالك.",
+"Yeni belge kuralı": "قاعدة مستند جديدة",
+"En özel kural uygulanır: ülke ve statü, sonra ülke, sonra statü, sonra genel kural.": "تُطبّق القاعدة الأكثر تحديدًا: البلد والحالة، ثم البلد، ثم الحالة، ثم القاعدة العامة.",
+"Belge kuralı eklendi; yalnız sonraki ödemeleri etkiler.": "أُضيفت قاعدة المستند؛ تؤثر في المدفوعات اللاحقة فقط.",
+"Faturalar ve belgeler": "الفواتير والمستندات",
+"sizin adınıza Magfi düzenledi": "أصدرته Magfi نيابةً عنك",
+"Ülkenize ve statünüze göre Magfi ödemeniz için sizin adınıza gider pusulası ya da alıcı adına fatura düzenleyebilir; bu belgeler kendi serisinden numaralanır.": "بحسب بلدك وحالتك قد تُصدر Magfi نيابةً عنك إيصال مصروفات أو فاتورة ذاتية عن دفعتك؛ وتُرقّم هذه المستندات في سلسلتها الخاصة."
 }

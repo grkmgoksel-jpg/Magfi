@@ -1203,5 +1203,17 @@
 "Tüzel kişilik kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Regula de entitate a fost adăugată; afectează doar tranzacțiile ulterioare.",
 "{} topluluğundaki yayın için bekleyen {} hakedişiniz kullanılabilir bakiyenize geçti; artık çekebilirsiniz.": "Câștigurile în așteptare de {2} pentru postarea din {1} sunt acum în soldul disponibil; le puteți retrage.",
 "{} topluluğundaki yayın için bekleyen hakedişinizden {} reklamverenin itirazıyla geri alındı.": "{2} din câștigurile în așteptare pentru postarea din {1} au fost retrase în urma contestației advertiserului.",
-"Eşik alarmı: {} ölçütü eşiği aştı ({} > {}). Yönetim › Hata günlüğünden izleyin.": "Alarmă de prag: indicatorul {1} a depășit pragul ({2} > {3}). Urmăriți în Administrare › Jurnal de erori."
+"Eşik alarmı: {} ölçütü eşiği aştı ({} > {}). Yönetim › Hata günlüğünden izleyin.": "Alarmă de prag: indicatorul {1} a depășit pragul ({2} > {3}). Urmăriți în Administrare › Jurnal de erori.",
+"Topluluk sahibi adına belge": "Documente în numele proprietarului comunității",
+"ödemede Magfi'nin sahip adına düzenlediği belge; komisyon faturası ayrıca kesilir": "documentul emis de Magfi în numele proprietarului la plată; factura de comision se emite separat",
+"Gider pusulası": "Bon de cheltuieli",
+"Alıcı adına fatura": "Autofactură",
+"Belge yok (sahip kendi faturasını keser)": "Fără document (proprietarul își emite propria factură)",
+"Kural tanımlı değil; sahip adına belge düzenlenmez.": "Nicio regulă definită; nu se emite document în numele proprietarului.",
+"Yeni belge kuralı": "Regulă nouă de document",
+"En özel kural uygulanır: ülke ve statü, sonra ülke, sonra statü, sonra genel kural.": "Se aplică regula cea mai specifică: țară și statut, apoi țară, apoi statut, apoi regula generală.",
+"Belge kuralı eklendi; yalnız sonraki ödemeleri etkiler.": "Regula de document a fost adăugată; afectează doar plățile ulterioare.",
+"Faturalar ve belgeler": "Facturi și documente",
+"sizin adınıza Magfi düzenledi": "emis de Magfi în numele dvs.",
+"Ülkenize ve statünüze göre Magfi ödemeniz için sizin adınıza gider pusulası ya da alıcı adına fatura düzenleyebilir; bu belgeler kendi serisinden numaralanır.": "În funcție de țara și statutul dvs., Magfi poate emite în numele dvs. un bon de cheltuieli sau o autofactură pentru plată; aceste documente sunt numerotate în propria serie."
 }

@@ -14,7 +14,7 @@ Sütunlar:
 Veritabanı testleri CI'da (`.github/workflows/testler.yml`, *veritabani* işi) temiz bir PostgreSQL 16 üzerinde her
 gönderimde çalışır. Duman testi (`tests/smoke_test.py`) ve diğer `tests/*.py` testleri *uctan-uca* ve *birim* işlerindedir.
 
-Durum özeti (bu sürümde): 115 gereksinimden **101 Karşılanıyor, 11 Kısmen, 3 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, FR-48, NFR-06.
+Durum özeti (bu sürümde): 115 gereksinimden **102 Karşılanıyor, 10 Kısmen, 3 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, NFR-06.
 Satırlar her iş bittikçe güncellenir.
 
 ## Fonksiyonel gereksinimler (FR)
@@ -68,7 +68,7 @@ Satırlar her iş bittikçe güncellenir.
 | FR-45 | M | Saklama süresi koruması | Karşılanıyor | 080 `fn_append_only` (MG005); 390 `fn_retention_until`, `fn_retention_guard` (hesap ve KYC belgesi silinmez, MG042) | `tests/db/10_tests.sql` S10, S28; `tests/db/99_3_data_subject_requests.sql` 390-e | Test |
 | FR-46 | M | Süre sonunda anonimleştirme | Karşılanıyor | 390 `fn_dsr_anonymize` (kişisel alanlar kapatılır, `anonymized_at`; bakiye/açık çekim varsa MG043); Yönetim → Veri koruma. Not: hesap başına anahtar yok, şifreli metin silinir | `tests/db/99_3_data_subject_requests.sql` 390-c, d | Test |
 | FR-47 | M | Dönem kapanışı ve kilitleme | Karşılanıyor | 080 `fn_close_period`, `fn_reopen_period`, dönem kilidi tetikleyicisi; 310 hatırlatma; Finans → Dönemler | `tests/db/10_tests.sql` S21; `tests/db/95_period_close.sql` | Test |
-| FR-48 | M | Belge yönü ve alıcı adına belge (self-billing) | Kısmen | 050 `invoice.document_type`, `direction`. Eksik: SELF_BILLED belge üreten akış (yalnız Magfi'nin komisyon faturası kesiliyor) | – | Test |
+| FR-48 | M | Belge yönü ve alıcı adına belge (self-billing) | Karşılanıyor | 050 `invoice.document_type`, `direction`; `465_self_billing.sql`: `payout_document_rule` (yargı alanı + statü → gider pusulası / alıcı adına fatura / belge yok; geçerlilik tarihli, en özel kural), `fn_payout_document_issue` ödemeyle aynı işlemde ödemeyi yapan tüzel kişilik adına `ISSUED_ON_BEHALF` belge, tür başına boşluksuz seri; tür–yön tutarlılık kısıtı; uygulanan kural işlem kaydında; ters kayıtta düzeltme belgesi. Finans › Kurallar, Topluluk › Faturalar | `tests/db/99_9_self_billing.sql` (465-a…c, S22) | Test |
 | FR-49 | M | Düzeltme belgesi (credit note) | Karşılanıyor | 380 `fn_credit_note_issue`, ters kayıt tetikleyicisi (CREDIT_NOTE serisi, `fn_next_document_number`); Topluluk → Faturalar | `tests/db/99_2_credit_note.sql` 380-a…d; `tests/smoke_test.py` | Test |
 | FR-50 | S | Müşterinin kestiği stopaj belgesi takibi | Karşılanıyor | 300 `withholding_certificate`, `fn_wht_mark_overdue`; Topluluk / Finans → Stopaj belgeleri | `tests/db/90_withholding.sql` 300-a…d | Test |
 | FR-51 | S | Mukimlik belgesi süre takibi | Yok | 020 `residency_certificate` tablosu var; yükleme ve süre takibi yok | – | Test |

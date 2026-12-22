@@ -477,6 +477,10 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
   reklamverene iadesi emanet kapanış akışına kalır. Hakediş serbest kalınca ve itirazla geri alınınca topluluk sahibine
   tutarla bildirim gider (460, `PAYOUT_RELEASED`, `PAYOUT_DISPUTED`); itirazın gerekçesi bildirimde yazmaz. Demo verisinde
   bekleme süresi tanımlı değildir; Finans → Kurallar'dan eklenir.
+- Alıcı adına belge (FR-48): gider pusulası ve alıcı adına fatura kampanya para biriminde, sahibin brüt payı üzerinden
+  düzenlenir; stopaj satır açıklamasında yazar, KDV hesaplanmaz. Bu belgeler e-Fatura/e-SMM kuyruğuna gönderilmez ve
+  XML'i üretilmez. "Belge yok" kuralında sahibin kestiği faturanın sisteme yüklenmesi yoktur. Demo verisinde kural tanımlı
+  değildir; Finans → Kurallar'dan eklenir.
 - Yayın ödemesi, topluluk sahibinin o para biriminde henüz cüzdanı yoksa hata veriyordu (cüzdan aynı sorguda açılıp
   okunuyordu); 415'te düzeltildi.
 - Eşik alarmı (NFR-13) Yönetim → Hata günlüğünde ve sunucu günlüğünde (uyarı) görünür; alarm açılınca bütün yöneticilere

@@ -1203,5 +1203,17 @@
 "Tüzel kişilik kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Legal entity rule added; it affects only later transactions.",
 "{} topluluğundaki yayın için bekleyen {} hakedişiniz kullanılabilir bakiyenize geçti; artık çekebilirsiniz.": "Your pending earnings of {2} for the post in {1} are now in your available balance; you can withdraw them.",
 "{} topluluğundaki yayın için bekleyen hakedişinizden {} reklamverenin itirazıyla geri alındı.": "{2} of your pending earnings for the post in {1} was taken back after the advertiser's dispute.",
-"Eşik alarmı: {} ölçütü eşiği aştı ({} > {}). Yönetim › Hata günlüğünden izleyin.": "Threshold alarm: metric {1} exceeded its threshold ({2} > {3}). Follow it under Administration › Error log."
+"Eşik alarmı: {} ölçütü eşiği aştı ({} > {}). Yönetim › Hata günlüğünden izleyin.": "Threshold alarm: metric {1} exceeded its threshold ({2} > {3}). Follow it under Administration › Error log.",
+"Topluluk sahibi adına belge": "Documents on behalf of community owners",
+"ödemede Magfi'nin sahip adına düzenlediği belge; komisyon faturası ayrıca kesilir": "the document Magfi issues on the owner's behalf at payout; the commission invoice is issued separately",
+"Gider pusulası": "Expense voucher",
+"Alıcı adına fatura": "Self-billed invoice",
+"Belge yok (sahip kendi faturasını keser)": "No document (the owner issues their own invoice)",
+"Kural tanımlı değil; sahip adına belge düzenlenmez.": "No rule defined; no document is issued on the owner's behalf.",
+"Yeni belge kuralı": "New document rule",
+"En özel kural uygulanır: ülke ve statü, sonra ülke, sonra statü, sonra genel kural.": "The most specific rule applies: country and status, then country, then status, then the general rule.",
+"Belge kuralı eklendi; yalnız sonraki ödemeleri etkiler.": "Document rule added; it affects only later payouts.",
+"Faturalar ve belgeler": "Invoices and documents",
+"sizin adınıza Magfi düzenledi": "issued by Magfi on your behalf",
+"Ülkenize ve statünüze göre Magfi ödemeniz için sizin adınıza gider pusulası ya da alıcı adına fatura düzenleyebilir; bu belgeler kendi serisinden numaralanır.": "Depending on your country and status, Magfi may issue an expense voucher or a self-billed invoice on your behalf for your payout; these documents are numbered in their own series."
 }

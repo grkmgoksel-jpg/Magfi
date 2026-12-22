@@ -30,6 +30,11 @@
   {% for r in entity_rules %}<tr><td class="small text-muted">{{ r.entity_rule_id }}</td><td>{{ 'Komisyon faturası' if r.role == 'BILLING' else 'Topluluk ödemesi' }}</td><td>{{ r.adv_iso or 'Tümü' }}</td><td>{{ r.owner_iso or 'Tümü' }}</td><td>{{ r.party_status or 'Tümü' }}</td><td>{{ r.currency_code or 'Tümü' }}</td><td>{{ r.legal_name }}{% if r.note %}<div class="small text-muted">{{ r.note }}</div>{% endif %}</td><td class="small">{{ r.valid_period.lower|d }} → {{ r.valid_period.upper|d if r.valid_period.upper else 'süresiz' }}</td></tr>
   {% else %}<tr><td colspan="8" class="small text-muted">Kural tanımlı değil; bütün işlemler varsayılan tüzel kişilikten yapılır.</td></tr>{% endfor %}
   </tbody></table>
+  <h5 class="card-title mt-4" id="document-rules">Topluluk sahibi adına belge <span class="card-sub">ödemede Magfi'nin sahip adına düzenlediği belge; komisyon faturası ayrıca kesilir</span></h5>
+  <table class="table table-sm"><thead><tr><th>Ülke</th><th>Statü</th><th>Belge</th><th>Geçerlilik</th></tr></thead><tbody>
+  {% for r in doc_rules %}<tr><td>{{ r.iso_country_code or 'Tümü' }}</td><td>{{ r.party_status or 'Tümü' }}</td><td>{{ {'EXPENSE_VOUCHER': 'Gider pusulası', 'SELF_BILLED': 'Alıcı adına fatura', 'NONE': 'Belge yok (sahip kendi faturasını keser)'}[r.document_type] }}</td><td class="small">{{ r.valid_period.lower|d }} → {{ r.valid_period.upper|d if r.valid_period.upper else 'süresiz' }}</td></tr>
+  {% else %}<tr><td colspan="4" class="small text-muted">Kural tanımlı değil; sahip adına belge düzenlenmez.</td></tr>{% endfor %}
+  </tbody></table>
   <h5 class="card-title mt-4">Limit ve hizmet bedelleri</h5>
   <table class="table table-sm"><thead><tr><th>İşlem</th><th>Para</th><th class="text-end">En az</th><th class="text-end">En çok</th><th class="text-end">Bedel</th></tr></thead><tbody>
   {% for l in limits %}<tr><td>{{ {'TOPUP':'Yükleme','WITHDRAWAL':'Çekim','REFUND':'İade'}[l.operation_type] }}</td><td>{{ l.currency_code }}</td><td class="text-end">{{ l.min_amount|money }}</td><td class="text-end">{{ l.max_amount|money }}</td><td class="text-end">%{{ (l.fee_rate*100)|round(2) }}</td></tr>{% endfor %}
@@ -92,6 +97,17 @@
         <div class="col"><input name="currency_code" maxlength="3" class="form-control form-control-sm" placeholder="Para (boş = tümü)"></div>
         <div class="col"><input name="valid_from" type="date" class="form-control form-control-sm" required aria-label="Geçerlilik başlangıcı"></div></div>
       <input name="note" maxlength="200" class="form-control form-control-sm mb-2" placeholder="Not (ör. AS-2 kararı)">
+      <button class="btn btn-outline-primary btn-sm w-100">Ekle</button>
+    </form>
+  </div></div>
+  <div class="card mt-4"><div class="card-body">
+    <h5 class="card-title">Yeni belge kuralı</h5>
+    <p class="small text-muted">En özel kural uygulanır: ülke ve statü, sonra ülke, sonra statü, sonra genel kural.</p>
+    <form method="post" action="/finans/kurallar/belge">
+      <div class="row g-2 mb-2"><div class="col"><select name="jurisdiction_id" class="form-select form-select-sm" aria-label="Ülke"><option value="">Tüm ülkeler</option>{% for c in countries %}<option value="{{ c.jurisdiction_id }}">{{ c.name }}</option>{% endfor %}</select></div>
+        <div class="col"><select name="party_status" class="form-select form-select-sm" aria-label="Statü"><option value="">Statü: tümü</option><option value="B2B">B2B</option><option value="B2C">B2C</option></select></div></div>
+      <div class="row g-2 mb-2"><div class="col"><select name="document_type" class="form-select form-select-sm" aria-label="Belge"><option value="EXPENSE_VOUCHER">Gider pusulası</option><option value="SELF_BILLED">Alıcı adına fatura</option><option value="NONE">Belge yok (sahip kendi faturasını keser)</option></select></div>
+        <div class="col"><input name="valid_from" type="date" class="form-control form-control-sm" required aria-label="Geçerlilik başlangıcı"></div></div>
       <button class="btn btn-outline-primary btn-sm w-100">Ekle</button>
     </form>
   </div></div>

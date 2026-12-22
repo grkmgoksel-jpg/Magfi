@@ -1203,5 +1203,17 @@
 "Tüzel kişilik kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Заңды тұлға ережесі қосылды; тек кейінгі операцияларға әсер етеді.",
 "{} topluluğundaki yayın için bekleyen {} hakedişiniz kullanılabilir bakiyenize geçti; artık çekebilirsiniz.": "{1} қауымдастығындағы жарияланым үшін күтудегі {2} табысыңыз қолжетімді балансқа өтті; енді шығара аласыз.",
 "{} topluluğundaki yayın için bekleyen hakedişinizden {} reklamverenin itirazıyla geri alındı.": "{1} қауымдастығындағы жарияланым үшін күтудегі табысыңыздан {2} жарнама берушінің наразылығымен қайтарылды.",
-"Eşik alarmı: {} ölçütü eşiği aştı ({} > {}). Yönetim › Hata günlüğünden izleyin.": "Шекті дабыл: {1} көрсеткіші шектен асты ({2} > {3}). Басқару › Қателер журналынан бақылаңыз."
+"Eşik alarmı: {} ölçütü eşiği aştı ({} > {}). Yönetim › Hata günlüğünden izleyin.": "Шекті дабыл: {1} көрсеткіші шектен асты ({2} > {3}). Басқару › Қателер журналынан бақылаңыз.",
+"Topluluk sahibi adına belge": "Қауымдастық иесі атынан құжат",
+"ödemede Magfi'nin sahip adına düzenlediği belge; komisyon faturası ayrıca kesilir": "төлем кезінде Magfi иесі атынан беретін құжат; комиссия шоты бөлек беріледі",
+"Gider pusulası": "Шығыс түбіртегі",
+"Alıcı adına fatura": "Сатып алушы атынан шот",
+"Belge yok (sahip kendi faturasını keser)": "Құжат жоқ (иесі өз шотын береді)",
+"Kural tanımlı değil; sahip adına belge düzenlenmez.": "Ереже анықталмаған; иесі атынан құжат берілмейді.",
+"Yeni belge kuralı": "Жаңа құжат ережесі",
+"En özel kural uygulanır: ülke ve statü, sonra ülke, sonra statü, sonra genel kural.": "Ең нақты ереже қолданылады: ел және мәртебе, содан кейін ел, содан кейін мәртебе, содан кейін жалпы ереже.",
+"Belge kuralı eklendi; yalnız sonraki ödemeleri etkiler.": "Құжат ережесі қосылды; тек кейінгі төлемдерге әсер етеді.",
+"Faturalar ve belgeler": "Шоттар мен құжаттар",
+"sizin adınıza Magfi düzenledi": "сіздің атыңыздан Magfi берді",
+"Ülkenize ve statünüze göre Magfi ödemeniz için sizin adınıza gider pusulası ya da alıcı adına fatura düzenleyebilir; bu belgeler kendi serisinden numaralanır.": "Еліңіз бен мәртебеңізге қарай Magfi төлеміңіз үшін сіздің атыңыздан шығыс түбіртегін немесе сатып алушы атынан шот бере алады; бұл құжаттар өз сериясымен нөмірленеді."
 }

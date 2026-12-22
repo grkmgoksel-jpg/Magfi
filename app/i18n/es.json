@@ -1203,5 +1203,17 @@
 "Tüzel kişilik kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Regla de entidad añadida; solo afecta a operaciones posteriores.",
 "{} topluluğundaki yayın için bekleyen {} hakedişiniz kullanılabilir bakiyenize geçti; artık çekebilirsiniz.": "Sus ganancias pendientes de {2} por la publicación en {1} ya están en su saldo disponible; puede retirarlas.",
 "{} topluluğundaki yayın için bekleyen hakedişinizden {} reklamverenin itirazıyla geri alındı.": "Se retiraron {2} de sus ganancias pendientes por la publicación en {1} tras la reclamación del anunciante.",
-"Eşik alarmı: {} ölçütü eşiği aştı ({} > {}). Yönetim › Hata günlüğünden izleyin.": "Alarma de umbral: la métrica {1} superó su umbral ({2} > {3}). Sígala en Administración › Registro de errores."
+"Eşik alarmı: {} ölçütü eşiği aştı ({} > {}). Yönetim › Hata günlüğünden izleyin.": "Alarma de umbral: la métrica {1} superó su umbral ({2} > {3}). Sígala en Administración › Registro de errores.",
+"Topluluk sahibi adına belge": "Documentos en nombre del propietario de la comunidad",
+"ödemede Magfi'nin sahip adına düzenlediği belge; komisyon faturası ayrıca kesilir": "el documento que Magfi emite en nombre del propietario al pagar; la factura de comisión se emite aparte",
+"Gider pusulası": "Comprobante de gasto",
+"Alıcı adına fatura": "Autofactura",
+"Belge yok (sahip kendi faturasını keser)": "Sin documento (el propietario emite su propia factura)",
+"Kural tanımlı değil; sahip adına belge düzenlenmez.": "No hay reglas; no se emite documento en nombre del propietario.",
+"Yeni belge kuralı": "Nueva regla de documento",
+"En özel kural uygulanır: ülke ve statü, sonra ülke, sonra statü, sonra genel kural.": "Se aplica la regla más específica: país y estado, luego país, luego estado y luego la regla general.",
+"Belge kuralı eklendi; yalnız sonraki ödemeleri etkiler.": "Regla de documento añadida; solo afecta a pagos posteriores.",
+"Faturalar ve belgeler": "Facturas y documentos",
+"sizin adınıza Magfi düzenledi": "emitido por Magfi en su nombre",
+"Ülkenize ve statünüze göre Magfi ödemeniz için sizin adınıza gider pusulası ya da alıcı adına fatura düzenleyebilir; bu belgeler kendi serisinden numaralanır.": "Según su país y estado, Magfi puede emitir en su nombre un comprobante de gasto o una autofactura por su pago; estos documentos se numeran en su propia serie."
 }
