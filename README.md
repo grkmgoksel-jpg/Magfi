@@ -313,6 +313,13 @@ işlemler" raporu ekranda sınırsız satır basıyordu; artık en yeni 500 sat�
 arka planda xlsx olarak üretilir. 50 milyon satırın kendisi ~35 GB disk ister: `python tests/test_volume.py --steps
 1000000,10000000,50000000`.
 
+Yukarıdaki tablo yerel ölçümdür. CI aynı testi çok daha küçük hacimde (`--steps 20000,200000 --repeat 10`) koşar;
+orada 50 milyona izdüşüm **kontrol edilmez, yalnız bilgi olarak yazılır**. Sebebi: 200 bin satırdan 50 milyona çarpan
+250'dir ve o hacimde sabit sorgu maliyeti baskın olduğu için birkaç milisaniyelik ölçüm sapması izdüşümü saniyelerce
+kaydırır (142 ms → 35,5 sn ile hedefi aşar, 120 ms → 30 sn ile geçer). İzdüşüm ancak taban 1 milyon satıra ulaştığında
+(`PROJECTABLE`) anlamlıdır ve orada kontrol edilir. NFR-08'in asıl hedefleri (kritik işlem p95 ≤ 3 sn, rapor ekranı
+≤ 30 sn) her hacimde kontrol edilir.
+
 Yük yokken sayfalar 6–17 ms'de açılır (sorgu planı ayarından önce 30–55 ms). Bu ölçümlerde veritabanı ve sunucu
 aynı dizüstü bilgisayarda çalıştı; 200 kullanıcıda bekleme süresini işçi sayısı belirler. Gerçek kullanıcılar
 sayfalar arasında birkaç saniye geçirdiği için 4 işçi aynı anda yaklaşık 1.000–1.500 etkin kullanıcıya yeter.
@@ -447,6 +454,11 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 
 115 gereksinimin (62 FR, 13 NFR, 30 DR ve v3.0'ın 10 gereksinimi) tamamı için durum, yer ve doğrulayan test
 [`docs/izlenebilirlik.md`](docs/izlenebilirlik.md) dosyasındadır. Aşağıdaki tablo ekrandan izlenebilen başlıca karşılıkları özetler.
+
+Durum: **111 Karşılanıyor, 1 Kısmen, 3 Yok.** Tam karşılanmayan dördü de [S] önceliklidir, [M] öncelikli eksik yoktur:
+FR-30 (çifte vergilendirme anlaşması oranı), FR-51 ve DR-27 (mukimlik belgesi süre takibi — tablo var, yazan fonksiyon
+yok), FR-58 (indirilecek KDV — yalnız `tax_line.is_input_vat` sütunu). İlk ikisi aynı köktendir: mukimlik belgesi akışı
+olmadan anlaşma oranı uygulanamaz. Bu yüzden S18 ve S23 senaryoları koşulamaz; kalan 31 senaryonun karşılığı vardır.
 
 | Gereksinim | Nerede |
 |---|---|
