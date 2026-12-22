@@ -31,6 +31,8 @@ jobs:
         run: python -m compileall -q app scripts tests
       - name: Otomatik kur takvimi
         run: python tests/test_fx_auto.py
+      - name: Arka plan işçisi (bir işin hatası kur çekimini durdurmaz)
+        run: python tests/test_worker.py
       - name: Telegram sahiplik doğrulaması
         run: python tests/test_telegram_verify.py
       - name: "Telegram ile giriş doğrulaması (S29: geçerli, değiştirilmiş, eski veri)"

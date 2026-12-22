@@ -147,8 +147,9 @@ def process_notifications():
                          FROM notification n {LANG_JOIN} WHERE n.status = 'QUEUED' AND n.template_code NOT LIKE 'OTP_%'
                         ORDER BY n.created_at LIMIT 20""")
     for r in rows:
-        text = render(r["template_code"], r["template_params"], r["lang"])
         try:
+            # Metin üretimi de try içinde: hatalı parametreli tek bildirim kuyruğu ve işçinin diğer işlerini kilitlemesin
+            text = render(r["template_code"], r["template_params"], r["lang"])
             buttons = offer_buttons(r["template_code"], r["related_type"], r["related_id"], r["lang"]) \
                 if r["channel"] == "TELEGRAM" else None
             provider = send(r["channel"], r["address"], text, localize("Magfi bildirimi", r["lang"]), account=r["crm_account_id"],
@@ -184,14 +185,26 @@ def process_outbox():
             db.log_error("MGX01", "efatura_outbox", str(e), request_ref=str(r["queue_id"]), handling="RETRIED")
 
 
+JOBS = (  # adlar çağrı anında çözülür (testler işleri değiştirebilsin)
+    ("bildirim", lambda: process_notifications()),
+    ("e-Fatura", lambda: process_outbox()),
+    ("kur", lambda: fx_auto.maybe_fetch()),
+    ("hatırlatma", lambda: reminders.maybe_run()),
+    ("yaptırım", lambda: sanctions.maybe_rescreen()),   # FR-36: liste güncellenince yeniden tarama
+)
+
+
+def run_jobs():
+    """Her iş ayrı korunur: biri hata verirse sonrakiler yine çalışır. Eskiden bildirim veya e-Fatura adımındaki kalıcı
+    bir hata, her turda kur çekimini atlatıyordu; TCMB kurlarının süresi dolunca farklı para birimli ödemeler MG007 ile durur."""
+    for name, job in JOBS:
+        try:
+            job()
+        except Exception:  # noqa: BLE001
+            log.exception("çalışan hatası (%s)", name)
+
+
 def worker(stop: threading.Event):
     while not stop.is_set():
-        try:
-            process_notifications()
-            process_outbox()
-            fx_auto.maybe_fetch()
-            reminders.maybe_run()
-            sanctions.maybe_rescreen()   # FR-36: liste güncellenince yeniden tarama
-        except Exception:  # noqa: BLE001
-            log.exception("çalışan hatası")
+        run_jobs()
         stop.wait(3)
