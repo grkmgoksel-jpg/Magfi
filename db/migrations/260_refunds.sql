@@ -1,10 +1,10 @@
 -- =====================================================================
--- 260 · FR-23 Kısmi ve tam iade
+-- 260 · FR-10 Kısmi ve tam iade
 --   Reklamveren onaylanmış bir yüklemeden harcanmamış bakiyesini aynı ödeme yöntemine geri ister.
 --   - İade edilebilir tutar = yüklenen tutar − yüklemede kesilen hizmet bedeli − önceki iadeler.
 --     Hizmet bedeli (platformun işlem ücreti) iade edilmez; ekranda ayrıca gösterilir.
 --   - Cüzdandaki kullanılabilir bakiyeden fazlası iade edilemez (kampanyaya ayrılmış para emanettedir).
---   - Defter: cüzdan (B) / PSP takas (A). Yükleme REFUNDED_PARTIAL ya da REFUNDED_FULL olur (FR-21);
+--   - Defter: cüzdan (B) / PSP takas (A). Yükleme REFUNDED_PARTIAL ya da REFUNDED_FULL olur (FR-08);
 --     birden çok kısmi iade alınabilir.
 --   - Aynı istek iki kez gelirse iade bir kez yapılır (idempotency anahtarı).
 -- =====================================================================

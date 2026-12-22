@@ -1,4 +1,4 @@
--- DR-06: raporlar materialized view'dan okunur, canlı tablolar raporlama yüzünden kilitlenmez.
+-- DR-18: raporlar materialized view'dan okunur, canlı tablolar raporlama yüzünden kilitlenmez.
 -- Vergi, komisyon ve kur raporları özet görünümden gelir; görünümler CONCURRENTLY yenilenir (okuyanı beklemez).
 -- Yenileme saatte bir bildirim işçisinden, raporu hazırlatırken ve Raporlar sayfasındaki düğmeyle yapılır.
 SET search_path = magfi, public;

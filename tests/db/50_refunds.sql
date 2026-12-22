@@ -1,4 +1,4 @@
--- FR-23 iade (migration 260). 00_fixture.sql sonrası çalışır; her şey geri alınır.
+-- FR-10 iade (migration 260). 00_fixture.sql sonrası çalışır; her şey geri alınır.
 SET search_path = magfi, public;
 SET magfi.audit_key = 'dev-only-audit-key';
 \set ON_ERROR_STOP 1

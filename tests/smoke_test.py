@@ -83,7 +83,7 @@ check("ödeme onaylandı", "onaylandı" in flash(r), flash(r))
 r = adv.post("/reklamveren/bakiye-yukle", data={"wallet_id": wallet, "amount": "5", "method": "CARD", "idem": uuid.uuid4().hex})
 check("limit altı yükleme reddedilir (MG006)", "limit" in flash(r).lower(), flash(r))
 
-# ---------- FR-23 iade: kısmi, fazlası reddedilir, kalanı tam iade ----------
+# ---------- FR-10 iade: kısmi, fazlası reddedilir, kalanı tam iade ----------
 r = adv.post("/reklamveren/bakiye-yukle", data={"wallet_id": wallet, "amount": "100", "method": "CARD", "idem": uuid.uuid4().hex})
 tid = r.headers["location"].rstrip("/").split("/")[-1]
 adv.post(r.headers["location"], data={"result": "ok"})
@@ -181,14 +181,14 @@ check("başka kullanıcı doğrulama kodunu göremez", code not in adv.get("/gel
 r = own.post(verify, data={"code": code})
 check("doğru kodla çekim tamamlandı", "gönderildi" in flash(r), flash(r))
 # S6 (kısmen): kazanç başka para biriminde çekilir, tek bacak (TRY → USD).
-# FR-06: TRY kazancı USD olarak çekilir; kur talep anında sabitlenir
+# FR-07: TRY kazancı USD olarak çekilir; kur talep anında sabitlenir
 check("çekim: ödeme para birimi seçilebilir", '<option value="USD">USD</option>' in own.get("/topluluk/cekim").text)
 r = own.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "100", "account_no": hesap, "idem": uuid.uuid4().hex,
                                        "target_currency": "USD"})
 check("çekim: TRY kazanç USD olarak gönderilir", "gönderildi" in flash(r), flash(r))
 check("çekim: panelde çevrilen tutar görünür", '<div class="small text-muted">→' in own.get("/topluluk").text)
 
-# FR-29: eşik üstü çekim kimlik ve ikametgah belgesi onaylanmadan yapılamaz
+# FR-35: eşik üstü çekim kimlik ve ikametgah belgesi onaylanmadan yapılamaz
 PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
 PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 64
 
@@ -458,7 +458,7 @@ check("ters kayıt sonrası mutabakat tutarlı", recon_ok())
 check("ters çevrilen ödeme reklamverende işaretlenir", "Ters çevrildi" in adv.get("/reklamveren/islemler?tur=PAYOUT").text)
 check("yevmiye: geçersiz süzgeç hata vermez", fin.get("/finans/yevmiye?no=x&sayfa=-1").status_code == 200)
 
-# ---------- FR-24 ters ibraz: bakiyeden düşülür; kazanılınca geri açılır, kaybedilince kapanır ----------
+# ---------- FR-11 ters ibraz: bakiyeden düşülür; kazanılınca geri açılır, kaybedilince kapanır ----------
 def usd_balance():
     page = adv.get("/reklamveren/bakiye-yukle").text
     return float(re.search(r'USD — bakiye ([\d.,]+)', page)[1].replace(".", "").replace(",", "."))
@@ -509,7 +509,7 @@ check("ters ibraz: reklamveren finans sayfasını açamaz, işlem yapamaz (403)"
       and adv.post("/finans/ters-ibraz", data={"topup_id": tid}).status_code == 403)
 check("ters ibraz: işlemlerden sonra cüzdan = defter", recon_ok())
 
-# ---------- NFR-12: aynı IP'den farklı ülke kartlarıyla yükleme → otomatik fraud vakası ----------
+# ---------- FR-38: aynı IP'den farklı ülke kartlarıyla yükleme → otomatik fraud vakası ----------
 def card_attempt(amount, country):
     r = adv.post("/reklamveren/bakiye-yukle", data={"wallet_id": adv_usd, "amount": amount, "method": "CARD", "idem": uuid.uuid4().hex})
     return adv.post(r.headers["location"], data={"result": "ok", "card_country": country})
@@ -549,7 +549,7 @@ check("fraud: bildirilen vaka yeniden açılamaz (MG040)", "bildirilmiş" in fla
 check("fraud: reklamveren şüpheli işlemler sayfasını açamaz (403)", adv.get("/yonetim/supheli").status_code == 403)
 check("fraud: işlemlerden sonra cüzdan = defter", recon_ok())
 
-# ---------- DR-06: vergi, komisyon ve kur raporları materialized view'dan okunur, yenilenir ----------
+# ---------- DR-18: vergi, komisyon ve kur raporları materialized view'dan okunur, yenilenir ----------
 page = fin.get("/finans/raporlar?r=komisyon").text
 check("rapor: özet verisinin son yenileme zamanı gösterilir", "report-asof" in page)
 r = fin.post("/finans/raporlar/yenile", data={"r": "komisyon"})

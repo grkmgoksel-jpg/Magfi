@@ -21,7 +21,7 @@ def run_now() -> dict:
         out["wht_overdue"] = cur.fetchone()["n"]
         cur.execute("SELECT fn_period_close_reminders() AS n")
         out["period_close"] = cur.fetchone()["n"]
-    with db.tx() as cur:   # DR-06: rapor özetleri saatte bir, okuyanı bekletmeden yenilenir
+    with db.tx() as cur:   # DR-18: rapor özetleri saatte bir, okuyanı bekletmeden yenilenir
         cur.execute("SELECT fn_refresh_report_views() AS n")
         cur.fetchone()
     return out

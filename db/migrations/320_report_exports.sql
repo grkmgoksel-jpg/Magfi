@@ -1,5 +1,5 @@
 -- FR-64 "rapor hazır" bildirimi: finans raporu arka planda hazırlanır, saklanır; hazır olunca isteyene bildirim gider.
--- DR-12: stopaj belgesindeki para birimi ISO 4217 tablosuna bağlanır.
+-- DR-01, DR-27: stopaj belgesindeki para birimi ISO 4217 tablosuna bağlanır.
 SET search_path = magfi, public;
 
 ALTER TABLE withholding_certificate

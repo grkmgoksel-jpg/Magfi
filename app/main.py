@@ -311,7 +311,7 @@ def profile(request: Request):
 
 
 def _vat_id(user):
-    """KDV numarası yalnız doğrulama servisi olan ülkedeki B2B topluluk sahibinden istenir (ters yükümlülük, FR-17)."""
+    """KDV numarası yalnız doğrulama servisi olan ülkedeki B2B topluluk sahibinden istenir (ters yükümlülük, FR-28; doğrulama FR-29)."""
     if user["role"] != "COMMUNITY_OWNER" or user["b2b_status"] != "B2B":
         return None
     # fn_tax_number şifre çözer; veri anahtarı db.run'ın açtığı oturumda tanımlıdır

@@ -86,7 +86,7 @@ def topup_form(request: Request):
                              FROM topup t JOIN wallet w USING (wallet_id)
                             WHERE w.crm_account_id=%s AND t.status <> 'PENDING'
                             ORDER BY t.topup_id DESC LIMIT 12""", (u["id"],))
-    for t in payments:  # FR-23: hizmet bedeli iade edilmez; cüzdandaki harcanmamış bakiyeden fazlası da edilemez
+    for t in payments:  # FR-10: hizmet bedeli iade edilmez; cüzdandaki harcanmamış bakiyeden fazlası da edilemez
         t["refundable"] = max(min(t["amount"] - t["fee_amount"] - t["refunded"], t["available_balance"]), 0) \
             if t["status"] in ("CONFIRMED", "REFUNDED_PARTIAL") else 0
     return render(request, "adv/topup.html", wallets=_wallets(u["id"]), rules=rules, idem=uuid.uuid4().hex,
@@ -95,7 +95,7 @@ def topup_form(request: Request):
 
 @router.post("/odemeler/{tid}/iade")
 def topup_refund(request: Request, tid: int, amount: Decimal = Form(...), reason: str = Form(""), idem: str = Form(...)):
-    """FR-23: harcanmamış bakiyenin ödeme yöntemine iadesi (kısmi veya tam)."""
+    """FR-10: harcanmamış bakiyenin ödeme yöntemine iadesi (kısmi veya tam)."""
     u = require(request, *ROLE)
     db.run("topup_refund", lambda cur: cur.execute("SELECT fn_topup_refund('WEB', %s, %s, %s, %s, %s)",
                                                     (idem, tid, amount, reason[:200], u["id"])), u["id"], idem)
@@ -137,7 +137,7 @@ def client_ip(request: Request) -> str | None:
 @router.post("/odeme/{tid}")
 def psp_result(request: Request, tid: int, result: str = Form(...), card_country: str = Form("")):
     u = require(request, *ROLE)
-    # NFR-12: sonuç ne olursa olsun deneme kaydedilir; aynı IP'den farklı ülke kartları fraud uyarısı açar
+    # FR-38: sonuç ne olursa olsun deneme kaydedilir; aynı IP'den farklı ülke kartları fraud uyarısı açar
     country = card_country.strip().upper()[:2]
     if re.fullmatch(r"[A-Z]{2}", country):
         db.run("card_attempt", lambda cur: cur.execute("SELECT fn_card_attempt(%s, %s, %s, %s)",

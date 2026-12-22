@@ -1,4 +1,4 @@
--- DR-06 raporlar materialized view'dan (migration 340). 00_fixture.sql sonrası çalışır; her şey geri alınır.
+-- DR-18 raporlar materialized view'dan (migration 340). 00_fixture.sql sonrası çalışır; her şey geri alınır.
 -- GBP komisyon geliri başka testte kullanılmaz.
 SET search_path = magfi, public;
 \set ON_ERROR_STOP 1

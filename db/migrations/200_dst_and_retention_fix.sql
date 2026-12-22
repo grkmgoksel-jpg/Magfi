@@ -1,5 +1,5 @@
 -- =====================================================================
--- 200 · Dijital hizmet vergisi oranları ve saklama süreleri gereksinim raporuyla eşitlendi (S1, FR-18)
+-- 200 · Dijital hizmet vergisi oranları ve saklama süreleri gereksinim raporuyla eşitlendi (S1, FR-25, FR-44)
 --   Yalnız daha önce demo verisiyle kurulmuş veritabanlarını düzeltir; yeni kurulumda doğru değerler demo.sql'den gelir.
 --   · TR-DHV: %7,5 → 1 Ocak 2026 %5 → 1 Ocak 2027 %2,5 (10767 sayılı Cumhurbaşkanı Kararı), eşik 20 milyon TL.
 --     Eski sürüm silinmez, süresi kapatılır: geçmiş işlem kendi tarihindeki orana bağlı kalır.

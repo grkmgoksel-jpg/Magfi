@@ -155,14 +155,14 @@ def withdraw_form(request: Request):
     fmt = db.one("SELECT b.* FROM jurisdiction j JOIN bank_account_format b ON b.format_code = j.bank_account_format "
                  "WHERE j.jurisdiction_id=%s", (u["country_id"],))
     kyc = kyc_state(u["id"])
-    # FR-06: kazanç, kuru bulunan herhangi bir etkin para biriminde çekilebilir
+    # FR-07: kazanç, kuru bulunan herhangi bir etkin para biriminde çekilebilir
     currencies = [r["currency_code"] for r in db.query(
         "SELECT currency_code FROM currency WHERE is_active AND currency_code IN "
         "(SELECT currency_code FROM wallet UNION SELECT reporting_currency FROM jurisdiction) ORDER BY currency_code")]
     return render(request, "owner/withdraw.html", wallets=wallets, fmt=fmt, idem=uuid.uuid4().hex, kyc=kyc, currencies=currencies)
 
 
-# ---------- Kimlik doğrulama (FR-29) ----------
+# ---------- Kimlik doğrulama (FR-35) ----------
 KYC_MAX = 5 * 1024 * 1024
 KYC_MAGIC = ((b"%PDF-", "application/pdf"), (b"\xff\xd8\xff", "image/jpeg"), (b"\x89PNG\r\n\x1a\n", "image/png"))
 
@@ -213,7 +213,7 @@ def withdraw_request(request: Request, wallet_id: int = Form(...), amount: Decim
     def work(cur):
         cur.execute("SELECT fn_withdrawal_request('WEB', %s, %s, %s, %s, %s) AS id", (idem, wallet_id, amount, account_no, u["id"]))
         wid = cur.fetchone()["id"]
-        if target:   # FR-06: seçilen para biriminde ödeme, kur talep anında sabitlenir
+        if target:   # FR-07: seçilen para biriminde ödeme, kur talep anında sabitlenir
             cur.execute("SELECT fn_withdrawal_set_target(%s, %s, %s)", (wid, target, u["id"]))
         cur.execute("SELECT is_new_bank_account, two_factor_verified_at FROM withdrawal WHERE withdrawal_id=%s", (wid,))
         w = cur.fetchone()

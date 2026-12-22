@@ -1,5 +1,5 @@
 -- =====================================================================
--- 210 · Ülkeye göre vergi (FR-10, FR-15, FR-16, FR-17, FR-19, FR-28, FR-T1, FR-T3, FR-T5; S2–S5)
+-- 210 · Ülkeye göre vergi (FR-21, FR-22, FR-26, FR-27, FR-28, FR-29, FR-33; S2–S5)
 --   Eskiden her ödemede Magfi'nin kayıtlı olduğu ülkenin (TR) KDV'si uygulanıyordu. Artık kural, reklamın
 --   yayınlandığı topluluğun ülkesinden seçilir; ülke ve oran yalnız veridir.
 --   · Komisyonun içindeki vergiler (KDV, ISS, PIS, COFINS): komisyon = net + vergiler; her vergi ayrı satırdır.
@@ -44,7 +44,7 @@ SELECT le.legal_entity_id, j.jurisdiction_id, j.iso_country_code = 'SA', 'REGIST
  WHERE j.level = 'COUNTRY' AND j.iso_country_code IN ('BR','RO','KZ','SA','MX')
 ON CONFLICT DO NOTHING;
 
--- ---------- KDV numarası doğrulaması (FR-28) ----------
+-- ---------- KDV numarası doğrulaması (FR-29) ----------
 ALTER TABLE jurisdiction ADD COLUMN tax_id_service TEXT CHECK (tax_id_service IN ('VIES'));  -- boşsa ters yükümlülük için doğrulama yok
 UPDATE jurisdiction SET tax_id_service = 'VIES' WHERE iso_country_code = 'RO' AND level = 'COUNTRY';
 ALTER TABLE crm_account ADD COLUMN tax_number_hash CHAR(64);
@@ -93,7 +93,7 @@ LANGUAGE sql STABLE SET search_path = magfi, public AS $$
      ORDER BY t.tax_type, (t.reason_code = 'REVERSE_CHARGE') DESC, (t.customer_status = o.b2b_status) DESC;
 $$;
 
--- FR-16: net tutardan brüt tutar (TR: brüt = net ÷ 0,85)
+-- FR-27: net tutardan brüt tutar (TR: brüt = net ÷ 0,85)
 CREATE FUNCTION fn_gross_up(p_net NUMERIC, p_rate NUMERIC, p_currency CHAR(3)) RETURNS NUMERIC
 LANGUAGE sql STABLE SET search_path = magfi, public AS $$ SELECT fn_round_money(p_net / (1 - p_rate), p_currency) $$;
 
@@ -218,7 +218,7 @@ BEGIN
     FOR x IN SELECT * FROM jsonb_to_recordset(q.taxes) AS t(tax_rule_id BIGINT, tax_type TEXT, base NUMERIC, rate NUMERIC,
                                                            amount NUMERIC, liable_party TEXT, reason_code TEXT) LOOP
         PERFORM fn_line(v_je, fn_sys_account('TAX_PAYABLE', v_c.currency_code), v_c.currency_code, 0, x.amount, v_now, NULL, x.tax_rule_id);
-        -- Tutarı 0 olan ters yükümlülük satırı da yazılır: gerekçe ve sorumlu kayıtta görünmeli (FR-17, FR-T5)
+        -- Tutarı 0 olan ters yükümlülük satırı da yazılır: gerekçe ve sorumlu kayıtta görünmeli (FR-28)
         INSERT INTO tax_line (transaction_occurred_at, transaction_id, legal_entity_id, jurisdiction_id, tax_rule_id, tax_type,
             tax_class, tax_point_date, taxable_base, rate, tax_amount, currency_code, tax_amount_local, local_currency_code,
             fx_rate_id, liable_party, reason_code)

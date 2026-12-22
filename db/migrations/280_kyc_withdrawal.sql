@@ -1,5 +1,5 @@
--- FR-29: Topluluk sahibi para çekerken son 30 gündeki çekimleri eşiği aşıyorsa kimlik ve ikametgah belgesi
--- yüklemek, belgeleri de uyum ekibince onaylanmış olmak zorundadır. FR-35: KYC durum değişiklikleri
+-- FR-35: Topluluk sahibi para çekerken son 30 gündeki çekimleri eşiği aşıyorsa kimlik ve ikametgah belgesi
+-- yüklemek, belgeleri de uyum ekibince onaylanmış olmak zorundadır. FR-34: KYC durum değişiklikleri
 -- kyc_status_history'ye yazılır. Belgeler şifreli saklanır (NFR-07).
 SET search_path = magfi, public;
 
@@ -63,7 +63,7 @@ GRANT SELECT ON kyc_withdrawal_threshold TO magfi_auditor, magfi_reporting;
 GRANT SELECT (kyc_document_id, crm_account_id, doc_type, file_name, mime_type, size_bytes, sha256, status,
               uploaded_at, reviewed_by, reviewed_at, review_note) ON kyc_document TO magfi_auditor;
 
--- KYC durumunu değiştirir ve tarihçeye yazar (FR-35)
+-- KYC durumunu değiştirir ve tarihçeye yazar (FR-34)
 CREATE FUNCTION fn_kyc_set_status(p_account BIGINT, p_status TEXT, p_actor BIGINT, p_reason TEXT, p_ref TEXT)
 RETURNS VOID LANGUAGE plpgsql SET search_path = magfi, public AS $$
 DECLARE v_old TEXT;
@@ -169,7 +169,7 @@ BEGIN
     IF FOUND AND (p_amount < v_rule.min_amount OR (v_rule.max_amount IS NOT NULL AND p_amount > v_rule.max_amount)) THEN
         RAISE EXCEPTION 'Tutar limit dışı (% – % %)', v_rule.min_amount, v_rule.max_amount, v_w.currency_code USING ERRCODE = 'MG006';
     END IF;
-    IF fn_kyc_required(p_wallet, p_amount) THEN   -- FR-29
+    IF fn_kyc_required(p_wallet, p_amount) THEN   -- FR-35
         RAISE EXCEPTION 'KYC gerekli: hesap %', p_actor USING ERRCODE = 'MG037';
     END IF;
     IF v_w.available_balance < p_amount THEN

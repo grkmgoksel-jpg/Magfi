@@ -1,4 +1,4 @@
--- FR-29 çekimde KYC eşiği (migration 280). 00_fixture.sql sonrası çalışır; her şey geri alınır.
+-- FR-35 çekimde KYC eşiği (migration 280). 00_fixture.sql sonrası çalışır; her şey geri alınır.
 -- Topluluk sahibi 4'ün USD cüzdanı (2): eşik son 30 günde 1.500 USD.
 SET search_path = magfi, public;
 SET magfi.audit_key = 'dev-only-audit-key';

@@ -155,7 +155,7 @@ def rules(request: Request):
 
 @router.post("/kurallar/stopaj/{oid}")
 def toggle_withholding(request: Request, oid: int, agent: str = Form(...)):
-    """FR-19: Magfi o ülkede stopaj sorumlusu mu? Değişiklik denetim izine yazılır, yalnız sonraki ödemeleri etkiler."""
+    """FR-33: Magfi o ülkede stopaj sorumlusu mu? Değişiklik denetim izine yazılır, yalnız sonraki ödemeleri etkiler."""
     u = require_page(request, "/finans/kurallar", write=True)
     db.run("withholding_agent", lambda cur: cur.execute(
         "UPDATE entity_jurisdiction_obligation SET is_withholding_agent=%s WHERE obligation_id=%s", (agent == "1", oid)), u["id"])
@@ -256,7 +256,7 @@ def wht_check(request: Request):
                     f"{n} gecikmiş belge grubu için bildirim gönderildi." if n else "Gecikmiş ve bildirilmemiş stopaj belgesi yok.")
 
 
-# ---------- Ters ibraz (FR-24) ----------
+# ---------- Ters ibraz (FR-11, FR-55) ----------
 @router.get("/ters-ibraz", response_class=HTMLResponse)
 def chargebacks(request: Request):
     require_page(request, "/finans/ters-ibraz")
@@ -300,7 +300,7 @@ def chargeback_resolve(request: Request, cid: int, won: str = Form(...), note: s
                     else "Ters ibraz kaybedildi: bloke kazanç platforma geçti, reklamverenin karşılanamayan borcu silindi.")
 
 
-# ---------- Yevmiye (FR-11, FR-12, FR-55) ----------
+# ---------- Yevmiye (NFR-04 ters kayıt, FR-12, FR-55) ----------
 JOURNAL_PAGE = 25
 ENTRY_TR = {**TXN_TR, "REVERSAL": "Ters kayıt", "WRITE_OFF": "Silme", "FX_REVALUATION": "Kur değerlemesi", "TAX": "Vergi"}
 
@@ -431,7 +431,7 @@ REPORTS = {
 }
 
 
-# DR-06: bu raporlar materialized view'dan okunur; diğerleri anlık durum olduğu için canlıdır
+# DR-18: bu raporlar materialized view'dan okunur; diğerleri anlık durum olduğu için canlıdır
 REPORT_MV = {"vergi": "mv_tax_totals_monthly", "komisyon": "mv_commission_by_segment", "kur": "mv_fx_conversion_volume"}
 
 

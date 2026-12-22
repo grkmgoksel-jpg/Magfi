@@ -14,7 +14,7 @@ TCMB'nin yayımlamadığı aktif para birimleri (ör. BRL) için ECB referans ku
 Bu kurlar fx_rate'e ECB sağlayıcısıyla ve is_fallback=TRUE olarak yazılır (FR-17).
 
 Piyasa kuru: Frankfurter API'den (ücretsiz, anahtarsız, hafta sonu da güncellenir) saatte bir çekilir. Kurlar sayfasında
-TCMB ile karşılaştırılır; TCMB kurunun süresi dolarsa fn_fx_rate bunu yedek olarak kullanır (FR-27).
+TCMB ile karşılaştırılır; TCMB kurunun süresi dolarsa fn_fx_rate bunu yedek olarak kullanır (FR-17).
 """
 import datetime as dt
 import logging

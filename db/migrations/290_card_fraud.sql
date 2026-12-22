@@ -1,4 +1,4 @@
--- NFR-12: Aynı IP adresinden kısa süre içinde farklı ülkelerin kartlarıyla bakiye yükleme denemesi otomatik
+-- FR-38: Aynı IP adresinden kısa süre içinde farklı ülkelerin kartlarıyla bakiye yükleme denemesi otomatik
 -- fraud uyarısı (aml_case) üretir; yöneticilere bildirim gider. Uyum incelemesi vakayı kapatır ya da
 -- şüpheli işlem bildirimi (STR) kuyruğuna alır.
 SET search_path = magfi, public;

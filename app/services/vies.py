@@ -1,4 +1,4 @@
-"""KDV numarası doğrulaması: AB'nin VIES servisi (FR-28). Anahtar gerektirmez.
+"""KDV numarası doğrulaması: AB'nin VIES servisi (FR-29). Anahtar gerektirmez.
 
 Sonuç VALID / INVALID / UNAVAILABLE'dır. Servis ya da üye ülke yanıt vermezse UNAVAILABLE döner; bu durumda
 ters yükümlülük uygulanmaz, standart KDV kesilir.

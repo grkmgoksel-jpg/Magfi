@@ -200,10 +200,10 @@ psql -U postgres -d magfi_test -f tests/db/15_regions_platforms.sql   # yeni ül
 psql -U postgres -d magfi_test -f tests/db/20_explain_partition.sql   # EXPLAIN ANALYZE: yalnız ilgili ay bölümü taranır
 psql -U postgres -d magfi_test -f tests/db/30_country_taxes.sql       # ülkeye göre vergi, ters yükümlülük, stopaj
 psql -U postgres -d magfi_test -f tests/db/40_fx_fallback.sql         # TCMB kurunun süresi dolunca yedek kur
-psql -U postgres -d magfi_test -f tests/db/50_refunds.sql             # FR-23 kısmi ve tam iade
-psql -U postgres -d magfi_test -f tests/db/60_chargebacks.sql         # FR-24 ters ibraz, bloke ve borç
-psql -U postgres -d magfi_test -f tests/db/70_kyc.sql                 # FR-29 çekimde kimlik belgesi eşiği
-psql -U postgres -d magfi_test -f tests/db/80_fraud.sql               # NFR-12 aynı IP'den farklı ülke kartları
+psql -U postgres -d magfi_test -f tests/db/50_refunds.sql             # FR-10 kısmi ve tam iade
+psql -U postgres -d magfi_test -f tests/db/60_chargebacks.sql         # FR-11 ters ibraz, bloke ve borç
+psql -U postgres -d magfi_test -f tests/db/70_kyc.sql                 # FR-35 çekimde kimlik belgesi eşiği
+psql -U postgres -d magfi_test -f tests/db/80_fraud.sql               # FR-38 aynı IP'den farklı ülke kartları
 psql -U postgres -d magfi_test -f tests/db/90_withholding.sql         # stopaj belgesi beklentisi, gecikme bildirimi
 psql -U postgres -d magfi_test -f tests/db/95_period_close.sql        # dönem kapanışı hatırlatması ve bildirimi
 psql -U postgres -d magfi_test -f tests/db/96_withdrawal_currency.sql # kazancı başka para biriminde çekme
@@ -325,15 +325,15 @@ db/
                      230 kullanıcının seçtiği arayüz dili (bildirimler bu dille gider)
                      240 reklam tıklama takibi (/r/<kod>) ve gönderinin bot tarafından doğrulanması
                      250 işlem tablosunda reklamveren, kampanya, topluluk ve sahip indeksleri
-                     260 FR-23 kısmi ve tam iade (fn_topup_refund)
-                     270 FR-24 ters ibraz: reklamveren borcu, sahip kazancının blokesi (fn_topup_chargeback, fn_chargeback_resolve)
-                     280 FR-29 çekimde KYC eşiği, şifreli kimlik/ikametgah belgesi, uyum incelemesi (fn_kyc_upload, fn_kyc_review)
-                     290 NFR-12 kart ülkesi + IP kuralı, otomatik aml_case, STR kuyruğu (fn_card_attempt, fn_aml_case_review)
+                     260 FR-10 kısmi ve tam iade (fn_topup_refund)
+                     270 FR-11 ters ibraz: reklamveren borcu, sahip kazancının blokesi (fn_topup_chargeback, fn_chargeback_resolve)
+                     280 FR-35 çekimde KYC eşiği, şifreli kimlik/ikametgah belgesi, uyum incelemesi (fn_kyc_upload, fn_kyc_review)
+                     290 FR-38 kart ülkesi + IP kuralı, otomatik aml_case, STR kuyruğu (fn_card_attempt, fn_aml_case_review)
                      300 stopaj belgeleri: stopaj satırından belge beklentisi, gecikme ve hazır bildirimleri (fn_wht_mark_overdue)
                      310 dönem kapanışı: ay sonu hatırlatması ve kapanış bildirimi (fn_period_close_reminders)
                      320 arka planda hazırlanan rapor ve "rapor hazır" bildirimi (report_export); DR-12 para birimi FK
-                     330 çekimde ödeme para birimi seçimi: kur talepte sabitlenir, ödeme iki para biriminde dengeli (FR-06)
-                     340 vergi, komisyon ve kur raporları materialized view'dan; CONCURRENTLY yenileme (DR-06)
+                     330 çekimde ödeme para birimi seçimi: kur talepte sabitlenir, ödeme iki para biriminde dengeli (FR-07)
+                     340 vergi, komisyon ve kur raporları materialized view'dan; CONCURRENTLY yenileme (DR-18)
                      360 kambiyo farkı raporu: FX_CLEARING bakiyelerinin güncel kurla değeri (v_fx_difference)
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
@@ -347,37 +347,37 @@ docs/ekran/          ekran görüntüleri
 
 | Gereksinim | Nerede |
 |---|---|
-| Kullanıcı girişi (şifre, bcrypt) + 5 hatalı denemede 15 dk kilit | `fn_login`, Giriş ekranı |
+| NFR-07 kullanıcı girişi (şifre, bcrypt) + 5 hatalı denemede 15 dk kilit | `fn_login`, Giriş ekranı |
 | FR-63 Telegram ile giriş / hesap bağlama | Profil → Telegram'ı bağla, Giriş → Telegram ile giriş, bot |
 | FR-64 bildirimler (Telegram, e-posta yedek) | `fn_notify`, `notify.py`, Bildirimler |
-| FR-65 / FR-37 çekimde tek kullanımlık kod | Para çek → doğrulama |
+| FR-65 / FR-37 çekimde tek kullanımlık kod; yeni banka hesabına kodsuz çekim veritabanında reddedilir | Para çek → doğrulama, `fn_withdrawal_complete` → MG015, `tests/db/10_tests.sql` S30 |
 | FR-01, FR-08, FR-57 yükleme, durum makinesi, limit ve bedel | Bakiye yükle, `fn_topup_*` |
-| FR-23 kısmi ve tam iade (hizmet bedeli düşülür), FR-21 iade durumları | Bakiye yükle → Ödemelerim, `fn_topup_refund`, `tests/db/50_refunds.sql` |
+| FR-10 kısmi ve tam iade (hizmet bedeli düşülür), FR-08 iade durumları | Bakiye yükle → Ödemelerim, `fn_topup_refund`, `tests/db/50_refunds.sql` |
 | FR-64 "rapor hazır" bildirimi: rapor arka planda hazırlanır, saklanır, hazır olunca bildirilir | Finans → Raporlar → *Hazırla ve bildir*, `report_export` |
 | FR-64 "dönem kapanışı" bildirimi: ay sonuna üç gün kala finansa hatırlatma, kapatılınca finans ve yönetime bilgi | Finans → Dönemler (son kapanış günü), `fn_period_close_reminders`, `fn_period_closed_notice`, `tests/db/95_period_close.sql` |
 | FR-64 "eksik stopaj belgesi" bildirimi; sahip panelinde stopaj belgeleri | Topluluk → Stopaj belgeleri, Finans → Stopaj belgeleri, `fn_wht_mark_overdue` (bildirim işçisi saatte bir), `tests/db/90_withholding.sql` |
-| NFR-12 aynı IP'den 60 dakikada farklı ülke kartlarıyla yükleme denemesi → otomatik fraud vakası ve yönetici bildirimi | Yönetim → Şüpheli işlemler, `fn_card_attempt`, `fraud_rule`, `tests/db/80_fraud.sql` |
-| FR-29 son 30 günde eşiği aşan çekimde kimlik ve ikametgah belgesi zorunlu; FR-35 KYC tarihçesi | Topluluk → Kimlik doğrulama, Yönetim → Kimlik onayı, `fn_kyc_required`, `tests/db/70_kyc.sql` |
-| FR-24 ters ibraz: önce reklamverenin bakiyesi, yetmezse borç; o paradan kazanan sahibin payı bloke, bakiyesi yetmezse eksi bakiye | Finans → Ters ibraz, `fn_topup_chargeback`, `fn_chargeback_resolve`, `tests/db/60_chargebacks.sql` |
+| FR-38 aynı IP'den 60 dakikada farklı ülke kartlarıyla yükleme denemesi → otomatik fraud vakası ve yönetici bildirimi | Yönetim → Şüpheli işlemler, `fn_card_attempt`, `fraud_rule`, `tests/db/80_fraud.sql` |
+| FR-35 son 30 günde eşiği aşan çekimde kimlik ve ikametgah belgesi zorunlu; FR-34 KYC durum tarihçesi | Topluluk → Kimlik doğrulama, Yönetim → Kimlik onayı, `fn_kyc_required`, `tests/db/70_kyc.sql` |
+| FR-11 ters ibraz: önce reklamverenin bakiyesi, yetmezse borç; o paradan kazanan sahibin payı bloke, bakiyesi yetmezse eksi bakiye; FR-55 itiraz sonucu | Finans → Ters ibraz, `fn_topup_chargeback`, `fn_chargeback_resolve`, `tests/db/60_chargebacks.sql` |
 | FR-04, FR-05, FR-13 kampanya, emanet, idempotency | Kampanyalar, `fn_campaign_fund`, `fn_wallet_spend` |
-| DR-06 raporlar materialized view'dan okunur, canlı tablolar kilitlenmez (saatte bir ve elle CONCURRENTLY yenileme) | Finans → Raporlar (son yenileme zamanı, *Yenile*), `fn_refresh_report_views`, `tests/db/97_report_matviews.sql` |
-| FR-06 kazancı seçilen tek para biriminde çekme (kur talep anında sabitlenir, FX_CLEARING üzerinden dengeli kayıt) | Topluluk → Çekim → *Ödeme para birimi*, `fn_withdrawal_set_target`, `tests/db/96_withdrawal_currency.sql` |
+| DR-18 raporlar materialized view'dan okunur, canlı tablolar kilitlenmez (saatte bir ve elle CONCURRENTLY yenileme) | Finans → Raporlar (son yenileme zamanı, *Yenile*), `fn_refresh_report_views`, `tests/db/97_report_matviews.sql` |
+| FR-07 kazancı seçilen tek para biriminde çekme (kur talep anında sabitlenir, FX_CLEARING üzerinden dengeli kayıt) | Topluluk → Çekim → *Ödeme para birimi*, `fn_withdrawal_set_target`, `tests/db/96_withdrawal_currency.sql` |
 | DR-13 kambiyo farkı (kesinleşmemiş, yalnız rapor; deftere ve `fx_ledger`'a kayıt atmaz) | Finans → Raporlar → *Kambiyo farkı*, `v_fx_difference`, `tests/db/98_fx_difference.sql` |
-| FR-06, FR-15–17, FR-22 komisyon, kur, KDV | Yayını onayla, `fn_payout_quote` (önizleme ve ödeme aynı hesap), `fn_campaign_payout`, `fn_fx_rate` |
+| FR-06, FR-15–17, FR-22, FR-28 komisyon, kur, KDV | Yayını onayla, `fn_payout_quote` (önizleme ve ödeme aynı hesap), `fn_campaign_payout`, `fn_fx_rate` |
 | FR-43, FR-41, FR-67 boşluksuz fatura, e-Fatura outbox, XML | Faturalar, e-Fatura sayfası |
 | FR-66 TCMB XML, PSP ekstresi xlsx/csv | Kurlar, Mutabakat |
 | Kurların otomatik güncellenmesi (iş günleri 15:45 sonrası, saatlik yeniden deneme, süre dolmadan uyarı) | `services/fx_auto.py`, Finans özeti, Kurlar |
-| FR-27 yedek kur: TCMB kurunun süresi dolarsa Frankfurter API (ücretsiz, anahtarsız) | Kurlar, `fn_fx_rate`, `services/fx_auto.py`, `tests/db/40_fx_fallback.sql` |
+| FR-17 yedek kur: TCMB kurunun süresi dolarsa Frankfurter API (ücretsiz, anahtarsız) | Kurlar, `fn_fx_rate`, `services/fx_auto.py`, `tests/db/40_fx_fallback.sql` |
 | TCMB'nin yayımlamadığı para birimleri (ör. BRL): ECB referans kuru × TCMB EUR/TRY | `services/fx_auto.py`, migration 120 |
 | FR-39/40 raporlar + xlsx | Raporlar |
-| FR-11 ters kayıt | Yevmiye, `CALL sp_reverse_journal_entry` |
+| NFR-04 / DR-07 ters kayıt: özgün kayda dokunulmaz, yevmiye, defter, vergi, kur defteri ve denetim izi yalnız eklenir (MG005) | Yevmiye, `CALL sp_reverse_journal_entry`, `fn_append_only`, `tests/db/10_tests.sql` S10, 150-REV |
 | FR-12, FR-55 çift onaylı manuel düzeltme | Yevmiye, `CALL sp_create_manual_adjustment` |
-| FR-44 / DR-19 yasal saklama süreleri (6 ülke × 5 kayıt türü, örnek değerler) | `retention_policy`, `db/seed/demo.sql`, migration 170 |
-| S1 DHV oranı işlem tarihine göre (%7,5 → %5 → %2,5) | Vergi ve komisyon, `tax_rule`, `tests/db/15_regions_platforms.sql` |
-| FR-10, FR-16, FR-T1–T5, S2–S5 ülkeye göre vergi, ters yükümlülük, stopaj | Vergi ve komisyon, `fn_applicable_taxes`, `fn_payout_quote`, `tests/db/30_country_taxes.sql` |
-| FR-28 KDV numarası doğrulaması (AB VIES) | Profil (Romanya, B2B topluluk sahibi), `services/vies.py` |
-| DHV: aylık hasılat, 20 milyon TL eşiği | Raporlar → DHV hesabı, `v_periodic_tax` |
-| S8 yeni ülke kod değişmeden, yalnız veriyle eklenir | migration 170, `tests/db/15_regions_platforms.sql` |
+| FR-44 / DR-19 yasal saklama süreleri (ülke × kayıt türü, örnek değerler) | `retention_policy`, `db/seed/demo.sql`, migration 170 |
+| FR-23, FR-24 S1 DHV oranı işlem tarihine göre (%7,5 → %5 → %2,5) | Vergi ve komisyon, `tax_rule`, `tests/db/15_regions_platforms.sql` |
+| FR-21, FR-22, FR-27, FR-28, FR-33, S2–S5 ülkeye göre vergi, ters yükümlülük, stopaj ve brüte iblağ | Vergi ve komisyon, `fn_applicable_taxes`, `fn_payout_quote`, `tests/db/30_country_taxes.sql` |
+| FR-29 KDV numarası doğrulaması (AB VIES) | Profil (Romanya, B2B topluluk sahibi), `services/vies.py` |
+| FR-25 DHV: aylık hasılat, 20 milyon TL eşiği | Raporlar → DHV hesabı, `v_periodic_tax` |
+| FR-31 / S8 yeni ülke kod değişmeden, yalnız veriyle eklenir | migration 170, `tests/db/15_regions_platforms.sql` |
 | WhatsApp kanalı: kod + yönetici onayıyla sahiplik doğrulama | Yönetim → Topluluk doğrulama, `fn_community_add`, `fn_community_review` |
 | Ülkeye göre banka hesabı (IBAN, denetim haneli CLABE) | Para çek, `bank_account_format`, `fn_bank_account_ok` |
 | NFR-02 para birimine göre yuvarlama (JPY 0, USD 2, KWD 3 hane) | `fn_round_money`, `fn_payout_quote` |
@@ -385,11 +385,13 @@ docs/ekran/          ekran görüntüleri
 | FR-47 / DR-26 dönem kilidi | Dönemler |
 | DR-05 çakışmayan kural sürümleri | Vergi ve komisyon |
 | DR-08 commit anında denge, DR-09 mutabakat | Mutabakat, Finans özeti |
-| NFR-04 değiştirilemez kayıt, kısıtlı DB kullanıcısı | `magfi_web` (magfi_app rolü), tetikleyiciler |
+| NFR-07 kısıtlı DB kullanıcısı ve rol tabanlı sayfa izinleri | `magfi_web` (magfi_app rolünün finansal tablolarda UPDATE/DELETE yetkisi yok, `095_roles.sql`), `app/access.py` |
 | NFR-05 şifreli denetim izi | Denetim izi |
-| NFR-07 kişisel veri şifreleme | e-posta, IBAN, Telegram chat id (pgcrypto) |
+| NFR-06 / NFR-07 kişisel ve hassas veri şifreleme | pgcrypto: ad, vergi no, iletişim adresi, IBAN, KYC belgesi, Telegram chat id, denetim izi değerleri (`*_enc`) |
+| NFR-11 sabit tohumlu sentetik veriyle tekrarlanabilir test | `db/seed/demo.sql`, `tests/db/00_fixture.sql`, duman testi |
+| DR-04 kur tablosu: kaynak ve hedef para birimi, oran, sağlayıcı, zaman damgası | `fx_rate` (`base_currency`, `quote_currency`, `rate`, `fx_provider_id`, `valid_from`, `fetched_at`) |
 | NFR-14 VTYS hata yönetimi | `db.run`, `error_code`, Hata günlüğü |
-| NFR-09 yanıt süresi, NFR-03 ölçeklenebilirlik | Bölüm 6, `tests/load_test.py`, `tests/test_perf.py`, migration 250 |
+| NFR-08 yanıt süresi, NFR-09 ölçeklenebilirlik | Bölüm 6, `tests/load_test.py`, `tests/test_perf.py`, migration 250 |
 | Reklam teklifi: vitrin, teklif, kabul / red, yayın, ödeme | Kampanya detayı → Topluluk vitrini, Topluluk → Reklam teklifleri, `fn_offer_*` |
 | Reklam tıklama takibi (kişisel veri tutmadan) | `/r/<kod>`, `ad_click`, `fn_ad_click`, kampanyada "N tıklama · M tekil" |
 | Yayının bot tarafından doğrulanması, teklife Telegram'dan karar | `telegram_bot.py`, `fn_offer_seen_post`, `fn_offer_decide` |
@@ -409,5 +411,5 @@ docs/ekran/          ekran görüntüleri
   olarak eklenmemişse gönderiyi göremez; topluluk sahibi bağlantıyı elle girer. Tıklama sayımı tarayıcı bilgisine
   bakarak önizleme botlarını ayırır; bilerek sahte tıklama üreten birini engellemez.
 - Stopaj belgesi bu sürümde muhtasar tahakkuk numarasıyla elle işlenir; GİB'den otomatik alınmaz.
-- Şüpheli işlem kuralı şimdilik yalnız NFR-12'deki örüntüyü (aynı IP, farklı ülke kartları) arar; kartın ülkesini
+- Şüpheli işlem kuralı şimdilik yalnız FR-38'deki örüntüyü (aynı IP, farklı ülke kartları) arar; kartın ülkesini
   test ödeme sayfası sorar, gerçek sağlayıcıda BIN sorgusundan gelir. STR kuyruğu dış sisteme gönderilmez.

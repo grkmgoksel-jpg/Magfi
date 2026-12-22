@@ -26,21 +26,21 @@ PAGES = (
 
     Page("/topluluk", "Özet", "grid", (OWN,), (OWN,)),
     Page("/topluluk/cekim", "Para çek", "bank", (OWN,), (OWN,)),
-    Page("/topluluk/kimlik", "Kimlik doğrulama", "person-vcard", (OWN,), (OWN,)),   # FR-29
+    Page("/topluluk/kimlik", "Kimlik doğrulama", "person-vcard", (OWN,), (OWN,)),   # FR-35
     Page("/topluluk/faturalar", "Faturalar", "file-earmark-text", (OWN,), (OWN,)),
     Page("/topluluk/stopaj", "Stopaj belgeleri", "file-earmark-check", (OWN,)),
 
     Page("/yonetim", "Özet", "speedometer2", (ADM,)),
     Page("/yonetim/topluluklar", "Topluluk doğrulama", "patch-check", (ADM,), (ADM,)),
-    Page("/yonetim/kimlik", "Kimlik onayı", "person-check", (ADM,), (ADM,)),   # FR-29
-    Page("/yonetim/supheli", "Şüpheli işlemler", "shield-exclamation", (ADM, AUD), (ADM,)),   # NFR-12
+    Page("/yonetim/kimlik", "Kimlik onayı", "person-check", (ADM,), (ADM,)),   # FR-35
+    Page("/yonetim/supheli", "Şüpheli işlemler", "shield-exclamation", (ADM, AUD), (ADM,)),   # FR-38
 
     Page("/finans", "Finans özeti", "speedometer2", (FIN, ADM, AUD)),
     Page("/finans/kurlar", "Kurlar", "currency-exchange", (FIN, ADM, AUD), (FIN,)),
     Page("/finans/kurallar", "Vergi ve komisyon", "sliders", (FIN, ADM, AUD), (FIN,)),
-    Page("/finans/yevmiye", "Yevmiye", "journal-text", (FIN, ADM, AUD), (FIN, ADM)),   # FR-25: düzeltmeyi yönetici de yapar
+    Page("/finans/yevmiye", "Yevmiye", "journal-text", (FIN, ADM, AUD), (FIN, ADM)),   # FR-12: düzeltmeyi yönetici de yapar
     Page("/finans/mutabakat", "Mutabakat", "check2-square", (FIN, ADM, AUD), (FIN,)),
-    Page("/finans/ters-ibraz", "Ters ibraz", "arrow-counterclockwise", (FIN, ADM, AUD), (FIN,)),   # FR-24
+    Page("/finans/ters-ibraz", "Ters ibraz", "arrow-counterclockwise", (FIN, ADM, AUD), (FIN,)),   # FR-11
     Page("/finans/stopaj", "Stopaj belgeleri", "file-earmark-check", (FIN, ADM, AUD), (FIN,)),
     Page("/finans/donemler", "Dönemler", "calendar-check", (FIN, ADM, AUD), (FIN,)),
     Page("/finans/raporlar", "Raporlar", "bar-chart", (FIN, ADM, AUD), (FIN,)),   # yazma: raporu hazırlat (FR-64)

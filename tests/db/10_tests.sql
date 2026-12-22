@@ -240,7 +240,7 @@ DO $$ DECLARE e BIGINT; e2 BIGINT; BEGIN
   RAISE NOTICE 'PASS 150-ADJ çift onay, bilet, hane sayısı, eksi bakiye ve tekrar istek denetlendi';
 END $$;
 
--- 150-REV (FR-11): ters kayıt; özgün kayıt değişmez, bakiye ve mutabakat düzelir
+-- 150-REV (NFR-04, DR-07): ters kayıt; özgün kayıt değişmez, bakiye ve mutabakat düzelir
 DO $$ DECLARE r BIGINT; r2 BIGINT; BEGIN
   BEGIN
     CALL magfi.sp_reverse_journal_entry(1, 3, 'deneme', r);

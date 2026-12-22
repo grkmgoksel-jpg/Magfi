@@ -40,7 +40,7 @@ def communities(request: Request):
                   done=[r for r in rows if r["verification_status"] != "PENDING"][:30])
 
 
-# ---------- Şüpheli işlemler (NFR-12) ----------
+# ---------- Şüpheli işlemler (FR-38) ----------
 @router.get("/supheli", response_class=HTMLResponse)
 def aml_cases(request: Request):
     require_page(request, "/yonetim/supheli")
@@ -63,7 +63,7 @@ def aml_case_review(request: Request, cid: int, action: str = Form(...), note: s
     return redirect("/yonetim/supheli", "danger" if action == "REPORT" else "success", msg)
 
 
-# ---------- Kimlik onayı (FR-29) ----------
+# ---------- Kimlik onayı (FR-35) ----------
 @router.get("/kimlik", response_class=HTMLResponse)
 def kyc_queue(request: Request):
     require_page(request, "/yonetim/kimlik")

@@ -1,4 +1,4 @@
--- 220: yedek kur (FR-27). Her şey geri alınır.
+-- 220: yedek kur (FR-17). Her şey geri alınır.
 SET search_path = magfi, public;
 \set ON_ERROR_STOP 1
 BEGIN;
@@ -27,6 +27,6 @@ DO $$ DECLARE f BIGINT; t BIGINT; q RECORD; BEGIN
   ASSERT q.rate = 1.5 AND (SELECT is_fallback FROM fx_rate WHERE fx_rate_id = q.rate_id), 'çapraz yedek kur işaretli';
   INSERT INTO fx_rate (base_currency, quote_currency, rate, rate_type, fx_provider_id, valid_from) VALUES ('NOK','TRY',5.5,'BUY',t,now() - INTERVAL '3 hours');
   ASSERT (SELECT rate FROM fn_fx_rate('NOK','TRY')) = 5.5, 'güncel TCMB kuru yedekten önce gelir';
-  RAISE NOTICE 'PASS FR-27 TCMB kurunun süresi dolunca yedek kur; eski veya incelemedeki kur kullanılmaz';
+  RAISE NOTICE 'PASS FR-17 TCMB kurunun süresi dolunca yedek kur; eski veya incelemedeki kur kullanılmaz';
 END $$;
 ROLLBACK;

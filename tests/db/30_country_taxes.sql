@@ -1,4 +1,4 @@
--- 210: ülkeye göre vergi (S2–S5, S7, S10; FR-15, FR-16, FR-17, FR-T3, FR-T5). Önceki dosyaların fikstürünü kullanır.
+-- 210: ülkeye göre vergi (S2–S5, S7, S10; FR-26, FR-27, FR-28, FR-29). Önceki dosyaların fikstürünü kullanır.
 SET search_path = magfi, public;
 SET magfi.audit_key = 'dev-only-audit-key';
 SET magfi.data_key = 'dev';
@@ -89,8 +89,8 @@ DO $$ DECLARE o BIGINT; BEGIN
   ASSERT NOT fn_has_valid_tax_id(o), 'yeni numara doğrulanmadı';
   PERFORM fn_tax_id_record(o, 'RO14399840', 'VIES', 'INVALID', NULL);
   ASSERT NOT fn_has_valid_tax_id(o);
-  ASSERT fn_gross_up(850, 0.15, 'TRY') = 1000, 'FR-16: brüt = net ÷ 0,85';
-  RAISE NOTICE 'PASS FR-28 KDV numarası doğrulaması, FR-16 netten brüte';
+  ASSERT fn_gross_up(850, 0.15, 'TRY') = 1000, 'FR-27: brüt = net ÷ 0,85';
+  RAISE NOTICE 'PASS FR-29 KDV numarası doğrulaması, FR-27 netten brüte';
 END $$;
 
 -- S10: oran değişince geçmiş vergi satırları değişmez, yeni işlem yeni orana bağlanır

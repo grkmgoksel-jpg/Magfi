@@ -1,4 +1,4 @@
--- NFR-12 aynı IP'den farklı ülke kartları → fraud vakası (migration 290). 00_fixture.sql sonrası; her şey geri alınır.
+-- FR-38 aynı IP'den farklı ülke kartları → fraud vakası (migration 290). 00_fixture.sql sonrası; her şey geri alınır.
 -- Reklamveren 3'ün iki kart ödemesi (1 onaylı, 2 reddedilmiş) aynı IP'den farklı ülke kartlarıyla denenir.
 SET search_path = magfi, public;
 SET magfi.audit_key = 'dev-only-audit-key';

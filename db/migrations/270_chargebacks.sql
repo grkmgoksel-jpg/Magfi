@@ -1,5 +1,5 @@
 -- =====================================================================
--- 270 · FR-24 Ters ibraz (chargeback) ve bloke
+-- 270 · FR-11 Ters ibraz (chargeback) ve bloke
 --   Kart sahibi bankasına itiraz eder, ödeme sağlayıcısı (PSP) yüklenen parayı geri çeker. Finans ekibi
 --   bunu yüklemeye işler (fn_topup_chargeback):
 --   1. Tutar önce reklamverenin kullanılabilir bakiyesinden düşülür.
@@ -60,7 +60,7 @@ CREATE TABLE chargeback (
     CONSTRAINT chargeback_split CHECK (from_wallet + advertiser_debt = amount),
     CONSTRAINT chargeback_resolved CHECK ((status = 'OPEN') = (resolved_at IS NULL))
 );
-COMMENT ON TABLE chargeback IS 'FR-24: yüklemeye gelen ters ibraz ve sonucu';
+COMMENT ON TABLE chargeback IS 'FR-11: yüklemeye gelen ters ibraz ve sonucu';
 
 CREATE TABLE chargeback_hold (
     chargeback_hold_id    BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -79,7 +79,7 @@ CREATE TABLE chargeback_hold (
 CREATE INDEX chargeback_hold_cb_idx ON chargeback_hold (chargeback_id);
 CREATE INDEX chargeback_hold_payout_idx ON chargeback_hold (payout_transaction_id) WHERE status <> 'RELEASED';
 CREATE INDEX chargeback_hold_wallet_idx ON chargeback_hold (wallet_id) WHERE status = 'HELD';
-COMMENT ON TABLE chargeback_hold IS 'FR-24: ters ibraz yüzünden bloke edilen topluluk sahibi kazancı';
+COMMENT ON TABLE chargeback_hold IS 'FR-11: ters ibraz yüzünden bloke edilen topluluk sahibi kazancı';
 GRANT SELECT, INSERT, UPDATE ON chargeback, chargeback_hold TO magfi_app;
 GRANT SELECT ON chargeback, chargeback_hold TO magfi_auditor, magfi_reporting;
 

@@ -1,5 +1,5 @@
 -- S6 (kısmen): kazancın başka para biriminde çekilmesi, tek bacak (USD → CHF); beş ülkeli çoklu bacak burada yok.
--- FR-06 kazancı seçilen para biriminde çekme (migration 330). 00_fixture.sql sonrası çalışır; her şey geri alınır.
+-- FR-07 kazancı seçilen para biriminde çekme (migration 330). 00_fixture.sql sonrası çalışır; her şey geri alınır.
 -- Topluluk sahibi 4'ün USD cüzdanından (2) CHF ile ödeme; CHF başka testte kullanılmaz.
 SET search_path = magfi, public;
 SET magfi.audit_key = 'dev-only-audit-key';

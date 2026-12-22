@@ -1,4 +1,4 @@
--- FR-24 ters ibraz ve bloke (migration 270). 00_fixture.sql sonrası çalışır; her şey geri alınır.
+-- FR-11 ters ibraz ve bloke (migration 270). 00_fixture.sql sonrası çalışır; her şey geri alınır.
 -- Senaryo: reklamveren (3) 100 USD yükledi, 80 USD'yi topluluk sahibine (4) ödedi (%15 komisyon → sahibe 68 USD),
 -- cüzdanında 30 USD kaldı (hazırlık dengeli kayıtla yapılır); sahip 68 USD'nin 48'ini çekti, 20 USD'si kaldı. Sonra 100 USD'lik ters ibraz geliyor.
 SET search_path = magfi, public;

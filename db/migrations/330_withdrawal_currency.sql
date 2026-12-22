@@ -1,5 +1,5 @@
--- FR-06: Topluluk sahibi kazancını seçtiği para biriminde çekebilir. Talep anında güncel kurla (fn_fx_rate, FR-27
--- yedekli) hedef tutar hesaplanır ve kurun kimliğiyle saklanır (FR-14); ödeme kaydında cüzdan para birimi ve hedef
+-- FR-07: Topluluk sahibi kazancını seçtiği para biriminde çekebilir. Talep anında güncel kurla (fn_fx_rate, FR-17
+-- yedekli) hedef tutar hesaplanır ve kurun kimliğiyle saklanır (FR-15); ödeme kaydında cüzdan para birimi ve hedef
 -- para birimi ayrı ayrı dengelenir (kur farkı hesabı FX_CLEARING üzerinden, çapraz kurlu yayın ödemesi gibi).
 SET search_path = magfi, public;
 

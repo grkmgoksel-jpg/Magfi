@@ -1,6 +1,6 @@
 -- =====================================================================
 -- 150 · Saklı yordamlar (CREATE PROCEDURE / CALL) ve para birimine göre yuvarlama
---   · sp_reverse_journal_entry    (FR-11)         ters kayıt
+--   · sp_reverse_journal_entry    (NFR-04, DR-07) ters kayıt
 --   · sp_create_manual_adjustment (FR-12, FR-55)  çift onaylı (maker-checker) düzeltme
 --   · fn_payout_quote             (NFR-02)        sabit 2/4 hane yerine currency.minor_unit
 -- İki yordam da transaction'ı kendisi kapatmaz; denge ve dönem kontrolü çağıranın commit'inde çalışır.
@@ -42,7 +42,7 @@ LANGUAGE sql STABLE SET search_path = magfi, public AS $$
     SELECT EXISTS (SELECT 1 FROM crm_account WHERE crm_account_id = p_account AND role IN ('FINANCE','PLATFORM_ADMIN'));
 $$;
 
--- ---------- FR-11: ters kayıt ----------
+-- ---------- NFR-04, DR-07: ters kayıt ----------
 -- Özgün kayda dokunulmaz (NFR-04): borç/alacağı yer değiştirmiş yeni kayıt bugünün tarihiyle eklenir,
 -- vergi satırları eksi tutarla ters çevrilir, bakiyeler düzeltilir, kaynak işlem REVERSED olur.
 CREATE PROCEDURE sp_reverse_journal_entry(p_entry BIGINT, p_actor BIGINT, p_reason TEXT, INOUT p_reversal_id BIGINT DEFAULT NULL)

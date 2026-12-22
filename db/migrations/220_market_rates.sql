@@ -1,5 +1,5 @@
 -- =====================================================================
--- 220 · Piyasa kuru ve yedek kaynak (FR-27)
+-- 220 · Piyasa kuru ve yedek kaynak (FR-17)
 --   Ana kaynak TCMB'dir (BUY/SELL). Frankfurter API'nin kurları saatlik çekilir, X/TRY olarak REFERENCE türüyle yazılır:
 --   Kurlar sayfasında karşılaştırma için gösterilir ve TCMB kurunun süresi dolduğunda ödemelerde yedek olarak kullanılır.
 -- =====================================================================
@@ -33,7 +33,7 @@ BEGIN
     SELECT f.fx_rate_id, f.rate INTO r2 FROM fx_rate f
      WHERE f.base_currency = p_quote AND f.quote_currency = 'TRY' AND f.rate_type = 'SELL'
        AND f.review_status = 'ACCEPTED' AND f.valid_from > now() - v_age ORDER BY f.valid_from DESC LIMIT 1;
-    -- FR-27 yedek: iki bacak da piyasa kurundan alınır (kaynaklar karıştırılmaz), en fazla 24 saatlik
+    -- FR-17 yedek: iki bacak da piyasa kurundan alınır (kaynaklar karıştırılmaz), en fazla 24 saatlik
     IF r1.fx_rate_id IS NULL OR r2.fx_rate_id IS NULL THEN
         v_backup := TRUE;
         SELECT f.fx_rate_id, f.rate INTO r1 FROM fx_rate f JOIN fx_provider p USING (fx_provider_id)
