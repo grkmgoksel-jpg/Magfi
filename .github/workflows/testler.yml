@@ -140,6 +140,11 @@ jobs:
               tests/fixtures/tcmb_bulten.xml > "$RUNNER_TEMP/tcmb.xml"
             python scripts/setup_db.py --demo --tcmb-xml "$RUNNER_TEMP/tcmb.xml"
           }
+      - name: "Yedekleme ve geri yükleme denemesi (NFR-12, S28(d): mutabakat 0 satır, süre RTO içinde)"
+        shell: bash
+        env:
+          BACKUP_DOCKER: ${{ runner.os == 'Linux' && 'pg' || '' }}   # Linux: araçlar kapsayıcıda; Windows: PGBIN
+        run: python tests/test_backup_restore.py
       - name: Sunucuyu başlat ve duman testini çalıştır
         shell: bash
         run: |

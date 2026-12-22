@@ -10,6 +10,7 @@ venv/
 
 # Yerel PostgreSQL örneği ve günlükleri
 pgdata/
+yedekler/
 *.log
 
 # Test / araç çıktıları

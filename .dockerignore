@@ -1,6 +1,7 @@
 .env
 .venv/
 pgdata/
+yedekler/
 .gitattributes
 .gitignore
 venv/

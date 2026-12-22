@@ -182,6 +182,7 @@ python tests/test_fx_auto.py        # otomatik kur çekme takvimi ve tekrar dene
 python tests/test_efatura_xsd.py    # e-Fatura XSD doğrulaması (sunucu ve veritabanı gerekmez)
 python tests/test_vies.py           # KDV numarası doğrulaması (VIES taklit edilir, ağ gerekmez)
 python tests/test_guard.py          # yük koruması: eşzamanlı istek sınırı, giriş sınırı, tek lider
+python tests/test_backup_restore.py  # NFR-12, S28(d): yedek al, boş veritabanına geri yükle, mutabakat 0 satır (demo verisiyle, sunucu gerekmez)
 python tests/test_report_totals.py # S33: rapor xlsx toplamları kaynak tablolarla aynı (sunucu çalışırken, demo verisiyle)
 python tests/load_test.py --users 300 --seconds 20   # yük testi (sunucu çalışırken)
 python tests/screenshots.py         # docs/ekran/*.png ekran görüntüleri (playwright gerekir)
@@ -298,6 +299,39 @@ Yük yokken sayfalar 6–17 ms'de açılır (sorgu planı ayarından önce 30–
 aynı dizüstü bilgisayarda çalıştı; 200 kullanıcıda bekleme süresini işçi sayısı belirler. Gerçek kullanıcılar
 sayfalar arasında birkaç saniye geçirdiği için 4 işçi aynı anda yaklaşık 1.000–1.500 etkin kullanıcıya yeter.
 
+### Yedekleme ve felaket kurtarma (NFR-12)
+
+| Hedef (öneri, şirketle kesinleşecek) | Değer | Bu depodaki durum |
+|---|---|---|
+| Erişilebilirlik | %99,9 | Ölçülmedi; üretim kurulumu yok |
+| RPO (en çok veri kaybı) | ≤ 5 dakika | Yalnız `pg_dump` ile **sağlanmaz**: kayıp son yedeğe kadardır. Aşağıdaki WAL arşivi gerekir |
+| RTO (geri dönüş süresi) | ≤ 1 saat | CI'da her gönderimde denenir; demo verisiyle birkaç saniye |
+
+```bash
+python scripts/backup_db.py                                                    # yedekler/magfi_<tarih>.dump + .json
+python scripts/restore_db.py yedekler/magfi_<tarih>.dump --target magfi_deneme # boş veritabanına geri yükler, doğrular
+```
+
+Bilgisayarda PostgreSQL araçları yoksa ikisine de `--docker magfi-db-1` ekleyin (kapsayıcının adı: `docker compose ps`).
+Araçlar PATH'te değilse `PGBIN` ile klasörlerini verin. Geri yükleme dolu bir veritabanının üzerine yazmaz. Satır
+sayılarını yedek anındakiyle karşılaştırır, DR-09 mutabakatını çalıştırır ve süreyi RTO ile karşılaştırır; biri tutmazsa
+hata koduyla biter. Canlı yedekte açık outbox ve PSP kalemleri uyarı olarak yazılır, `--strict` ile hata sayılır.
+
+> `MAGFI_DATA_KEY` ve `MAGFI_AUDIT_KEY` yedeğe girmez. Bunlar ayrı ve güvenli bir yerde saklanmazsa geri yüklenen
+> şifreli alanlar (IBAN, e-posta, denetim izi) açılamaz.
+
+**RPO ≤ 5 dakika için öneri: WAL arşivi** (üretimde kurulmadı ve denenmedi). `postgresql.conf`:
+
+```ini
+wal_level = replica
+archive_mode = on
+archive_timeout = 60          # az işlem olsa da WAL parçası en geç dakikada bir arşive gider
+archive_command = 'test ! -f /arsiv/%f && cp %p /arsiv/%f'   # /arsiv ayrı bir makine ya da depolama alanı olmalı
+```
+
+Buna haftalık `pg_basebackup` ve günlük `backup_db.py` eklenir; kurtarmada temel yedek açılır, WAL istenen ana kadar
+oynatılır (`restore_command`, `recovery_target_time`).
+
 ## 7. Proje yapısı
 
 ```
@@ -361,6 +395,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 |---|---|
 | NFR-07 kullanıcı girişi (şifre, bcrypt) + 5 hatalı denemede 15 dk kilit | `fn_login`, Giriş ekranı |
 | FR-63 Telegram ile giriş / hesap bağlama | Profil → Telegram'ı bağla, Giriş → Telegram ile giriş, bot |
+| NFR-12 yedekleme ve geri yükleme denemesi (kısmen: WAL arşivi ve erişilebilirlik ölçümü üretim kurulumuna kalır) | `scripts/backup_db.py`, `scripts/restore_db.py`, `tests/test_backup_restore.py`, CI |
 | FR-64 bildirimler (Telegram, e-posta yedek); şablon kodları tabloda, yeni şablon tek satırla eklenir | `fn_notify`, `notify.py`, `notification_template`, Bildirimler, `tests/db/99_8_0_notification_templates.sql` |
 | FR-65 / FR-37 çekimde tek kullanımlık kod; yeni banka hesabına kodsuz çekim veritabanında reddedilir | Para çek → doğrulama, `fn_withdrawal_complete` → MG015, `tests/db/10_tests.sql` S30 |
 | FR-01, FR-08, FR-57 yükleme, durum makinesi, limit ve bedel | Bakiye yükle, `fn_topup_*` |
@@ -442,6 +477,9 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
   bildirimi bildirim şablonu tablosu (405) main'e girince eklenecek. Dışarıya (Prometheus, PagerDuty vb.) aktarım yoktur.
   "Kritik işlem gecikmesi" en eski bekleyen bildirimin yaşıyla ölçülür; istek başına yanıt süresi tutulmaz. Hata günlüğü
   maskesi kalıp tabanlıdır (IBAN, 11+ haneli sayı, e-posta, uluslararası telefon); serbest metindeki ad soyad maskelenmez.
+- Yedekleme (NFR-12) mantıksal yedektir (`pg_dump`) ve elle ya da zamanlayıcıyla çalıştırılır; depoda zamanlanmış görev yoktur.
+  RPO ≤ 5 dakika için gereken WAL arşivi yalnız öneridir, %99,9 erişilebilirlik ölçülmedi. Geri yükleme süresi küçük demo
+  verisiyle ölçülür; gerçek veri hacminde ayrıca denenmelidir.
 - Saklama süreleri ve yasal dayanakları örnektir; canlı kullanımdan önce hukuken doğrulanmalıdır.
 - Telegram ile giriş anahtarları tek sunucu için bellekte tutulur.
 - Gönderinin botla doğrulanması yalnız Telegram'da vardır (WhatsApp kanalları bot API'si sunmaz). Bot kanala yönetici
