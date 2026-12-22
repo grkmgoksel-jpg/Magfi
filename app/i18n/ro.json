@@ -1217,5 +1217,14 @@
 "sizin adınıza Magfi düzenledi": "emis de Magfi în numele dvs.",
 "Ülkenize ve statünüze göre Magfi ödemeniz için sizin adınıza gider pusulası ya da alıcı adına fatura düzenleyebilir; bu belgeler kendi serisinden numaralanır.": "În funcție de țara și statutul dvs., Magfi poate emite în numele dvs. un bon de cheltuieli sau o autofactură pentru plată; aceste documente sunt numerotate în propria serie.",
 "İade düzeltmesi": "Notă de credit pentru rambursare",
-"Harcanmamış bakiyenizi ödediğiniz yönteme geri isteyebilirsiniz. Yüklemede kesilen hizmet bedeli iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır. Her yükleme için bakiye yükleme belgesi, her iade için bu belgeye bağlı düzeltme belgesi düzenlenir.": "Puteți cere returnarea soldului necheltuit pe metoda cu care ați plătit. Taxa de serviciu percepută la alimentare nu se rambursează; suma alocată unei campanii este în escrow și trebuie mai întâi retrasă din campanie. Fiecare alimentare primește un document de alimentare, iar fiecare rambursare o notă de credit legată de acesta."
+"Harcanmamış bakiyenizi ödediğiniz yönteme geri isteyebilirsiniz. Yüklemede kesilen hizmet bedeli iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır. Her yükleme için bakiye yükleme belgesi, her iade için bu belgeye bağlı düzeltme belgesi düzenlenir.": "Puteți cere returnarea soldului necheltuit pe metoda cu care ați plătit. Taxa de serviciu percepută la alimentare nu se rambursează; suma alocată unei campanii este în escrow și trebuie mai întâi retrasă din campanie. Fiecare alimentare primește un document de alimentare, iar fiecare rambursare o notă de credit legată de acesta.",
+"Kayıtlı": "Înregistrat",
+"Kayıt gerekli": "Înregistrare necesară",
+"son tarih": "termen",
+"Kayıt eşiği": "Prag de înregistrare",
+"ilk bireysel ödeme": "prima plată individuală",
+"Kayıt tarihi": "Data înregistrării",
+"Kaydı gir": "Înregistrează",
+"Vergi kaydı girildi; {} ödeme için düzeltme vergi satırı yazıldı.": "Înregistrarea fiscală a fost salvată; linii de taxă de corecție scrise pentru {1} plăți.",
+"Vergi kaydı gerekiyor: {} için kayıt eşiği aşıldı ({}). Son kayıt tarihi {}; kaydı Finans › Kurallar'dan girin.": "Înregistrare fiscală necesară: pragul de înregistrare pentru {1} a fost depășit ({2}). Termen {3}; înregistrați-o din Finanțe › Reguli."
 }

@@ -45,7 +45,14 @@
     <h5 class="card-title">Ülkeye göre vergi</h5>
     <p class="small text-muted">Vergi, reklamın yayınlandığı topluluğun ülkesine göre seçilir. Stopaj yalnız Magfi'nin sorumlu olduğu ülkede topluluk sahibinin payından kesilir.</p>
     <table class="table table-sm align-middle mb-0"><thead><tr><th>Ülke</th><th>Vergi</th><th>Stopaj keser</th></tr></thead><tbody>
-    {% for d in duties %}<tr><td>{{ d.name }}</td><td class="small">{% for x in (d.tax_types or '').split(',') if x %}<span>{{ TAX_TR.get(x, x) }}</span>{{ ', ' if not loop.last }}{% endfor %}</td>
+    {% for d in duties %}<tr><td>{{ d.name }}{% if d.registration_trigger != 'NONE' or d.registration_status in ('PENDING','NOT_REGISTERED') %}
+        <div class="small registration-row">{% if d.registration_status == 'REGISTERED' %}<span class="badge text-bg-success">Kayıtlı</span> <span class="num">{{ d.registered_on|d }}</span>
+        {% elif d.registration_status == 'PENDING' %}<span class="badge text-bg-warning">Kayıt gerekli</span> <span class="text-muted">son tarih</span> <span class="num">{{ d.registration_due_on|d }}</span>
+        {% else %}<span class="text-muted">Kayıt eşiği</span> {% if d.registration_trigger == 'THRESHOLD' %}<span class="num">{{ d.registration_threshold|money(d.threshold_currency) }}</span>{% else %}<span>ilk bireysel ödeme</span>{% endif %}{% endif %}
+        {% if can_write and d.registration_status != 'REGISTERED' %}
+        <form method="post" action="/finans/kurallar/kayit/{{ d.obligation_id }}" class="input-group input-group-sm mt-1">
+          <input type="date" name="registered_on" class="form-control" aria-label="Kayıt tarihi" required>
+          <button class="btn btn-outline-primary">Kaydı gir</button></form>{% endif %}</div>{% endif %}</td><td class="small">{% for x in (d.tax_types or '').split(',') if x %}<span>{{ TAX_TR.get(x, x) }}</span>{{ ', ' if not loop.last }}{% endfor %}</td>
       <td class="text-nowrap"><span>{{ 'Evet' if d.is_withholding_agent else 'Hayır' }}</span>{% if can_write %}
         <form method="post" action="/finans/kurallar/stopaj/{{ d.obligation_id }}" class="d-inline"><input type="hidden" name="agent" value="{{ 0 if d.is_withholding_agent else 1 }}"><button class="btn btn-sm btn-link p-0 ms-1">Değiştir</button></form>{% endif %}</td></tr>{% endfor %}
     </tbody></table>

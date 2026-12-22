@@ -317,6 +317,11 @@ doc_rule = {"jurisdiction_id": "1", "party_status": "B2C", "document_type": "EXP
 r = fin.post("/finans/kurallar/belge", data=doc_rule)
 check("belge kuralı eklendi", "Belge kuralı eklendi" in flash(r), flash(r))
 check("belge kuralı listede", all(x in fin.get("/finans/kurallar").text for x in ("Topluluk sahibi adına belge", "Gider pusulası")))
+oid = re.search(r'/finans/kurallar/stopaj/(\d+)', fin.get("/finans/kurallar").text)
+r = fin.post(f"/finans/kurallar/kayit/{oid[1]}", data={"registered_on": datetime.date.today().isoformat()})
+check("vergi kaydı: kayıtlı yükümlülüğe ikinci kayıt reddedilir (MG061, FR-32)", "Vergi kaydı girilemez" in flash(r), flash(r))
+r = adv.post(f"/finans/kurallar/kayit/{oid[1]}", data={"registered_on": datetime.date.today().isoformat()})
+check("vergi kaydı: reklamveren giremez", r.status_code in (302, 303, 403) and "Vergi kaydı girildi" not in flash(r), r.status_code)
 check("finans: bekleyen hakedişler ve itiraz bölümü", "Bekleyen hakedişler" in fin.get("/finans/ters-ibraz").text)
 statement = fin.get("/finans/mutabakat/ornek-ekstre.xlsx").content
 check("örnek ekstre indirildi", statement[:2] == b"PK")

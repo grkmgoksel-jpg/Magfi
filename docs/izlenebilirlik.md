@@ -14,7 +14,7 @@ Sütunlar:
 Veritabanı testleri CI'da (`.github/workflows/testler.yml`, *veritabani* işi) temiz bir PostgreSQL 16 üzerinde her
 gönderimde çalışır. Duman testi (`tests/smoke_test.py`) ve diğer `tests/*.py` testleri *uctan-uca* ve *birim* işlerindedir.
 
-Durum özeti (bu sürümde): 115 gereksinimden **103 Karşılanıyor, 9 Kısmen, 3 Yok**. [M] öncelikli olup tam karşılanmayanlar: NFR-06.
+Durum özeti (bu sürümde): 115 gereksinimden **104 Karşılanıyor, 8 Kısmen, 3 Yok**. [M] öncelikli olup tam karşılanmayanlar: NFR-06.
 Satırlar her iş bittikçe güncellenir.
 
 ## Fonksiyonel gereksinimler (FR)
@@ -52,7 +52,7 @@ Satırlar her iş bittikçe güncellenir.
 | FR-29 | M | B2B vergi numarası doğrulaması | Karşılanıyor | 020 `tax_id_validation_history`; 210 `fn_tax_id_record`, `fn_has_valid_tax_id`; `app/services/vies.py`; Profil → KDV numarası | `tests/db/30_country_taxes.sql` FR-29; `tests/test_vies.py` | Test |
 | FR-30 | S | Çifte vergilendirmeyi önleme (DTT) oranı | Yok | Yalnız `tax_line.reason_code` DTT_REDUCED değeri; anlaşma oranı ve mukimlik belgesine bağlı indirim yok | – | Test |
 | FR-31 | M | Kod değişmeden yeni yargı alanı | Karşılanıyor | 170 Meksika verisi; 160 `data_region` | `tests/db/15_regions_platforms.sql` S8(a…c) | Test |
-| FR-32 | S | Kayıt eşiği ve yükümlülük takibi | Kısmen | 030 `entity_jurisdiction_obligation` (eşik, kayıt durumu). Eksik: tetikleyici uyarısı (REGISTRATION_DEADLINE şablonu tanımlı, kullanılmıyor) | – | Test |
+| FR-32 | S | Kayıt eşiği ve yükümlülük takibi | Karşılanıyor | 030 `entity_jurisdiction_obligation`; `475_registration_threshold.sql`: son 12 aylık satış eşiği (ya da ilk bireysel ödeme) aşılınca durum PENDING, son kayıt tarihi ve yönetici/finansa REGISTRATION_DEADLINE bildirimi; `tax_rule.requires_registration` kuralı kayıt tarihinden uygulanır; `fn_registration_record` geçmişe dönük farkları düzeltme vergi satırı (`is_correction`) ve defter kaydıyla yazar (MG061). Finans → Kurallar | `tests/db/99_9_registration_threshold.sql` 475-a…c | Test |
 | FR-33 | M | Tüzel kişilik ve yükümlülük tanımı | Karşılanıyor | 030 `legal_entity`, `entity_jurisdiction_obligation`; Finans → stopaj sorumlusu | `tests/db/30_country_taxes.sql` S2–S5 | Test |
 | FR-34 | M | CRM ve vergi profili (tarihçeli) | Karşılanıyor | 020 `crm_account`, `kyc_status_history`; 390 `fn_account_set_segment`, `segment_history` tetikleyicisi; Profil | `tests/db/70_kyc.sql` 280-e; `tests/db/99_3_data_subject_requests.sql` 390-f | Test |
 | FR-35 | M | KYC eşiği | Karşılanıyor | 280 `fn_kyc_required`, `fn_kyc_upload`, `fn_kyc_review`; Topluluk → Kimlik doğrulama, Yönetim → Kimlik onayı | `tests/db/70_kyc.sql` 280-a…e | Test |

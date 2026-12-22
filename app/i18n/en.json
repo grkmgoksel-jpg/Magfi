@@ -1217,5 +1217,14 @@
 "sizin adınıza Magfi düzenledi": "issued by Magfi on your behalf",
 "Ülkenize ve statünüze göre Magfi ödemeniz için sizin adınıza gider pusulası ya da alıcı adına fatura düzenleyebilir; bu belgeler kendi serisinden numaralanır.": "Depending on your country and status, Magfi may issue an expense voucher or a self-billed invoice on your behalf for your payout; these documents are numbered in their own series.",
 "İade düzeltmesi": "Refund credit note",
-"Harcanmamış bakiyenizi ödediğiniz yönteme geri isteyebilirsiniz. Yüklemede kesilen hizmet bedeli iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır. Her yükleme için bakiye yükleme belgesi, her iade için bu belgeye bağlı düzeltme belgesi düzenlenir.": "You can request your unspent balance back to the method you paid with. The service fee charged at top-up is not refunded; money allocated to a campaign is held in escrow and must first be taken back from the campaign. Each top-up gets a top-up document, and each refund a credit note linked to it."
+"Harcanmamış bakiyenizi ödediğiniz yönteme geri isteyebilirsiniz. Yüklemede kesilen hizmet bedeli iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır. Her yükleme için bakiye yükleme belgesi, her iade için bu belgeye bağlı düzeltme belgesi düzenlenir.": "You can request your unspent balance back to the method you paid with. The service fee charged at top-up is not refunded; money allocated to a campaign is held in escrow and must first be taken back from the campaign. Each top-up gets a top-up document, and each refund a credit note linked to it.",
+"Kayıtlı": "Registered",
+"Kayıt gerekli": "Registration required",
+"son tarih": "deadline",
+"Kayıt eşiği": "Registration threshold",
+"ilk bireysel ödeme": "first individual payment",
+"Kayıt tarihi": "Registration date",
+"Kaydı gir": "Record registration",
+"Vergi kaydı girildi; {} ödeme için düzeltme vergi satırı yazıldı.": "Tax registration recorded; correction tax lines written for {1} payments.",
+"Vergi kaydı gerekiyor: {} için kayıt eşiği aşıldı ({}). Son kayıt tarihi {}; kaydı Finans › Kurallar'dan girin.": "Tax registration required: the registration threshold for {1} was crossed ({2}). Registration deadline {3}; record it under Finance › Rules."
 }

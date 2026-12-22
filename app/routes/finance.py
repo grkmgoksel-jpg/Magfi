@@ -161,6 +161,8 @@ def rules(request: Request):
                            WHERE le.is_active ORDER BY le.legal_entity_id""")
     countries = db.query("SELECT jurisdiction_id, iso_country_code, name FROM jurisdiction WHERE level='COUNTRY' ORDER BY name")
     duties = db.query("""SELECT o.obligation_id, o.is_withholding_agent, j.name, j.iso_country_code,
+                                o.registration_trigger, o.registration_status, o.registered_on, o.registration_due_on,
+                                o.registration_threshold, COALESCE(o.threshold_currency, j.reporting_currency) AS threshold_currency,
                                 (SELECT string_agg(DISTINCT t.tax_type, ',') FROM tax_rule t
                                   WHERE t.jurisdiction_id=o.jurisdiction_id AND t.valid_period @> current_date) AS tax_types
                            FROM entity_jurisdiction_obligation o JOIN jurisdiction j USING (jurisdiction_id)
@@ -176,6 +178,16 @@ def toggle_withholding(request: Request, oid: int, agent: str = Form(...)):
     db.run("withholding_agent", lambda cur: cur.execute(
         "UPDATE entity_jurisdiction_obligation SET is_withholding_agent=%s WHERE obligation_id=%s", (agent == "1", oid)), u["id"])
     return redirect("/finans/kurallar", "success", "Stopaj sorumluluğu güncellendi; yalnız sonraki ödemeleri etkiler.")
+
+
+@router.post("/kurallar/kayit/{oid}")
+def record_registration(request: Request, oid: int, registered_on: dt.date = Form(...)):
+    """FR-32: vergi kaydı geçerlilik tarihiyle girilir; kayıtla devreye giren kurallar o tarihten uygulanır,
+    geçmişe dönük farklar düzeltme vergi satırı olarak yazılır."""
+    u = require_page(request, "/finans/kurallar", write=True)
+    n = db.run("registration_record", lambda cur: cur.execute("SELECT fn_registration_record(%s, %s, %s) AS n",
+               (oid, registered_on, u["id"])).fetchone()["n"], u["id"])
+    return redirect("/finans/kurallar", "success", f"Vergi kaydı girildi; {n} ödeme için düzeltme vergi satırı yazıldı.")
 
 
 @router.post("/kurallar/vergi")

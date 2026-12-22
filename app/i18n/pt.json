@@ -1217,5 +1217,14 @@
 "sizin adınıza Magfi düzenledi": "emitido pela Magfi em seu nome",
 "Ülkenize ve statünüze göre Magfi ödemeniz için sizin adınıza gider pusulası ya da alıcı adına fatura düzenleyebilir; bu belgeler kendi serisinden numaralanır.": "Conforme seu país e status, a Magfi pode emitir em seu nome um comprovante de despesa ou uma autofatura pelo seu pagamento; esses documentos são numerados em série própria.",
 "İade düzeltmesi": "Nota de crédito de reembolso",
-"Harcanmamış bakiyenizi ödediğiniz yönteme geri isteyebilirsiniz. Yüklemede kesilen hizmet bedeli iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır. Her yükleme için bakiye yükleme belgesi, her iade için bu belgeye bağlı düzeltme belgesi düzenlenir.": "Você pode solicitar a devolução do saldo não gasto ao método com que pagou. A taxa de serviço cobrada na recarga não é reembolsada; o valor alocado a uma campanha está em custódia e deve primeiro ser retirado da campanha. Cada recarga recebe um documento de recarga e cada reembolso uma nota de crédito vinculada a ele."
+"Harcanmamış bakiyenizi ödediğiniz yönteme geri isteyebilirsiniz. Yüklemede kesilen hizmet bedeli iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır. Her yükleme için bakiye yükleme belgesi, her iade için bu belgeye bağlı düzeltme belgesi düzenlenir.": "Você pode solicitar a devolução do saldo não gasto ao método com que pagou. A taxa de serviço cobrada na recarga não é reembolsada; o valor alocado a uma campanha está em custódia e deve primeiro ser retirado da campanha. Cada recarga recebe um documento de recarga e cada reembolso uma nota de crédito vinculada a ele.",
+"Kayıtlı": "Registrado",
+"Kayıt gerekli": "Registro necessário",
+"son tarih": "prazo",
+"Kayıt eşiği": "Limite de registro",
+"ilk bireysel ödeme": "primeiro pagamento individual",
+"Kayıt tarihi": "Data de registro",
+"Kaydı gir": "Registrar",
+"Vergi kaydı girildi; {} ödeme için düzeltme vergi satırı yazıldı.": "Registro fiscal gravado; linhas de imposto de correção escritas para {1} pagamentos.",
+"Vergi kaydı gerekiyor: {} için kayıt eşiği aşıldı ({}). Son kayıt tarihi {}; kaydı Finans › Kurallar'dan girin.": "Registro fiscal necessário: o limite de registro para {1} foi ultrapassado ({2}). Prazo {3}; registre em Finanças › Regras."
 }

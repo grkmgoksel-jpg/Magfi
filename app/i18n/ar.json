@@ -1217,5 +1217,14 @@
 "sizin adınıza Magfi düzenledi": "أصدرته Magfi نيابةً عنك",
 "Ülkenize ve statünüze göre Magfi ödemeniz için sizin adınıza gider pusulası ya da alıcı adına fatura düzenleyebilir; bu belgeler kendi serisinden numaralanır.": "بحسب بلدك وحالتك قد تُصدر Magfi نيابةً عنك إيصال مصروفات أو فاتورة ذاتية عن دفعتك؛ وتُرقّم هذه المستندات في سلسلتها الخاصة.",
 "İade düzeltmesi": "إشعار دائن للاسترداد",
-"Harcanmamış bakiyenizi ödediğiniz yönteme geri isteyebilirsiniz. Yüklemede kesilen hizmet bedeli iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır. Her yükleme için bakiye yükleme belgesi, her iade için bu belgeye bağlı düzeltme belgesi düzenlenir.": "يمكنك طلب إعادة رصيدك غير المُنفق إلى وسيلة الدفع التي استخدمتها. لا تُسترد رسوم الخدمة المقتطعة عند الشحن؛ والمبلغ المخصص لحملة محتجز في الضمان ويجب استرداده من الحملة أولًا. يُصدر لكل شحن مستند شحن رصيد، ولكل استرداد إشعار دائن مرتبط به."
+"Harcanmamış bakiyenizi ödediğiniz yönteme geri isteyebilirsiniz. Yüklemede kesilen hizmet bedeli iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır. Her yükleme için bakiye yükleme belgesi, her iade için bu belgeye bağlı düzeltme belgesi düzenlenir.": "يمكنك طلب إعادة رصيدك غير المُنفق إلى وسيلة الدفع التي استخدمتها. لا تُسترد رسوم الخدمة المقتطعة عند الشحن؛ والمبلغ المخصص لحملة محتجز في الضمان ويجب استرداده من الحملة أولًا. يُصدر لكل شحن مستند شحن رصيد، ولكل استرداد إشعار دائن مرتبط به.",
+"Kayıtlı": "مسجل",
+"Kayıt gerekli": "التسجيل مطلوب",
+"son tarih": "الموعد النهائي",
+"Kayıt eşiği": "حد التسجيل",
+"ilk bireysel ödeme": "أول دفعة فردية",
+"Kayıt tarihi": "تاريخ التسجيل",
+"Kaydı gir": "تسجيل القيد",
+"Vergi kaydı girildi; {} ödeme için düzeltme vergi satırı yazıldı.": "تم تسجيل القيد الضريبي؛ وكُتبت بنود ضريبة تصحيحية لـ {1} دفعات.",
+"Vergi kaydı gerekiyor: {} için kayıt eşiği aşıldı ({}). Son kayıt tarihi {}; kaydı Finans › Kurallar'dan girin.": "التسجيل الضريبي مطلوب: تم تجاوز حد التسجيل لـ {1} ({2}). الموعد النهائي {3}؛ سجّله من المالية › القواعد."
 }

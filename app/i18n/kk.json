@@ -1217,5 +1217,14 @@
 "sizin adınıza Magfi düzenledi": "сіздің атыңыздан Magfi берді",
 "Ülkenize ve statünüze göre Magfi ödemeniz için sizin adınıza gider pusulası ya da alıcı adına fatura düzenleyebilir; bu belgeler kendi serisinden numaralanır.": "Еліңіз бен мәртебеңізге қарай Magfi төлеміңіз үшін сіздің атыңыздан шығыс түбіртегін немесе сатып алушы атынан шот бере алады; бұл құжаттар өз сериясымен нөмірленеді.",
 "İade düzeltmesi": "Қайтару түзету құжаты",
-"Harcanmamış bakiyenizi ödediğiniz yönteme geri isteyebilirsiniz. Yüklemede kesilen hizmet bedeli iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır. Her yükleme için bakiye yükleme belgesi, her iade için bu belgeye bağlı düzeltme belgesi düzenlenir.": "Жұмсалмаған балансты төлеген тәсіліңізге қайтаруды сұрай аласыз. Толтыру кезінде алынған қызмет ақысы қайтарылмайды; науқанға бөлінген сома эскроуда, сондықтан алдымен науқаннан қайтарылуы керек. Әр толтыруға баланс толтыру құжаты, әр қайтаруға соған байланысты түзету құжаты беріледі."
+"Harcanmamış bakiyenizi ödediğiniz yönteme geri isteyebilirsiniz. Yüklemede kesilen hizmet bedeli iade edilmez; kampanyaya ayırdığınız tutar emanette olduğu için önce kampanyadan geri alınmalıdır. Her yükleme için bakiye yükleme belgesi, her iade için bu belgeye bağlı düzeltme belgesi düzenlenir.": "Жұмсалмаған балансты төлеген тәсіліңізге қайтаруды сұрай аласыз. Толтыру кезінде алынған қызмет ақысы қайтарылмайды; науқанға бөлінген сома эскроуда, сондықтан алдымен науқаннан қайтарылуы керек. Әр толтыруға баланс толтыру құжаты, әр қайтаруға соған байланысты түзету құжаты беріледі.",
+"Kayıtlı": "Тіркелген",
+"Kayıt gerekli": "Тіркелу қажет",
+"son tarih": "соңғы мерзім",
+"Kayıt eşiği": "Тіркелу шегі",
+"ilk bireysel ödeme": "алғашқы жеке төлем",
+"Kayıt tarihi": "Тіркелу күні",
+"Kaydı gir": "Тіркеуді енгізу",
+"Vergi kaydı girildi; {} ödeme için düzeltme vergi satırı yazıldı.": "Салық тіркеуі енгізілді; {1} төлем үшін түзету салық жолдары жазылды.",
+"Vergi kaydı gerekiyor: {} için kayıt eşiği aşıldı ({}). Son kayıt tarihi {}; kaydı Finans › Kurallar'dan girin.": "Салық тіркеуі қажет: {1} үшін тіркелу шегі асып кетті ({2}). Соңғы тіркелу күні {3}; Қаржы › Ережелер бөлімінен енгізіңіз."
 }
