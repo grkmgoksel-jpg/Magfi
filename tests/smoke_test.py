@@ -273,6 +273,17 @@ check("Kurlar sayfası alış/satışı tek satırda ve Türkçe adla gösterir"
 r = fin.post("/finans/kurallar/vergi", data={"rule_code": "TR-KDV", "jurisdiction_id": "1", "tax_type": "VAT", "tax_class": "LINE",
                                               "customer_status": "ANY", "rate": "18", "valid_from": "2025-01-01", "valid_to": ""})
 check("çakışan vergi kuralı reddedilir (23P01)", "çakışıyor" in flash(r), flash(r))
+# FR-19 kur makası: oran sınırı veritabanında (MG047); aynı kapsam ve başlangıç ikinci kez çakışır (23P01)
+r = fin.post("/finans/kurallar/makas", data={"jurisdiction_id": "1", "segment": "", "rate": "20", "valid_from": datetime.date.today().isoformat()})
+check("makas: %10 üstü oran reddedilir (MG047)", "%0 ile %10" in flash(r), flash(r))
+seg = "SMOKE" + uuid.uuid4().hex[:6].upper()
+spread = {"jurisdiction_id": "1", "segment": seg, "rate": "0.5", "valid_from": "2030-01-01"}
+r = fin.post("/finans/kurallar/makas", data=spread)
+check("makas kuralı eklendi", "Makas kuralı eklendi" in flash(r), flash(r))
+check("makas kuralı listede", seg in fin.get("/finans/kurallar").text)
+r = fin.post("/finans/kurallar/makas", data=spread)
+check("aynı kapsamda çakışan makas reddedilir (23P01)", "çakışıyor" in flash(r), flash(r))
+check("kambiyo sonucunda makas geliri sütunu", "Makas geliri" in fin.get("/finans/raporlar?r=kursonucu").text)
 statement = fin.get("/finans/mutabakat/ornek-ekstre.xlsx").content
 check("örnek ekstre indirildi", statement[:2] == b"PK")
 r = fin.post("/finans/mutabakat/ekstre", files={"file": ("ekstre.xlsx", statement)})
@@ -729,7 +740,8 @@ for name, (c, mine) in AREAS.items():
     check(f"{name}: giriş kendi özetine götürür", c.get("/").headers["location"] == mine[0], c.get("/").headers["location"])
 check("yönetici kural, kur ve dönem değiştiremez (403)",
       all(adm.post(p, data=d).status_code == 403 for p, d in (("/finans/kurlar/tcmb", {"source": "online"}), ("/finans/donemler/1/kapat", {}),
-          ("/finans/kurallar/komisyon", {"segment": "X", "rate": "1", "valid_from": "2030-01-01"}))))
+          ("/finans/kurallar/komisyon", {"segment": "X", "rate": "1", "valid_from": "2030-01-01"}),
+          ("/finans/kurallar/makas", {"segment": "X", "rate": "1", "valid_from": "2030-01-01"}))))
 check("finans topluluk onaylayamaz (403)", fin.post("/yonetim/topluluklar/1/karar", data={"approve": "1"}).status_code == 403)
 check("yönetici yalnız yevmiyede işlem yapar, diğer finans sayfalarını okur",
       all('method="post" action="/finans' not in adm.get(p).text for p in FIN_PAGES if p != "/finans/yevmiye"))

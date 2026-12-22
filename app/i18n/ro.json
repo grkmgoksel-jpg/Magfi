@@ -1099,5 +1099,19 @@
 "3. çeyrek kazanç": "Contraprestație T3",
 "3. çeyrek işlem": "Activități T3",
 "4. çeyrek kazanç": "Contraprestație T4",
-"4. çeyrek işlem": "Activități T4"
+"4. çeyrek işlem": "Activități T4",
+"Vergi, komisyon, makas ve limit kuralları": "Reguli pentru taxe, comision, spread și limite",
+"Kur makası": "Spread valutar",
+"kur makası": "spread valutar",
+"Kur makası (%{})": "Spread valutar ({}%)",
+"referans kurun üzerine; fark kambiyo geliri": "peste cursul de referință; diferența este venit din schimb valutar",
+"Makas tanımlı değil; dönüşümler referans kurdan yapılır.": "Nu este definit niciun spread; conversiile folosesc cursul de referință.",
+"Yeni kur makası": "Spread valutar nou",
+"En özel kural uygulanır: ülke ve segment, sonra ülke, sonra segment, sonra genel kural.": "Se aplică regula cea mai specifică: țară și segment, apoi țară, apoi segment, apoi regula generală.",
+"Tüm ülkeler": "Toate țările",
+"Segment (boş = tümü)": "Segment (gol = toate)",
+"Makas %": "Spread %",
+"Makas kuralı eklendi; yalnız sonraki dönüşümleri etkiler.": "Regula de spread a fost adăugată; afectează doar conversiile ulterioare.",
+"Makas geliri": "Venit din spread",
+"Makas oranı %0 ile %10 arasında olmalı ve bugünden ya da ileri bir tarihten başlamalı.": "Spreadul trebuie să fie între 0% și 10% și să înceapă astăzi sau mai târziu."
 }

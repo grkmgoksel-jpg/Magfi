@@ -1099,5 +1099,19 @@
 "3. çeyrek kazanç": "Contraprestación T3",
 "3. çeyrek işlem": "Actividades T3",
 "4. çeyrek kazanç": "Contraprestación T4",
-"4. çeyrek işlem": "Actividades T4"
+"4. çeyrek işlem": "Actividades T4",
+"Vergi, komisyon, makas ve limit kuralları": "Reglas de impuestos, comisión, margen y límites",
+"Kur makası": "Margen cambiario",
+"kur makası": "margen cambiario",
+"Kur makası (%{})": "Margen cambiario ({} %)",
+"referans kurun üzerine; fark kambiyo geliri": "sobre el tipo de referencia; la diferencia es ingreso cambiario",
+"Makas tanımlı değil; dönüşümler referans kurdan yapılır.": "No hay margen definido; las conversiones usan el tipo de referencia.",
+"Yeni kur makası": "Nuevo margen cambiario",
+"En özel kural uygulanır: ülke ve segment, sonra ülke, sonra segment, sonra genel kural.": "Se aplica la regla más específica: país y segmento, luego país, luego segmento y por último la regla general.",
+"Tüm ülkeler": "Todos los países",
+"Segment (boş = tümü)": "Segmento (vacío = todos)",
+"Makas %": "Margen %",
+"Makas kuralı eklendi; yalnız sonraki dönüşümleri etkiler.": "Regla de margen añadida; solo afecta a las conversiones posteriores.",
+"Makas geliri": "Ingreso por margen",
+"Makas oranı %0 ile %10 arasında olmalı ve bugünden ya da ileri bir tarihten başlamalı.": "El margen debe estar entre el 0 % y el 10 % y empezar hoy o más tarde."
 }

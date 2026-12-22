@@ -1099,5 +1099,19 @@
 "3. çeyrek kazanç": "3-тоқсан табысы",
 "3. çeyrek işlem": "3-тоқсан операциялары",
 "4. çeyrek kazanç": "4-тоқсан табысы",
-"4. çeyrek işlem": "4-тоқсан операциялары"
+"4. çeyrek işlem": "4-тоқсан операциялары",
+"Vergi, komisyon, makas ve limit kuralları": "Салық, комиссия, спред және шектеу ережелері",
+"Kur makası": "Валюта спреді",
+"kur makası": "валюта спреді",
+"Kur makası (%{})": "Валюта спреді ({}%)",
+"referans kurun üzerine; fark kambiyo geliri": "анықтамалық бағамның үстіне; айырма валюталық табыс",
+"Makas tanımlı değil; dönüşümler referans kurdan yapılır.": "Спред белгіленбеген; айырбастау анықтамалық бағаммен жүреді.",
+"Yeni kur makası": "Жаңа валюта спреді",
+"En özel kural uygulanır: ülke ve segment, sonra ülke, sonra segment, sonra genel kural.": "Ең нақты ереже қолданылады: ел мен сегмент, содан кейін ел, содан кейін сегмент, соңында жалпы ереже.",
+"Tüm ülkeler": "Барлық елдер",
+"Segment (boş = tümü)": "Сегмент (бос = барлығы)",
+"Makas %": "Спред %",
+"Makas kuralı eklendi; yalnız sonraki dönüşümleri etkiler.": "Спред ережесі қосылды; тек кейінгі айырбастауларға әсер етеді.",
+"Makas geliri": "Спред табысы",
+"Makas oranı %0 ile %10 arasında olmalı ve bugünden ya da ileri bir tarihten başlamalı.": "Спред 0% мен 10% аралығында болып, бүгіннен не кейінгі күннен басталуы тиіс."
 }

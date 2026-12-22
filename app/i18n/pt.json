@@ -1099,5 +1099,19 @@
 "3. çeyrek kazanç": "Contraprestação T3",
 "3. çeyrek işlem": "Atividades T3",
 "4. çeyrek kazanç": "Contraprestação T4",
-"4. çeyrek işlem": "Atividades T4"
+"4. çeyrek işlem": "Atividades T4",
+"Vergi, komisyon, makas ve limit kuralları": "Regras de impostos, comissão, spread e limites",
+"Kur makası": "Spread cambial",
+"kur makası": "spread cambial",
+"Kur makası (%{})": "Spread cambial ({}%)",
+"referans kurun üzerine; fark kambiyo geliri": "sobre a taxa de referência; a diferença é receita cambial",
+"Makas tanımlı değil; dönüşümler referans kurdan yapılır.": "Nenhum spread definido; as conversões usam a taxa de referência.",
+"Yeni kur makası": "Novo spread cambial",
+"En özel kural uygulanır: ülke ve segment, sonra ülke, sonra segment, sonra genel kural.": "Aplica-se a regra mais específica: país e segmento, depois país, depois segmento e por fim a regra geral.",
+"Tüm ülkeler": "Todos os países",
+"Segment (boş = tümü)": "Segmento (vazio = todos)",
+"Makas %": "Spread %",
+"Makas kuralı eklendi; yalnız sonraki dönüşümleri etkiler.": "Regra de spread adicionada; afeta apenas as conversões seguintes.",
+"Makas geliri": "Receita de spread",
+"Makas oranı %0 ile %10 arasında olmalı ve bugünden ya da ileri bir tarihten başlamalı.": "O spread deve estar entre 0% e 10% e começar hoje ou depois."
 }

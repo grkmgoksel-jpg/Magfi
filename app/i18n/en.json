@@ -1099,5 +1099,19 @@
 "3. çeyrek kazanç": "Q3 consideration",
 "3. çeyrek işlem": "Q3 activities",
 "4. çeyrek kazanç": "Q4 consideration",
-"4. çeyrek işlem": "Q4 activities"
+"4. çeyrek işlem": "Q4 activities",
+"Vergi, komisyon, makas ve limit kuralları": "Tax, commission, spread and limit rules",
+"Kur makası": "FX spread",
+"kur makası": "FX spread",
+"Kur makası (%{})": "FX spread ({}%)",
+"referans kurun üzerine; fark kambiyo geliri": "on top of the reference rate; the difference is FX income",
+"Makas tanımlı değil; dönüşümler referans kurdan yapılır.": "No spread defined; conversions use the reference rate.",
+"Yeni kur makası": "New FX spread",
+"En özel kural uygulanır: ülke ve segment, sonra ülke, sonra segment, sonra genel kural.": "The most specific rule applies: country and segment, then country, then segment, then the general rule.",
+"Tüm ülkeler": "All countries",
+"Segment (boş = tümü)": "Segment (empty = all)",
+"Makas %": "Spread %",
+"Makas kuralı eklendi; yalnız sonraki dönüşümleri etkiler.": "Spread rule added; it affects only later conversions.",
+"Makas geliri": "Spread income",
+"Makas oranı %0 ile %10 arasında olmalı ve bugünden ya da ileri bir tarihten başlamalı.": "The spread must be between 0% and 10% and start today or later."
 }

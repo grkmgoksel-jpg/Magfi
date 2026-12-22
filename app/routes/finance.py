@@ -143,6 +143,9 @@ def rules(request: Request):
     require_page(request, "/finans/kurallar")
     tax = db.query("SELECT t.*, j.iso_country_code FROM tax_rule t JOIN jurisdiction j USING (jurisdiction_id) ORDER BY rule_code, version")
     comm = db.query("SELECT c.*, j.iso_country_code FROM commission_rule c LEFT JOIN jurisdiction j USING (jurisdiction_id) ORDER BY segment, valid_period")
+    spread = db.query("""SELECT s.*, j.iso_country_code, j.name AS country_name FROM fx_spread_rule s
+                          LEFT JOIN jurisdiction j USING (jurisdiction_id)
+                         ORDER BY j.iso_country_code NULLS FIRST, s.segment NULLS FIRST, lower(s.valid_period)""")
     limits = db.query("SELECT * FROM limit_fee_rule ORDER BY operation_type, currency_code")
     countries = db.query("SELECT jurisdiction_id, iso_country_code, name FROM jurisdiction WHERE level='COUNTRY' ORDER BY name")
     duties = db.query("""SELECT o.obligation_id, o.is_withholding_agent, j.name, j.iso_country_code,
@@ -150,7 +153,7 @@ def rules(request: Request):
                                   WHERE t.jurisdiction_id=o.jurisdiction_id AND t.valid_period @> current_date) AS tax_types
                            FROM entity_jurisdiction_obligation o JOIN jurisdiction j USING (jurisdiction_id)
                           WHERE o.valid_period @> current_date ORDER BY j.jurisdiction_id""")
-    return render(request, "fin/rules.html", tax=tax, comm=comm, limits=limits, countries=countries, duties=duties)
+    return render(request, "fin/rules.html", tax=tax, comm=comm, spread=spread, limits=limits, countries=countries, duties=duties)
 
 
 @router.post("/kurallar/stopaj/{oid}")
@@ -195,6 +198,16 @@ def add_commission(request: Request, segment: str = Form(...), rate: Decimal = F
         "INSERT INTO commission_rule (segment, applies_to, rate, valid_period) VALUES (%s,'COMMUNITY_OWNER',%s,daterange(%s,NULL))",
         (segment.strip().upper(), rate / 100, valid_from)), u["id"])
     return redirect("/finans/kurallar", "success", "Komisyon kuralı eklendi.")
+
+
+@router.post("/kurallar/makas")
+def add_spread(request: Request, jurisdiction_id: str = Form(""), segment: str = Form(""), rate: Decimal = Form(...),
+               valid_from: dt.date = Form(...)):
+    """FR-19: kur makası. Aynı kapsamdaki süresiz kural başlangıç gününde kapanır; kuralları veritabanı denetler."""
+    u = require_page(request, "/finans/kurallar", write=True)
+    db.run("fx_spread_set", lambda cur: cur.execute("SELECT fn_fx_spread_rule_set(%s, %s, %s, %s, %s)",
+           (int(jurisdiction_id) if jurisdiction_id else None, segment, rate / 100, valid_from, u["id"])), u["id"])
+    return redirect("/finans/kurallar", "success", "Makas kuralı eklendi; yalnız sonraki dönüşümleri etkiler.")
 
 
 # ---------- Dönemler (FR-47, DR-26) ----------
@@ -422,7 +435,7 @@ REPORTS = {
     "kursonucu": ("Kambiyo sonucu", "SELECT * FROM v_fx_result ORDER BY period_month DESC, functional_currency",
                   [("period_month", "Dönem"), ("functional_currency", "Para birimi"), ("realized", "Gerçekleşen kur farkı"),
                    ("gains", "Kârlı dönüşüm"), ("losses", "Zararlı dönüşüm"), ("unrealized", "Gerçekleşmemiş kur farkı"),
-                   ("total", "Toplam")]),
+                   ("total", "Toplam"), ("spread", "Makas geliri")]),
     "emanet": ("Emanet yaşlandırma", "SELECT * FROM v_escrow_aging ORDER BY currency_code, age_bucket",
                [("currency_code", "Para birimi"), ("age_bucket", "Gün"), ("campaigns", "Kampanya"), ("escrow_balance", "Emanet bakiyesi")]),
     "islemler": ("Tüm işlemler", """SELECT f.occurred_at, f.transaction_type, f.amount, f.currency_code, f.amount_local,

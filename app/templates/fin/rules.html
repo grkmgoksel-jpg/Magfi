@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Kurallar{% endblock %}
-{% block heading %}Vergi, komisyon ve limit kuralları{% endblock %}
+{% block heading %}Vergi, komisyon, makas ve limit kuralları{% endblock %}
 {% block content %}
 <div class="alert alert-light border small"><i class="bi bi-info-circle"></i> Kurallar kodda değil veritabanında, <b>geçerlilik tarihiyle</b> tutulur. Oran değişince eski kural silinmez; sonu kapatılır ve yeni sürüm eklenir. Aynı kapsamda tarihleri çakışan iki kural veritabanı tarafından reddedilir. Her değişiklik şifreli olarak denetim izine yazılır.</div>
 <div class="row g-4">
@@ -14,6 +14,11 @@
   <h5 class="card-title mt-4">Komisyon kuralları <span class="card-sub">topluluk sahibine ödemeden kesilir</span></h5>
   <table class="table table-sm"><thead><tr><th>Segment</th><th>Ülke</th><th class="text-end">Oran</th><th>Geçerlilik</th></tr></thead><tbody>
   {% for c in comm %}<tr><td>{{ c.segment }}</td><td>{{ c.iso_country_code or 'Tümü' }}</td><td class="text-end">%{{ (c.rate*100)|round(2) }}</td><td class="small">{{ c.valid_period.lower|d }} → {{ c.valid_period.upper|d if c.valid_period.upper else 'süresiz' }}</td></tr>{% endfor %}
+  </tbody></table>
+  <h5 class="card-title mt-4">Kur makası <span class="card-sub">referans kurun üzerine; fark kambiyo geliri</span></h5>
+  <table class="table table-sm"><thead><tr><th>Ülke</th><th>Segment</th><th class="text-end">Makas</th><th>Geçerlilik</th></tr></thead><tbody>
+  {% for s in spread %}<tr><td>{{ s.iso_country_code or 'Tümü' }}</td><td>{{ s.segment or 'Tümü' }}</td><td class="text-end">%{{ s.rate|percent }}</td><td class="small">{{ s.valid_period.lower|d }} → {{ s.valid_period.upper|d if s.valid_period.upper else 'süresiz' }}</td></tr>
+  {% else %}<tr><td colspan="4" class="small text-muted">Makas tanımlı değil; dönüşümler referans kurdan yapılır.</td></tr>{% endfor %}
   </tbody></table>
   <h5 class="card-title mt-4">Limit ve hizmet bedelleri</h5>
   <table class="table table-sm"><thead><tr><th>İşlem</th><th>Para</th><th class="text-end">En az</th><th class="text-end">En çok</th><th class="text-end">Bedel</th></tr></thead><tbody>
@@ -51,6 +56,17 @@
     <form method="post" action="/finans/kurallar/komisyon">
       <div class="row g-2 mb-2"><div class="col"><input name="segment" class="form-control form-control-sm" placeholder="Segment (ör. VIP)" required></div><div class="col"><input name="rate" type="number" step="0.01" class="form-control form-control-sm" placeholder="Oran %" required></div></div>
       <input name="valid_from" type="date" class="form-control form-control-sm mb-2" required>
+      <button class="btn btn-outline-primary btn-sm w-100">Ekle</button>
+    </form>
+  </div></div>
+  <div class="card mt-4"><div class="card-body">
+    <h5 class="card-title">Yeni kur makası</h5>
+    <p class="small text-muted">En özel kural uygulanır: ülke ve segment, sonra ülke, sonra segment, sonra genel kural.</p>
+    <form method="post" action="/finans/kurallar/makas">
+      <div class="row g-2 mb-2"><div class="col"><select name="jurisdiction_id" class="form-select form-select-sm"><option value="">Tüm ülkeler</option>{% for c in countries %}<option value="{{ c.jurisdiction_id }}">{{ c.name }}</option>{% endfor %}</select></div>
+        <div class="col"><input name="segment" class="form-control form-control-sm" placeholder="Segment (boş = tümü)"></div></div>
+      <div class="row g-2 mb-2"><div class="col"><input name="rate" type="number" step="0.01" min="0" max="9.99" class="form-control form-control-sm" placeholder="Makas %" required></div>
+        <div class="col"><input name="valid_from" type="date" class="form-control form-control-sm" required></div></div>
       <button class="btn btn-outline-primary btn-sm w-100">Ekle</button>
     </form>
   </div></div>

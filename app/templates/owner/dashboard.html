@@ -72,7 +72,7 @@
     <div class="card"><div class="card-body">
       <h5 class="card-title">Çekimler</h5>
       <table class="table table-sm align-middle"><tbody>
-      {% for w in withdrawals %}<tr><td>{{ w.created_at|dm }}</td><td class="text-end">{{ w.amount|money(w.currency_code) }}{% if w.target_amount %}<div class="small text-muted">→ {{ w.target_amount|money(w.target_currency) }}</div>{% endif %}</td><td class="text-end">{{ badge(w.status)|safe }}</td>
+      {% for w in withdrawals %}<tr><td>{{ w.created_at|dm }}</td><td class="text-end">{{ w.amount|money(w.currency_code) }}{% if w.target_amount %}<div class="small text-muted">→ {{ w.target_amount|money(w.target_currency) }}</div>{% if w.spread_amount %}<div class="small text-muted"><span>kur makası</span> <span>{{ w.spread_amount|money(w.target_currency) }}</span></div>{% endif %}{% endif %}</td><td class="text-end">{{ badge(w.status)|safe }}</td>
         <td>{% if w.status == 'REQUESTED' %}<a href="/topluluk/cekim/{{ w.withdrawal_id }}/dogrula" class="small">Kodu gir</a>
           {% elif w.status == 'PENDING_APPROVAL' and w.sanctions_block %}<span class="small text-muted">Uyum incelemesinde</span>
           {% elif w.status == 'PENDING_APPROVAL' %}<form method="post" action="/topluluk/cekim/{{ w.withdrawal_id }}/devam">

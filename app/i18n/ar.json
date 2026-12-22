@@ -1099,5 +1099,19 @@
 "3. çeyrek kazanç": "المقابل في الربع الثالث",
 "3. çeyrek işlem": "العمليات في الربع الثالث",
 "4. çeyrek kazanç": "المقابل في الربع الرابع",
-"4. çeyrek işlem": "العمليات في الربع الرابع"
+"4. çeyrek işlem": "العمليات في الربع الرابع",
+"Vergi, komisyon, makas ve limit kuralları": "قواعد الضرائب والعمولات والهامش والحدود",
+"Kur makası": "هامش الصرف",
+"kur makası": "هامش الصرف",
+"Kur makası (%{})": "هامش الصرف ({}%)",
+"referans kurun üzerine; fark kambiyo geliri": "فوق السعر المرجعي؛ الفرق دخل صرف",
+"Makas tanımlı değil; dönüşümler referans kurdan yapılır.": "لا يوجد هامش محدد؛ تتم التحويلات بالسعر المرجعي.",
+"Yeni kur makası": "هامش صرف جديد",
+"En özel kural uygulanır: ülke ve segment, sonra ülke, sonra segment, sonra genel kural.": "تُطبَّق القاعدة الأكثر تحديدًا: البلد والشريحة، ثم البلد، ثم الشريحة، ثم القاعدة العامة.",
+"Tüm ülkeler": "كل البلدان",
+"Segment (boş = tümü)": "الشريحة (فارغ = الكل)",
+"Makas %": "الهامش %",
+"Makas kuralı eklendi; yalnız sonraki dönüşümleri etkiler.": "أُضيفت قاعدة الهامش؛ تؤثر في التحويلات اللاحقة فقط.",
+"Makas geliri": "دخل الهامش",
+"Makas oranı %0 ile %10 arasında olmalı ve bugünden ya da ileri bir tarihten başlamalı.": "يجب أن يكون الهامش بين 0% و10% وأن يبدأ اليوم أو لاحقًا."
 }

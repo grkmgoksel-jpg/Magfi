@@ -14,7 +14,7 @@ Sütunlar:
 Veritabanı testleri CI'da (`.github/workflows/testler.yml`, *veritabani* işi) temiz bir PostgreSQL 16 üzerinde her
 gönderimde çalışır. Duman testi (`tests/smoke_test.py`) ve diğer `tests/*.py` testleri *uctan-uca* ve *birim* işlerindedir.
 
-Durum özeti (bu sürümde): 115 gereksinimden **94 Karşılanıyor, 16 Kısmen, 5 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, FR-48, FR-52, NFR-06, NFR-10.
+Durum özeti (bu sürümde): 115 gereksinimden **95 Karşılanıyor, 16 Kısmen, 4 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, FR-48, FR-52, NFR-06, NFR-10.
 Satırlar her iş bittikçe güncellenir.
 
 ## Fonksiyonel gereksinimler (FR)
@@ -39,7 +39,7 @@ Satırlar her iş bittikçe güncellenir.
 | FR-16 | M | Kur kaynağı ataması | Karşılanıyor | 010 `fx_source_assignment`; Finans → Kurlar | `tests/db/40_fx_fallback.sql`; `tests/test_fx_auto.py` | Test |
 | FR-17 | S | Yedek kur kaynağı (fallback) | Karşılanıyor | 220 `fn_fx_rate` (`is_fallback`, azami kur yaşı); `app/services/fx_auto.py` | `tests/db/40_fx_fallback.sql` FR-17 | Test |
 | FR-18 | M | Gerçekleşen kur farkı | Karşılanıyor | 370 `fn_fx_realize` (yayın ödemesi ve çekimde), `fn_fx_carrying_rate`; Finans → Raporlar → Kambiyo sonucu | `tests/db/99_1_realized_fx.sql` 370-a…e | Test |
-| FR-19 | S | Kur makası (spread) | Yok | `fx_ledger.kind` SPREAD değerini kabul ediyor; makas hesaplanmıyor | – | Test |
+| FR-19 | S | Kur makası (spread) | Karşılanıyor | 410 `fx_spread_rule` (ülke/segment, geçerlilik tarihli, çakışma engelli), `fn_fx_spread`, `fn_fx_spread_rule_set` (MG047), `fn_fx_spread_book`; `fn_payout_quote`, `fn_campaign_payout`, `fn_withdrawal_set_target`, `fn_withdrawal_complete`; `FX_SPREAD_INCOME` hesabı, `fx_ledger` SPREAD satırı, `v_fx_result.spread`; Finans → Kurallar | `tests/db/99_5_fx_spread.sql` 410-a…f (S11: makas 139,20 TRY, gerçekleşen fark 640,00 TRY ayrı) | Test |
 | FR-20 | S | Dönem sonu kur değerlemesi | Kısmen | 360 `v_fx_difference` (güncel kurla değerleme raporu). Eksik: dönem sonunda kayda geçirme | `tests/db/98_fx_difference.sql` 360-a…c | Test |
 | FR-21 | M | Vergi bağlantı noktalarının kaydı | Karşılanıyor | 040 `financial_transaction` (`owner_country_id`, `place_of_supply_id`, `tax_point_date`, `billing_entity_id`) | `tests/db/30_country_taxes.sql` S2–S5 | Test |
 | FR-22 | M | Kural tabanlı vergi belirleme | Karşılanıyor | 030 `tax_rule`; 210 `fn_applicable_taxes` | `tests/db/30_country_taxes.sql` S2–S5; `tests/db/15_regions_platforms.sql` S1 | Test |

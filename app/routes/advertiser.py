@@ -402,5 +402,6 @@ def payout_preview(request: Request, cid: int, community_id: int = Form(...), am
         state = getattr(e, "sqlstate", None) or "XX000"
         return render(request, "adv/_preview.html", p=None, err=db.user_message(state))
     p = {"gross": gross, "cur": q["cur"], "local_cur": q["local_cur"],
-         "rate": q["commission_rate"], "comm": q["commission"], "taxes": q["taxes"], "fx": q["fx_rate"], "share_local": q["share_local"]}
+         "rate": q["commission_rate"], "comm": q["commission"], "taxes": q["taxes"], "fx": q["fx_rate"], "share_local": q["share_local"],
+         "spread_rate": q["spread_rate"], "spread": q["spread_local"]}
     return render(request, "adv/_preview.html", p=p, err=None)
