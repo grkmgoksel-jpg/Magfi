@@ -25,6 +25,11 @@
   {% for r in hold_rules %}<tr><td>{{ r.iso_country_code or 'Tümü' }}</td><td>{{ r.segment or 'Tümü' }}</td><td class="text-end">{{ r.hold_days }}</td><td class="small">{{ r.valid_period.lower|d }} → {{ r.valid_period.upper|d if r.valid_period.upper else 'süresiz' }}</td></tr>
   {% else %}<tr><td colspan="4" class="small text-muted">Bekleme süresi tanımlı değil; hakediş hemen kullanılabilir.</td></tr>{% endfor %}
   </tbody></table>
+  <h5 class="card-title mt-4" id="entity-rules">İşlemi yapan tüzel kişilik <span class="card-sub">komisyon faturasını kesen ve ödemeyi yapan tüzel kişilik ayrı seçilir; işlem seçilen kuralın sürümünü taşır</span></h5>
+  <table class="table table-sm"><thead><tr><th>#</th><th>İşlem</th><th>Reklamveren ülkesi</th><th>Topluluk ülkesi</th><th>Statü</th><th>Para</th><th>Tüzel kişilik</th><th>Geçerlilik</th></tr></thead><tbody>
+  {% for r in entity_rules %}<tr><td class="small text-muted">{{ r.entity_rule_id }}</td><td>{{ 'Komisyon faturası' if r.role == 'BILLING' else 'Topluluk ödemesi' }}</td><td>{{ r.adv_iso or 'Tümü' }}</td><td>{{ r.owner_iso or 'Tümü' }}</td><td>{{ r.party_status or 'Tümü' }}</td><td>{{ r.currency_code or 'Tümü' }}</td><td>{{ r.legal_name }}{% if r.note %}<div class="small text-muted">{{ r.note }}</div>{% endif %}</td><td class="small">{{ r.valid_period.lower|d }} → {{ r.valid_period.upper|d if r.valid_period.upper else 'süresiz' }}</td></tr>
+  {% else %}<tr><td colspan="8" class="small text-muted">Kural tanımlı değil; bütün işlemler varsayılan tüzel kişilikten yapılır.</td></tr>{% endfor %}
+  </tbody></table>
   <h5 class="card-title mt-4">Limit ve hizmet bedelleri</h5>
   <table class="table table-sm"><thead><tr><th>İşlem</th><th>Para</th><th class="text-end">En az</th><th class="text-end">En çok</th><th class="text-end">Bedel</th></tr></thead><tbody>
   {% for l in limits %}<tr><td>{{ {'TOPUP':'Yükleme','WITHDRAWAL':'Çekim','REFUND':'İade'}[l.operation_type] }}</td><td>{{ l.currency_code }}</td><td class="text-end">{{ l.min_amount|money }}</td><td class="text-end">{{ l.max_amount|money }}</td><td class="text-end">%{{ (l.fee_rate*100)|round(2) }}</td></tr>{% endfor %}
@@ -72,6 +77,21 @@
         <div class="col"><input name="segment" class="form-control form-control-sm" placeholder="Segment (boş = tümü)"></div></div>
       <div class="row g-2 mb-2"><div class="col"><input name="rate" type="number" step="0.01" min="0" max="9.99" class="form-control form-control-sm" placeholder="Makas %" required></div>
         <div class="col"><input name="valid_from" type="date" class="form-control form-control-sm" required></div></div>
+      <button class="btn btn-outline-primary btn-sm w-100">Ekle</button>
+    </form>
+  </div></div>
+  <div class="card mt-4"><div class="card-body">
+    <h5 class="card-title">Yeni tüzel kişilik kuralı</h5>
+    <p class="small text-muted">En çok ölçütü dolu kural uygulanır; eşleşen kural yoksa varsayılan tüzel kişilik. Fatura kesecek tüzel kişiliğin fatura serisi olmalıdır.</p>
+    <form method="post" action="/finans/kurallar/tuzel-kisilik">
+      <div class="row g-2 mb-2"><div class="col"><select name="role" class="form-select form-select-sm" aria-label="İşlem"><option value="BILLING">Komisyon faturası</option><option value="PAYOUT">Topluluk ödemesi</option></select></div>
+        <div class="col"><select name="legal_entity_id" class="form-select form-select-sm" aria-label="Tüzel kişilik">{% for e in entities %}<option value="{{ e.legal_entity_id }}">{{ e.legal_name }} ({{ e.iso_country_code }}){% if e.is_default %} · varsayılan{% endif %}</option>{% endfor %}</select></div></div>
+      <div class="row g-2 mb-2"><div class="col"><select name="advertiser_country_id" class="form-select form-select-sm" aria-label="Reklamveren ülkesi"><option value="">Reklamveren: tüm ülkeler</option>{% for c in countries %}<option value="{{ c.jurisdiction_id }}">{{ c.name }}</option>{% endfor %}</select></div>
+        <div class="col"><select name="owner_country_id" class="form-select form-select-sm" aria-label="Topluluk ülkesi"><option value="">Topluluk: tüm ülkeler</option>{% for c in countries %}<option value="{{ c.jurisdiction_id }}">{{ c.name }}</option>{% endfor %}</select></div></div>
+      <div class="row g-2 mb-2"><div class="col"><select name="party_status" class="form-select form-select-sm" aria-label="Statü"><option value="">Statü: tümü</option><option value="B2B">B2B</option><option value="B2C">B2C</option></select></div>
+        <div class="col"><input name="currency_code" maxlength="3" class="form-control form-control-sm" placeholder="Para (boş = tümü)"></div>
+        <div class="col"><input name="valid_from" type="date" class="form-control form-control-sm" required aria-label="Geçerlilik başlangıcı"></div></div>
+      <input name="note" maxlength="200" class="form-control form-control-sm mb-2" placeholder="Not (ör. AS-2 kararı)">
       <button class="btn btn-outline-primary btn-sm w-100">Ekle</button>
     </form>
   </div></div>

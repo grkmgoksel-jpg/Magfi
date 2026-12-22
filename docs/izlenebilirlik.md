@@ -14,7 +14,7 @@ Sütunlar:
 Veritabanı testleri CI'da (`.github/workflows/testler.yml`, *veritabani* işi) temiz bir PostgreSQL 16 üzerinde her
 gönderimde çalışır. Duman testi (`tests/smoke_test.py`) ve diğer `tests/*.py` testleri *uctan-uca* ve *birim* işlerindedir.
 
-Durum özeti (bu sürümde): 115 gereksinimden **100 Karşılanıyor, 12 Kısmen, 3 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, FR-48, FR-52, NFR-06.
+Durum özeti (bu sürümde): 115 gereksinimden **101 Karşılanıyor, 11 Kısmen, 3 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, FR-48, NFR-06.
 Satırlar her iş bittikçe güncellenir.
 
 ## Fonksiyonel gereksinimler (FR)
@@ -72,7 +72,7 @@ Satırlar her iş bittikçe güncellenir.
 | FR-49 | M | Düzeltme belgesi (credit note) | Karşılanıyor | 380 `fn_credit_note_issue`, ters kayıt tetikleyicisi (CREDIT_NOTE serisi, `fn_next_document_number`); Topluluk → Faturalar | `tests/db/99_2_credit_note.sql` 380-a…d; `tests/smoke_test.py` | Test |
 | FR-50 | S | Müşterinin kestiği stopaj belgesi takibi | Karşılanıyor | 300 `withholding_certificate`, `fn_wht_mark_overdue`; Topluluk / Finans → Stopaj belgeleri | `tests/db/90_withholding.sql` 300-a…d | Test |
 | FR-51 | S | Mukimlik belgesi süre takibi | Yok | 020 `residency_certificate` tablosu var; yükleme ve süre takibi yok | – | Test |
-| FR-52 | M | İşlemi yapan tüzel kişilik seçim kuralı | Kısmen | `fn_default_entity` (tek tüzel kişilik); `billing_entity_id` her işlemde. Eksik: kurala göre seçim | – | Test |
+| FR-52 | M | İşlemi yapan tüzel kişilik seçim kuralı | Karşılanıyor | `455_entity_selection.sql`: `entity_selection_rule` (komisyon faturası BILLING / topluluk ödemesi PAYOUT ayrı; reklamveren ülkesi, topluluk ülkesi, statü, para birimi, hizmet türü; geçerlilik tarihli, çakışmasız, değiştirilemez), `fn_select_entity` en özel kural, `fn_entity_rule_set` (MG059); `fn_campaign_payout` faturayı seçilen tüzel kişiliğin serisinden keser, `billing_entity_id`/`payout_entity_id` ile `billing_rule_id`/`payout_rule_id` işlem kaydında. Kural yoksa varsayılan tüzel kişilik. Finans › Kurallar | `tests/db/99_9_entity_selection.sql` (455-a…c, S22) | Test |
 | FR-53 | S | Kur teklifi ve kur sapma kontrolü | Karşılanıyor | 010 `max_deviation_pct`, `review_status`; 080 `fn_import_tcmb_xml` | `tests/db/10_tests.sql` S31(c) | Test |
 | FR-54 | S | Hakediş bekleme süresi, itiraz ve geri alma | Karşılanıyor | 415 `payout_hold_rule` (yargı alanı/segment, gün, geçerlilik tarihli; MG048), `payout_hold`, `payout_dispute` (değiştirilemez, gerekçeli), `fn_campaign_payout` (bloke bakiyeye), `fn_payout_dispute` (ters yönlü kayıt; MG049), `fn_payout_release_due` (saatlik iş, `reminders.run_now`), `v_payout_hold`; Topluluk paneli, Finans → Ters ibraz, Finans → Kurallar | `tests/db/99_5_payout_hold.sql` 415-a…f (S25(a): 240 USD'nin 40'ı geri alınır, kalan 200 süre dolunca kullanılabilir) | Test |
 | FR-55 | S | Ters ibraz itirazı, PSP ücretleri, alacak silme | Kısmen | 270 `fn_chargeback_resolve` (kazanıldı / kaybedildi), 150 maker-checker. Eksik: PSP ücretinin ayrı gider kalemi | `tests/db/60_chargebacks.sql` 270-d, 270-e | Test |

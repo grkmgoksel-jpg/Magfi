@@ -5,6 +5,7 @@ Kullanım:  python tests/smoke_test.py [http://localhost:8000]
 """
 import datetime
 import json
+import random
 import re
 import sys
 import urllib.parse
@@ -291,6 +292,17 @@ hold_rule = {"jurisdiction_id": "1", "segment": seg, "days": "7", "valid_from": 
 r = fin.post("/finans/kurallar/bekleme", data=hold_rule)
 check("bekleme süresi eklendi", "Bekleme süresi eklendi" in flash(r), flash(r))
 check("bekleme süresi listede", "Hakediş bekleme süresi" in fin.get("/finans/kurallar").text)
+# FR-52 tüzel kişilik seçimi: kural geçerlilik tarihli veridir, geçmişe yazılmaz (MG059); gelecek tarihli, demoyu etkilemez
+ent = re.search(r'name="legal_entity_id"[^>]*><option value="(\d+)"', fin.get("/finans/kurallar").text).group(1)
+r = fin.post("/finans/kurallar/tuzel-kisilik", data={"role": "PAYOUT", "legal_entity_id": ent, "owner_country_id": "1",
+                                                     "valid_from": "2020-01-01"})
+check("tüzel kişilik: geçmiş tarihli kural reddedilir (MG059)", "Tüzel kişilik kuralı geçersiz" in flash(r), flash(r))
+entity_rule = {"role": "BILLING", "legal_entity_id": ent, "advertiser_country_id": "1", "party_status": "B2B",
+               "valid_from": (datetime.date(2031, 1, 1) + datetime.timedelta(days=random.randint(0, 3000))).isoformat(),
+               "note": "duman testi"}
+r = fin.post("/finans/kurallar/tuzel-kisilik", data=entity_rule)
+check("tüzel kişilik kuralı eklendi", "Tüzel kişilik kuralı eklendi" in flash(r), flash(r))
+check("tüzel kişilik kuralı listede", all(x in fin.get("/finans/kurallar").text for x in ("İşlemi yapan tüzel kişilik", "duman testi")))
 check("finans: bekleyen hakedişler ve itiraz bölümü", "Bekleyen hakedişler" in fin.get("/finans/ters-ibraz").text)
 statement = fin.get("/finans/mutabakat/ornek-ekstre.xlsx").content
 check("örnek ekstre indirildi", statement[:2] == b"PK")
@@ -760,6 +772,7 @@ check("yönetici kural, kur ve dönem değiştiremez (403)",
           ("/finans/kurallar/komisyon", {"segment": "X", "rate": "1", "valid_from": "2030-01-01"}),
           ("/finans/kurallar/makas", {"segment": "X", "rate": "1", "valid_from": "2030-01-01"}),
           ("/finans/kurallar/bekleme", {"segment": "X", "days": "1", "valid_from": "2030-01-01"}),
+          ("/finans/kurallar/tuzel-kisilik", {"role": "BILLING", "legal_entity_id": "1", "valid_from": "2030-01-01"}),
           ("/finans/hakedis/1/itiraz", {"amount": "1", "reason_code": "OTHER", "reason": "yetkisiz deneme"}))))
 check("finans topluluk onaylayamaz (403)", fin.post("/yonetim/topluluklar/1/karar", data={"approve": "1"}).status_code == 403)
 # NFR-13 eşik alarmları: eşik veridir (eksi eşik reddedilir), yalnız yönetici değiştirir; ölçüm elle de çalıştırılır

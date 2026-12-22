@@ -149,13 +149,22 @@ def rules(request: Request):
                           LEFT JOIN jurisdiction j USING (jurisdiction_id)
                          ORDER BY j.iso_country_code NULLS FIRST, s.segment NULLS FIRST, lower(s.valid_period)""")
     limits = db.query("SELECT * FROM limit_fee_rule ORDER BY operation_type, currency_code")
+    entity_rules = db.query("""SELECT r.*, le.legal_name, ja.iso_country_code AS adv_iso, jo.iso_country_code AS owner_iso
+                                FROM entity_selection_rule r JOIN legal_entity le USING (legal_entity_id)
+                                LEFT JOIN jurisdiction ja ON ja.jurisdiction_id = r.advertiser_country_id
+                                LEFT JOIN jurisdiction jo ON jo.jurisdiction_id = r.owner_country_id
+                               ORDER BY r.role, lower(r.valid_period), r.entity_rule_id""")
+    entities = db.query("""SELECT le.legal_entity_id, le.legal_name, j.iso_country_code, le.legal_entity_id = fn_default_entity() AS is_default
+                            FROM legal_entity le JOIN jurisdiction j ON j.jurisdiction_id = le.registration_country_id
+                           WHERE le.is_active ORDER BY le.legal_entity_id""")
     countries = db.query("SELECT jurisdiction_id, iso_country_code, name FROM jurisdiction WHERE level='COUNTRY' ORDER BY name")
     duties = db.query("""SELECT o.obligation_id, o.is_withholding_agent, j.name, j.iso_country_code,
                                 (SELECT string_agg(DISTINCT t.tax_type, ',') FROM tax_rule t
                                   WHERE t.jurisdiction_id=o.jurisdiction_id AND t.valid_period @> current_date) AS tax_types
                            FROM entity_jurisdiction_obligation o JOIN jurisdiction j USING (jurisdiction_id)
                           WHERE o.valid_period @> current_date ORDER BY j.jurisdiction_id""")
-    return render(request, "fin/rules.html", tax=tax, comm=comm, spread=spread, hold_rules=holds, limits=limits, countries=countries, duties=duties)
+    return render(request, "fin/rules.html", tax=tax, comm=comm, spread=spread, hold_rules=holds, limits=limits, countries=countries,
+                  duties=duties, entity_rules=entity_rules, entities=entities)
 
 
 @router.post("/kurallar/stopaj/{oid}")
@@ -220,6 +229,19 @@ def add_hold_rule(request: Request, jurisdiction_id: str = Form(""), segment: st
     db.run("payout_hold_rule_set", lambda cur: cur.execute("SELECT fn_payout_hold_rule_set(%s, %s, %s, %s, %s)",
            (int(jurisdiction_id) if jurisdiction_id else None, segment, days, valid_from, u["id"])), u["id"])
     return redirect("/finans/kurallar", "success", "Bekleme süresi eklendi; yalnız sonraki hakedişleri etkiler.")
+
+
+@router.post("/kurallar/tuzel-kisilik")
+def add_entity_rule(request: Request, role: str = Form(...), legal_entity_id: int = Form(...), advertiser_country_id: str = Form(""),
+                    owner_country_id: str = Form(""), party_status: str = Form(""), currency_code: str = Form(""),
+                    valid_from: dt.date = Form(...), note: str = Form("")):
+    """FR-52: işlemi yapan tüzel kişilik. Kayıtlı işlemler kendi kural sürümünü taşır, değişmez."""
+    u = require_page(request, "/finans/kurallar", write=True)
+    db.run("entity_rule_set", lambda cur: cur.execute(
+        "SELECT fn_entity_rule_set(%s, %s, %s, %s, %s, NULL, %s, %s, %s, %s)",
+        (role, int(advertiser_country_id) if advertiser_country_id else None, int(owner_country_id) if owner_country_id else None,
+         party_status, currency_code, legal_entity_id, valid_from, u["id"], note[:200])), u["id"])
+    return redirect("/finans/kurallar", "success", "Tüzel kişilik kuralı eklendi; yalnız sonraki işlemleri etkiler.")
 
 
 # ---------- Dönemler (FR-47, DR-26) ----------
