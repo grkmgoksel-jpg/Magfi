@@ -569,6 +569,15 @@ r = admin.post(f"/yonetim/supheli/{case2[1]}/karar", data={"action": "REPORT", "
 check("fraud: vaka şüpheli işlem bildirimi (STR) kuyruğuna alınır", "kuyruğa alındı" in flash(r) and "Bildirildi" in admin.get("/yonetim/supheli").text, flash(r))
 r = admin.post(f"/yonetim/supheli/{case2[1]}/karar", data={"action": "REVIEW"})
 check("fraud: bildirilen vaka yeniden açılamaz (MG040)", "bildirilmiş" in flash(r), flash(r))
+# FR-60: 24 saatte üçüncü farklı banka hesabına çekim talebi vaka açar; çekim durmaz, hesap sahibine haber verilmez
+wd = [own.post("/topluluk/cekim", data={"wallet_id": re.search(r'<option value="(\d+)">TRY', own.get("/topluluk/cekim").text).group(1), "amount": "100",
+      "account_no": "TR12 0001 0012 3456 " + str(uuid.uuid4().int)[:14], "idem": uuid.uuid4().hex}) for _ in range(2)]
+check("AML: çok hesaba çekim talepleri engellenmez", all("/dogrula" in x.headers.get("location", "") for x in wd), [flash(x) for x in wd])
+check("AML: çok hesaba çekim vakası açılır, uyum ekibine bildirilir", "Çok hesaba çekim" in admin.get("/yonetim/supheli").text
+      and "farklı banka hesabına" in admin.get("/bildirimler").text)
+check("AML: hesap sahibi uyarıyı görmez", "farklı banka hesabına" not in own.get("/bildirimler").text)
+for x in wd:
+    own.post(x.headers["location"].replace("/dogrula", "/iptal"))
 check("fraud: reklamveren şüpheli işlemler sayfasını açamaz (403)", adv.get("/yonetim/supheli").status_code == 403)
 check("fraud: işlemlerden sonra cüzdan = defter", recon_ok())
 

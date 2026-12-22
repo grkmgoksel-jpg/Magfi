@@ -6,6 +6,7 @@
   Aynı IP adresinden kısa sürede farklı ülkelerin kartlarıyla bakiye yüklenmeye çalışılınca sistem bu IP'den deneme yapan
   her hesap için otomatik vaka açar ve yöneticilere bildirim gönderir. Ödeme engellenmez; vakayı inceleyip gerekçeyle
   kapatın ya da şüpheli işlem bildirimi (STR) olarak kuyruğa alın.
+  <div class="mt-1">Yüklenen paranın kısa sürede çekilmesi ve çok sayıda banka hesabına çekim de vaka açar; çekim durdurulmaz, hesap sahibine bildirilmez.</div>
   <div class="mt-1">Kayıt ve çekim anında hesaplar yaptırım listesinde
   taranır; eşleşmede vaka açılır ve hesabın çekimleri inceleme bitene kadar Onay bekliyor'da kalır. Vaka kapanınca
   çekimler serbest kalır; bildirilen (STR) vakada bekler. Liste yeni sürüm yayımlayınca bütün hesaplar yeniden taranır.</div></div>
@@ -27,6 +28,12 @@
       <td colspan="2"><span class="badge text-bg-danger">Yaptırım eşleşmesi</span>
         <div class="small text-muted num">{{ a.refs }} · {{ a.list_version }}</div></td>
       <td class="text-end">{% if a.held %}<span class="num">{{ a.held }}</span> <span>çekim bekliyor</span>{% else %}–{% endif %}</td>
+      {% elif a.rule_code == 'TOPUP_WITHDRAWAL_CYCLE' %}
+      <td colspan="2"><span class="badge text-bg-warning">Yükleme–çekim döngüsü</span></td>
+      <td class="text-end text-nowrap small num">{{ a.withdrawn|money(a.cycle_currency) }} / {{ a.inflow|money(a.cycle_currency) }}</td>
+      {% elif a.rule_code == 'MULTI_ACCOUNT_WITHDRAWAL' %}
+      <td colspan="2"><span class="badge text-bg-warning">Çok hesaba çekim</span></td>
+      <td class="text-end"><span class="num">{{ a.bank_accounts }}</span> <span>banka hesabı</span></td>
       {% else %}
       <td class="num small">{{ a.ip or '–' }}</td>
       <td><span class="aml-countries">{{ a.countries or '–' }}</span></td>

@@ -14,7 +14,7 @@ Sütunlar:
 Veritabanı testleri CI'da (`.github/workflows/testler.yml`, *veritabani* işi) temiz bir PostgreSQL 16 üzerinde her
 gönderimde çalışır. Duman testi (`tests/smoke_test.py`) ve diğer `tests/*.py` testleri *uctan-uca* ve *birim* işlerindedir.
 
-Durum özeti (bu sürümde): 115 gereksinimden **99 Karşılanıyor, 13 Kısmen, 3 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, FR-48, FR-52, NFR-06.
+Durum özeti (bu sürümde): 115 gereksinimden **100 Karşılanıyor, 12 Kısmen, 3 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, FR-48, FR-52, NFR-06.
 Satırlar her iş bittikçe güncellenir.
 
 ## Fonksiyonel gereksinimler (FR)
@@ -80,7 +80,7 @@ Satırlar her iş bittikçe güncellenir.
 | FR-57 | S | Limit ve ücret yönetimi | Karşılanıyor | 030 `limit_fee_rule`; 110 yükleme ve çekim sınırları | `tests/smoke_test.py` (asgari çekim, hizmet bedeli) | Test |
 | FR-58 | S | İndirilecek KDV (girdi KDV'si) | Yok | Yalnız `tax_line.is_input_vat` sütunu | – | Test + İnceleme |
 | FR-59 | S | Hizmetin yeri verisi | Karşılanıyor | 040 `financial_transaction.place_of_supply_id`; 210 ödeme kaydı | İnceleme (şema); `tests/db/30_country_taxes.sql` | Test |
-| FR-60 | S | Şüpheli işlem izleme ve bildirim verisi | Kısmen | 290 `aml_case` → STR outbox (`fn_aml_case_review`). Eksik: tek kural (FR-38); STR biçimi yok | `tests/db/80_fraud.sql` 290-d | Test |
+| FR-60 | S | Şüpheli işlem izleme ve bildirim verisi | Karşılanıyor | 445 `fraud_rule` kuralları `TOPUP_WITHDRAWAL_CYCLE` ve `MULTI_ACCOUNT_WITHDRAWAL` (`fn_aml_check_withdrawal`, çekim talebinde tetikleyici), yapılı STR yükü `fn_aml_str_payload` → `external_compliance_queue` (`fn_aml_case_review`); 290 kart kuralı, 400 yaptırım; Yönetim → Şüpheli işlemler | `tests/db/99_8_2_aml_rules_str.sql` 445-a…e (S17); `tests/db/80_fraud.sql` 290-d; `tests/smoke_test.py` | Test |
 | FR-61 | M | Veri sahibi hakları, rıza ve ihlal bildirimi | Karşılanıyor | 020 `consent_record`; 390 `fn_dsr_create/review/export`, `fn_breach_open/notified/close`, `v_dsr_queue`, `v_breach_status`; Profil → Kişisel verilerim, Yönetim → Veri koruma | `tests/db/99_3_data_subject_requests.sql` 390-a, b, g | Test |
 | FR-62 | C | Şirketler arası işlemler | Karşılanıyor | 435 `transfer_pricing_rule` (iki tüzel kişilik, hizmet türü, OECD yöntemi, oran, geçerlilik aralığı, sürüm; çakışma `EXCLUDE`, değişmez), `fn_tp_rule_add`, `fn_intercompany_post` (INTERCOMPANY işlemi, karşı tüzel kişilik, kural sürümü; iki tüzel kişilikte dengeli `journal_entry`), `v_intercompany`, `v_transfer_pricing_rules`; Finans → Raporlar → *Şirketler arası işlemler*, *Transfer fiyatlandırma kuralları* | `tests/db/99_7_2_intercompany.sql` 435-a…j (S22: 435-b, d, e) | Test + İnceleme |
 | FR-63 | M | Telegram ile giriş (v3.0) | Karşılanıyor | 020 `auth_identity`; `app/auth.py`; Giriş → Telegram ile giriş | `tests/test_telegram_login.py`; `tests/test_telegram_verify.py` | Test |
@@ -142,7 +142,7 @@ Ek C'deki tasarım öğeleri esas alındı; durum, öğenin şemada var olduğu 
 | DR-26 | M | Dönem tablosu | Karşılanıyor | 030 `accounting_period` | `tests/db/10_tests.sql` S21 | Test |
 | DR-27 | S | Belge takip tabloları | Kısmen | 050 `withholding_certificate` (kullanılıyor); 020 `residency_certificate` (kullanılmıyor) | `tests/db/90_withholding.sql` | Test |
 | DR-28 | S | Dış mutabakat tabloları | Karşılanıyor | 050 `psp_statement`, `psp_statement_line` | `tests/smoke_test.py` (ekstre) | Test |
-| DR-29 | S | AML vaka tablosu | Karşılanıyor | 060 `aml_case` (290 kart kuralı, 400 yaptırım eşleşmesi) | `tests/db/80_fraud.sql`; `tests/db/99_4_sanctions.sql` | Test |
+| DR-29 | S | AML vaka tablosu | Karşılanıyor | 060 `aml_case` (290 kart kuralı, 400 yaptırım eşleşmesi, 445 döngü ve çok hesap kuralları) | `tests/db/80_fraud.sql`; `tests/db/99_4_sanctions.sql` | Test |
 | DR-30 | M | Gizlilik kayıt tabloları | Karşılanıyor | 020 `consent_record`; 060 `data_subject_request`, `data_breach_incident` (390: başvuru ve ihlal akışları) | `tests/db/99_3_data_subject_requests.sql` | Test |
 | DR-31 | M | Kimlik ve oturum tabloları (v3.0) | Karşılanıyor | 020 `auth_identity`, `auth_session` | `tests/test_telegram_login.py`; `tests/smoke_test.py` | Test |
 | DR-32 | M | İletişim, bildirim ve kod tabloları (v3.0) | Karşılanıyor | 020 `contact_point`; 070 `notification`, `one_time_code`; 405 `notification_template` | `tests/db/10_tests.sql` S30; `tests/db/99_8_0_notification_templates.sql` 405-a…c | Test |

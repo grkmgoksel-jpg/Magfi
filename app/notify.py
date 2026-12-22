@@ -33,6 +33,8 @@ TEMPLATES = {
     "CHARGEBACK_COLLECTED": "Ters ibraz kaybedildi: bloke edilen {amount} {currency} kazancınız geri alındı.",
     "CHARGEBACK_WON": "Ters ibraz itirazı lehinize sonuçlandı: {amount} {currency} için düşülen bakiye ve borç geri alındı.",
     "FRAUD_ALERT": "Şüpheli işlem uyarısı #{case}: {ip} adresinden kısa sürede farklı ülkelerin kartlarıyla ({countries}) bakiye yüklenmeye çalışıldı.",
+    "AML_CYCLE_ALERT": "Şüpheli işlem uyarısı #{case}: hesap #{account} için yükleme–çekim döngüsü. Kısa sürede gelen {inflow} {currency} tutarın {withdrawn} {currency} kadarı çekildi.",
+    "AML_MULTI_ACCOUNT_ALERT": "Şüpheli işlem uyarısı #{case}: hesap #{account} kısa sürede {count} farklı banka hesabına çekim istedi.",
     "WHT_CERT_OVERDUE": "Eksik stopaj belgesi: {period} dönemindeki {amount} {currency} stopajın belgesi {expected_by} tarihine kadar düzenlenmedi. Finans ekibi takip ediyor.",
     "WHT_CERT_READY": "Stopaj belgeniz hazır: {period} dönemi {amount} {currency} stopaj, belge no {document}.",
     "DSR_COMPLETED": "Kişisel veri başvurunuz tamamlandı. Verilerinizin dökümünü Profil sayfasından indirebilirsiniz.",

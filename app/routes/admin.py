@@ -42,7 +42,7 @@ def communities(request: Request):
                   done=[r for r in rows if r["verification_status"] != "PENDING"][:30])
 
 
-# ---------- Şüpheli işlemler (FR-38) ----------
+# ---------- Şüpheli işlemler (FR-38, FR-60) ----------
 @router.get("/supheli", response_class=HTMLResponse)
 def aml_cases(request: Request):
     require_page(request, "/yonetim/supheli")
@@ -51,7 +51,9 @@ def aml_cases(request: Request):
                               jsonb_array_length(COALESCE(a.details -> 'topups', '[]')) AS attempts,
                               (SELECT string_agg(m ->> 'ref', ', ') FROM jsonb_array_elements(COALESCE(a.details -> 'matches', '[]')) m) AS refs,
                               a.details ->> 'list' AS list_version,
-                              jsonb_array_length(COALESCE(a.details -> 'held_withdrawals', '[]')) AS held
+                              jsonb_array_length(COALESCE(a.details -> 'held_withdrawals', '[]')) AS held,
+                              (a.details ->> 'withdrawn')::numeric AS withdrawn, (a.details ->> 'inflow')::numeric AS inflow,
+                              a.details ->> 'currency' AS cycle_currency, a.details ->> 'accounts' AS bank_accounts
                          FROM aml_case a JOIN crm_account c USING (crm_account_id)
                          LEFT JOIN crm_account r ON r.crm_account_id = a.reviewed_by
                         ORDER BY (a.status IN ('OPEN','UNDER_REVIEW')) DESC, a.opened_at DESC LIMIT 100""")

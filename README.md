@@ -214,6 +214,8 @@ psql -U postgres -d magfi_test -f tests/db/99_1_realized_fx.sql       # FR-18 ge
 psql -U postgres -d magfi_test -f tests/db/99_2_credit_note.sql       # FR-49 ters çevrilen ödemenin düzeltme belgesi
 psql -U postgres -d magfi_test -f tests/db/99_3_data_subject_requests.sql  # FR-61 başvuru ve ihlal, FR-46 anonimleştirme, FR-45 saklama
 psql -U postgres -d magfi_test -f tests/db/99_4_sanctions.sql          # FR-36 yaptırım taraması (S17)
+psql -U postgres -d magfi_test -f tests/db/99_8_1_fx_revaluation.sql   # FR-20 dönem sonu kur değerlemesi (S11)
+psql -U postgres -d magfi_test -f tests/db/99_8_2_aml_rules_str.sql    # FR-60 şüpheli işlem kuralları ve STR verisi (S17)
 ```
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
@@ -377,6 +379,8 @@ db/
                      380 düzeltme belgesi: ters kayıtta faturaya bağlı credit note, CREDIT_NOTE serisi (fn_credit_note_issue)
                      390 veri koruma: veri sahibi başvurusu, anonimleştirme, ihlal kaydı, saklama süresi koruması, segment tarihçesi
                      400 yaptırım taraması: liste sürümü, tarama kaydı, eşleşmede vaka ve çekim bekletme (fn_sanctions_*)
+                     440 dönem sonu kur değerlemesi: kapanışta UNREALIZED kayıt, izleyen ayın ilk günü ters kayıt (fn_fx_revalue)
+                     445 şüpheli işlem kuralları (yükleme–çekim döngüsü, çok hesaba çekim) ve yapılı STR yükü (fn_aml_str_payload)
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
@@ -418,6 +422,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 | FR-20 dönem sonu kur değerlemesi: dönem kapatılırken yabancı para cüzdan, emanet ve nakit bakiyeleri kapanış kuruyla değerlenir; kâr ve zarar ayrı satırlarda deftere ve `fx_ledger`'a yazılır, izleyen dönemin ilk günü ters kayıt; dönem bir kez değerlenir | Finans → Dönemler, `fn_fx_revalue`, `v_fx_revaluation`, `tests/db/99_8_1_fx_revaluation.sql` |
 | DR-13 / FR-20 gerçekleşmemiş kambiyo farkı (açık FX_CLEARING pozisyonunun güncel kurla değeri; yalnız rapor, deftere yazılmaz) | Finans → Raporlar → *Kambiyo farkı*, `v_fx_difference`, `tests/db/98_fx_difference.sql` |
 | FR-06, FR-15–17, FR-22, FR-28 komisyon, kur, KDV | Yayını onayla, `fn_payout_quote` (önizleme ve ödeme aynı hesap), `fn_campaign_payout`, `fn_fx_rate` |
+| FR-60 şüpheli işlem kuralları: 72 saatte yüklenen paranın çekilmesi (doğrudan ya da tek sahip üzerinden, eşik 0,80), 24 saatte 3 farklı banka hesabına çekim → vaka ve uyum ekibine bildirim; STR yükü yapılı ve şifreli | Yönetim → Şüpheli işlemler, `fraud_rule`, `fn_aml_check_withdrawal`, `fn_aml_str_payload`, `tests/db/99_8_2_aml_rules_str.sql` |
 | FR-43, FR-41, FR-67 boşluksuz fatura, e-Fatura outbox, XML | Faturalar, e-Fatura sayfası |
 | FR-49 / DR-25 düzeltme belgesi: yayın ödemesi ters çevrilince faturaya ve ters kayda bağlı credit note, `fn_next_document_number` ile boşluksuz numara | Topluluk → Faturalar (Düzeltme belgesi), `fn_credit_note_issue`, `tests/db/99_2_credit_note.sql` |
 | FR-66 TCMB XML, PSP ekstresi xlsx/csv | Kurlar, Mutabakat |
@@ -508,5 +513,9 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
   fiyatlandırma belgesi (OECD) yalnız kuraldaki belge referansıyla izlenir. Kural ekleme ve işlem girişi için arayüz
   formu yoktur (`fn_tp_rule_add`, `fn_intercompany_post`); demo verisinde ikinci tüzel kişilik olmadığından bu raporlar
   demoda boş açılır.
-- Şüpheli işlem kuralı şimdilik yalnız FR-38'deki örüntüyü (aynı IP, farklı ülke kartları) arar; kartın ülkesini
-  test ödeme sayfası sorar, gerçek sağlayıcıda BIN sorgusundan gelir. STR kuyruğu dış sisteme gönderilmez.
+- Şüpheli işlem kurallarında (FR-38, FR-60) kartın ülkesini test ödeme sayfası sorar, gerçek sağlayıcıda BIN sorgusundan
+  gelir. FR-60 eşikleri (72 saat / 0,80 ve 24 saat / 3 hesap) varsayımdır, gerçek veriyle ayarlanmadı: bütçesinin çoğunu
+  tek topluluğa harcayan olağan bir reklamveren de vaka açtırabilir, bu yüzden kurallar çekimi durdurmaz. Hakediş bekleme
+  süresi 72 saatten uzunsa sahip üzerinden dönen döngü pencere dışında kalır; pencere en çok 7 gün olabilir. Eşikleri
+  değiştirmek için arayüz yoktur (`fraud_rule` tablosu). İki kişiden uzun zincirler ve ayrı hesapların aynı banka hesabını
+  kullanması aranmaz. STR yükü (`MAGFI-STR-1`) kendi biçimimizdir, resmî bir otorite şeması değildir; dış sisteme gönderilmez.
