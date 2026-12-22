@@ -1,14 +1,15 @@
 # Gereksinim izlenebilirlik tablosu
 
-Kaynak: **grp_B_4_ReqAnalyV2_ER_guncel_1** (62 FR, 13 NFR, 30 DR; Ek C *DR → tasarım öğesi*, Ek D *E/R tablosu → gereksinim*)
-ve **GereksinimRapor 3.0**'ın eklediği 10 gereksinim (FR-63–67, NFR-14, DR-31–34). Toplam 115 satır.
-Numaralandırma yalnız ER_guncel'e göredir. v1.1, v2.0 ve v2.1 farklı numaralar kullanır; bu tabloda geçmez.
+Kaynak: **Gereksinim Analizi Raporu v2.1** (güncel sürüm, `grp_B_4ReqAnalyV2.1 (3).pdf`; Word kaynağı `grp_B_4_ReqAnalyV2_ER_guncel_1.docx`,
+iki dosyanın numaraları, öncelikleri ve senaryoları aynıdır): 62 FR, 13 NFR, 30 DR; Ek C *DR → tasarım öğesi*, Ek D *E/R tablosu → gereksinim*.
+Bunlara **GereksinimRapor 3.0**'ın eklediği 10 gereksinim (FR-63–67, NFR-14, DR-31–34) eklenmiştir. Toplam 115 satır.
+Numaralandırma yalnız güncel v2.1'e göredir. v1.1, v2.0 ve 28.10 tarihli eski v2.1 PDF'i (`grp_B_4_ReqAnalyV2.1.pdf`) farklı numaralar kullanır; bu tabloda geçmez.
 
 Sütunlar:
 - **Durum:** *Karşılanıyor* (gereksinimin tamamı uygulamada ve testli), *Kısmen* (şema veya bir kısmı var, eksik kısım notta), *Yok*.
 - **Nerede:** migration dosyası ve fonksiyon, ekran veya tablo.
 - **Test:** gereksinimi doğrulayan `tests/db/*.sql` dosyası (PASS kodu) veya `tests/*.py`.
-- **Yöntem:** ER_guncel'deki doğrulama yöntemi (Test / Test + İnceleme).
+- **Yöntem:** v2.1'deki doğrulama yöntemi (Test / Test + İnceleme).
 
 Veritabanı testleri CI'da (`.github/workflows/testler.yml`, *veritabani* işi) temiz bir PostgreSQL 16 üzerinde her
 gönderimde çalışır. Duman testi (`tests/smoke_test.py`) ve diğer `tests/*.py` testleri *uctan-uca* ve *birim* işlerindedir.
