@@ -14,7 +14,7 @@ Sütunlar:
 Veritabanı testleri CI'da (`.github/workflows/testler.yml`, *veritabani* işi) temiz bir PostgreSQL 16 üzerinde her
 gönderimde çalışır. Duman testi (`tests/smoke_test.py`) ve diğer `tests/*.py` testleri *uctan-uca* ve *birim* işlerindedir.
 
-Durum özeti (bu sürümde): 115 gereksinimden **96 Karşılanıyor, 15 Kısmen, 4 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, FR-48, FR-52, NFR-06, NFR-10.
+Durum özeti (bu sürümde): 115 gereksinimden **97 Karşılanıyor, 14 Kısmen, 4 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, FR-48, FR-52, NFR-06, NFR-10.
 Satırlar her iş bittikçe güncellenir.
 
 ## Fonksiyonel gereksinimler (FR)
@@ -105,7 +105,7 @@ Satırlar her iş bittikçe güncellenir.
 | NFR-10 | M | Dış servis kesintilerine dayanıklılık | Kısmen | `app/notify.py` (5 deneme → MANUAL_REVIEW, `next_attempt_at`); VIES kesintisinde harcama durmaz. Eksik: devre kesici | `tests/test_vies.py`; `tests/test_fx_auto.py` | Test |
 | NFR-11 | S | Test edilebilirlik | Karşılanıyor | `tests/db/00_fixture.sql`, `db/seed/demo.sql`; CI | Tüm `tests/db/*.sql` | Test + İnceleme |
 | NFR-12 | S | Erişilebilirlik, yedekleme, felaket kurtarma | Yok | Yedekleme ve geri yükleme denemesi tanımlı değil | – | Test |
-| NFR-13 | S | Gözlemlenebilirlik ve alarm | Kısmen | 090 son 24 saat hata dağılımı; Yönetim → Hata günlüğü. Eksik: eşik alarmı | `tests/db/10_tests.sql` S32 | Test |
+| NFR-13 | S | Gözlemlenebilirlik ve alarm | Karşılanıyor | 418 `alarm_threshold` (veri, denetim izli), `alarm` (ölçüt başına tek açık alarm), `fn_metric_value` (outbox birikimi, bildirim gecikmesi, sistem hatası, kur yaşı, mutabakat satırı), `fn_alarm_check`, `v_alarm_status`; `error_log` denetim izinden ayrı, `fn_mask_sensitive` tetikleyicisiyle maskeli; `app/services/alarms.py` (bildirim işçisi, 5 dk); Yönetim → Hata günlüğü | `tests/db/99_5_threshold_alarms.sql` 418-a…e (S28(e)); `tests/db/10_tests.sql` S32; `tests/test_worker.py` | Test |
 | NFR-14 | M | VTYS hata yönetimi (v3.0) | Karşılanıyor | 070 `error_code`, `error_log`; 080 `api_*`; `app/db.py` | `tests/db/10_tests.sql` S32(a,b) | Test |
 
 ## Veritabanı tasarım gereksinimleri (DR)

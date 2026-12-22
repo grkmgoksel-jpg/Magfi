@@ -35,6 +35,7 @@ notify.process_outbox = boom
 notify.fx_auto.maybe_fetch = lambda: calls.append("kur")
 notify.reminders.maybe_run = lambda: calls.append("hatırlatma")
 notify.sanctions.maybe_rescreen = lambda: calls.append("yaptırım")
+notify.alarms.maybe_check = lambda: calls.append("alarm")
 notify.run_jobs()
 check("bildirim ve e-Fatura çökse de kur çekilir", "kur" in calls, calls)
 check("bildirim ve e-Fatura çökse de hatırlatma çalışır", "hatırlatma" in calls, calls)
@@ -42,7 +43,7 @@ check("bildirim ve e-Fatura çökse de hatırlatma çalışır", "hatırlatma" i
 notify.fx_auto.maybe_fetch = boom
 calls.clear()
 notify.run_jobs()
-check("kur çekimi çökse de sonraki işler çalışır", calls == ["hatırlatma", "yaptırım"], calls)
+check("kur çekimi çökse de sonraki işler çalışır", calls == ["hatırlatma", "yaptırım", "alarm"], calls)
 
 # --- process_notifications: metni üretilemeyen bildirim kuyruğu kilitlemez ---
 import importlib  # noqa: E402

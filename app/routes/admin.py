@@ -1,4 +1,6 @@
 """Yönetim paneli: platform özeti, topluluk doğrulama, hata günlüğü, denetim izi (denetçi de okur)."""
+from decimal import Decimal
+
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, Response
 
@@ -211,7 +213,34 @@ def errors(request: Request):
                          LEFT JOIN crm_account a ON a.crm_account_id = e.crm_account_id ORDER BY e.error_log_id DESC LIMIT 200""")
     summary = db.query("SELECT * FROM v_error_summary_24h ORDER BY occurrences DESC")
     codes = db.query("SELECT * FROM error_code ORDER BY sqlstate")
-    return render(request, "admin/errors.html", rows=rows, summary=summary, codes=codes)
+    alarms = db.query("""SELECT s.*, fn_metric_value(s.metric_code, s.window_minutes) AS value FROM v_alarm_status s
+                          ORDER BY (s.alarm_id IS NULL), s.metric_code""")
+    history = db.query("SELECT * FROM alarm ORDER BY alarm_id DESC LIMIT 20")
+    return render(request, "admin/errors.html", rows=rows, summary=summary, codes=codes, alarms=alarms, history=history,
+                  metric_tr=METRIC_TR)
+
+
+# NFR-13: ölçüt adları ve birimleri
+METRIC_TR = {"OUTBOX_PENDING": ("Outbox birikimi", "kayıt"), "NOTIFY_LAG": ("Bildirim gecikmesi", "dakika"),
+             "ERROR_RATE": ("Sistem hatası", "adet"), "FX_RATE_AGE": ("Son kur çekimi", "dakika"),
+             "RECON_ROWS": ("Mutabakat sapması", "satır")}
+
+
+@router.post("/hatalar/esik/{metric}")
+def alarm_threshold(request: Request, metric: str, threshold: Decimal = Form(...), window: int = Form(0), active: str = Form("")):
+    """NFR-13: eşik veridir; değişiklik denetim izine yazılır."""
+    u = require_page(request, "/yonetim/hatalar", write=True)
+    db.run("alarm_threshold", lambda cur: cur.execute(
+        "UPDATE alarm_threshold SET threshold=%s, window_minutes=%s, is_active=%s WHERE metric_code=%s",
+        (threshold, window, active == "1", metric)), u["id"])
+    return redirect("/yonetim/hatalar", "success", "Eşik güncellendi; değişiklik denetim izine yazıldı.")
+
+
+@router.post("/hatalar/kontrol")
+def alarm_check(request: Request):
+    u = require_page(request, "/yonetim/hatalar", write=True)
+    db.run("alarm_check", lambda cur: cur.execute("SELECT fn_alarm_check()"), u["id"])
+    return redirect("/yonetim/hatalar", "success", "Eşikler ölçüldü.")
 
 
 AUDIT_PAGE = 50  # her satırın şifresi tek tek çözülür; sayfa kısa tutulursa hızlı açılır

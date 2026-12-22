@@ -379,6 +379,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 | FR-18 / DR-13 gerçekleşen kur farkı: çapraz kurlu yayın ödemesi ve çekimde, paranın cüzdana girdiği kurla dönüşüm kuru arasındaki fark fonksiyonel para biriminde ayrı muhasebe kalemi olarak (FX_REVALUATION / FX_GAIN_LOSS) aynı yevmiye kaydına ve `fx_ledger`'a yazılır; ters kayıtta eksiyle geri alınır | Finans → Raporlar → *Kambiyo sonucu*, `fn_fx_realize`, `v_fx_result`, `tests/db/99_1_realized_fx.sql` |
 | FR-19 kur makası: referans kurun üzerine ülke ve/veya segment bazında geçerlilik tarihli makas (en özel kural seçilir, çakışan aralık reddedilir); yayın ödemesinde ve çekimde topluluk sahibi makaslı kurla alır, fark `FX_SPREAD_INCOME` hesabına ve `fx_ledger`'a SPREAD satırı olarak gerçekleşen kur farkından ayrı yazılır; önizlemede ve çekim listesinde görünür | Finans → Kurallar → *Kur makası*, Finans → Raporlar → *Kambiyo sonucu* (makas geliri sütunu), `fn_fx_spread`, `fn_fx_spread_rule_set`, `tests/db/99_5_fx_spread.sql` |
 | FR-54 hakediş bekleme süresi: yargı alanı ve/veya segment bazında geçerlilik tarihli süre (en özel kural); süre içinde yayın ödemesi topluluk sahibinin bloke bakiyesinde bekler ve çekilemez, saatlik iş süresi dolanı kullanılabilir bakiyeye geçirir; süre içinde kısmi ya da tam itiraz gerekçesiyle, yeni ters yönlü kayıtla kampanya emanetine döner (farklı para biriminde ödemedeki dönüşümle orantılı) | Finans → Kurallar → *Hakediş bekleme süresi*, Finans → Ters ibraz → *Bekleyen hakedişler*, Topluluk paneli → *Bekleyen hakedişler*, `fn_payout_dispute`, `fn_payout_release_due`, `tests/db/99_5_payout_hold.sql` |
+| NFR-13 eşik alarmları: outbox birikimi, bildirim gecikmesi, sistem hatası sayısı, son kur çekiminin yaşı ve mutabakat sapması beş dakikada bir ölçülür; eşik (veri, denetim izli) aşılınca alarm açılır ve hata günlüğüne *Alarm* olarak yazılır, değer düşünce kapanır; hata günlüğü denetim izinden ayrıdır ve yazılırken IBAN, kart, e-posta, telefon, kimlik numarası maskelenir | Yönetim → Hata günlüğü → *Eşik alarmları*, `app/services/alarms.py`, `fn_alarm_check`, `fn_metric_value`, `fn_mask_sensitive`, `tests/db/99_5_threshold_alarms.sql` |
 | DR-13 / FR-20 gerçekleşmemiş kambiyo farkı (açık FX_CLEARING pozisyonunun güncel kurla değeri; yalnız rapor, deftere yazılmaz) | Finans → Raporlar → *Kambiyo farkı*, `v_fx_difference`, `tests/db/98_fx_difference.sql` |
 | FR-06, FR-15–17, FR-22, FR-28 komisyon, kur, KDV | Yayını onayla, `fn_payout_quote` (önizleme ve ödeme aynı hesap), `fn_campaign_payout`, `fn_fx_rate` |
 | FR-43, FR-41, FR-67 boşluksuz fatura, e-Fatura outbox, XML | Faturalar, e-Fatura sayfası |
@@ -437,6 +438,10 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
   süresi tanımlı değildir; Finans → Kurallar'dan eklenir.
 - Yayın ödemesi, topluluk sahibinin o para biriminde henüz cüzdanı yoksa hata veriyordu (cüzdan aynı sorguda açılıp
   okunuyordu); 415'te düzeltildi.
+- Eşik alarmı (NFR-13) Yönetim → Hata günlüğünde ve sunucu günlüğünde (uyarı) görünür; yöneticiye Telegram/e-posta
+  bildirimi bildirim şablonu tablosu (405) main'e girince eklenecek. Dışarıya (Prometheus, PagerDuty vb.) aktarım yoktur.
+  "Kritik işlem gecikmesi" en eski bekleyen bildirimin yaşıyla ölçülür; istek başına yanıt süresi tutulmaz. Hata günlüğü
+  maskesi kalıp tabanlıdır (IBAN, 11+ haneli sayı, e-posta, uluslararası telefon); serbest metindeki ad soyad maskelenmez.
 - Saklama süreleri ve yasal dayanakları örnektir; canlı kullanımdan önce hukuken doğrulanmalıdır.
 - Telegram ile giriş anahtarları tek sunucu için bellekte tutulur.
 - Gönderinin botla doğrulanması yalnız Telegram'da vardır (WhatsApp kanalları bot API'si sunmaz). Bot kanala yönetici

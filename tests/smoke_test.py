@@ -753,6 +753,16 @@ check("yönetici kural, kur ve dönem değiştiremez (403)",
           ("/finans/kurallar/bekleme", {"segment": "X", "days": "1", "valid_from": "2030-01-01"}),
           ("/finans/hakedis/1/itiraz", {"amount": "1", "reason_code": "OTHER", "reason": "yetkisiz deneme"}))))
 check("finans topluluk onaylayamaz (403)", fin.post("/yonetim/topluluklar/1/karar", data={"approve": "1"}).status_code == 403)
+# NFR-13 eşik alarmları: eşik veridir (eksi eşik reddedilir), yalnız yönetici değiştirir; ölçüm elle de çalıştırılır
+check("hata günlüğünde eşik alarmları ve maske notu", all(x in adm.get("/yonetim/hatalar").text for x in ("Eşik alarmları", "Outbox birikimi", "maskelenir")))
+r = adm.post("/yonetim/hatalar/esik/OUTBOX_PENDING", data={"threshold": "-1", "window": "30", "active": "1"})
+check("eksi alarm eşiği reddedilir (23514)", "kurallara uymuyor" in flash(r), flash(r))
+r = adm.post("/yonetim/hatalar/esik/OUTBOX_PENDING", data={"threshold": "40", "window": "30", "active": "1"})
+check("alarm eşiği güncellendi", "Eşik güncellendi" in flash(r), flash(r))
+adm.post("/yonetim/hatalar/esik/OUTBOX_PENDING", data={"threshold": "50", "window": "30", "active": "1"})
+check("eşikler elle ölçülür", "Eşikler ölçüldü" in flash(adm.post("/yonetim/hatalar/kontrol")))
+check("finans alarm eşiğini değiştiremez (403)",
+      fin.post("/yonetim/hatalar/esik/OUTBOX_PENDING", data={"threshold": "1", "window": "0", "active": "1"}).status_code == 403)
 check("yönetici yalnız yevmiyede işlem yapar, diğer finans sayfalarını okur",
       all('method="post" action="/finans' not in adm.get(p).text for p in FIN_PAGES if p != "/finans/yevmiye"))
 check("yönetici yevmiyede düzeltme formunu görür", "/finans/yevmiye/duzeltme" in adm.get("/finans/yevmiye").text)

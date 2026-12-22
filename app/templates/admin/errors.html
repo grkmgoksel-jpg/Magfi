@@ -2,6 +2,27 @@
 {% block title %}Hata günlüğü{% endblock %}
 {% block heading %}VTYS hata günlüğü{% endblock %}
 {% block content %}
+<div class="card mb-4" id="alarms"><div class="card-body">
+  <h5 class="card-title">Eşik alarmları <span class="card-sub">beş dakikada bir ölçülür; değer eşiği aşınca alarm açılır, altına inince kapanır</span>
+    {% if can_write %}<form method="post" action="/yonetim/hatalar/kontrol" class="ms-auto"><button class="btn btn-sm btn-outline-primary">Şimdi ölç</button></form>{% endif %}</h5>
+  <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Ölçüt</th><th class="text-end">Güncel</th><th class="text-end">Eşik</th><th class="text-end">Pencere (dk)</th><th>Durum</th><th></th></tr></thead><tbody>
+  {% for a in alarms %}{% set m = metric_tr.get(a.metric_code, (a.metric_code, '')) %}<tr{% if a.alarm_id %} class="table-danger"{% endif %}>
+    <td><span class="fw-semibold">{{ m[0] }}</span><div class="small text-muted">{{ a.description }}</div></td>
+    <td class="text-end text-nowrap"><span>{{ a.value|money(None, 0) }}</span> <span class="small text-muted">{{ m[1] }}</span></td>
+    {% if can_write %}<td colspan="3"><form method="post" action="/yonetim/hatalar/esik/{{ a.metric_code }}" class="d-flex gap-1 justify-content-end align-items-center">
+      <input name="threshold" type="number" step="1" min="0" value="{{ a.threshold|int }}" class="form-control form-control-sm" style="max-width:6rem" aria-label="Eşik">
+      <input name="window" type="number" step="1" min="0" max="10080" value="{{ a.window_minutes }}" class="form-control form-control-sm" style="max-width:5rem" aria-label="Pencere (dk)">
+      <select name="active" class="form-select form-select-sm" style="max-width:7rem" aria-label="Durum"><option value="1"{% if a.is_active %} selected{% endif %}>Etkin</option><option value=""{% if not a.is_active %} selected{% endif %}>Kapalı</option></select>
+      <button class="btn btn-sm btn-outline-secondary">Kaydet</button></form></td>
+    {% else %}<td class="text-end">{{ a.threshold|int }}</td><td class="text-end">{{ a.window_minutes }}</td><td>{{ 'Etkin' if a.is_active else 'Kapalı' }}</td>{% endif %}
+    <td class="text-end text-nowrap">{% if a.alarm_id %}<span class="badge text-bg-danger"><i class="bi bi-bell-fill"></i> Alarm</span><div class="small text-muted">{{ a.raised_at|dms }}</div>{% else %}<span class="badge text-bg-success">Normal</span>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if history %}<details class="small"><summary class="text-muted">Son alarmlar</summary>
+  <table class="table table-sm mb-0"><thead><tr><th>Ölçüt</th><th>Açıldı</th><th class="text-end">Değer</th><th class="text-end">Eşik</th><th>Kapandı</th></tr></thead><tbody>
+  {% for h in history %}<tr><td>{{ metric_tr.get(h.metric_code, (h.metric_code,))[0] }}</td><td>{{ h.raised_at|dms }}</td><td class="text-end">{{ h.raised_value|money(None, 0) }}</td><td class="text-end">{{ h.threshold|money(None, 0) }}</td><td>{{ h.resolved_at|dms if h.resolved_at else '–' }}</td></tr>{% endfor %}
+  </tbody></table></details>{% endif %}
+  <p class="small text-muted mb-0 mt-2">Bu günlük denetim izinden ayrı tutulur; iletilerdeki IBAN, kart, e-posta, telefon ve kimlik numaraları yazılırken maskelenir.</p>
+</div></div>
 <div class="row g-4">
 <div class="col-lg-8"><div class="card"><div class="card-body">
 <table class="table table-sm align-middle"><thead><tr><th>Ref</th><th>Zaman</th><th>Kod</th><th>Yer</th><th>Kullanıcıya gösterilen</th><th>Teknik ayrıntı</th><th>İşlem</th></tr></thead><tbody>

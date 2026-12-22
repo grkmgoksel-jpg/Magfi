@@ -19,7 +19,7 @@ import httpx
 
 from . import db
 from .config import settings
-from .services import fx_auto, reminders, sanctions
+from .services import alarms, fx_auto, reminders, sanctions
 
 log = logging.getLogger("magfi.notify")
 DEV_INBOX = deque(maxlen=200)   # geliştirme modunda gönderilen mesajlar (OTP dahil)
@@ -191,6 +191,7 @@ JOBS = (  # adlar çağrı anında çözülür (testler işleri değiştirebilsi
     ("kur", lambda: fx_auto.maybe_fetch()),
     ("hatırlatma", lambda: reminders.maybe_run()),
     ("yaptırım", lambda: sanctions.maybe_rescreen()),   # FR-36: liste güncellenince yeniden tarama
+    ("alarm", lambda: alarms.maybe_check()),             # NFR-13: eşik alarmları
 )
 
 
