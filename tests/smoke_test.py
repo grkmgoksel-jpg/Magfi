@@ -577,8 +577,8 @@ check("rapor: 'raporunuz hazır' bildirimi gider", "raporunuz hazır" in fin.get
 check("rapor: başkasının hazırladığı rapor indirilemez", dl is not None and adm.get(dl[1]).headers.get("location") == "/finans/raporlar")
 check("rapor: denetçi rapor hazırlatamaz (403)", login("denetci").post("/finans/raporlar/vergi/hazirla").status_code == 403)
 
-# ---------- FR-42 DAC7 ve AB B2B raporu ----------
-pages(fin, ["/finans/raporlar?r=abb2b", "/finans/raporlar?r=dac7"])
+# ---------- FR-42 DAC7 ve AB B2B raporu, FR-62 şirketler arası raporları ----------
+pages(fin, ["/finans/raporlar?r=abb2b", "/finans/raporlar?r=sirketlerarasi", "/finans/raporlar?r=tpkurallar", "/finans/raporlar?r=dac7"])
 year = datetime.date.today().year
 page = fin.get(f"/finans/raporlar?r=dac7&yil={year}").text
 check("DAC7: yıl seçilir, kapsam kararı verilmemiş yıl kapsam dışıdır", 'class="d-flex flex-wrap align-items-center gap-2 mb-3 report-year"' in page
@@ -594,6 +594,7 @@ r = fin.get(f"/finans/raporlar/dac7.xlsx?yil={year}")
 check("DAC7: satıcı verisi xlsx olarak indirilir", r.status_code == 200 and r.content[:2] == b"PK"
       and f"magfi_dac7_{year}.xlsx" in r.headers.get("content-disposition", ""))
 check("AB B2B raporu xlsx olarak indirilir", fin.get("/finans/raporlar/abb2b.xlsx").content[:2] == b"PK")
+check("şirketler arası raporu xlsx olarak indirilir", fin.get("/finans/raporlar/sirketlerarasi.xlsx").content[:2] == b"PK")
 r = fin.post("/finans/raporlar/dac7/gonder", data={"yil": year})
 check("DAC7: veri gönderim kuyruğuna alınır", "gönderim kuyruğuna alındı" in flash(r), flash(r))
 r = fin.post("/finans/raporlar/dac7/gonder", data={"yil": year})

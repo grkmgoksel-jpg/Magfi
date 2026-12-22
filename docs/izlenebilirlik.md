@@ -14,7 +14,7 @@ Sütunlar:
 Veritabanı testleri CI'da (`.github/workflows/testler.yml`, *veritabani* işi) temiz bir PostgreSQL 16 üzerinde her
 gönderimde çalışır. Duman testi (`tests/smoke_test.py`) ve diğer `tests/*.py` testleri *uctan-uca* ve *birim* işlerindedir.
 
-Durum özeti (bu sürümde): 115 gereksinimden **93 Karşılanıyor, 16 Kısmen, 6 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, FR-48, FR-52, NFR-06, NFR-10.
+Durum özeti (bu sürümde): 115 gereksinimden **94 Karşılanıyor, 16 Kısmen, 5 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, FR-48, FR-52, NFR-06, NFR-10.
 Satırlar her iş bittikçe güncellenir.
 
 ## Fonksiyonel gereksinimler (FR)
@@ -82,7 +82,7 @@ Satırlar her iş bittikçe güncellenir.
 | FR-59 | S | Hizmetin yeri verisi | Karşılanıyor | 040 `financial_transaction.place_of_supply_id`; 210 ödeme kaydı | İnceleme (şema); `tests/db/30_country_taxes.sql` | Test |
 | FR-60 | S | Şüpheli işlem izleme ve bildirim verisi | Kısmen | 290 `aml_case` → STR outbox (`fn_aml_case_review`). Eksik: tek kural (FR-38); STR biçimi yok | `tests/db/80_fraud.sql` 290-d | Test |
 | FR-61 | M | Veri sahibi hakları, rıza ve ihlal bildirimi | Karşılanıyor | 020 `consent_record`; 390 `fn_dsr_create/review/export`, `fn_breach_open/notified/close`, `v_dsr_queue`, `v_breach_status`; Profil → Kişisel verilerim, Yönetim → Veri koruma | `tests/db/99_3_data_subject_requests.sql` 390-a, b, g | Test |
-| FR-62 | C | Şirketler arası işlemler | Yok | Yalnız `financial_transaction` sütunları | – | Test + İnceleme |
+| FR-62 | C | Şirketler arası işlemler | Karşılanıyor | 435 `transfer_pricing_rule` (iki tüzel kişilik, hizmet türü, OECD yöntemi, oran, geçerlilik aralığı, sürüm; çakışma `EXCLUDE`, değişmez), `fn_tp_rule_add`, `fn_intercompany_post` (INTERCOMPANY işlemi, karşı tüzel kişilik, kural sürümü; iki tüzel kişilikte dengeli `journal_entry`), `v_intercompany`, `v_transfer_pricing_rules`; Finans → Raporlar → *Şirketler arası işlemler*, *Transfer fiyatlandırma kuralları* | `tests/db/99_7_2_intercompany.sql` 435-a…j (S22: 435-b, d, e) | Test + İnceleme |
 | FR-63 | M | Telegram ile giriş (v3.0) | Karşılanıyor | 020 `auth_identity`; `app/auth.py`; Giriş → Telegram ile giriş | `tests/test_telegram_login.py`; `tests/test_telegram_verify.py` | Test |
 | FR-64 | M | E-posta / Telegram bildirimleri (v3.0) | Karşılanıyor | 070 `notification`; `fn_notify`; `app/notify.py`; 300, 310, 320 | `tests/db/90_withholding.sql`; `tests/db/95_period_close.sql`; `tests/smoke_test.py` | Test |
 | FR-65 | M | Tek kullanımlık kod (v3.0) | Karşılanıyor | 070 `one_time_code`; 080 `fn_issue_otp`, `fn_verify_otp` | `tests/db/10_tests.sql` S30(b,c) | Test |

@@ -387,6 +387,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 | TCMB'nin yayımlamadığı para birimleri (ör. BRL): ECB referans kuru × TCMB EUR/TRY | `services/fx_auto.py`, migration 120 |
 | FR-39/40 raporlar + xlsx | Raporlar |
 | FR-42 DAC7: yıl bazında kapsam kararı (gerekçeli, denetim izinde); AB'de yerleşik topluluk sahiplerinin çeyrek bazında kazancı ve işlem sayısı (ad ve vergi no şifreli alandan), 30 işlem / 2.000 EUR alt sınırı; gönderim kuyruğuna `DAC7` (şifreli yük, satıcı yoksa boş beyan, yıl başına bir kez, MG054); AB B2B ters yükümlülük raporu (S3) | Finans → Raporlar → *DAC7 satıcı verisi* (yıl seçimi, *Kapsamı aç*, *DAC7'ye gönder*), *AB B2B ters yükümlülük*; `fn_dac7_sellers`, `fn_dac7_enqueue`, `v_eu_b2b_reverse_charge`, `tests/db/99_7_1_dac7_eu_b2b.sql` |
+| FR-62 şirketler arası işlemler: geçerlilik tarihli, sürümlü transfer fiyatlandırma kuralı (OECD yöntemi, oran, belge); işlem o tarihteki sürümle hesaplanır ve iki tüzel kişilikte de dengeli yevmiyeye yazılır; kural değişince eski işlemler eski sürümde kalır, kural değiştirilemez (MG005), kural yoksa MG055 (S22) | Finans → Raporlar → *Şirketler arası işlemler*, *Transfer fiyatlandırma kuralları*; `fn_tp_rule_add`, `fn_intercompany_post`, `v_intercompany`, `tests/db/99_7_2_intercompany.sql` |
 | NFR-04 / DR-07 ters kayıt: özgün kayda dokunulmaz, yevmiye, defter, vergi, kur defteri ve denetim izi yalnız eklenir (MG005) | Yevmiye, `CALL sp_reverse_journal_entry`, `fn_append_only`, `tests/db/10_tests.sql` S10, 150-REV |
 | FR-12, FR-55 çift onaylı manuel düzeltme | Yevmiye, `CALL sp_create_manual_adjustment` |
 | FR-44 / DR-19 yasal saklama süreleri (ülke × kayıt türü, örnek değerler) | `retention_policy`, migration 390 (önceden `db/seed/demo.sql`), 170 |
@@ -444,5 +445,11 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
   beyanın düzeltilmesi yoktur. `DAC7` kuyruğundaki kayıtlar dış sisteme iletilmez (outbox işçisi yalnız e-Fatura işler).
   AB B2B raporu müşterinin AB ülkesinde olmasına bakar; Magfi'nin tüzel kişiliği Türkiye'de olduğundan iki tarafın da
   AB'de olduğu "AB içi" ayrımı yapılmaz.
+- Şirketler arası işlem (FR-62) tek para biriminde kaydedilir; iki tüzel kişiliğin fonksiyonel para birimi farklıysa
+  kur dönüşümü ve kambiyo farkı (FR-18) bu işlemde hesaplanmaz. Bedel = matrah × (1 + oran); yöntem (CUP, maliyet artı,
+  TNMM…) kayıt ve rapor içindir, hesabı değiştirmez. Şirketler arası KDV, stopaj ve fatura yoktur; transfer
+  fiyatlandırma belgesi (OECD) yalnız kuraldaki belge referansıyla izlenir. Kural ekleme ve işlem girişi için arayüz
+  formu yoktur (`fn_tp_rule_add`, `fn_intercompany_post`); demo verisinde ikinci tüzel kişilik olmadığından bu raporlar
+  demoda boş açılır.
 - Şüpheli işlem kuralı şimdilik yalnız FR-38'deki örüntüyü (aynı IP, farklı ülke kartları) arar; kartın ülkesini
   test ödeme sayfası sorar, gerçek sağlayıcıda BIN sorgusundan gelir. STR kuyruğu dış sisteme gönderilmez.

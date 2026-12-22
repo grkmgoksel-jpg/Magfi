@@ -448,6 +448,17 @@ REPORTS = {
                ("customer_vat_number", "KDV no"), ("tax_type", "Vergi"), ("taxable_base", "Matrah"), ("rate", "Oran"),
                ("tax_amount", "Vergi tutarı"), ("currency_code", "Para birimi"), ("liable_party", "Sorumlu"),
                ("invoice_number", "Fatura no"), ("legal_entity", "Tüzel kişilik"), ("reversal_label", "Ters kayıt")]),
+    # FR-62 (435)
+    "sirketlerarasi": ("Şirketler arası işlemler", "SELECT * FROM v_intercompany ORDER BY transaction_date DESC, transaction_id DESC",
+                       [("transaction_date", "Tarih"), ("provider_entity", "Veren tüzel kişilik"),
+                        ("counterparty_entity", "Karşı tüzel kişilik"), ("service_type", "Hizmet türü"), ("method", "Yöntem"),
+                        ("rule_code", "Kural kodu"), ("rule_version", "Sürüm"), ("rate", "Oran"), ("base_amount", "Matrah"),
+                        ("amount", "Tutar"), ("currency_code", "Para birimi"), ("status", "Durum"), ("journal_entries", "Yevmiye")]),
+    "tpkurallar": ("Transfer fiyatlandırma kuralları", "SELECT * FROM v_transfer_pricing_rules ORDER BY rule_code, version",
+                   [("rule_code", "Kural kodu"), ("version", "Sürüm"), ("provider_entity", "Veren tüzel kişilik"),
+                    ("recipient_entity", "Alan tüzel kişilik"), ("service_type", "Hizmet türü"), ("method", "Yöntem"),
+                    ("rate", "Oran"), ("valid_from", "Başlangıç"), ("valid_until", "Bitiş"),
+                    ("documentation_ref", "Belge"), ("transactions", "İşlem")]),
 }
 YEAR_REPORTS = {"dac7"}   # yıl seçilerek açılan raporlar
 
