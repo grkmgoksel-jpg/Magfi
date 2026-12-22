@@ -1200,5 +1200,8 @@
 "Para (boş = tümü)": "Валюта (бос = барлығы)",
 "Geçerlilik başlangıcı": "Күшіне енетін күн",
 "Not (ör. AS-2 kararı)": "Ескерту (мыс. AS-2 шешімі)",
-"Tüzel kişilik kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Заңды тұлға ережесі қосылды; тек кейінгі операцияларға әсер етеді."
+"Tüzel kişilik kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Заңды тұлға ережесі қосылды; тек кейінгі операцияларға әсер етеді.",
+"{} topluluğundaki yayın için bekleyen {} hakedişiniz kullanılabilir bakiyenize geçti; artık çekebilirsiniz.": "{1} қауымдастығындағы жарияланым үшін күтудегі {2} табысыңыз қолжетімді балансқа өтті; енді шығара аласыз.",
+"{} topluluğundaki yayın için bekleyen hakedişinizden {} reklamverenin itirazıyla geri alındı.": "{1} қауымдастығындағы жарияланым үшін күтудегі табысыңыздан {2} жарнама берушінің наразылығымен қайтарылды.",
+"Eşik alarmı: {} ölçütü eşiği aştı ({} > {}). Yönetim › Hata günlüğünden izleyin.": "Шекті дабыл: {1} көрсеткіші шектен асты ({2} > {3}). Басқару › Қателер журналынан бақылаңыз."
 }

@@ -1200,5 +1200,8 @@
 "Para (boş = tümü)": "Currency (empty = all)",
 "Geçerlilik başlangıcı": "Valid from",
 "Not (ör. AS-2 kararı)": "Note (e.g. AS-2 decision)",
-"Tüzel kişilik kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Legal entity rule added; it affects only later transactions."
+"Tüzel kişilik kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Legal entity rule added; it affects only later transactions.",
+"{} topluluğundaki yayın için bekleyen {} hakedişiniz kullanılabilir bakiyenize geçti; artık çekebilirsiniz.": "Your pending earnings of {2} for the post in {1} are now in your available balance; you can withdraw them.",
+"{} topluluğundaki yayın için bekleyen hakedişinizden {} reklamverenin itirazıyla geri alındı.": "{2} of your pending earnings for the post in {1} was taken back after the advertiser's dispute.",
+"Eşik alarmı: {} ölçütü eşiği aştı ({} > {}). Yönetim › Hata günlüğünden izleyin.": "Threshold alarm: metric {1} exceeded its threshold ({2} > {3}). Follow it under Administration › Error log."
 }

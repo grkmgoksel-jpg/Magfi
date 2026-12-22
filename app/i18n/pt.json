@@ -1200,5 +1200,8 @@
 "Para (boş = tümü)": "Moeda (vazio = todas)",
 "Geçerlilik başlangıcı": "Válido a partir de",
 "Not (ör. AS-2 kararı)": "Nota (ex.: decisão AS-2)",
-"Tüzel kişilik kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Regra de entidade adicionada; afeta apenas transações posteriores."
+"Tüzel kişilik kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Regra de entidade adicionada; afeta apenas transações posteriores.",
+"{} topluluğundaki yayın için bekleyen {} hakedişiniz kullanılabilir bakiyenize geçti; artık çekebilirsiniz.": "Seus ganhos pendentes de {2} pela publicação em {1} estão agora no seu saldo disponível; você pode sacá-los.",
+"{} topluluğundaki yayın için bekleyen hakedişinizden {} reklamverenin itirazıyla geri alındı.": "{2} dos seus ganhos pendentes pela publicação em {1} foram retirados após a contestação do anunciante.",
+"Eşik alarmı: {} ölçütü eşiği aştı ({} > {}). Yönetim › Hata günlüğünden izleyin.": "Alarme de limite: a métrica {1} ultrapassou o limite ({2} > {3}). Acompanhe em Administração › Registro de erros."
 }

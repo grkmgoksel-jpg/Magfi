@@ -474,13 +474,14 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 - Yayın ödemesi ters çevrildiğinde defter, bakiye ve vergi satırı düzelir; kesilmiş komisyon faturası için düzeltme belgesi (credit note, MGI serisi) otomatik ve boşluksuz numarayla düzenlenir. Belge faturanın tamamı içindir (kısmi düzeltme yoktur) ve e-Fatura kuyruğuna gönderilmez; GİB'e iade faturası iletimi tasarım aşamasındadır. Reklamverene yükleme faturası kesilmediği için bakiye iadesinde (FR-10) düzeltme belgesi doğmaz. Çekim kayıtları ters çevrilemez, kendi iptal akışını kullanır.
 - Hakediş itirazı (FR-54) yalnız topluluk sahibinin payını geri alır: komisyon, komisyon faturası, KDV ve stopaj değişmez
   (gerekirse ayrıca ters kayıt ve düzeltme belgesi gerekir). Geri alınan tutar kampanya emanetine döner; kampanya bitmişse
-  reklamverene iadesi emanet kapanış akışına kalır. Hakedişin serbest kalması ve itiraz için topluluk sahibine **bildirim
-  gönderilmez**: yeni bildirim şablonu bildirim şablonu tablosu (405) main'e girince eklenecek. Demo verisinde bekleme
-  süresi tanımlı değildir; Finans → Kurallar'dan eklenir.
+  reklamverene iadesi emanet kapanış akışına kalır. Hakediş serbest kalınca ve itirazla geri alınınca topluluk sahibine
+  tutarla bildirim gider (460, `PAYOUT_RELEASED`, `PAYOUT_DISPUTED`); itirazın gerekçesi bildirimde yazmaz. Demo verisinde
+  bekleme süresi tanımlı değildir; Finans → Kurallar'dan eklenir.
 - Yayın ödemesi, topluluk sahibinin o para biriminde henüz cüzdanı yoksa hata veriyordu (cüzdan aynı sorguda açılıp
   okunuyordu); 415'te düzeltildi.
-- Eşik alarmı (NFR-13) Yönetim → Hata günlüğünde ve sunucu günlüğünde (uyarı) görünür; yöneticiye Telegram/e-posta
-  bildirimi bildirim şablonu tablosu (405) main'e girince eklenecek. Dışarıya (Prometheus, PagerDuty vb.) aktarım yoktur.
+- Eşik alarmı (NFR-13) Yönetim → Hata günlüğünde ve sunucu günlüğünde (uyarı) görünür; alarm açılınca bütün yöneticilere
+  Telegram/e-posta bildirimi gider (460, `ALARM_RAISED`; sorun sürerken tekrarlanmaz, kapanınca ayrıca bildirim gitmez).
+  Dışarıya (Prometheus, PagerDuty vb.) aktarım yoktur.
   "Kritik işlem gecikmesi" en eski bekleyen bildirimin yaşıyla ölçülür; istek başına yanıt süresi tutulmaz. Hata günlüğü
   maskesi kalıp tabanlıdır (IBAN, 11+ haneli sayı, e-posta, uluslararası telefon); serbest metindeki ad soyad maskelenmez.
 - Yedekleme (NFR-12) mantıksal yedektir (`pg_dump`) ve elle ya da zamanlayıcıyla çalıştırılır; depoda zamanlanmış görev yoktur.

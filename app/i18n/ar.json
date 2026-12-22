@@ -1200,5 +1200,8 @@
 "Para (boş = tümü)": "العملة (فارغ = الكل)",
 "Geçerlilik başlangıcı": "ساري من",
 "Not (ör. AS-2 kararı)": "ملاحظة (مثل قرار AS-2)",
-"Tüzel kişilik kuralı eklendi; yalnız sonraki işlemleri etkiler.": "أُضيفت قاعدة الكيان؛ تؤثر في المعاملات اللاحقة فقط."
+"Tüzel kişilik kuralı eklendi; yalnız sonraki işlemleri etkiler.": "أُضيفت قاعدة الكيان؛ تؤثر في المعاملات اللاحقة فقط.",
+"{} topluluğundaki yayın için bekleyen {} hakedişiniz kullanılabilir bakiyenize geçti; artık çekebilirsiniz.": "انتقلت أرباحك المعلقة البالغة {2} عن المنشور في {1} إلى رصيدك المتاح؛ يمكنك سحبها الآن.",
+"{} topluluğundaki yayın için bekleyen hakedişinizden {} reklamverenin itirazıyla geri alındı.": "استُرد {2} من أرباحك المعلقة عن المنشور في {1} بعد اعتراض المعلن.",
+"Eşik alarmı: {} ölçütü eşiği aştı ({} > {}). Yönetim › Hata günlüğünden izleyin.": "تنبيه عتبة: تجاوز المؤشر {1} عتبته ({2} > {3}). تابعه في الإدارة › سجل الأخطاء."
 }

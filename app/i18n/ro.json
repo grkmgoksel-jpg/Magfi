@@ -1200,5 +1200,8 @@
 "Para (boş = tümü)": "Monedă (gol = toate)",
 "Geçerlilik başlangıcı": "Valabil de la",
 "Not (ör. AS-2 kararı)": "Notă (de ex. decizia AS-2)",
-"Tüzel kişilik kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Regula de entitate a fost adăugată; afectează doar tranzacțiile ulterioare."
+"Tüzel kişilik kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Regula de entitate a fost adăugată; afectează doar tranzacțiile ulterioare.",
+"{} topluluğundaki yayın için bekleyen {} hakedişiniz kullanılabilir bakiyenize geçti; artık çekebilirsiniz.": "Câștigurile în așteptare de {2} pentru postarea din {1} sunt acum în soldul disponibil; le puteți retrage.",
+"{} topluluğundaki yayın için bekleyen hakedişinizden {} reklamverenin itirazıyla geri alındı.": "{2} din câștigurile în așteptare pentru postarea din {1} au fost retrase în urma contestației advertiserului.",
+"Eşik alarmı: {} ölçütü eşiği aştı ({} > {}). Yönetim › Hata günlüğünden izleyin.": "Alarmă de prag: indicatorul {1} a depășit pragul ({2} > {3}). Urmăriți în Administrare › Jurnal de erori."
 }
