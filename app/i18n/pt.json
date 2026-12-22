@@ -965,5 +965,7 @@
 "Gerçekleşen kur farkı": "Variação cambial realizada",
 "Kârlı dönüşüm": "Conversões com ganho",
 "Zararlı dönüşüm": "Conversões com perda",
-"Gerçekleşmemiş kur farkı": "Variação cambial não realizada"
+"Gerçekleşmemiş kur farkı": "Variação cambial não realizada",
+"Düzeltme belgesi": "Nota de crédito",
+"Yayın ödemesi geri alınırsa faturanın tamamı için düzeltme belgesi kendiliğinden düzenlenir.": "Se o pagamento de uma publicação for estornado, uma nota de crédito do valor total da fatura é emitida automaticamente."
 }

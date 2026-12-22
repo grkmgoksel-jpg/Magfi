@@ -13,8 +13,8 @@ Sütunlar:
 Veritabanı testleri CI'da (`.github/workflows/testler.yml`, *veritabani* işi) temiz bir PostgreSQL 16 üzerinde her
 gönderimde çalışır. Duman testi (`tests/smoke_test.py`) ve diğer `tests/*.py` testleri *uctan-uca* ve *birim* işlerindedir.
 
-Durum özeti (bu sürümde): 115 gereksinimden **83 Karşılanıyor, 22 Kısmen, 10 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, FR-34, FR-36, FR-45, FR-46, FR-48, FR-49, FR-52, FR-61,
-NFR-06, NFR-10, DR-14, DR-19, DR-25, DR-30. Bunlardan FR-49 (FR-10, DR-25), FR-61/FR-46/FR-45
+Durum özeti (bu sürümde): 115 gereksinimden **85 Karşılanıyor, 21 Kısmen, 9 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, FR-34, FR-36, FR-45, FR-46, FR-48, FR-52, FR-61,
+NFR-06, NFR-10, DR-14, DR-19, DR-30. Bunlardan FR-61/FR-46/FR-45
 (DR-19, DR-30, FR-34/DR-14) ve FR-36 sırayla kapatılıyor; satırlar her iş bittikçe güncellenir.
 
 ## Fonksiyonel gereksinimler (FR)
@@ -30,7 +30,7 @@ NFR-06, NFR-10, DR-14, DR-19, DR-25, DR-30. Bunlardan FR-49 (FR-10, DR-25), FR-6
 | FR-07 | M | Tek para biriminde çekim | Karşılanıyor | 330 `fn_withdrawal_set_target`, `fn_withdrawal_complete`; Topluluk → Çekim | `tests/db/96_withdrawal_currency.sql` 330-a, 330-b | Test |
 | FR-08 | M | Yükleme durum makinesi | Karşılanıyor | 080 `fn_transition_state`; 099 `state_transition_rule` (TOPUP); 260, 270 | `tests/db/10_tests.sql` S14(a); `tests/db/50_refunds.sql` 260-b | Test |
 | FR-09 | M | Çekim durum makinesi | Karşılanıyor | 080 `fn_transition_state`; 099 `state_transition_rule` (WITHDRAWAL) | `tests/db/10_tests.sql` S30; `tests/smoke_test.py` | Test |
-| FR-10 | M | Kısmi ve tam iade | Kısmen | 260 `fn_topup_refund`; Reklamveren → Ödemelerim. Eksik: iadeye bağlı düzeltme belgesi (FR-49) | `tests/db/50_refunds.sql` 260-a…e | Test |
+| FR-10 | M | Kısmi ve tam iade | Kısmen | 260 `fn_topup_refund`; Reklamveren → Ödemelerim. Eksik: iadeye bağlı düzeltme belgesi (reklamverene yükleme faturası kesilmiyor; FR-49 komisyon faturası için çalışır) | `tests/db/50_refunds.sql` 260-a…e | Test |
 | FR-11 | M | Ters ibraz (chargeback) | Karşılanıyor | 270 `fn_topup_chargeback`, `fn_chargeback_resolve`; Finans → Ters ibraz | `tests/db/60_chargebacks.sql` 270-a…f | Test |
 | FR-12 | M | Manuel finansal düzeltme (maker-checker) | Karşılanıyor | 150 `sp_create_manual_adjustment`; Finans → Yevmiye | `tests/db/10_tests.sql` S15, 150-ADJ | Test |
 | FR-13 | M | Tekrarlanan işlem koruması (idempotency) | Karşılanıyor | 040 `idempotency_key`; 080 `fn_wallet_spend` | `tests/db/50_refunds.sql` 260-b; `tests/db/10_tests.sql` 150-ADJ | Test |
@@ -69,7 +69,7 @@ NFR-06, NFR-10, DR-14, DR-19, DR-25, DR-30. Bunlardan FR-49 (FR-10, DR-25), FR-6
 | FR-46 | M | Süre sonunda anonimleştirme | Yok | `crm_account.anonymized_at`, `data_key_ref` sütunları var, dolduran fonksiyon yok | – | Test |
 | FR-47 | M | Dönem kapanışı ve kilitleme | Karşılanıyor | 080 `fn_close_period`, `fn_reopen_period`, dönem kilidi tetikleyicisi; 310 hatırlatma; Finans → Dönemler | `tests/db/10_tests.sql` S21; `tests/db/95_period_close.sql` | Test |
 | FR-48 | M | Belge yönü ve alıcı adına belge (self-billing) | Kısmen | 050 `invoice.document_type`, `direction`. Eksik: SELF_BILLED belge üreten akış (yalnız Magfi'nin komisyon faturası kesiliyor) | – | Test |
-| FR-49 | M | Düzeltme belgesi (credit note) | Yok | 050 `credit_note` tablosu var, düzenleyen fonksiyon yok | – | Test |
+| FR-49 | M | Düzeltme belgesi (credit note) | Karşılanıyor | 380 `fn_credit_note_issue`, ters kayıt tetikleyicisi (CREDIT_NOTE serisi, `fn_next_document_number`); Topluluk → Faturalar | `tests/db/99_2_credit_note.sql` 380-a…d; `tests/smoke_test.py` | Test |
 | FR-50 | S | Müşterinin kestiği stopaj belgesi takibi | Karşılanıyor | 300 `withholding_certificate`, `fn_wht_mark_overdue`; Topluluk / Finans → Stopaj belgeleri | `tests/db/90_withholding.sql` 300-a…d | Test |
 | FR-51 | S | Mukimlik belgesi süre takibi | Yok | 020 `residency_certificate` tablosu var; yükleme ve süre takibi yok | – | Test |
 | FR-52 | M | İşlemi yapan tüzel kişilik seçim kuralı | Kısmen | `fn_default_entity` (tek tüzel kişilik); `billing_entity_id` her işlemde. Eksik: kurala göre seçim | – | Test |
@@ -138,7 +138,7 @@ Ek C'deki tasarım öğeleri esas alındı; durum, öğenin şemada var olduğu 
 | DR-22 | M | Veri ikamet bölgesi | Karşılanıyor | `residency_region` (crm_account, wallet, invoice, outbox); 160 `data_region` | `tests/db/15_regions_platforms.sql` S8(c) | Test |
 | DR-23 | M | Hesap planı | Karşılanıyor | 040 `account` | `tests/db/10_tests.sql` S7 | Test |
 | DR-24 | M | Çekirdek varlık tabloları | Karşılanıyor | 040 `wallet`, `community`, `campaign`, `escrow_account`, `topup`, `withdrawal`, `financial_transaction` | `tests/smoke_test.py` | Test + İnceleme |
-| DR-25 | M | Fatura ve seri tabloları | Kısmen | 050 `invoice`, `invoice_line`, `invoice_series`. Eksik: `credit_note` kullanılmıyor (FR-49) | `tests/db/10_tests.sql` FR-43 | Test |
+| DR-25 | M | Fatura ve seri tabloları | Karşılanıyor | 050 `invoice`, `invoice_line`, `invoice_series`, `credit_note` (380: CREDIT_NOTE serisi, kilitli sayaç) | `tests/db/10_tests.sql` FR-43; `tests/db/99_2_credit_note.sql` | Test |
 | DR-26 | M | Dönem tablosu | Karşılanıyor | 030 `accounting_period` | `tests/db/10_tests.sql` S21 | Test |
 | DR-27 | S | Belge takip tabloları | Kısmen | 050 `withholding_certificate` (kullanılıyor); 020 `residency_certificate` (kullanılmıyor) | `tests/db/90_withholding.sql` | Test |
 | DR-28 | S | Dış mutabakat tabloları | Karşılanıyor | 050 `psp_statement`, `psp_statement_line` | `tests/smoke_test.py` (ekstre) | Test |
@@ -155,6 +155,6 @@ v3.0 DR-31–34'ü birlikte "[M/S]" olarak verir; buradaki öncelikler bağlı o
 ## E/R tablosu → gereksinim (Ek D)
 
 Ek D'deki 45 tablonun eşlemesi şemayla aynıdır; her tablo yukarıdaki DR satırlarından birinde geçer. Uygulamada
-hiçbir fonksiyonun yazmadığı tablolar: `credit_note` (DR-25), `residency_certificate` (DR-27),
+hiçbir fonksiyonun yazmadığı tablolar: `residency_certificate` (DR-27),
 `data_subject_request` ve `data_breach_incident` (DR-30), `segment_history` (DR-14).
 v3.0 ile gelen 8 tablo (DR-31–34) Ek D'de yoktur; yukarıda ayrıca listelenmiştir.

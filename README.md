@@ -210,6 +210,7 @@ psql -U postgres -d magfi_test -f tests/db/96_withdrawal_currency.sql # kazancı
 psql -U postgres -d magfi_test -f tests/db/97_report_matviews.sql     # rapor özetleri (materialized view) ve yenileme
 psql -U postgres -d magfi_test -f tests/db/98_fx_difference.sql       # kambiyo farkı raporu
 psql -U postgres -d magfi_test -f tests/db/99_1_realized_fx.sql       # FR-18 gerçekleşen kur farkı (fx_ledger)
+psql -U postgres -d magfi_test -f tests/db/99_2_credit_note.sql       # FR-49 ters çevrilen ödemenin düzeltme belgesi
 ```
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
@@ -337,6 +338,7 @@ db/
                      340 vergi, komisyon ve kur raporları materialized view'dan; CONCURRENTLY yenileme (DR-18)
                      360 kambiyo farkı raporu: FX_CLEARING bakiyelerinin güncel kurla değeri (v_fx_difference)
                      370 gerçekleşen kur farkı: fx_ledger kaydı ve FX_REVALUATION / FX_GAIN_LOSS satırları (fn_fx_realize, v_fx_result)
+                     380 düzeltme belgesi: ters kayıtta faturaya bağlı credit note, CREDIT_NOTE serisi (fn_credit_note_issue)
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
@@ -372,6 +374,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 | DR-13 / FR-20 gerçekleşmemiş kambiyo farkı (açık FX_CLEARING pozisyonunun güncel kurla değeri; yalnız rapor, deftere yazılmaz) | Finans → Raporlar → *Kambiyo farkı*, `v_fx_difference`, `tests/db/98_fx_difference.sql` |
 | FR-06, FR-15–17, FR-22, FR-28 komisyon, kur, KDV | Yayını onayla, `fn_payout_quote` (önizleme ve ödeme aynı hesap), `fn_campaign_payout`, `fn_fx_rate` |
 | FR-43, FR-41, FR-67 boşluksuz fatura, e-Fatura outbox, XML | Faturalar, e-Fatura sayfası |
+| FR-49 / DR-25 düzeltme belgesi: yayın ödemesi ters çevrilince faturaya ve ters kayda bağlı credit note, `fn_next_document_number` ile boşluksuz numara | Topluluk → Faturalar (Düzeltme belgesi), `fn_credit_note_issue`, `tests/db/99_2_credit_note.sql` |
 | FR-66 TCMB XML, PSP ekstresi xlsx/csv | Kurlar, Mutabakat |
 | Kurların otomatik güncellenmesi (iş günleri 15:45 sonrası, saatlik yeniden deneme, süre dolmadan uyarı) | `services/fx_auto.py`, Finans özeti, Kurlar |
 | FR-17 yedek kur: TCMB kurunun süresi dolarsa Frankfurter API (ücretsiz, anahtarsız) | Kurlar, `fn_fx_rate`, `services/fx_auto.py`, `tests/db/40_fx_fallback.sql` |
@@ -411,7 +414,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 - Stopajı Magfi yalnız Türkiye ve Suudi Arabistan'da keser (varsayım; *Vergi ve komisyon* sayfasından ülke bazında değiştirilir). Türkiye'de B2B hesap tam mükellef kurum sayılır (%0); şahıs şirketi ayrımı yoktur. Kazakistan stopajı için %10–15 aralığının üst sınırı tanımlıdır.
 - DHV raporu hesap gösterir, beyan veya defter kaydı oluşturmaz; eşik yalnız Türkiye'deki hasılata göre denetlenir (dünya geneli eşiği yoktur). Meksika CFDI e-faturası ve Meksika stopajı yoktur.
 - WhatsApp'ta yalnız **kanallar** desteklenir; sahiplik botla değil, kanal açıklamasındaki kodu yöneticinin görmesiyle doğrulanır. WhatsApp üzerinden bildirim ve giriş yoktur. Gönderi bağlantısı biçimi gerçek bir kanalla doğrulanmalıdır.
-- Yayın ödemesi ters çevrildiğinde defter, bakiye ve vergi satırı düzelir; kesilmiş komisyon faturası için iade faturası (credit note) otomatik düzenlenmez. Çekim kayıtları ters çevrilemez, kendi iptal akışını kullanır.
+- Yayın ödemesi ters çevrildiğinde defter, bakiye ve vergi satırı düzelir; kesilmiş komisyon faturası için düzeltme belgesi (credit note, MGI serisi) otomatik ve boşluksuz numarayla düzenlenir. Belge faturanın tamamı içindir (kısmi düzeltme yoktur) ve e-Fatura kuyruğuna gönderilmez; GİB'e iade faturası iletimi tasarım aşamasındadır. Reklamverene yükleme faturası kesilmediği için bakiye iadesinde (FR-10) düzeltme belgesi doğmaz. Çekim kayıtları ters çevrilemez, kendi iptal akışını kullanır.
 - Saklama süreleri ve yasal dayanakları örnektir; canlı kullanımdan önce hukuken doğrulanmalıdır.
 - Telegram ile giriş anahtarları tek sunucu için bellekte tutulur.
 - Gönderinin botla doğrulanması yalnız Telegram'da vardır (WhatsApp kanalları bot API'si sunmaz). Bot kanala yönetici

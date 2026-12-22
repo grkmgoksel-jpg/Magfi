@@ -4,12 +4,14 @@
 {% block content %}
 <div class="card"><div class="card-body">
 <table class="table align-middle"><thead><tr><th>Fatura no</th><th class="d-none d-md-table-cell">Tarih</th><th class="text-end d-none d-md-table-cell">Matrah</th><th class="text-end d-none d-md-table-cell">Vergi</th><th class="text-end">Toplam</th><th class="d-none d-sm-table-cell">e-Fatura</th><th></th></tr></thead><tbody>
-{% for i in rows %}<tr><td class="fw-semibold">{{ i.invoice_number }}<div class="small text-muted fw-normal d-md-none">{{ i.issue_date|d }}</div></td><td class="d-none d-md-table-cell">{{ i.issue_date|d }}</td><td class="text-end d-none d-md-table-cell">{{ i.net_amount|money }}</td>
+{% for i in rows %}<tr><td class="fw-semibold">{{ i.invoice_number }}<div class="small text-muted fw-normal d-md-none">{{ i.issue_date|d }}</div>
+{% if i.credit_note_number %}<div class="small fw-normal"><span class="badge text-bg-warning">Düzeltme belgesi</span> <span class="num">{{ i.credit_note_number }}</span> · {{ i.credit_note_date|d }}</div>{% endif %}</td><td class="d-none d-md-table-cell">{{ i.issue_date|d }}</td><td class="text-end d-none d-md-table-cell">{{ i.net_amount|money }}</td>
 <td class="text-end d-none d-md-table-cell">{{ i.tax_amount|money }}</td><td class="text-end">{{ i.gross_amount|money(i.currency_code) }}</td>
 <td class="d-none d-sm-table-cell">{{ badge(i.efatura_status or 'PENDING')|safe }} <span class="small text-muted">{{ i.external_ref or '' }}</span></td>
 <td><a href="/topluluk/faturalar/{{ i.invoice_id }}.xml" class="btn btn-sm btn-outline-secondary"><i class="bi bi-filetype-xml"></i> XML</a></td></tr>
 {% else %}{% with cols=7, icon='bi-file-earmark-text', text='Henüz fatura yok', hint='Her yayın ödemesinde komisyon faturası otomatik düzenlenir.', href='', action='' %}{% include "_empty.html" %}{% endwith %}{% endfor %}
 </tbody></table>
+<p class="small text-muted mb-1">Yayın ödemesi geri alınırsa faturanın tamamı için düzeltme belgesi kendiliğinden düzenlenir.</p>
 <p class="small text-muted mb-0">Fatura numaraları boşluksuz verilir. e-Fatura XML'i UBL-TR yapısında temel alanlarla üretilir (test modu; GİB'e gerçek gönderim yapılmaz).</p>
 </div></div>
 {% endblock %}

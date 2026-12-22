@@ -965,5 +965,7 @@
 "Gerçekleşen kur farkı": "Realised FX difference",
 "Kârlı dönüşüm": "Conversions at a gain",
 "Zararlı dönüşüm": "Conversions at a loss",
-"Gerçekleşmemiş kur farkı": "Unrealised FX difference"
+"Gerçekleşmemiş kur farkı": "Unrealised FX difference",
+"Düzeltme belgesi": "Credit note",
+"Yayın ödemesi geri alınırsa faturanın tamamı için düzeltme belgesi kendiliğinden düzenlenir.": "If a post payment is reversed, a credit note for the full invoice is issued automatically."
 }

@@ -299,8 +299,11 @@ def wht_certificate(request: Request, month: str, currency: str):
 @router.get("/faturalar", response_class=HTMLResponse)
 def invoices(request: Request):
     u = require(request, *ROLE)
-    rows = db.query("""SELECT i.*, q.status AS efatura_status, q.external_ref FROM invoice i
+    # FR-49: ödeme ters çevrildiyse faturanın düzeltme belgesi (credit note) de gösterilir
+    rows = db.query("""SELECT i.*, q.status AS efatura_status, q.external_ref,
+                              cn.credit_note_number, cn.issue_date AS credit_note_date FROM invoice i
                          LEFT JOIN external_compliance_queue q ON q.reference_type='INVOICE' AND q.reference_id=i.invoice_id
+                         LEFT JOIN credit_note cn ON cn.original_invoice_id=i.invoice_id AND cn.status='ISSUED'
                         WHERE i.counterparty_id=%s ORDER BY i.invoice_id DESC""", (u["id"],))
     return render(request, "owner/invoices.html", rows=rows)
 

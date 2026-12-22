@@ -456,6 +456,9 @@ r = fin.post(f"/finans/yevmiye/{pay}/ters", data={"reason": "Yanlış topluluk"}
 check("ters kayıt: yayın ödemesi geri alınır", "ters kayıtla düzeltildi" in flash(r), flash(r))
 check("ters kayıt sonrası mutabakat tutarlı", recon_ok())
 check("ters çevrilen ödeme reklamverende işaretlenir", "Ters çevrildi" in adv.get("/reklamveren/islemler?tur=PAYOUT").text)
+# FR-49: geri alınan ödemenin komisyon faturasına düzeltme belgesi kendiliğinden düzenlenir, sahibin faturalarında görünür
+check("ters çevrilen ödemenin faturasına düzeltme belgesi düzenlenir (FR-49)",
+      re.search(r"Düzeltme belgesi</span> <span class=\"num\">MGI\d{13}", own.get("/topluluk/faturalar").text) is not None)
 check("yevmiye: geçersiz süzgeç hata vermez", fin.get("/finans/yevmiye?no=x&sayfa=-1").status_code == 200)
 
 # ---------- FR-11 ters ibraz: bakiyeden düşülür; kazanılınca geri açılır, kaybedilince kapanır ----------

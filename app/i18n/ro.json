@@ -965,5 +965,7 @@
 "Gerçekleşen kur farkı": "Diferență de curs realizată",
 "Kârlı dönüşüm": "Conversii cu câștig",
 "Zararlı dönüşüm": "Conversii cu pierdere",
-"Gerçekleşmemiş kur farkı": "Diferență de curs nerealizată"
+"Gerçekleşmemiş kur farkı": "Diferență de curs nerealizată",
+"Düzeltme belgesi": "Factură de stornare",
+"Yayın ödemesi geri alınırsa faturanın tamamı için düzeltme belgesi kendiliğinden düzenlenir.": "Dacă plata unei postări este anulată, se emite automat o factură de stornare pentru întreaga factură."
 }

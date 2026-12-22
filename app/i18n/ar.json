@@ -965,5 +965,7 @@
 "Gerçekleşen kur farkı": "فرق الصرف المحقق",
 "Kârlı dönüşüm": "تحويلات بربح",
 "Zararlı dönüşüm": "تحويلات بخسارة",
-"Gerçekleşmemiş kur farkı": "فرق الصرف غير المحقق"
+"Gerçekleşmemiş kur farkı": "فرق الصرف غير المحقق",
+"Düzeltme belgesi": "إشعار دائن",
+"Yayın ödemesi geri alınırsa faturanın tamamı için düzeltme belgesi kendiliğinden düzenlenir.": "إذا أُلغيت دفعة منشور، يُصدر إشعار دائن بكامل قيمة الفاتورة تلقائيًا."
 }
