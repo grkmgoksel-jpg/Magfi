@@ -351,7 +351,6 @@ docs/ekran/          ekran görüntüleri
 | FR-63 Telegram ile giriş / hesap bağlama | Profil → Telegram'ı bağla, Giriş → Telegram ile giriş, bot |
 | FR-64 bildirimler (Telegram, e-posta yedek) | `fn_notify`, `notify.py`, Bildirimler |
 | FR-65 / FR-37 çekimde tek kullanımlık kod | Para çek → doğrulama |
-| FR-30 yeni banka hesabına çekimde iki faktörlü doğrulama zorunlu | Para çek → doğrulama (FR-65 kodu); kodsuz çekim veritabanında reddedilir: `fn_withdrawal_complete` → MG015, kısıt → 23514; `tests/db/10_tests.sql` S30 |
 | FR-01, FR-08, FR-57 yükleme, durum makinesi, limit ve bedel | Bakiye yükle, `fn_topup_*` |
 | FR-23 kısmi ve tam iade (hizmet bedeli düşülür), FR-21 iade durumları | Bakiye yükle → Ödemelerim, `fn_topup_refund`, `tests/db/50_refunds.sql` |
 | FR-64 "rapor hazır" bildirimi: rapor arka planda hazırlanır, saklanır, hazır olunca bildirilir | Finans → Raporlar → *Hazırla ve bildir*, `report_export` |
@@ -389,10 +388,6 @@ docs/ekran/          ekran görüntüleri
 | NFR-04 değiştirilemez kayıt, kısıtlı DB kullanıcısı | `magfi_web` (magfi_app rolü), tetikleyiciler |
 | NFR-05 şifreli denetim izi | Denetim izi |
 | NFR-07 kişisel veri şifreleme | e-posta, IBAN, Telegram chat id (pgcrypto) |
-| NFR-06 finansal kayıtlar değiştirilemez, düzeltme ters kayıtla | `fn_append_only` tetikleyicileri (yevmiye, defter, vergi, kur defteri, denetim izi → MG005), Yevmiye → Ters kayıt (`sp_reverse_journal_entry`); `tests/db/10_tests.sql` S10, 150-REV |
-| NFR-08 şifreleme ve yetkili erişim | pgcrypto ile şifreli alanlar (`*_enc`: ad, vergi no, iletişim adresi, IBAN, KYC belgesi, denetim izi değerleri); `magfi_app` rolünün finansal tablolarda UPDATE/DELETE yetkisi yok (`095_roles.sql`); sayfa izinleri tek tablodan (`app/access.py`) |
-| NFR-10 sentetik veriyle test | `db/seed/demo.sql` (demo hesapları ve işlemleri), `tests/db/00_fixture.sql` (boş şemada test verisi), duman testi |
-| DR-10 kur tablosu: kaynak ve hedef para birimi, oran, kaynak adı, zaman damgası | `fx_rate` (`base_currency`, `quote_currency`, `rate`, `fx_provider_id` → `fx_provider.name`, `valid_from`, `fetched_at`) |
 | NFR-14 VTYS hata yönetimi | `db.run`, `error_code`, Hata günlüğü |
 | NFR-09 yanıt süresi, NFR-03 ölçeklenebilirlik | Bölüm 6, `tests/load_test.py`, `tests/test_perf.py`, migration 250 |
 | Reklam teklifi: vitrin, teklif, kabul / red, yayın, ödeme | Kampanya detayı → Topluluk vitrini, Topluluk → Reklam teklifleri, `fn_offer_*` |
