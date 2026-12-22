@@ -1226,5 +1226,9 @@
 "Kayıt tarihi": "Data înregistrării",
 "Kaydı gir": "Înregistrează",
 "Vergi kaydı girildi; {} ödeme için düzeltme vergi satırı yazıldı.": "Înregistrarea fiscală a fost salvată; linii de taxă de corecție scrise pentru {1} plăți.",
-"Vergi kaydı gerekiyor: {} için kayıt eşiği aşıldı ({}). Son kayıt tarihi {}; kaydı Finans › Kurallar'dan girin.": "Înregistrare fiscală necesară: pragul de înregistrare pentru {1} a fost depășit ({2}). Termen {3}; înregistrați-o din Finanțe › Reguli."
+"Vergi kaydı gerekiyor: {} için kayıt eşiği aşıldı ({}). Son kayıt tarihi {}; kaydı Finans › Kurallar'dan girin.": "Înregistrare fiscală necesară: pragul de înregistrare pentru {1} a fost depășit ({2}). Termen {3}; înregistrați-o din Finanțe › Reguli.",
+"Beklemede": "În așteptare",
+"yükleme beklemede": "alimentări în așteptare",
+"Ödemeniz güvenlik incelemesine alındı; inceleme olumlu sonuçlanınca bakiyenize geçer.": "Plata dvs. este în verificare de securitate; va fi adăugată la sold după o verificare favorabilă.",
+"{} {} tutarındaki bakiye yüklemeniz güvenlik incelemesine alındı. İnceleme olumlu sonuçlanınca bakiyenize geçer.": "Alimentarea dvs. de {1} {2} este în verificare de securitate. Va fi adăugată la sold după o verificare favorabilă."
 }

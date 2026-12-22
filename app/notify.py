@@ -46,6 +46,7 @@ TEMPLATES = {
     "PAYOUT_RELEASED": "{community} topluluğundaki yayın için bekleyen {amount} {currency} hakedişiniz kullanılabilir bakiyenize geçti; artık çekebilirsiniz.",
     "PAYOUT_DISPUTED": "{community} topluluğundaki yayın için bekleyen hakedişinizden {amount} {currency} reklamverenin itirazıyla geri alındı.",
     "REGISTRATION_DEADLINE": "Vergi kaydı gerekiyor: {country} için kayıt eşiği aşıldı ({reason}). Son kayıt tarihi {due}; kaydı Finans › Kurallar'dan girin.",
+    "TOPUP_HELD": "{amount} {currency} tutarındaki bakiye yüklemeniz güvenlik incelemesine alındı. İnceleme olumlu sonuçlanınca bakiyenize geçer.",
     "ALARM_RAISED": "Eşik alarmı: {metric} ölçütü eşiği aştı ({value} > {threshold}). Yönetim › Hata günlüğünden izleyin.",
     "BREACH_OPENED": "Kişisel veri ihlali kaydı #{incident} açıldı. Otoriteye bildirim için son zaman {deadline} ({hours} saat).",
     "KYC_APPROVED": "Kimlik ve ikametgah belgeleriniz onaylandı; eşik üzerindeki çekimleri yapabilirsiniz.",

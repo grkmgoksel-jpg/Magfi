@@ -381,6 +381,7 @@ db/
                      400 yaptırım taraması: liste sürümü, tarama kaydı, eşleşmede vaka ve çekim bekletme (fn_sanctions_*)
                      440 dönem sonu kur değerlemesi: kapanışta UNREALIZED kayıt, izleyen ayın ilk günü ters kayıt (fn_fx_revalue)
                      445 şüpheli işlem kuralları (yükleme–çekim döngüsü, çok hesaba çekim) ve yapılı STR yükü (fn_aml_str_payload)
+                     480 sahtekârlık kuralında yüklemeyi Beklemede tutma, vaka kararıyla onay ya da ret (FR-38)
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
@@ -407,7 +408,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 | FR-64 "rapor hazır" bildirimi: rapor arka planda hazırlanır, saklanır, hazır olunca bildirilir | Finans → Raporlar → *Hazırla ve bildir*, `report_export` |
 | FR-64 "dönem kapanışı" bildirimi: ay sonuna üç gün kala finansa hatırlatma, kapatılınca finans ve yönetime bilgi | Finans → Dönemler (son kapanış günü), `fn_period_close_reminders`, `fn_period_closed_notice`, `tests/db/95_period_close.sql` |
 | FR-64 "eksik stopaj belgesi" bildirimi; sahip panelinde stopaj belgeleri | Topluluk → Stopaj belgeleri, Finans → Stopaj belgeleri, `fn_wht_mark_overdue` (bildirim işçisi saatte bir), `tests/db/90_withholding.sql` |
-| FR-38 aynı IP'den 60 dakikada farklı ülke kartlarıyla yükleme denemesi → otomatik fraud vakası ve yönetici bildirimi | Yönetim → Şüpheli işlemler, `fn_card_attempt`, `fraud_rule`, `tests/db/80_fraud.sql` |
+| FR-38 aynı IP'den 60 dakikada farklı ülke kartlarıyla yükleme denemesi → otomatik fraud vakası ve yönetici bildirimi; ilgili yükleme Beklemede tutulur, vaka kapanınca bakiyeye geçer, STR'ye bildirilince reddedilir | Yönetim → Şüpheli işlemler, `fn_card_attempt`, `fraud_rule`, `tests/db/80_fraud.sql`, `tests/db/99_9_fraud_topup_hold.sql` |
 | FR-36 yaptırım taraması: kayıt ve çekim anında dış servisle tarama (test modunda taklit); eşleşmede uyum vakası, bekleyen çekimler Onay Bekliyor, vaka açıkken çekim işlenemez (MG046); liste sürümü değişince yeniden tarama işi | `app/services/sanctions.py`, Yönetim → Şüpheli işlemler, `fn_sanctions_record`, `tests/db/99_4_sanctions.sql`, `tests/test_sanctions.py` |
 | FR-34 / DR-14 segment değişikliği `fn_account_set_segment` ile ve `segment_history`'ye tarihçeli yazılır | `tests/db/99_3_data_subject_requests.sql` 390-f |
 | FR-35 son 30 günde eşiği aşan çekimde kimlik ve ikametgah belgesi zorunlu; FR-34 KYC durum tarihçesi | Topluluk → Kimlik doğrulama, Yönetim → Kimlik onayı, `fn_kyc_required`, `tests/db/70_kyc.sql` |

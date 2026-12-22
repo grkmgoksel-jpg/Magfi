@@ -148,7 +148,10 @@ def psp_result(request: Request, tid: int, result: str = Form(...), card_country
                                                         (tid, country, client_ip(request), u["id"])), u["id"], str(tid))
     if result == "ok":
         ref = "PSP-" + uuid.uuid4().hex[:10].upper()
-        db.run("topup_confirm", lambda cur: cur.execute("SELECT fn_topup_confirm(%s, %s, %s)", (tid, ref, u["id"])), u["id"], str(tid))
+        txn = db.run("topup_confirm", lambda cur: cur.execute("SELECT fn_topup_confirm(%s, %s, %s) AS txn", (tid, ref, u["id"])).fetchone()["txn"],
+                     u["id"], str(tid))
+        if txn is None:  # FR-38: sahtekârlık kuralı tetiklendi; ödeme uyum kararına kadar Beklemede
+            return redirect("/reklamveren", "warning", "Ödemeniz güvenlik incelemesine alındı; inceleme olumlu sonuçlanınca bakiyenize geçer.")
         return redirect("/reklamveren", "success", f"Ödeme onaylandı, bakiyeniz yüklendi. PSP referansı: {ref}")
     db.run("topup_fail", lambda cur: cur.execute("SELECT fn_transition_state('TOPUP', %s, 'FAILED', %s, 'Kart reddedildi (test)')",
                                                   (tid, u["id"])), u["id"], str(tid))

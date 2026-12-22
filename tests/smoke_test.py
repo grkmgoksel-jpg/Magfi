@@ -583,8 +583,11 @@ check("fraud: test ödeme sayfası kartın ülkesini sorar",
 card_attempt("10", "TR")
 r = card_attempt("10", "US")
 row = open_case()
-check("fraud: aynı IP'den TR ve US kartı → vaka açılır, ödeme engellenmez",
-      "Ödeme onaylandı" in flash(r) and "TR" in row and "US" in row, (flash(r), row[:300]))
+check("fraud: aynı IP'den TR ve US kartı → vaka açılır, ödeme Beklemede tutulur (FR-38)",
+      "güvenlik incelemesine alındı" in flash(r) and "TR" in row and "US" in row and "yükleme beklemede" in row, (flash(r), row[:400]))
+held_before = usd_balance()
+check("fraud: beklemedeki ödeme listede 'Beklemede', bakiyeye yansımaz",
+      "Beklemede" in adv.get("/reklamveren/bakiye-yukle").text.split('id="odemeler"')[1], held_before)
 case_id = re.search(r"/yonetim/supheli/(\d+)/karar", row)[1]
 r = admin.post(f"/yonetim/supheli/{case_id}/karar", data={"action": "REVIEW"})
 check("fraud: vaka incelemeye alınır", "incelemeye alındı" in flash(r) and "İncelemede" in open_case(), flash(r))
@@ -592,6 +595,8 @@ r = admin.post(f"/yonetim/supheli/{case_id}/karar", data={"action": "CLOSE", "no
 check("fraud: gerekçesiz kapatma reddedilir", "kapatıldı" not in flash(r) and open_case() != "", flash(r))
 r = admin.post(f"/yonetim/supheli/{case_id}/karar", data={"action": "CLOSE", "note": "Müşteri yurt dışı şirket kartı kullanıyor"})
 check("fraud: gerekçeyle kapatılır", "kapatıldı" in flash(r) and open_case() == "", flash(r))
+check("fraud: vaka kapanınca beklemedeki onaylı ödeme bakiyeye geçer", usd_balance() > held_before, (held_before, usd_balance()))
+check("fraud: serbest bırakma sonrası cüzdan = defter", recon_ok())
 card_attempt("10", "DE")
 row = open_case()
 case2 = re.search(r"/yonetim/supheli/(\d+)/karar", row)

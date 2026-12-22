@@ -1226,5 +1226,9 @@
 "Kayıt tarihi": "Data de registro",
 "Kaydı gir": "Registrar",
 "Vergi kaydı girildi; {} ödeme için düzeltme vergi satırı yazıldı.": "Registro fiscal gravado; linhas de imposto de correção escritas para {1} pagamentos.",
-"Vergi kaydı gerekiyor: {} için kayıt eşiği aşıldı ({}). Son kayıt tarihi {}; kaydı Finans › Kurallar'dan girin.": "Registro fiscal necessário: o limite de registro para {1} foi ultrapassado ({2}). Prazo {3}; registre em Finanças › Regras."
+"Vergi kaydı gerekiyor: {} için kayıt eşiği aşıldı ({}). Son kayıt tarihi {}; kaydı Finans › Kurallar'dan girin.": "Registro fiscal necessário: o limite de registro para {1} foi ultrapassado ({2}). Prazo {3}; registre em Finanças › Regras.",
+"Beklemede": "Em espera",
+"yükleme beklemede": "recargas em espera",
+"Ödemeniz güvenlik incelemesine alındı; inceleme olumlu sonuçlanınca bakiyenize geçer.": "Seu pagamento está em análise de segurança; será adicionado ao saldo quando a análise for aprovada.",
+"{} {} tutarındaki bakiye yüklemeniz güvenlik incelemesine alındı. İnceleme olumlu sonuçlanınca bakiyenize geçer.": "Sua recarga de {1} {2} está em análise de segurança. Será adicionada ao saldo quando a análise for aprovada."
 }

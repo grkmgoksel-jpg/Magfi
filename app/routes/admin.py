@@ -53,7 +53,8 @@ def aml_cases(request: Request):
                               a.details ->> 'list' AS list_version,
                               jsonb_array_length(COALESCE(a.details -> 'held_withdrawals', '[]')) AS held,
                               (a.details ->> 'withdrawn')::numeric AS withdrawn, (a.details ->> 'inflow')::numeric AS inflow,
-                              a.details ->> 'currency' AS cycle_currency, a.details ->> 'accounts' AS bank_accounts
+                              a.details ->> 'currency' AS cycle_currency, a.details ->> 'accounts' AS bank_accounts,
+                              (SELECT count(*) FROM topup t WHERE t.hold_case_id = a.aml_case_id AND t.status = 'ON_HOLD') AS held_topups
                          FROM aml_case a JOIN crm_account c USING (crm_account_id)
                          LEFT JOIN crm_account r ON r.crm_account_id = a.reviewed_by
                         ORDER BY (a.status IN ('OPEN','UNDER_REVIEW')) DESC, a.opened_at DESC LIMIT 100""")

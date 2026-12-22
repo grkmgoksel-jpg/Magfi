@@ -1226,5 +1226,9 @@
 "Kayıt tarihi": "Registration date",
 "Kaydı gir": "Record registration",
 "Vergi kaydı girildi; {} ödeme için düzeltme vergi satırı yazıldı.": "Tax registration recorded; correction tax lines written for {1} payments.",
-"Vergi kaydı gerekiyor: {} için kayıt eşiği aşıldı ({}). Son kayıt tarihi {}; kaydı Finans › Kurallar'dan girin.": "Tax registration required: the registration threshold for {1} was crossed ({2}). Registration deadline {3}; record it under Finance › Rules."
+"Vergi kaydı gerekiyor: {} için kayıt eşiği aşıldı ({}). Son kayıt tarihi {}; kaydı Finans › Kurallar'dan girin.": "Tax registration required: the registration threshold for {1} was crossed ({2}). Registration deadline {3}; record it under Finance › Rules.",
+"Beklemede": "On hold",
+"yükleme beklemede": "top-ups on hold",
+"Ödemeniz güvenlik incelemesine alındı; inceleme olumlu sonuçlanınca bakiyenize geçer.": "Your payment is under security review; it will be added to your balance once the review is cleared.",
+"{} {} tutarındaki bakiye yüklemeniz güvenlik incelemesine alındı. İnceleme olumlu sonuçlanınca bakiyenize geçer.": "Your top-up of {1} {2} is under security review. It will be added to your balance once the review is cleared."
 }

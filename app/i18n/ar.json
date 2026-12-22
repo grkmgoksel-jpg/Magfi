@@ -1226,5 +1226,9 @@
 "Kayıt tarihi": "تاريخ التسجيل",
 "Kaydı gir": "تسجيل القيد",
 "Vergi kaydı girildi; {} ödeme için düzeltme vergi satırı yazıldı.": "تم تسجيل القيد الضريبي؛ وكُتبت بنود ضريبة تصحيحية لـ {1} دفعات.",
-"Vergi kaydı gerekiyor: {} için kayıt eşiği aşıldı ({}). Son kayıt tarihi {}; kaydı Finans › Kurallar'dan girin.": "التسجيل الضريبي مطلوب: تم تجاوز حد التسجيل لـ {1} ({2}). الموعد النهائي {3}؛ سجّله من المالية › القواعد."
+"Vergi kaydı gerekiyor: {} için kayıt eşiği aşıldı ({}). Son kayıt tarihi {}; kaydı Finans › Kurallar'dan girin.": "التسجيل الضريبي مطلوب: تم تجاوز حد التسجيل لـ {1} ({2}). الموعد النهائي {3}؛ سجّله من المالية › القواعد.",
+"Beklemede": "قيد الانتظار",
+"yükleme beklemede": "عمليات شحن قيد الانتظار",
+"Ödemeniz güvenlik incelemesine alındı; inceleme olumlu sonuçlanınca bakiyenize geçer.": "دفعتك قيد المراجعة الأمنية؛ ستُضاف إلى رصيدك عند اجتياز المراجعة.",
+"{} {} tutarındaki bakiye yüklemeniz güvenlik incelemesine alındı. İnceleme olumlu sonuçlanınca bakiyenize geçer.": "عملية شحن رصيدك بمبلغ {1} {2} قيد المراجعة الأمنية. ستُضاف إلى رصيدك عند اجتياز المراجعة."
 }

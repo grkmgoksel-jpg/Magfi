@@ -62,7 +62,7 @@ STATUS_TR = {
     "UNDER_REVIEW": ("İncelemede", "warning"), "CLOSED_NO_ACTION": ("Sorun yok, kapandı", "secondary"),
     "REPORTED": ("Bildirildi", "danger"),
     "VERIFIED": ("Doğrulandı", "success"), "NONE": ("Belge yok", "secondary"), "REPLACED": ("Yenisiyle değişti", "secondary"),
-    "HELD": ("Bloke", "danger"), "RELEASED": ("Serbest", "success"), "COLLECTED": ("Geri alındı", "secondary"),
+    "HELD": ("Bloke", "danger"), "ON_HOLD": ("Beklemede", "warning"), "RELEASED": ("Serbest", "success"), "COLLECTED": ("Geri alındı", "secondary"),
     "PUBLISHED": ("Yayınlandı · onay bekliyor", "info"), "PAID": ("Ödendi", "success"),
     "REVERSED": ("Ters çevrildi", "secondary"),
 }

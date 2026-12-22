@@ -14,7 +14,7 @@ Sütunlar:
 Veritabanı testleri CI'da (`.github/workflows/testler.yml`, *veritabani* işi) temiz bir PostgreSQL 16 üzerinde her
 gönderimde çalışır. Duman testi (`tests/smoke_test.py`) ve diğer `tests/*.py` testleri *uctan-uca* ve *birim* işlerindedir.
 
-Durum özeti (bu sürümde): 115 gereksinimden **104 Karşılanıyor, 8 Kısmen, 3 Yok**. [M] öncelikli olup tam karşılanmayanlar: NFR-06.
+Durum özeti (bu sürümde): 115 gereksinimden **105 Karşılanıyor, 7 Kısmen, 3 Yok**. [M] öncelikli olup tam karşılanmayanlar: NFR-06.
 Satırlar her iş bittikçe güncellenir.
 
 ## Fonksiyonel gereksinimler (FR)
@@ -58,7 +58,7 @@ Satırlar her iş bittikçe güncellenir.
 | FR-35 | M | KYC eşiği | Karşılanıyor | 280 `fn_kyc_required`, `fn_kyc_upload`, `fn_kyc_review`; Topluluk → Kimlik doğrulama, Yönetim → Kimlik onayı | `tests/db/70_kyc.sql` 280-a…e | Test |
 | FR-36 | M | Yaptırım ve AML taraması | Karşılanıyor | 400 `sanctions_screening`, `sanctions_list_version`, `fn_sanctions_record`, `fn_sanctions_rescreen_targets`, çekim tetikleyicisi (MG046); `app/services/sanctions.py` (test modunda taklit); Yönetim → Şüpheli işlemler | `tests/db/99_4_sanctions.sql` 400-a…e; `tests/test_sanctions.py` | Test |
 | FR-37 | M | Çekimde iki faktörlü doğrulama | Karşılanıyor | 080 `fn_issue_otp`, `fn_verify_otp`; 040 `withdrawal` kısıtı; Para çek → doğrulama | `tests/db/10_tests.sql` S30(a…c) | Test |
-| FR-38 | S | Sahtekârlık uyarısı | Kısmen | 290 `fraud_rule`, `fn_card_attempt` (vaka + bildirim). Eksik: ilgili yüklemenin Beklemede tutulması | `tests/db/80_fraud.sql` 290-a…d | Test |
+| FR-38 | S | Sahtekârlık uyarısı | Karşılanıyor | 290 `fraud_rule`, `fn_card_attempt` (vaka + bildirim); `480_fraud_topup_hold.sql`: kural tetiklenince hesabın sonuçlanmamış yüklemeleri ON_HOLD (Beklemede, `hold_case_id`), PSP onayı bakiye yüklemez; vaka kapanınca onaylı yükleme bakiyeye geçer, STR'ye bildirilince reddedilir. Yönetim → Şüpheli işlemler | `tests/db/80_fraud.sql` 290-a…d; `tests/db/99_9_fraud_topup_hold.sql` 480-a…d | Test |
 | FR-39 | M | Aktör bazlı finansal raporlama | Karşılanıyor | Finans → Raporlar; Reklamveren ve Topluluk özetleri | `tests/test_report_totals.py`; `tests/smoke_test.py` | Test |
 | FR-40 | S | Tanımlı analitik sorgular | Karşılanıyor | 090 FR-40 (1)–(5) görünümleri; 340 materialized view'lar | `tests/db/97_report_matviews.sql`; `tests/test_report_totals.py` | Test |
 | FR-41 | M | Beyana hazır veri ve outbox | Karşılanıyor | 050 `external_compliance_queue`; `app/notify.py` (GİB e-Fatura işçisi) | `tests/test_efatura_xsd.py`; `tests/smoke_test.py` | Test |

@@ -37,7 +37,7 @@
       {% else %}
       <td class="num small">{{ a.ip or '–' }}</td>
       <td><span class="aml-countries">{{ a.countries or '–' }}</span></td>
-      <td class="text-end">{{ a.attempts }}</td>
+      <td class="text-end">{{ a.attempts }}{% if a.held_topups %}<div class="small held-topups"><span class="num">{{ a.held_topups }}</span> <span>yükleme beklemede</span></div>{% endif %}</td>
       {% endif %}
       <td>{{ badge(a.status)|safe }}{% if a.review_result %}<div class="small text-muted"><bdi dir="auto">{{ a.review_result }}</bdi>{% if a.reviewer %} · {{ a.reviewer }}{% endif %}</div>{% endif %}</td>
       <td class="text-end">{% if can_write and a.status in ('OPEN', 'UNDER_REVIEW') %}
