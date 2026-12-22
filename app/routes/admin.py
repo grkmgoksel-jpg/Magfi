@@ -107,7 +107,7 @@ def kyc_queue(request: Request):
 @router.get("/kimlik/belge/{did}")
 def kyc_document(request: Request, did: int):
     u = require_page(request, "/yonetim/kimlik")
-    d = db.one("""SELECT file_name, mime_type, pgp_sym_decrypt_bytea(content_enc, fn_data_key()) AS content
+    d = db.one("""SELECT file_name, mime_type, pgp_sym_decrypt_bytea(fn_pii(content_enc), fn_data_key()) AS content
                     FROM kyc_document WHERE kyc_document_id=%s""", (did,), actor=u["id"])
     if d is None:
         return redirect("/yonetim/kimlik", "warning", "Belge bulunamadı.")

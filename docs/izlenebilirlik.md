@@ -14,7 +14,7 @@ Sütunlar:
 Veritabanı testleri CI'da (`.github/workflows/testler.yml`, *veritabani* işi) temiz bir PostgreSQL 16 üzerinde her
 gönderimde çalışır. Duman testi (`tests/smoke_test.py`) ve diğer `tests/*.py` testleri *uctan-uca* ve *birim* işlerindedir.
 
-Durum özeti (bu sürümde): 115 gereksinimden **110 Karşılanıyor, 2 Kısmen, 3 Yok**. [M] öncelikli olup tam karşılanmayanlar: NFR-06.
+Durum özeti (bu sürümde): 115 gereksinimden **111 Karşılanıyor, 1 Kısmen, 3 Yok**. [M] öncelikli olup tam karşılanmayanlar: NFR-06.
 Satırlar her iş bittikçe güncellenir.
 
 ## Fonksiyonel gereksinimler (FR)
@@ -98,7 +98,7 @@ Satırlar her iş bittikçe güncellenir.
 | NFR-03 | M | ACID ve eşzamanlılık | Karşılanıyor | `app/db.py` `run` (SERIALIZABLE, yeniden deneme); satır kilitleri | `tests/test_perf.py`; `tests/load_test.py` | Test |
 | NFR-04 | M | Değiştirilemezlik | Karşılanıyor | 080 `fn_append_only` (MG005); 150 `sp_reverse_journal_entry`; 095 yetkiler | `tests/db/10_tests.sql` S10, S28, 150-REV | Test |
 | NFR-05 | M | Denetim izi | Karşılanıyor | 060 `audit_log`; 080 `fn_audit_row` (şifreli eski/yeni değer); Yönetim → Denetim izi | `tests/db/10_tests.sql` S10, S21(c); `tests/smoke_test.py` | Test |
-| NFR-06 | M | Veri koruma ve veri ikameti | Kısmen | 160 `data_region`, `residency_region`; pgcrypto; 390 veri sahibi hakları ve anonimleştirme. Eksik: bölge düğümlerine fiilî ayrım | `tests/db/15_regions_platforms.sql` S8(c) | Test |
+| NFR-06 | M | Veri koruma ve veri ikameti | Karşılanıyor | 160 `data_region`, `residency_region`; pgcrypto; 390 veri sahibi hakları ve anonimleştirme; 500 bölge düğümü: kişisel sütunlar (`pii_column`) bölgenin düğümü bağlıysa postgres_fdw ile o veritabanına yazılır, merkezde işaret kalır, `fn_pii` ile okunur; KZ'de bütün kişisel veri, SA'da e-belge yükleri (`scripts/region_node.py`). Düğüme ulaşılamazsa MG064 | `tests/db/15_regions_platforms.sql` S8(c); `tests/db/99_9_region_nodes.sql` 500-a/b; `tests/test_region_node.py` | Test |
 | NFR-07 | M | Güvenlik ve yetkilendirme | Karşılanıyor | 095 roller; `app/access.py`; `fn_login` (bcrypt, kilit); `*_enc` alanlar | `tests/db/10_tests.sql` S28; `tests/test_guard.py`; `tests/smoke_test.py` | Test |
 | NFR-08 | S | Performans | Karşılanıyor | 250, 495 indeksler; rapor ekranı en çok 500 satır, tamamı arka planda ("Hazırla ve bildir"); README bölüm 6. 1 milyon defter satırında kritik işlem p95 ≤ 25 ms, rapor ekranı ≤ 0,3 sn; 50 milyona doğrusal büyütülünce rapor ≈ 7 sn (hedef 30 sn). 50 milyonun kendisi disk isteyen makinede `--steps` ile ölçülür | `tests/test_volume.py`; `tests/test_perf.py`; `tests/load_test.py` | Test |
 | NFR-09 | S | Ölçeklenebilirlik | Karşılanıyor | 040 aylık bölümleme; 250, 350, 495 indeksler. 100 bin → 1 milyon defter satırı (10 kat): kritik işlemlerin p95'i büyümedi (0,5–0,7 kat), mimari değişmedi; 495 öncesi çekim talebi doğrusal büyüyordu | `tests/test_volume.py`; `tests/db/20_explain_partition.sql` DR-17 | Test |

@@ -326,9 +326,9 @@ def _seller_details(user):
         return None
     return db.run("seller_details_read", lambda cur: cur.execute(
         """SELECT c.party_type,
-                  CASE WHEN c.address_enc IS NOT NULL THEN pgp_sym_decrypt(c.address_enc, fn_data_key()) END AS address,
-                  CASE WHEN c.birth_date_enc IS NOT NULL THEN pgp_sym_decrypt(c.birth_date_enc, fn_data_key()) END AS birth_date,
-                  CASE WHEN c.registration_no_enc IS NOT NULL THEN pgp_sym_decrypt(c.registration_no_enc, fn_data_key()) END AS registration_no,
+                  CASE WHEN c.address_enc IS NOT NULL THEN pgp_sym_decrypt(fn_pii(c.address_enc), fn_data_key()) END AS address,
+                  CASE WHEN c.birth_date_enc IS NOT NULL THEN pgp_sym_decrypt(fn_pii(c.birth_date_enc), fn_data_key()) END AS birth_date,
+                  CASE WHEN c.registration_no_enc IS NOT NULL THEN pgp_sym_decrypt(fn_pii(c.registration_no_enc), fn_data_key()) END AS registration_no,
                   fn_seller_iban(c.crm_account_id) IS NOT NULL AS has_iban
              FROM crm_account c JOIN jurisdiction j ON j.jurisdiction_id = COALESCE(c.tax_residence_country_id, c.country_id)
             WHERE c.crm_account_id = %s AND j.residency_region = 'EU'""", (user["id"],)).fetchone(), user["id"], serializable=False)

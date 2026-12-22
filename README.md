@@ -317,6 +317,25 @@ Yük yokken sayfalar 6–17 ms'de açılır (sorgu planı ayarından önce 30–
 aynı dizüstü bilgisayarda çalıştı; 200 kullanıcıda bekleme süresini işçi sayısı belirler. Gerçek kullanıcılar
 sayfalar arasında birkaç saniye geçirdiği için 4 işçi aynı anda yaklaşık 1.000–1.500 etkin kullanıcıya yeter.
 
+### Veri ikameti: bölge düğümü (NFR-06)
+
+Her kayıt bir veri ikamet bölgesi taşır (`residency_region`: hesap, cüzdan, belge, dış sistem kuyruğu). Yerelleştirme
+kısıtı olan bölgenin kişisel verisi o bölgenin veritabanında tutulabilir (migration 500):
+
+```bash
+python scripts/region_node.py --region KZ                                # Kazakistan: bütün kişisel veri tabloları
+python scripts/region_node.py --region SA --tables external_compliance_queue   # Suudi Arabistan: e-belge yükleri
+```
+
+Betik bölge veritabanını açar (üretimde `--node-host … --no-create` ile o bölgedeki sunucu verilir), postgres_fdw ile
+bağlar ve bölgenin mevcut verisini taşır. Sonra şifreli kişisel sütunlar (ad, vergi no, adres, doğum tarihi, sicil no,
+iletişim adresi, KYC belgesi, IBAN, veri sahibi dökümü, e-belge/bildirim yükü; liste `pii_column` tablosunda) yazılırken
+tetikleyici değeri düğüme yazar, merkezde `MGNODE|KZ|<uuid>` işareti kalır. Okuyan fonksiyonlar `fn_pii` ile düğümden
+getirir; değer değişince ya da satır silinince (anonimleştirme, saklama süresi) düğümdeki eski değer de silinir, geri
+alınan işlem düğümde artık bırakmaz. Düğüme ulaşılamazsa işlem MG064 ile durur, veri boş görünmez. Defter ve finans
+tabloları kişisel veri taşımaz (takma adlı hesap kimliği, DR-22), merkezde kalır. Merkez yedeği düğümdeki veriyi içermez;
+düğüm bölgede ayrıca yedeklenir. `tests/test_region_node.py` uçtan uca dener (20 kontrol).
+
 ### Yedekleme ve felaket kurtarma (NFR-12)
 
 | Hedef (öneri, şirketle kesinleşecek) | Değer | Bu depodaki durum |
@@ -414,6 +433,7 @@ db/
                      485 PSP ücret tarifesi ve ücretin ayrı gider kaydı (FR-55)
                      490 DAC7 satıcı verisi: şifreli adres, doğum tarihi, sicil no, IBAN (FR-42)
                      495 yevmiye kaydında kaynak işlem indeksi (NFR-08, NFR-09)
+                     500 veri ikameti: bölge düğümü, kişisel verinin postgres_fdw ile bölge veritabanında tutulması (NFR-06)
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
@@ -488,6 +508,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 | NFR-07 kısıtlı DB kullanıcısı ve rol tabanlı sayfa izinleri | `magfi_web` (magfi_app rolünün finansal tablolarda UPDATE/DELETE yetkisi yok, `095_roles.sql`), `app/access.py` |
 | NFR-05 şifreli denetim izi | Denetim izi |
 | NFR-06 / NFR-07 kişisel ve hassas veri şifreleme | pgcrypto: ad, vergi no, iletişim adresi, IBAN, KYC belgesi, Telegram chat id, denetim izi değerleri (`*_enc`) |
+| NFR-06 veri ikameti: bölge düğümü | Bölüm 6, `scripts/region_node.py`, migration 500, `tests/test_region_node.py`, `tests/db/99_9_region_nodes.sql` |
 | NFR-11 sabit tohumlu sentetik veriyle tekrarlanabilir test | `db/seed/demo.sql`, `tests/db/00_fixture.sql`, duman testi |
 | DR-04 kur tablosu: kaynak ve hedef para birimi, oran, sağlayıcı, zaman damgası | `fx_rate` (`base_currency`, `quote_currency`, `rate`, `fx_provider_id`, `valid_from`, `fetched_at`) |
 | NFR-14 VTYS hata yönetimi | `db.run`, `error_code`, Hata günlüğü |

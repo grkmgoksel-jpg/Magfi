@@ -152,6 +152,9 @@ jobs:
       - name: "Hacim: 10 kat defterde kritik işlem ve rapor süresi (NFR-08, NFR-09)"
         shell: bash
         run: python tests/test_volume.py --steps 20000,200000 --repeat 10
+      - name: "Veri ikameti: Kazakistan ve Suudi Arabistan bölge düğümü (NFR-06)"
+        shell: bash
+        run: python tests/test_region_node.py
       - name: Sunucuyu başlat ve duman testini çalıştır
         shell: bash
         run: |
