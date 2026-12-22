@@ -34,7 +34,9 @@
 <table class="table table-sm align-middle"><thead><tr>{% for c in cols %}<th>{{ c[1] }}</th>{% endfor %}</tr></thead><tbody>
 {% for r in rows %}<tr>{% for c in cols %}{% set v = r[c[0]] %}<td>{% if v is number and v is not integer %}{{ v|money }}{% elif v is not none and v.strftime is defined %}{{ v|d }}{% else %}{{ v if v is not none else '' }}{% endif %}</td>{% endfor %}</tr>
 {% else %}<tr><td colspan="{{ cols|length }}" class="text-muted">Veri yok.</td></tr>{% endfor %}
-</tbody></table></div></div>
+</tbody></table>
+{% if truncated %}<div class="small text-muted report-truncated"><i class="bi bi-info-circle"></i> Ekranda en yeni {{ screen_rows }} satır gösteriliyor. Tamamı için "Hazırla ve bildir" düğmesini kullanın.</div>{% endif %}
+</div></div>
 {% if exports %}
 <div class="card mt-4"><div class="card-body">
   <h5 class="card-title">Hazırlanan raporlar</h5>

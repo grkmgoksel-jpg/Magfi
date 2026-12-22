@@ -149,6 +149,9 @@ jobs:
         if: runner.os == 'Windows'   # Linux işinde PostgreSQL kapsayıcıda; geçici küme için initdb yok
         shell: bash
         run: python tests/test_pitr.py
+      - name: "Hacim: 10 kat defterde kritik işlem ve rapor süresi (NFR-08, NFR-09)"
+        shell: bash
+        run: python tests/test_volume.py --steps 20000,200000 --repeat 10
       - name: Sunucuyu başlat ve duman testini çalıştır
         shell: bash
         run: |

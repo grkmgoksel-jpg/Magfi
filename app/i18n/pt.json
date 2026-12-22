@@ -1258,5 +1258,6 @@
 "Sicil no": "N.º de registro",
 "IBAN": "IBAN",
 "Satıcı bilgisi": "Dados do vendedor",
-"Tam": "Completo"
+"Tam": "Completo",
+"Ekranda en yeni {} satır gösteriliyor. Tamamı için \"Hazırla ve bildir\" düğmesini kullanın.": "Mostrando as {1} linhas mais recentes. Use \"Preparar e notificar\" para o relatório completo."
 }

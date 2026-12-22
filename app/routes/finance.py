@@ -575,9 +575,14 @@ def _report_year(yil):
     return min(max(y, 2023), this)
 
 
-def _report_rows(r, yil):
-    sql = REPORTS[r][1]
-    rows = db.query(sql, {"yil": yil} if r in YEAR_REPORTS else None)
+SCREEN_ROWS = 500   # NFR-08: ekranda en çok bu kadar satır; tamamı arka planda hazırlanır (hacimle büyüyen rapor sayfayı tutmaz)
+
+
+def _report_rows(r, yil, limit=None):
+    sql, params = REPORTS[r][1], ({"yil": yil} if r in YEAR_REPORTS else {})
+    if limit:   # rapor sorguları ORDER BY ile biter; sınır en yeni satırları bırakır
+        sql, params = sql + " LIMIT %(lim)s", {**params, "lim": limit + 1}
+    rows = db.query(sql, params or None)
     if r == "dac7":
         for row in rows:
             row["reportable_label"] = "Evet" if row["reportable"] else "Hayır (alt sınırın altında)"
@@ -615,8 +620,10 @@ def reports(request: Request, r: str = "vergi", yil: str = None):
                                 (SELECT seller_count FROM dac7_filing WHERE reporting_year = %(y)s) AS queued
                            FROM (SELECT 1) x LEFT JOIN dac7_scope s ON s.reporting_year = %(y)s
                            LEFT JOIN crm_account a ON a.crm_account_id = s.decided_by""", {"y": year})
+    rows = _report_rows(r, year, SCREEN_ROWS)
     return render(request, "fin/reports.html", reports=REPORTS, current=r, title=title, cols=cols,
-                  rows=_report_rows(r, year), exports=exports, refreshed=refreshed, year=year,
+                  rows=rows[:SCREEN_ROWS], truncated=len(rows) > SCREEN_ROWS, screen_rows=SCREEN_ROWS,
+                  exports=exports, refreshed=refreshed, year=year,
                   yearly=r in YEAR_REPORTS, years=list(range(dt.date.today().year, 2022, -1)), dac7=dac7)
 
 

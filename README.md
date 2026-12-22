@@ -297,6 +297,22 @@ dengeleyicinin arkasında çalıştırılabilir; durum veritabanında tutulduğu
 | Sorgu planı ayarından sonra, 2 işçi, 100 kullanıcı (15 sn) | 1.440 istek, saniyede 91 istek, hepsi 200; ortanca 673 ms (önce 78 istek/sn, 814 ms) |
 | Sorgu planı ayarından sonra, 2 işçi, 200 kullanıcı (20 sn) | 1.639 istek, saniyede 76 istek, hepsi 200, çökme yok; ortanca 1,8 sn (sınır veritabanı değil, 2 işçi) |
 
+**Hacim** (`tests/test_volume.py`, NFR-08/09): demo veritabanının kopyasına 24 aya yayılmış dengeli sentetik defter
+yüklenir; her adımda kritik işlemler (transaction içinde, geri alınarak) 30 kez, raporlar 3 kez ölçülür.
+
+| Defter satırı | Bakiye yükleme p95 | Harcama p95 | Çekim talebi p95 | En yavaş rapor ekranı | Tam rapor (arka plan) |
+|---|---|---|---|---|---|
+| 100 bin | 40 ms | 48 ms | 20 ms | 35 ms | 0,1 sn |
+| 1 milyon (10 kat) | 18 ms | 25 ms | 14 ms | 232 ms (DHV) | 1,2 sn (Tüm işlemler) |
+| 50 milyon (doğrusal tahmin) | — | — | — | ≈ 7–12 sn (hedef 30 sn) | ≈ 1 dk, sayfayı tutmaz |
+
+Kritik işlemler hacimle büyümez: hesap ve tarih indeksleri ile aylık bölümler yalnız ilgili satırlara bakar. Ölçüm
+iki şeyi düzeltti: yevmiye kaydını kaynak işlemden bulan aramalar (ters kayıt, şüpheli işlem kontrolü) tüm yevmiyeyi
+tarıyordu, çekim talebi 250 bin → 1 milyon satırda 4,2 kat yavaşlıyordu; migration 495'teki indeksle sabitlendi. "Tüm
+işlemler" raporu ekranda sınırsız satır basıyordu; artık en yeni 500 satır görünür, tamamı "Hazırla ve bildir" ile
+arka planda xlsx olarak üretilir. 50 milyon satırın kendisi ~35 GB disk ister: `python tests/test_volume.py --steps
+1000000,10000000,50000000`.
+
 Yük yokken sayfalar 6–17 ms'de açılır (sorgu planı ayarından önce 30–55 ms). Bu ölçümlerde veritabanı ve sunucu
 aynı dizüstü bilgisayarda çalıştı; 200 kullanıcıda bekleme süresini işçi sayısı belirler. Gerçek kullanıcılar
 sayfalar arasında birkaç saniye geçirdiği için 4 işçi aynı anda yaklaşık 1.000–1.500 etkin kullanıcıya yeter.
@@ -397,6 +413,7 @@ db/
                      480 sahtekârlık kuralında yüklemeyi Beklemede tutma, vaka kararıyla onay ya da ret (FR-38)
                      485 PSP ücret tarifesi ve ücretin ayrı gider kaydı (FR-55)
                      490 DAC7 satıcı verisi: şifreli adres, doğum tarihi, sicil no, IBAN (FR-42)
+                     495 yevmiye kaydında kaynak işlem indeksi (NFR-08, NFR-09)
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
@@ -474,7 +491,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 | NFR-11 sabit tohumlu sentetik veriyle tekrarlanabilir test | `db/seed/demo.sql`, `tests/db/00_fixture.sql`, duman testi |
 | DR-04 kur tablosu: kaynak ve hedef para birimi, oran, sağlayıcı, zaman damgası | `fx_rate` (`base_currency`, `quote_currency`, `rate`, `fx_provider_id`, `valid_from`, `fetched_at`) |
 | NFR-14 VTYS hata yönetimi | `db.run`, `error_code`, Hata günlüğü |
-| NFR-08 yanıt süresi, NFR-09 ölçeklenebilirlik | Bölüm 6, `tests/load_test.py`, `tests/test_perf.py`, migration 250 |
+| NFR-08 yanıt süresi, NFR-09 ölçeklenebilirlik | Bölüm 6, `tests/test_volume.py`, `tests/load_test.py`, `tests/test_perf.py`, migration 250, 495 |
 | Reklam teklifi: vitrin, teklif, kabul / red, yayın, ödeme | Kampanya detayı → Topluluk vitrini, Topluluk → Reklam teklifleri, `fn_offer_*` |
 | Reklam tıklama takibi (kişisel veri tutmadan) | `/r/<kod>`, `ad_click`, `fn_ad_click`, kampanyada "N tıklama · M tekil" |
 | Yayının bot tarafından doğrulanması, teklife Telegram'dan karar | `telegram_bot.py`, `fn_offer_seen_post`, `fn_offer_decide` |

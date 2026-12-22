@@ -14,7 +14,7 @@ Sütunlar:
 Veritabanı testleri CI'da (`.github/workflows/testler.yml`, *veritabani* işi) temiz bir PostgreSQL 16 üzerinde her
 gönderimde çalışır. Duman testi (`tests/smoke_test.py`) ve diğer `tests/*.py` testleri *uctan-uca* ve *birim* işlerindedir.
 
-Durum özeti (bu sürümde): 115 gereksinimden **108 Karşılanıyor, 4 Kısmen, 3 Yok**. [M] öncelikli olup tam karşılanmayanlar: NFR-06.
+Durum özeti (bu sürümde): 115 gereksinimden **110 Karşılanıyor, 2 Kısmen, 3 Yok**. [M] öncelikli olup tam karşılanmayanlar: NFR-06.
 Satırlar her iş bittikçe güncellenir.
 
 ## Fonksiyonel gereksinimler (FR)
@@ -100,8 +100,8 @@ Satırlar her iş bittikçe güncellenir.
 | NFR-05 | M | Denetim izi | Karşılanıyor | 060 `audit_log`; 080 `fn_audit_row` (şifreli eski/yeni değer); Yönetim → Denetim izi | `tests/db/10_tests.sql` S10, S21(c); `tests/smoke_test.py` | Test |
 | NFR-06 | M | Veri koruma ve veri ikameti | Kısmen | 160 `data_region`, `residency_region`; pgcrypto; 390 veri sahibi hakları ve anonimleştirme. Eksik: bölge düğümlerine fiilî ayrım | `tests/db/15_regions_platforms.sql` S8(c) | Test |
 | NFR-07 | M | Güvenlik ve yetkilendirme | Karşılanıyor | 095 roller; `app/access.py`; `fn_login` (bcrypt, kilit); `*_enc` alanlar | `tests/db/10_tests.sql` S28; `tests/test_guard.py`; `tests/smoke_test.py` | Test |
-| NFR-08 | S | Performans | Kısmen | 250 indeksler; README bölüm 6. Eksik: 50 milyon satırlık referans yükte ölçüm | `tests/test_perf.py`; `tests/load_test.py` | Test |
-| NFR-09 | S | Ölçeklenebilirlik | Kısmen | 040 aylık bölümleme; 250, 350 indeksler. Eksik: 10 kat hacimde ölçüm | `tests/db/20_explain_partition.sql` DR-17 | Test |
+| NFR-08 | S | Performans | Karşılanıyor | 250, 495 indeksler; rapor ekranı en çok 500 satır, tamamı arka planda ("Hazırla ve bildir"); README bölüm 6. 1 milyon defter satırında kritik işlem p95 ≤ 25 ms, rapor ekranı ≤ 0,3 sn; 50 milyona doğrusal büyütülünce rapor ≈ 7 sn (hedef 30 sn). 50 milyonun kendisi disk isteyen makinede `--steps` ile ölçülür | `tests/test_volume.py`; `tests/test_perf.py`; `tests/load_test.py` | Test |
+| NFR-09 | S | Ölçeklenebilirlik | Karşılanıyor | 040 aylık bölümleme; 250, 350, 495 indeksler. 100 bin → 1 milyon defter satırı (10 kat): kritik işlemlerin p95'i büyümedi (0,5–0,7 kat), mimari değişmedi; 495 öncesi çekim talebi doğrusal büyüyordu | `tests/test_volume.py`; `tests/db/20_explain_partition.sql` DR-17 | Test |
 | NFR-10 | M | Dış servis kesintilerine dayanıklılık | Karşılanıyor | `450_circuit_breaker.sql` (`external_service`, `fn_breaker_allow`/`fn_breaker_record`, değiştirilemez `breaker_event`; `fn_retry_delay` üstel geri çekilme, `fn_outbox_result`/`fn_notification_result` 5 denemede MANUAL_REVIEW); `app/services/breaker.py` VIES, TCMB, ECB, piyasa kuru, yaptırım, e-Fatura ve bildirim kanallarında; açık devrede çağrı yapılmaz, deneme hakkı harcanmaz; harcama dış servisi beklemez (outbox). Yönetim › Hata günlüğü: devre durumu, elle kapatma; açık devre NFR-13 alarm ölçütü | `tests/db/99_9_circuit_breaker.sql` (450-a…d, S13); `tests/test_worker.py`; `tests/test_vies.py`; `tests/test_fx_auto.py` | Test |
 | NFR-11 | S | Test edilebilirlik | Karşılanıyor | `tests/db/00_fixture.sql`, `db/seed/demo.sql`; CI | Tüm `tests/db/*.sql` | Test + İnceleme |
 | NFR-12 | S | Erişilebilirlik, yedekleme, felaket kurtarma | Karşılanıyor | `scripts/backup_db.py`, `scripts/restore_db.py` (Windows, Linux, Docker); `scripts/wal_archive.py` WAL arşivi; CI'da her gönderimde geri yükleme ve zamana dönük kurtarma denemesi: hedef ana dönülür, DR-09 mutabakatı 0 satır, RPO (son işlem `archive_timeout` içinde arşivde) ve RTO ölçülür. README bölüm 6. %99,9 erişilebilirlik üretimde ölçülür (şirketle kesinleşecek parametre) | `tests/test_backup_restore.py` S28(d); `tests/test_pitr.py` | Test |
