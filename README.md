@@ -341,9 +341,13 @@ scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü ü
 tests/               duman testi, birim testleri, tests/db (VTYS testleri), screenshots.py
 .github/workflows/   testler.yml: Windows / macOS / Linux üzerinde otomatik testler
 docs/ekran/          ekran görüntüleri
+docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 ```
 
 ## 8. Gereksinimlerin uygulamadaki karşılığı
+
+115 gereksinimin (62 FR, 13 NFR, 30 DR ve v3.0'ın 10 gereksinimi) tamamı için durum, yer ve doğrulayan test
+[`docs/izlenebilirlik.md`](docs/izlenebilirlik.md) dosyasındadır. Aşağıdaki tablo ekrandan izlenebilen başlıca karşılıkları özetler.
 
 | Gereksinim | Nerede |
 |---|---|

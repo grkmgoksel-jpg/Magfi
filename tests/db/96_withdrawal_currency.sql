@@ -26,7 +26,7 @@ DO $$ DECLARE v_je BIGINT; v_now TIMESTAMPTZ := now(); v_w BIGINT; v_t NUMERIC; 
   ASSERT (SELECT fx_rate_id = v_fx AND target_currency = 'CHF' FROM withdrawal WHERE withdrawal_id = v_w), 'kur kimliği saklanmalı';
   BEGIN PERFORM fn_withdrawal_set_target(v_w, 'CHF', 5); RAISE EXCEPTION 'başkasının çekimi değiştirildi';
   EXCEPTION WHEN SQLSTATE 'MG018' THEN NULL; END;
-  RAISE NOTICE 'PASS 330-a hedef para birimi ve tutarı talep anındaki kurla sabitlenir (FR-14 kur kimliği)';
+  RAISE NOTICE 'PASS 330-a hedef para birimi ve tutarı talep anındaki kurla sabitlenir (FR-15 kur kimliği)';
 
   UPDATE withdrawal SET two_factor_verified_at = now() WHERE withdrawal_id = v_w;
   PERFORM fn_withdrawal_complete(v_w, 4);
