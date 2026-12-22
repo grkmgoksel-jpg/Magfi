@@ -209,7 +209,8 @@ psql -U postgres -d magfi_test -f tests/db/98_fx_difference.sql       # kambiyo 
 ```
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
-Windows, macOS ve Linux'ta Python 3.11 ve 3.13 ile; uçtan uca test (şema + demo verisi + 271 kontrol) Linux ve
+Windows, macOS ve Linux'ta Python 3.11 ve 3.13 ile; `tests/db/` altındaki SQL testleri Linux'ta demo verisi olmayan
+boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); uçtan uca test (şema + demo verisi + 271 kontrol) Linux ve
 Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görünür.
 
 > Duman testi Telegram botunu da sınar: kanal gönderisi botun kendi koduyla (`telegram_bot.handle_post`) gerçek

@@ -46,6 +46,47 @@ jobs:
       - name: Telegram teklif işleri (Kabul/Reddet düğmeleri, takip bağlantılı gönderi)
         run: python tests/test_telegram_offers.py
 
+  veritabani:
+    name: Veritabanı testleri (tests/db, boş şema)
+    runs-on: ubuntu-latest
+    env:
+      DB_NAME: magfi_test
+      DB_ADMIN_PASSWORD: postgres
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: PostgreSQL
+        run: |
+          docker run -d --name pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=magfi_test -p 5432:5432 postgres:16
+          for i in $(seq 1 30); do docker exec pg pg_isready -U postgres && break; sleep 1; done
+      - name: Şemayı kur (demo verisi olmadan)
+        run: python scripts/setup_db.py
+      - name: SQL testlerini sırayla çalıştır (00_fixture → 98_fx_difference)
+        run: |
+          # Testler PASS satırlarını RAISE NOTICE ile yazar, başarısızlıkta ASSERT/RAISE ile hata verir.
+          # ON_ERROR_STOP ilk hatada psql'i durdurur; ayrıca "FAIL" ile başlayan bir bildirim de işi kırar.
+          # (Düz "FAIL" araması yapılmaz: "PASS S14(a) FAILED → REFUNDED_FULL" gibi başarılı satırlar var.)
+          set -o pipefail
+          for f in tests/db/*.sql; do
+            echo "::group::$f"
+            psql -v ON_ERROR_STOP=1 -d "$DB_NAME" -f "$f" 2>&1 | tee -a db_test.log
+            echo "::endgroup::"
+          done
+          if grep -E "(NOTICE|WARNING|INFO):\s+FAIL" db_test.log; then
+            echo "::error::Başarısız veritabanı testi var"; exit 1
+          fi
+          echo "$(grep -c 'NOTICE:  PASS' db_test.log) PASS"
+      - name: Hatanın özeti
+        if: failure()
+        run: grep -E "ERROR|FAIL|CONTEXT" db_test.log | head -10 | cut -c1-300 | sed 's/^/::error::/' || true
+
   uctan-uca:
     name: Uçtan uca (${{ matrix.os }}, gerçek PostgreSQL)
     runs-on: ${{ matrix.os }}
