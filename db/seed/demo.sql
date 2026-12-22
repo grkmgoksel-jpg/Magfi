@@ -39,6 +39,15 @@ INSERT INTO limit_fee_rule (currency_code, operation_type, min_amount, max_amoun
  ('TRY','WITHDRAWAL', 100, 1000000, 0, 0, daterange('2025-01-01', NULL)),
  ('RON','WITHDRAWAL', 50, 100000, 0, 0, daterange('2025-01-01', NULL));
 
+-- FR-55 ödeme sağlayıcısının ücret tarifesi (örnek): kart işlem ücreti ve ters ibraz ücreti, Magfi'nin gideri
+INSERT INTO psp_fee_rule (fee_type, currency_code, rate, fixed_amount, valid_period) VALUES
+ ('TRANSACTION','USD', 0.029, 0.30, daterange('2025-01-01', NULL)),
+ ('TRANSACTION','EUR', 0.025, 0.25, daterange('2025-01-01', NULL)),
+ ('TRANSACTION','TRY', 0.0199, 0,   daterange('2025-01-01', NULL)),
+ ('CHARGEBACK', 'USD', 0, 15,       daterange('2025-01-01', NULL)),
+ ('CHARGEBACK', 'EUR', 0, 15,       daterange('2025-01-01', NULL)),
+ ('CHARGEBACK', 'TRY', 0, 450,      daterange('2025-01-01', NULL));
+
 -- Yasal saklama süreleri (FR-44, DR-19) artık 370_data_subject_requests.sql'de: anonimleştirme ve silme koruması
 -- bu kurallara dayandığı için demo verisi olmayan kurulumda da bulunmaları gerekir.
 

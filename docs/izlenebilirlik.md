@@ -14,7 +14,7 @@ Sütunlar:
 Veritabanı testleri CI'da (`.github/workflows/testler.yml`, *veritabani* işi) temiz bir PostgreSQL 16 üzerinde her
 gönderimde çalışır. Duman testi (`tests/smoke_test.py`) ve diğer `tests/*.py` testleri *uctan-uca* ve *birim* işlerindedir.
 
-Durum özeti (bu sürümde): 115 gereksinimden **105 Karşılanıyor, 7 Kısmen, 3 Yok**. [M] öncelikli olup tam karşılanmayanlar: NFR-06.
+Durum özeti (bu sürümde): 115 gereksinimden **106 Karşılanıyor, 6 Kısmen, 3 Yok**. [M] öncelikli olup tam karşılanmayanlar: NFR-06.
 Satırlar her iş bittikçe güncellenir.
 
 ## Fonksiyonel gereksinimler (FR)
@@ -75,7 +75,7 @@ Satırlar her iş bittikçe güncellenir.
 | FR-52 | M | İşlemi yapan tüzel kişilik seçim kuralı | Karşılanıyor | `455_entity_selection.sql`: `entity_selection_rule` (komisyon faturası BILLING / topluluk ödemesi PAYOUT ayrı; reklamveren ülkesi, topluluk ülkesi, statü, para birimi, hizmet türü; geçerlilik tarihli, çakışmasız, değiştirilemez), `fn_select_entity` en özel kural, `fn_entity_rule_set` (MG059); `fn_campaign_payout` faturayı seçilen tüzel kişiliğin serisinden keser, `billing_entity_id`/`payout_entity_id` ile `billing_rule_id`/`payout_rule_id` işlem kaydında. Kural yoksa varsayılan tüzel kişilik. Finans › Kurallar | `tests/db/99_9_entity_selection.sql` (455-a…c, S22) | Test |
 | FR-53 | S | Kur teklifi ve kur sapma kontrolü | Karşılanıyor | 010 `max_deviation_pct`, `review_status`; 080 `fn_import_tcmb_xml` | `tests/db/10_tests.sql` S31(c) | Test |
 | FR-54 | S | Hakediş bekleme süresi, itiraz ve geri alma | Karşılanıyor | 415 `payout_hold_rule` (yargı alanı/segment, gün, geçerlilik tarihli; MG048), `payout_hold`, `payout_dispute` (değiştirilemez, gerekçeli), `fn_campaign_payout` (bloke bakiyeye), `fn_payout_dispute` (ters yönlü kayıt; MG049), `fn_payout_release_due` (saatlik iş, `reminders.run_now`), `v_payout_hold`; Topluluk paneli, Finans → Ters ibraz, Finans → Kurallar; 460 serbest kalma ve itiraz bildirimi (`tests/db/99_9_payout_alarm_notifications.sql` 460-a, b) | `tests/db/99_5_payout_hold.sql` 415-a…f (S25(a): 240 USD'nin 40'ı geri alınır, kalan 200 süre dolunca kullanılabilir) | Test |
-| FR-55 | S | Ters ibraz itirazı, PSP ücretleri, alacak silme | Kısmen | 270 `fn_chargeback_resolve` (kazanıldı / kaybedildi), 150 maker-checker. Eksik: PSP ücretinin ayrı gider kalemi | `tests/db/60_chargebacks.sql` 270-d, 270-e | Test |
+| FR-55 | S | Ters ibraz itirazı, PSP ücretleri, alacak silme | Karşılanıyor | 270 `fn_chargeback_resolve` (kazanıldı / kaybedildi), 150 maker-checker; `485_psp_fees.sql`: `psp_fee_rule` (kart işlem ve ters ibraz ücreti, oran + sabit, çakışmasız, MG062), olayla aynı işlemde ayrı FEE kaydı (PSP ücret gideri B / PSP takas A), `psp_fee` değiştirilemez, `v_psp_fees` aylık. Finans → Kurallar, Ters ibraz | `tests/db/60_chargebacks.sql` 270-d, 270-e; `tests/db/99_9_psp_fees.sql` 485-a…c | Test |
 | FR-56 | S | Dış mutabakat (PSP ve banka) | Karşılanıyor | 050 `psp_statement`; 090 DR-09 (4); Finans → Mutabakat (ekstre yükleme) | `tests/smoke_test.py` (mutabakat) | Test |
 | FR-57 | S | Limit ve ücret yönetimi | Karşılanıyor | 030 `limit_fee_rule`; 110 yükleme ve çekim sınırları | `tests/smoke_test.py` (asgari çekim, hizmet bedeli) | Test |
 | FR-58 | S | İndirilecek KDV (girdi KDV'si) | Yok | Yalnız `tax_line.is_input_vat` sütunu | – | Test + İnceleme |

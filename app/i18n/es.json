@@ -1230,5 +1230,20 @@
 "Beklemede": "En espera",
 "yükleme beklemede": "recargas en espera",
 "Ödemeniz güvenlik incelemesine alındı; inceleme olumlu sonuçlanınca bakiyenize geçer.": "Su pago está en revisión de seguridad; se añadirá a su saldo cuando la revisión sea favorable.",
-"{} {} tutarındaki bakiye yüklemeniz güvenlik incelemesine alındı. İnceleme olumlu sonuçlanınca bakiyenize geçer.": "Su recarga de {1} {2} está en revisión de seguridad. Se añadirá a su saldo cuando la revisión sea favorable."
+"{} {} tutarındaki bakiye yüklemeniz güvenlik incelemesine alındı. İnceleme olumlu sonuçlanınca bakiyenize geçer.": "Su recarga de {1} {2} está en revisión de seguridad. Se añadirá a su saldo cuando la revisión sea favorable.",
+"PSP ücretleri": "Comisiones del PSP",
+"ödeme sağlayıcısının kestiği ücret; Magfi'nin gideri, reklamverene yansımaz": "comisión cobrada por el proveedor de pagos; gasto de Magfi, no se traslada al anunciante",
+"Ücret": "Comisión",
+"Sabit": "Fijo",
+"Kart işlem ücreti": "Comisión por transacción con tarjeta",
+"Ters ibraz ücreti": "Comisión por contracargo",
+"Tarife tanımlı değil; PSP ücreti yazılmaz.": "No hay tarifa definida; no se registra comisión del PSP.",
+"Yeni PSP ücreti": "Nueva comisión del PSP",
+"Para (USD)": "Moneda (USD)",
+"Sabit tutar": "Importe fijo",
+"PSP ücret kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Regla de comisión del PSP añadida; solo afecta a operaciones posteriores.",
+"PSP ücret gideri": "Gasto por comisiones del PSP",
+"aylık; ayrı gider kalemi olarak deftere yazılır": "mensual; se contabiliza como partida de gasto separada",
+"Adet": "Cantidad",
+"Henüz PSP ücreti yazılmadı.": "Aún no se registró ninguna comisión del PSP."
 }

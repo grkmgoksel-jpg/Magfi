@@ -154,6 +154,7 @@ def rules(request: Request):
                                 LEFT JOIN jurisdiction ja ON ja.jurisdiction_id = r.advertiser_country_id
                                 LEFT JOIN jurisdiction jo ON jo.jurisdiction_id = r.owner_country_id
                                ORDER BY r.role, lower(r.valid_period), r.entity_rule_id""")
+    psp_rules = db.query("SELECT * FROM psp_fee_rule ORDER BY fee_type DESC, currency_code, lower(valid_period)")
     doc_rules = db.query("""SELECT r.*, j.iso_country_code FROM payout_document_rule r LEFT JOIN jurisdiction j USING (jurisdiction_id)
                             ORDER BY j.iso_country_code NULLS FIRST, r.party_status NULLS FIRST, lower(r.valid_period)""")
     entities = db.query("""SELECT le.legal_entity_id, le.legal_name, j.iso_country_code, le.legal_entity_id = fn_default_entity() AS is_default
@@ -168,7 +169,7 @@ def rules(request: Request):
                            FROM entity_jurisdiction_obligation o JOIN jurisdiction j USING (jurisdiction_id)
                           WHERE o.valid_period @> current_date ORDER BY j.jurisdiction_id""")
     return render(request, "fin/rules.html", tax=tax, comm=comm, spread=spread, hold_rules=holds, limits=limits, countries=countries,
-                  duties=duties, entity_rules=entity_rules, entities=entities, doc_rules=doc_rules)
+                  duties=duties, entity_rules=entity_rules, entities=entities, doc_rules=doc_rules, psp_rules=psp_rules)
 
 
 @router.post("/kurallar/stopaj/{oid}")
@@ -256,6 +257,16 @@ def add_entity_rule(request: Request, role: str = Form(...), legal_entity_id: in
         (role, int(advertiser_country_id) if advertiser_country_id else None, int(owner_country_id) if owner_country_id else None,
          party_status, currency_code, legal_entity_id, valid_from, u["id"], note[:200])), u["id"])
     return redirect("/finans/kurallar", "success", "Tüzel kişilik kuralı eklendi; yalnız sonraki işlemleri etkiler.")
+
+
+@router.post("/kurallar/psp-ucret")
+def add_psp_fee_rule(request: Request, fee_type: str = Form(...), currency: str = Form(...), rate_pct: Decimal = Form(Decimal(0)),
+                     fixed: Decimal = Form(Decimal(0)), valid_from: dt.date = Form(...)):
+    """FR-55: ödeme sağlayıcısının ücret tarifesi. Ücret olayla aynı işlemde ayrı gider kaydı olarak yazılır."""
+    u = require_page(request, "/finans/kurallar", write=True)
+    db.run("psp_fee_rule_set", lambda cur: cur.execute("SELECT fn_psp_fee_rule_set(%s, %s, %s, %s, %s, %s)",
+           (fee_type, currency.upper()[:3], rate_pct / 100, fixed, valid_from, u["id"])), u["id"])
+    return redirect("/finans/kurallar", "success", "PSP ücret kuralı eklendi; yalnız sonraki işlemleri etkiler.")
 
 
 @router.post("/kurallar/belge")
@@ -351,7 +362,8 @@ def chargebacks(request: Request):
                           WHERE t.status IN ('CONFIRMED','REFUNDED_PARTIAL') AND t.payment_method = 'CARD'
                           ORDER BY t.topup_id DESC LIMIT 40""")
     payout_holds = db.query("SELECT * FROM v_payout_hold WHERE status = 'HELD' ORDER BY release_at LIMIT 50")
-    return render(request, "fin/chargebacks.html", rows=rows, holds=holds, topups=topups, payout_holds=payout_holds,
+    psp_fees = db.query("SELECT * FROM v_psp_fees ORDER BY month DESC, fee_type, currency_code LIMIT 24")
+    return render(request, "fin/chargebacks.html", rows=rows, holds=holds, topups=topups, payout_holds=payout_holds, psp_fees=psp_fees,
                   dispute_reasons=DISPUTE_TR)
 
 

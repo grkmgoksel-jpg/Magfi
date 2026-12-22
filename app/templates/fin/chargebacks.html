@@ -51,6 +51,14 @@
   </tbody></table></div>
 </div></div>
 
+<div class="card mt-4" id="psp-fee-totals"><div class="card-body">
+  <h5 class="card-title">PSP ücret gideri <span class="card-sub">aylık; ayrı gider kalemi olarak deftere yazılır</span></h5>
+  <table class="table table-sm mb-0"><thead><tr><th>Ay</th><th>Ücret</th><th class="text-end">Adet</th><th class="text-end">Toplam</th></tr></thead><tbody>
+  {% for f in psp_fees %}<tr><td>{{ f.month|my }}</td><td>{{ 'Kart işlem ücreti' if f.fee_type == 'TRANSACTION' else 'Ters ibraz ücreti' }}</td><td class="text-end num">{{ f.fee_count }}</td><td class="text-end num">{{ f.fee_total|money(f.currency_code) }}</td></tr>
+  {% else %}<tr><td colspan="4" class="small text-muted">Henüz PSP ücreti yazılmadı.</td></tr>{% endfor %}
+  </tbody></table>
+</div></div>
+
 <div class="card mt-4" id="payout-holds"><div class="card-body">
   <h5 class="card-title">Bekleyen hakedişler <span class="card-sub">itiraz yalnız bekleme süresi içinde</span></h5>
   <p class="small text-muted">Geçersiz trafik ya da kampanya iptali gibi bir itirazda hakedişin tamamı veya bir kısmı geri alınır. Geri alma yeni bir ters kayıtla yapılır, tutar kampanya emanetine döner, gerekçe değiştirilemez biçimde saklanır. Komisyon ve vergi değişmez.</p>

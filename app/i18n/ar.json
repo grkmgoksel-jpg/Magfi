@@ -1230,5 +1230,20 @@
 "Beklemede": "قيد الانتظار",
 "yükleme beklemede": "عمليات شحن قيد الانتظار",
 "Ödemeniz güvenlik incelemesine alındı; inceleme olumlu sonuçlanınca bakiyenize geçer.": "دفعتك قيد المراجعة الأمنية؛ ستُضاف إلى رصيدك عند اجتياز المراجعة.",
-"{} {} tutarındaki bakiye yüklemeniz güvenlik incelemesine alındı. İnceleme olumlu sonuçlanınca bakiyenize geçer.": "عملية شحن رصيدك بمبلغ {1} {2} قيد المراجعة الأمنية. ستُضاف إلى رصيدك عند اجتياز المراجعة."
+"{} {} tutarındaki bakiye yüklemeniz güvenlik incelemesine alındı. İnceleme olumlu sonuçlanınca bakiyenize geçer.": "عملية شحن رصيدك بمبلغ {1} {2} قيد المراجعة الأمنية. ستُضاف إلى رصيدك عند اجتياز المراجعة.",
+"PSP ücretleri": "رسوم مزود الدفع",
+"ödeme sağlayıcısının kestiği ücret; Magfi'nin gideri, reklamverene yansımaz": "رسوم يقتطعها مزود الدفع؛ مصروف على Magfi ولا يُحمَّل على المعلن",
+"Ücret": "الرسوم",
+"Sabit": "ثابت",
+"Kart işlem ücreti": "رسوم معاملة البطاقة",
+"Ters ibraz ücreti": "رسوم رد المبالغ المدفوعة",
+"Tarife tanımlı değil; PSP ücreti yazılmaz.": "لا توجد تعرفة محددة؛ لا تُسجَّل رسوم لمزود الدفع.",
+"Yeni PSP ücreti": "رسوم جديدة لمزود الدفع",
+"Para (USD)": "العملة (USD)",
+"Sabit tutar": "مبلغ ثابت",
+"PSP ücret kuralı eklendi; yalnız sonraki işlemleri etkiler.": "أُضيفت قاعدة رسوم مزود الدفع؛ وتؤثر على المعاملات اللاحقة فقط.",
+"PSP ücret gideri": "مصروف رسوم مزود الدفع",
+"aylık; ayrı gider kalemi olarak deftere yazılır": "شهريًا؛ يُقيَّد في الدفتر كبند مصروف منفصل",
+"Adet": "العدد",
+"Henüz PSP ücreti yazılmadı.": "لم تُسجَّل أي رسوم لمزود الدفع بعد."
 }

@@ -323,6 +323,13 @@ check("vergi kaydı: kayıtlı yükümlülüğe ikinci kayıt reddedilir (MG061,
 r = adv.post(f"/finans/kurallar/kayit/{oid[1]}", data={"registered_on": datetime.date.today().isoformat()})
 check("vergi kaydı: reklamveren giremez", r.status_code in (302, 303, 403) and "Vergi kaydı girildi" not in flash(r), r.status_code)
 check("finans: bekleyen hakedişler ve itiraz bölümü", "Bekleyen hakedişler" in fin.get("/finans/ters-ibraz").text)
+r = fin.post("/finans/kurallar/psp-ucret", data={"fee_type": "TRANSACTION", "currency": "USD", "rate_pct": "50", "fixed": "0",
+                                               "valid_from": datetime.date.today().isoformat()})
+check("PSP ücreti: %20 üstü oran reddedilir (MG062, FR-55)", "PSP ücret kuralı geçersiz" in flash(r), flash(r))
+r = fin.post("/finans/kurallar/psp-ucret", data={"fee_type": "CHARGEBACK", "currency": "RON", "rate_pct": "0", "fixed": "70",
+             "valid_from": (datetime.date(2031, 1, 1) + datetime.timedelta(days=random.randint(0, 3000))).isoformat()})
+check("PSP ücreti: kural eklendi ve listede", "PSP ücret kuralı eklendi" in flash(r)
+      and fin.get("/finans/kurallar").text.count('class="psp-rule"') >= 7, flash(r))
 statement = fin.get("/finans/mutabakat/ornek-ekstre.xlsx").content
 check("örnek ekstre indirildi", statement[:2] == b"PK")
 r = fin.post("/finans/mutabakat/ekstre", files={"file": ("ekstre.xlsx", statement)})
@@ -562,6 +569,9 @@ check("ters ibraz: reklamveren finans sayfasını açamaz, işlem yapamaz (403)"
       adv.get("/finans/ters-ibraz").status_code == 403
       and adv.post("/finans/ters-ibraz", data={"topup_id": tid}).status_code == 403)
 check("ters ibraz: işlemlerden sonra cüzdan = defter", recon_ok())
+page = fin.get("/finans/ters-ibraz").text.split('id="psp-fee-totals"')[1].split('id="payout-holds"')[0]
+check("PSP ücreti: kart işlem ve ters ibraz ücreti aylık gider olarak görünür (FR-55)",
+      "Kart işlem ücreti" in page and "Ters ibraz ücreti" in page, page[:500])
 
 # ---------- FR-38: aynı IP'den farklı ülke kartlarıyla yükleme → otomatik fraud vakası ----------
 def card_attempt(amount, country):

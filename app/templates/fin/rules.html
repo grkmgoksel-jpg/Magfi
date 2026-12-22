@@ -35,6 +35,11 @@
   {% for r in doc_rules %}<tr><td>{{ r.iso_country_code or 'Tümü' }}</td><td>{{ r.party_status or 'Tümü' }}</td><td>{{ {'EXPENSE_VOUCHER': 'Gider pusulası', 'SELF_BILLED': 'Alıcı adına fatura', 'NONE': 'Belge yok (sahip kendi faturasını keser)'}[r.document_type] }}</td><td class="small">{{ r.valid_period.lower|d }} → {{ r.valid_period.upper|d if r.valid_period.upper else 'süresiz' }}</td></tr>
   {% else %}<tr><td colspan="4" class="small text-muted">Kural tanımlı değil; sahip adına belge düzenlenmez.</td></tr>{% endfor %}
   </tbody></table>
+  <h5 class="card-title mt-4" id="psp-fees">PSP ücretleri <span class="card-sub">ödeme sağlayıcısının kestiği ücret; Magfi'nin gideri, reklamverene yansımaz</span></h5>
+  <table class="table table-sm"><thead><tr><th>Ücret</th><th>Para</th><th class="text-end">Oran</th><th class="text-end">Sabit</th><th>Geçerlilik</th></tr></thead><tbody>
+  {% for r in psp_rules %}<tr class="psp-rule"><td>{{ 'Kart işlem ücreti' if r.fee_type == 'TRANSACTION' else 'Ters ibraz ücreti' }}</td><td>{{ r.currency_code }}</td><td class="text-end num">%{{ (r.rate*100)|round(2) }}</td><td class="text-end num">{{ r.fixed_amount|money(r.currency_code) }}</td><td class="small">{{ r.valid_period.lower|d }} → {{ r.valid_period.upper|d if r.valid_period.upper else 'süresiz' }}</td></tr>
+  {% else %}<tr><td colspan="5" class="small text-muted">Tarife tanımlı değil; PSP ücreti yazılmaz.</td></tr>{% endfor %}
+  </tbody></table>
   <h5 class="card-title mt-4">Limit ve hizmet bedelleri</h5>
   <table class="table table-sm"><thead><tr><th>İşlem</th><th>Para</th><th class="text-end">En az</th><th class="text-end">En çok</th><th class="text-end">Bedel</th></tr></thead><tbody>
   {% for l in limits %}<tr><td>{{ {'TOPUP':'Yükleme','WITHDRAWAL':'Çekim','REFUND':'İade'}[l.operation_type] }}</td><td>{{ l.currency_code }}</td><td class="text-end">{{ l.min_amount|money }}</td><td class="text-end">{{ l.max_amount|money }}</td><td class="text-end">%{{ (l.fee_rate*100)|round(2) }}</td></tr>{% endfor %}
@@ -114,6 +119,17 @@
       <div class="row g-2 mb-2"><div class="col"><select name="jurisdiction_id" class="form-select form-select-sm" aria-label="Ülke"><option value="">Tüm ülkeler</option>{% for c in countries %}<option value="{{ c.jurisdiction_id }}">{{ c.name }}</option>{% endfor %}</select></div>
         <div class="col"><select name="party_status" class="form-select form-select-sm" aria-label="Statü"><option value="">Statü: tümü</option><option value="B2B">B2B</option><option value="B2C">B2C</option></select></div></div>
       <div class="row g-2 mb-2"><div class="col"><select name="document_type" class="form-select form-select-sm" aria-label="Belge"><option value="EXPENSE_VOUCHER">Gider pusulası</option><option value="SELF_BILLED">Alıcı adına fatura</option><option value="NONE">Belge yok (sahip kendi faturasını keser)</option></select></div>
+        <div class="col"><input name="valid_from" type="date" class="form-control form-control-sm" required aria-label="Geçerlilik başlangıcı"></div></div>
+      <button class="btn btn-outline-primary btn-sm w-100">Ekle</button>
+    </form>
+  </div></div>
+  <div class="card mt-4"><div class="card-body">
+    <h5 class="card-title">Yeni PSP ücreti</h5>
+    <form method="post" action="/finans/kurallar/psp-ucret">
+      <div class="row g-2 mb-2"><div class="col"><select name="fee_type" class="form-select form-select-sm" aria-label="Ücret"><option value="TRANSACTION">Kart işlem ücreti</option><option value="CHARGEBACK">Ters ibraz ücreti</option></select></div>
+        <div class="col"><input name="currency" class="form-control form-control-sm" maxlength="3" placeholder="Para (USD)" required aria-label="Para birimi"></div></div>
+      <div class="row g-2 mb-2"><div class="col"><input name="rate_pct" type="number" step="0.01" min="0" max="20" class="form-control form-control-sm" placeholder="Oran %" aria-label="Oran %"></div>
+        <div class="col"><input name="fixed" type="number" step="0.01" min="0" class="form-control form-control-sm" placeholder="Sabit tutar" aria-label="Sabit tutar"></div>
         <div class="col"><input name="valid_from" type="date" class="form-control form-control-sm" required aria-label="Geçerlilik başlangıcı"></div></div>
       <button class="btn btn-outline-primary btn-sm w-100">Ekle</button>
     </form>

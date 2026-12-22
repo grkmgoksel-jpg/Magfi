@@ -1230,5 +1230,20 @@
 "Beklemede": "În așteptare",
 "yükleme beklemede": "alimentări în așteptare",
 "Ödemeniz güvenlik incelemesine alındı; inceleme olumlu sonuçlanınca bakiyenize geçer.": "Plata dvs. este în verificare de securitate; va fi adăugată la sold după o verificare favorabilă.",
-"{} {} tutarındaki bakiye yüklemeniz güvenlik incelemesine alındı. İnceleme olumlu sonuçlanınca bakiyenize geçer.": "Alimentarea dvs. de {1} {2} este în verificare de securitate. Va fi adăugată la sold după o verificare favorabilă."
+"{} {} tutarındaki bakiye yüklemeniz güvenlik incelemesine alındı. İnceleme olumlu sonuçlanınca bakiyenize geçer.": "Alimentarea dvs. de {1} {2} este în verificare de securitate. Va fi adăugată la sold după o verificare favorabilă.",
+"PSP ücretleri": "Comisioane PSP",
+"ödeme sağlayıcısının kestiği ücret; Magfi'nin gideri, reklamverene yansımaz": "comision perceput de furnizorul de plăți; cheltuială Magfi, nu se transferă advertiserului",
+"Ücret": "Comision",
+"Sabit": "Fix",
+"Kart işlem ücreti": "Comision de tranzacție cu cardul",
+"Ters ibraz ücreti": "Comision de chargeback",
+"Tarife tanımlı değil; PSP ücreti yazılmaz.": "Nu există tarif definit; nu se înregistrează comision PSP.",
+"Yeni PSP ücreti": "Comision PSP nou",
+"Para (USD)": "Monedă (USD)",
+"Sabit tutar": "Sumă fixă",
+"PSP ücret kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Regula de comision PSP a fost adăugată; afectează doar tranzacțiile ulterioare.",
+"PSP ücret gideri": "Cheltuieli cu comisioane PSP",
+"aylık; ayrı gider kalemi olarak deftere yazılır": "lunar; înregistrat în registru ca linie de cheltuială separată",
+"Adet": "Număr",
+"Henüz PSP ücreti yazılmadı.": "Niciun comision PSP înregistrat încă."
 }

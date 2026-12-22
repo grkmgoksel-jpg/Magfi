@@ -1230,5 +1230,20 @@
 "Beklemede": "On hold",
 "yükleme beklemede": "top-ups on hold",
 "Ödemeniz güvenlik incelemesine alındı; inceleme olumlu sonuçlanınca bakiyenize geçer.": "Your payment is under security review; it will be added to your balance once the review is cleared.",
-"{} {} tutarındaki bakiye yüklemeniz güvenlik incelemesine alındı. İnceleme olumlu sonuçlanınca bakiyenize geçer.": "Your top-up of {1} {2} is under security review. It will be added to your balance once the review is cleared."
+"{} {} tutarındaki bakiye yüklemeniz güvenlik incelemesine alındı. İnceleme olumlu sonuçlanınca bakiyenize geçer.": "Your top-up of {1} {2} is under security review. It will be added to your balance once the review is cleared.",
+"PSP ücretleri": "PSP fees",
+"ödeme sağlayıcısının kestiği ücret; Magfi'nin gideri, reklamverene yansımaz": "fee charged by the payment provider; a Magfi expense, not passed on to the advertiser",
+"Ücret": "Fee",
+"Sabit": "Fixed",
+"Kart işlem ücreti": "Card transaction fee",
+"Ters ibraz ücreti": "Chargeback fee",
+"Tarife tanımlı değil; PSP ücreti yazılmaz.": "No tariff defined; no PSP fee is recorded.",
+"Yeni PSP ücreti": "New PSP fee",
+"Para (USD)": "Currency (USD)",
+"Sabit tutar": "Fixed amount",
+"PSP ücret kuralı eklendi; yalnız sonraki işlemleri etkiler.": "PSP fee rule added; it affects only later transactions.",
+"PSP ücret gideri": "PSP fee expense",
+"aylık; ayrı gider kalemi olarak deftere yazılır": "monthly; posted to the ledger as a separate expense line",
+"Adet": "Count",
+"Henüz PSP ücreti yazılmadı.": "No PSP fee recorded yet."
 }

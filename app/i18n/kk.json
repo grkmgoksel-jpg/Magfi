@@ -1230,5 +1230,20 @@
 "Beklemede": "Күтуде",
 "yükleme beklemede": "толтыру күтуде",
 "Ödemeniz güvenlik incelemesine alındı; inceleme olumlu sonuçlanınca bakiyenize geçer.": "Төлеміңіз қауіпсіздік тексеруіне алынды; тексеру оң аяқталса, балансыңызға түседі.",
-"{} {} tutarındaki bakiye yüklemeniz güvenlik incelemesine alındı. İnceleme olumlu sonuçlanınca bakiyenize geçer.": "{1} {2} сомасындағы толтыруыңыз қауіпсіздік тексеруіне алынды. Тексеру оң аяқталса, балансыңызға түседі."
+"{} {} tutarındaki bakiye yüklemeniz güvenlik incelemesine alındı. İnceleme olumlu sonuçlanınca bakiyenize geçer.": "{1} {2} сомасындағы толтыруыңыз қауіпсіздік тексеруіне алынды. Тексеру оң аяқталса, балансыңызға түседі.",
+"PSP ücretleri": "PSP комиссиялары",
+"ödeme sağlayıcısının kestiği ücret; Magfi'nin gideri, reklamverene yansımaz": "төлем провайдері ұстайтын ақы; Magfi шығыны, жарнама берушіге аударылмайды",
+"Ücret": "Ақы",
+"Sabit": "Тұрақты",
+"Kart işlem ücreti": "Карта операциясының ақысы",
+"Ters ibraz ücreti": "Чарджбэк ақысы",
+"Tarife tanımlı değil; PSP ücreti yazılmaz.": "Тариф анықталмаған; PSP ақысы жазылмайды.",
+"Yeni PSP ücreti": "Жаңа PSP ақысы",
+"Para (USD)": "Валюта (USD)",
+"Sabit tutar": "Тұрақты сома",
+"PSP ücret kuralı eklendi; yalnız sonraki işlemleri etkiler.": "PSP ақы ережесі қосылды; тек кейінгі операцияларға әсер етеді.",
+"PSP ücret gideri": "PSP ақысы шығыны",
+"aylık; ayrı gider kalemi olarak deftere yazılır": "ай сайын; кітапқа жеке шығын бабы ретінде жазылады",
+"Adet": "Саны",
+"Henüz PSP ücreti yazılmadı.": "Әзірге PSP ақысы жазылмаған."
 }
