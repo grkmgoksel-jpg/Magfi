@@ -361,7 +361,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 |---|---|
 | NFR-07 kullanıcı girişi (şifre, bcrypt) + 5 hatalı denemede 15 dk kilit | `fn_login`, Giriş ekranı |
 | FR-63 Telegram ile giriş / hesap bağlama | Profil → Telegram'ı bağla, Giriş → Telegram ile giriş, bot |
-| FR-64 bildirimler (Telegram, e-posta yedek) | `fn_notify`, `notify.py`, Bildirimler |
+| FR-64 bildirimler (Telegram, e-posta yedek); şablon kodları tabloda, yeni şablon tek satırla eklenir | `fn_notify`, `notify.py`, `notification_template`, Bildirimler, `tests/db/99_8_0_notification_templates.sql` |
 | FR-65 / FR-37 çekimde tek kullanımlık kod; yeni banka hesabına kodsuz çekim veritabanında reddedilir | Para çek → doğrulama, `fn_withdrawal_complete` → MG015, `tests/db/10_tests.sql` S30 |
 | FR-01, FR-08, FR-57 yükleme, durum makinesi, limit ve bedel | Bakiye yükle, `fn_topup_*` |
 | FR-10 kısmi ve tam iade (hizmet bedeli düşülür), FR-08 iade durumları | Bakiye yükle → Ödemelerim, `fn_topup_refund`, `tests/db/50_refunds.sql` |

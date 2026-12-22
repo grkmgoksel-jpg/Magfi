@@ -84,7 +84,7 @@ Satırlar her iş bittikçe güncellenir.
 | FR-61 | M | Veri sahibi hakları, rıza ve ihlal bildirimi | Karşılanıyor | 020 `consent_record`; 390 `fn_dsr_create/review/export`, `fn_breach_open/notified/close`, `v_dsr_queue`, `v_breach_status`; Profil → Kişisel verilerim, Yönetim → Veri koruma | `tests/db/99_3_data_subject_requests.sql` 390-a, b, g | Test |
 | FR-62 | C | Şirketler arası işlemler | Karşılanıyor | 435 `transfer_pricing_rule` (iki tüzel kişilik, hizmet türü, OECD yöntemi, oran, geçerlilik aralığı, sürüm; çakışma `EXCLUDE`, değişmez), `fn_tp_rule_add`, `fn_intercompany_post` (INTERCOMPANY işlemi, karşı tüzel kişilik, kural sürümü; iki tüzel kişilikte dengeli `journal_entry`), `v_intercompany`, `v_transfer_pricing_rules`; Finans → Raporlar → *Şirketler arası işlemler*, *Transfer fiyatlandırma kuralları* | `tests/db/99_7_2_intercompany.sql` 435-a…j (S22: 435-b, d, e) | Test + İnceleme |
 | FR-63 | M | Telegram ile giriş (v3.0) | Karşılanıyor | 020 `auth_identity`; `app/auth.py`; Giriş → Telegram ile giriş | `tests/test_telegram_login.py`; `tests/test_telegram_verify.py` | Test |
-| FR-64 | M | E-posta / Telegram bildirimleri (v3.0) | Karşılanıyor | 070 `notification`; `fn_notify`; `app/notify.py`; 300, 310, 320 | `tests/db/90_withholding.sql`; `tests/db/95_period_close.sql`; `tests/smoke_test.py` | Test |
+| FR-64 | M | E-posta / Telegram bildirimleri (v3.0) | Karşılanıyor | 070 `notification`; 405 `notification_template`; `fn_notify`; `app/notify.py`; 300, 310, 320 | `tests/db/90_withholding.sql`; `tests/db/95_period_close.sql`; `tests/db/99_8_0_notification_templates.sql` 405-a…c; `tests/smoke_test.py` | Test |
 | FR-65 | M | Tek kullanımlık kod (v3.0) | Karşılanıyor | 070 `one_time_code`; 080 `fn_issue_otp`, `fn_verify_otp` | `tests/db/10_tests.sql` S30(b,c) | Test |
 | FR-66 | S | İçe aktarım: TCMB XML, PSP ekstresi (v3.0) | Karşılanıyor | 080 `fn_import_tcmb_xml`; Finans → Mutabakat → ekstre | `tests/db/10_tests.sql` S31(a,b) | Test |
 | FR-67 | S | Dışa aktarım: xlsx, e-Fatura XML (v3.0) | Karşılanıyor | Finans → Raporlar (xlsx); `app/services/efatura.py` | `tests/test_report_totals.py`; `tests/test_efatura_xsd.py` | Test |
@@ -145,7 +145,7 @@ Ek C'deki tasarım öğeleri esas alındı; durum, öğenin şemada var olduğu 
 | DR-29 | S | AML vaka tablosu | Karşılanıyor | 060 `aml_case` (290 kart kuralı, 400 yaptırım eşleşmesi) | `tests/db/80_fraud.sql`; `tests/db/99_4_sanctions.sql` | Test |
 | DR-30 | M | Gizlilik kayıt tabloları | Karşılanıyor | 020 `consent_record`; 060 `data_subject_request`, `data_breach_incident` (390: başvuru ve ihlal akışları) | `tests/db/99_3_data_subject_requests.sql` | Test |
 | DR-31 | M | Kimlik ve oturum tabloları (v3.0) | Karşılanıyor | 020 `auth_identity`, `auth_session` | `tests/test_telegram_login.py`; `tests/smoke_test.py` | Test |
-| DR-32 | M | İletişim, bildirim ve kod tabloları (v3.0) | Karşılanıyor | 020 `contact_point`; 070 `notification`, `one_time_code` | `tests/db/10_tests.sql` S30 | Test |
+| DR-32 | M | İletişim, bildirim ve kod tabloları (v3.0) | Karşılanıyor | 020 `contact_point`; 070 `notification`, `one_time_code`; 405 `notification_template` | `tests/db/10_tests.sql` S30; `tests/db/99_8_0_notification_templates.sql` 405-a…c | Test |
 | DR-33 | S | İçe / dışa aktarım tabloları (v3.0) | Karşılanıyor | 070 `data_exchange_job`, `data_exchange_error` | `tests/db/10_tests.sql` S31 | Test |
 | DR-34 | M | Hata yönetimi tabloları (v3.0) | Karşılanıyor | 070 `error_code`, `error_log` | `tests/db/10_tests.sql` S32 | Test |
 
