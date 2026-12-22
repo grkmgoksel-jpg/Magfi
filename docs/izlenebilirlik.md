@@ -13,8 +13,8 @@ Sütunlar:
 Veritabanı testleri CI'da (`.github/workflows/testler.yml`, *veritabani* işi) temiz bir PostgreSQL 16 üzerinde her
 gönderimde çalışır. Duman testi (`tests/smoke_test.py`) ve diğer `tests/*.py` testleri *uctan-uca* ve *birim* işlerindedir.
 
-Durum özeti (bu sürümde): 115 gereksinimden **81 Karşılanıyor, 23 Kısmen, 11 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, FR-18, FR-34, FR-36, FR-45, FR-46, FR-48, FR-49, FR-52, FR-61,
-NFR-06, NFR-10, DR-13, DR-14, DR-19, DR-25, DR-30. Bunlardan FR-18/DR-13, FR-49 (FR-10, DR-25), FR-61/FR-46/FR-45
+Durum özeti (bu sürümde): 115 gereksinimden **83 Karşılanıyor, 22 Kısmen, 10 Yok**. [M] öncelikli olup tam karşılanmayanlar: FR-10, FR-34, FR-36, FR-45, FR-46, FR-48, FR-49, FR-52, FR-61,
+NFR-06, NFR-10, DR-14, DR-19, DR-25, DR-30. Bunlardan FR-49 (FR-10, DR-25), FR-61/FR-46/FR-45
 (DR-19, DR-30, FR-34/DR-14) ve FR-36 sırayla kapatılıyor; satırlar her iş bittikçe güncellenir.
 
 ## Fonksiyonel gereksinimler (FR)
@@ -38,7 +38,7 @@ NFR-06, NFR-10, DR-13, DR-14, DR-19, DR-25, DR-30. Bunlardan FR-18/DR-13, FR-49 
 | FR-15 | M | Kur verisi ve dönüşüm kaydı | Karşılanıyor | 010 `fx_rate`; 080 `fn_import_tcmb_xml`; 220 `fn_fx_rate` | `tests/db/10_tests.sql` S31(a); `tests/test_fx_auto.py` | Test |
 | FR-16 | M | Kur kaynağı ataması | Karşılanıyor | 010 `fx_source_assignment`; Finans → Kurlar | `tests/db/40_fx_fallback.sql`; `tests/test_fx_auto.py` | Test |
 | FR-17 | S | Yedek kur kaynağı (fallback) | Karşılanıyor | 220 `fn_fx_rate` (`is_fallback`, azami kur yaşı); `app/services/fx_auto.py` | `tests/db/40_fx_fallback.sql` FR-17 | Test |
-| FR-18 | M | Gerçekleşen kur farkı | Yok | Fark hesaplanmıyor; `fx_ledger`'a kayıt yazan fonksiyon yok (360 yalnız rapor) | – | Test |
+| FR-18 | M | Gerçekleşen kur farkı | Karşılanıyor | 370 `fn_fx_realize` (yayın ödemesi ve çekimde), `fn_fx_carrying_rate`; Finans → Raporlar → Kambiyo sonucu | `tests/db/99_1_realized_fx.sql` 370-a…e | Test |
 | FR-19 | S | Kur makası (spread) | Yok | `fx_ledger.kind` SPREAD değerini kabul ediyor; makas hesaplanmıyor | – | Test |
 | FR-20 | S | Dönem sonu kur değerlemesi | Kısmen | 360 `v_fx_difference` (güncel kurla değerleme raporu). Eksik: dönem sonunda kayda geçirme | `tests/db/98_fx_difference.sql` 360-a…c | Test |
 | FR-21 | M | Vergi bağlantı noktalarının kaydı | Karşılanıyor | 040 `financial_transaction` (`owner_country_id`, `place_of_supply_id`, `tax_point_date`, `billing_entity_id`) | `tests/db/30_country_taxes.sql` S2–S5 | Test |
@@ -126,7 +126,7 @@ Ek C'deki tasarım öğeleri esas alındı; durum, öğenin şemada var olduğu 
 | DR-10 | M | Kesin veri tipleri | Karşılanıyor | NUMERIC(19,4) / (20,10) / (9,6); FLOAT yok | `tests/db/10_tests.sql` S12 | Test + İnceleme |
 | DR-11 | M | Çift para birimli tutar sütunları | Karşılanıyor | 040 `amount`, `amount_local`, `fx_rate_id` | `tests/db/30_country_taxes.sql` | Test |
 | DR-12 | M | Vergi satırı tablosu | Karşılanıyor | 040 `tax_line` | `tests/db/30_country_taxes.sql` S2–S5 | Test |
-| DR-13 | M | Kur farkı tablosu (fx_ledger) | Kısmen | 040 `fx_ledger` (append-only). Eksik: kayıt yazan fonksiyon; 360 `v_fx_difference` yalnız rapor | `tests/db/98_fx_difference.sql` | Test |
+| DR-13 | M | Kur farkı tablosu (fx_ledger) | Karşılanıyor | 040 `fx_ledger` (append-only); 370 REALIZED kayıtları (tüzel kişilik, dönem, journal_entry, fonksiyonel tutar); gerçekleşmemiş fark 360 `v_fx_difference`, ikisi birlikte `v_fx_result` | `tests/db/99_1_realized_fx.sql`; `tests/db/98_fx_difference.sql` | Test |
 | DR-14 | M | CRM ve profil tabloları | Kısmen | 020 `crm_account`, `tax_id_validation_history`, `kyc_status_history`, `segment_history`. Eksik: `segment_history` yazılmıyor | `tests/db/70_kyc.sql` 280-e | Test |
 | DR-15 | M | Silinmez denetim izi tablosu | Karşılanıyor | 060 `audit_log` (yalnız INSERT) | `tests/db/10_tests.sql` S10 | Test |
 | DR-16 | M | Dış bildirim kuyruğu | Karşılanıyor | 050 `external_compliance_queue` | `tests/test_efatura_xsd.py`; `tests/db/80_fraud.sql` 290-d | Test |
@@ -155,6 +155,6 @@ v3.0 DR-31–34'ü birlikte "[M/S]" olarak verir; buradaki öncelikler bağlı o
 ## E/R tablosu → gereksinim (Ek D)
 
 Ek D'deki 45 tablonun eşlemesi şemayla aynıdır; her tablo yukarıdaki DR satırlarından birinde geçer. Uygulamada
-hiçbir fonksiyonun yazmadığı tablolar: `fx_ledger` (DR-13), `credit_note` (DR-25), `residency_certificate` (DR-27),
+hiçbir fonksiyonun yazmadığı tablolar: `credit_note` (DR-25), `residency_certificate` (DR-27),
 `data_subject_request` ve `data_breach_incident` (DR-30), `segment_history` (DR-14).
 v3.0 ile gelen 8 tablo (DR-31–34) Ek D'de yoktur; yukarıda ayrıca listelenmiştir.

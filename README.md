@@ -209,6 +209,7 @@ psql -U postgres -d magfi_test -f tests/db/95_period_close.sql        # dönem k
 psql -U postgres -d magfi_test -f tests/db/96_withdrawal_currency.sql # kazancı başka para biriminde çekme
 psql -U postgres -d magfi_test -f tests/db/97_report_matviews.sql     # rapor özetleri (materialized view) ve yenileme
 psql -U postgres -d magfi_test -f tests/db/98_fx_difference.sql       # kambiyo farkı raporu
+psql -U postgres -d magfi_test -f tests/db/99_1_realized_fx.sql       # FR-18 gerçekleşen kur farkı (fx_ledger)
 ```
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
@@ -335,6 +336,7 @@ db/
                      330 çekimde ödeme para birimi seçimi: kur talepte sabitlenir, ödeme iki para biriminde dengeli (FR-07)
                      340 vergi, komisyon ve kur raporları materialized view'dan; CONCURRENTLY yenileme (DR-18)
                      360 kambiyo farkı raporu: FX_CLEARING bakiyelerinin güncel kurla değeri (v_fx_difference)
+                     370 gerçekleşen kur farkı: fx_ledger kaydı ve FX_REVALUATION / FX_GAIN_LOSS satırları (fn_fx_realize, v_fx_result)
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
@@ -366,7 +368,8 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 | FR-04, FR-05, FR-13 kampanya, emanet, idempotency | Kampanyalar, `fn_campaign_fund`, `fn_wallet_spend` |
 | DR-18 raporlar materialized view'dan okunur, canlı tablolar kilitlenmez (saatte bir ve elle CONCURRENTLY yenileme) | Finans → Raporlar (son yenileme zamanı, *Yenile*), `fn_refresh_report_views`, `tests/db/97_report_matviews.sql` |
 | FR-07 kazancı seçilen tek para biriminde çekme (kur talep anında sabitlenir, FX_CLEARING üzerinden dengeli kayıt) | Topluluk → Çekim → *Ödeme para birimi*, `fn_withdrawal_set_target`, `tests/db/96_withdrawal_currency.sql` |
-| DR-13 kambiyo farkı (kesinleşmemiş, yalnız rapor; deftere ve `fx_ledger`'a kayıt atmaz) | Finans → Raporlar → *Kambiyo farkı*, `v_fx_difference`, `tests/db/98_fx_difference.sql` |
+| FR-18 / DR-13 gerçekleşen kur farkı: çapraz kurlu yayın ödemesi ve çekimde, paranın cüzdana girdiği kurla dönüşüm kuru arasındaki fark fonksiyonel para biriminde ayrı muhasebe kalemi olarak (FX_REVALUATION / FX_GAIN_LOSS) aynı yevmiye kaydına ve `fx_ledger`'a yazılır; ters kayıtta eksiyle geri alınır | Finans → Raporlar → *Kambiyo sonucu*, `fn_fx_realize`, `v_fx_result`, `tests/db/99_1_realized_fx.sql` |
+| DR-13 / FR-20 gerçekleşmemiş kambiyo farkı (açık FX_CLEARING pozisyonunun güncel kurla değeri; yalnız rapor, deftere yazılmaz) | Finans → Raporlar → *Kambiyo farkı*, `v_fx_difference`, `tests/db/98_fx_difference.sql` |
 | FR-06, FR-15–17, FR-22, FR-28 komisyon, kur, KDV | Yayını onayla, `fn_payout_quote` (önizleme ve ödeme aynı hesap), `fn_campaign_payout`, `fn_fx_rate` |
 | FR-43, FR-41, FR-67 boşluksuz fatura, e-Fatura outbox, XML | Faturalar, e-Fatura sayfası |
 | FR-66 TCMB XML, PSP ekstresi xlsx/csv | Kurlar, Mutabakat |
@@ -415,5 +418,8 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
   olarak eklenmemişse gönderiyi göremez; topluluk sahibi bağlantıyı elle girer. Tıklama sayımı tarayıcı bilgisine
   bakarak önizleme botlarını ayırır; bilerek sahte tıklama üreten birini engellemez.
 - Stopaj belgesi bu sürümde muhtasar tahakkuk numarasıyla elle işlenir; GİB'den otomatik alınmaz.
+- Gerçekleşen kur farkında taşıma kuru, paranın cüzdana girdiği tarihlerdeki kurların **ağırlıklı ortalamasıdır** (FIFO değil).
+  O tarihte kur kaydı yoksa ilk kayıtlı kur alınır. Gerçekleşmemiş fark (`v_fx_difference`) yalnız rapordur; dönem sonunda
+  deftere değerleme kaydı (FR-20) atılmaz.
 - Şüpheli işlem kuralı şimdilik yalnız FR-38'deki örüntüyü (aynı IP, farklı ülke kartları) arar; kartın ülkesini
   test ödeme sayfası sorar, gerçek sağlayıcıda BIN sorgusundan gelir. STR kuyruğu dış sisteme gönderilmez.

@@ -960,5 +960,10 @@
 "Kambiyo farkı": "Бағамдық айырма",
 "Kaynak tutar": "Бастапқы сома",
 "Hedef tutar": "Мақсатты сома",
-"Kur tarihi": "Бағам күні"
+"Kur tarihi": "Бағам күні",
+"Kambiyo sonucu": "Валюталық нәтиже",
+"Gerçekleşen kur farkı": "Іске асқан бағам айырмасы",
+"Kârlı dönüşüm": "Пайдалы айырбастау",
+"Zararlı dönüşüm": "Шығынды айырбастау",
+"Gerçekleşmemiş kur farkı": "Іске аспаған бағам айырмасы"
 }

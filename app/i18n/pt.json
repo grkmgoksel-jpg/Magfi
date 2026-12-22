@@ -960,5 +960,10 @@
 "Kambiyo farkı": "Diferença cambial",
 "Kaynak tutar": "Valor de origem",
 "Hedef tutar": "Valor de destino",
-"Kur tarihi": "Data do câmbio"
+"Kur tarihi": "Data do câmbio",
+"Kambiyo sonucu": "Resultado cambial",
+"Gerçekleşen kur farkı": "Variação cambial realizada",
+"Kârlı dönüşüm": "Conversões com ganho",
+"Zararlı dönüşüm": "Conversões com perda",
+"Gerçekleşmemiş kur farkı": "Variação cambial não realizada"
 }

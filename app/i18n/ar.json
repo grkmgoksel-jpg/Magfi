@@ -960,5 +960,10 @@
 "Kambiyo farkı": "فرق سعر الصرف",
 "Kaynak tutar": "المبلغ المصدر",
 "Hedef tutar": "المبلغ المستهدف",
-"Kur tarihi": "تاريخ السعر"
+"Kur tarihi": "تاريخ السعر",
+"Kambiyo sonucu": "نتيجة الصرف",
+"Gerçekleşen kur farkı": "فرق الصرف المحقق",
+"Kârlı dönüşüm": "تحويلات بربح",
+"Zararlı dönüşüm": "تحويلات بخسارة",
+"Gerçekleşmemiş kur farkı": "فرق الصرف غير المحقق"
 }

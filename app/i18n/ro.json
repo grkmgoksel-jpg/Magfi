@@ -960,5 +960,10 @@
 "Kambiyo farkı": "Diferență de curs valutar",
 "Kaynak tutar": "Suma sursă",
 "Hedef tutar": "Suma țintă",
-"Kur tarihi": "Data cursului"
+"Kur tarihi": "Data cursului",
+"Kambiyo sonucu": "Rezultat valutar",
+"Gerçekleşen kur farkı": "Diferență de curs realizată",
+"Kârlı dönüşüm": "Conversii cu câștig",
+"Zararlı dönüşüm": "Conversii cu pierdere",
+"Gerçekleşmemiş kur farkı": "Diferență de curs nerealizată"
 }

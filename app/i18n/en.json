@@ -960,5 +960,10 @@
 "Kambiyo farkı": "FX difference",
 "Kaynak tutar": "Source amount",
 "Hedef tutar": "Target amount",
-"Kur tarihi": "Rate date"
+"Kur tarihi": "Rate date",
+"Kambiyo sonucu": "FX result",
+"Gerçekleşen kur farkı": "Realised FX difference",
+"Kârlı dönüşüm": "Conversions at a gain",
+"Zararlı dönüşüm": "Conversions at a loss",
+"Gerçekleşmemiş kur farkı": "Unrealised FX difference"
 }
