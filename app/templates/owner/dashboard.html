@@ -8,7 +8,8 @@
   <div class="col-sm-6 col-lg"><div class="stat card"><div class="card-body">
     <div class="stat-label">Kullanılabilir · {{ w.currency_code }}</div>
     <div class="stat-value text-success">{{ w.available_balance|money(w.currency_code) }}</div>
-    <div class="small text-muted">Çekimde blokeli {{ (w.held_balance - w.cb_held)|money }}</div>
+    <div class="small text-muted">Çekimde blokeli {{ (w.held_balance - w.cb_held - w.payout_held)|money }}</div>
+    {% if w.payout_held %}<div class="small text-warning-emphasis wallet-payout-hold"><i class="bi bi-hourglass-split"></i> Bekleyen hakediş {{ w.payout_held|money(w.currency_code) }}</div>{% endif %}
     {% if w.cb_held %}<div class="small text-danger wallet-cb-hold"><i class="bi bi-lock"></i> Ters ibraz blokesi {{ w.cb_held|money(w.currency_code) }}</div>{% endif %}
     {% if w.receivable_balance %}<div class="small text-danger wallet-debt"><i class="bi bi-exclamation-triangle"></i> Borç {{ w.receivable_balance|money(w.currency_code) }}</div>{% endif %}
   </div></div></div>
@@ -69,6 +70,14 @@
         <div class="col-12"><button class="btn btn-sm btn-primary w-100">Topluluk ekle</button></div>
       </form>
     </div></div>
+    {% if holds %}<div class="card mb-4" id="payout-holds"><div class="card-body">
+      <h5 class="card-title">Bekleyen hakedişler <span class="card-sub">itiraz süresi dolunca kullanılabilir bakiyeye geçer</span></h5>
+      <table class="table table-sm align-middle mb-0"><thead><tr><th>Topluluk</th><th class="text-end">Tutar</th><th>Serbest kalma</th><th class="text-end">Durum</th></tr></thead><tbody>
+      {% for h in holds %}<tr><td class="small"><span class="fw-semibold">{{ h.community_title }}</span><br><span class="text-muted">{{ h.campaign_title }}</span></td>
+        <td class="text-end">{{ h.remaining|money(h.currency_code) }}{% if h.disputed %}<div class="small text-danger"><span>itirazla geri alınan</span> <span>{{ h.disputed|money(h.currency_code) }}</span></div>{% endif %}</td>
+        <td class="small">{{ h.release_at|dm }}</td><td class="text-end">{{ badge(h.status)|safe }}</td></tr>{% endfor %}
+      </tbody></table>
+    </div></div>{% endif %}
     <div class="card"><div class="card-body">
       <h5 class="card-title">Çekimler</h5>
       <table class="table table-sm align-middle"><tbody>

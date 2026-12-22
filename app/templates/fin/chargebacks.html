@@ -50,4 +50,22 @@
     {% else %}{% with cols=8, icon='bi-arrow-counterclockwise', text='Ters ibraz yok', hint='Ödeme sağlayıcısından gelen ters ibrazlar burada işlenir.', href='', action='' %}{% include "_empty.html" %}{% endwith %}{% endfor %}
   </tbody></table></div>
 </div></div>
+
+<div class="card mt-4" id="payout-holds"><div class="card-body">
+  <h5 class="card-title">Bekleyen hakedişler <span class="card-sub">itiraz yalnız bekleme süresi içinde</span></h5>
+  <p class="small text-muted">Geçersiz trafik ya da kampanya iptali gibi bir itirazda hakedişin tamamı veya bir kısmı geri alınır. Geri alma yeni bir ters kayıtla yapılır, tutar kampanya emanetine döner, gerekçe değiştirilemez biçimde saklanır. Komisyon ve vergi değişmez.</p>
+  <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Topluluk sahibi</th><th>Kampanya</th><th class="text-end">Bekleyen</th><th>Serbest kalma</th><th></th></tr></thead><tbody>
+  {% for h in payout_holds %}<tr><td class="small"><span class="fw-semibold">{{ h.owner_name }}</span><br><span class="text-muted">{{ h.community_title }}</span></td>
+    <td class="small">{{ h.campaign_title }}</td>
+    <td class="text-end">{{ h.remaining|money(h.currency_code) }}{% if h.disputed %}<div class="small text-danger"><span>itirazla geri alınan</span> <span>{{ h.disputed|money(h.currency_code) }}</span></div>{% endif %}</td>
+    <td class="small">{{ h.release_at|dm }}</td>
+    <td class="text-end">{% if can_write and h.disputable %}
+      <form method="post" action="/finans/hakedis/{{ h.payout_hold_id }}/itiraz" class="d-flex flex-wrap gap-1 justify-content-end">
+        <input name="amount" type="number" step="0.01" min="0.01" max="{{ h.remaining }}" class="form-control form-control-sm" style="max-width:6.5rem" placeholder="Tutar" aria-label="Tutar" required>
+        <select name="reason_code" class="form-select form-select-sm" style="max-width:9.5rem" aria-label="Neden">{% for k, v in dispute_reasons.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+        <input name="reason" class="form-control form-control-sm" style="max-width:12rem" placeholder="Gerekçe" aria-label="Gerekçe" minlength="10" required>
+        <button class="btn btn-sm btn-outline-danger">Geri al</button></form>{% endif %}</td></tr>
+  {% else %}{% with cols=5, icon='bi-hourglass-split', text='Bekleyen hakediş yok', hint='Bekleme süresi tanımlı ülkelerde yayın ödemeleri süre dolana kadar burada görünür.', href='', action='' %}{% include "_empty.html" %}{% endwith %}{% endfor %}
+  </tbody></table></div>
+</div></div>
 {% endblock %}

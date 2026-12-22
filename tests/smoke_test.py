@@ -284,6 +284,14 @@ check("makas kuralı listede", seg in fin.get("/finans/kurallar").text)
 r = fin.post("/finans/kurallar/makas", data=spread)
 check("aynı kapsamda çakışan makas reddedilir (23P01)", "çakışıyor" in flash(r), flash(r))
 check("kambiyo sonucunda makas geliri sütunu", "Makas geliri" in fin.get("/finans/raporlar?r=kursonucu").text)
+# FR-54 hakediş bekleme süresi: süre sınırı veritabanında (MG048); kural gelecek tarihli, demo ödemelerini etkilemez
+r = fin.post("/finans/kurallar/bekleme", data={"jurisdiction_id": "1", "segment": "", "days": "365", "valid_from": datetime.date.today().isoformat()})
+check("bekleme: 180 günden uzun süre reddedilir (MG048)", "0 ile 180 gün" in flash(r), flash(r))
+hold_rule = {"jurisdiction_id": "1", "segment": seg, "days": "7", "valid_from": "2030-01-01"}
+r = fin.post("/finans/kurallar/bekleme", data=hold_rule)
+check("bekleme süresi eklendi", "Bekleme süresi eklendi" in flash(r), flash(r))
+check("bekleme süresi listede", "Hakediş bekleme süresi" in fin.get("/finans/kurallar").text)
+check("finans: bekleyen hakedişler ve itiraz bölümü", "Bekleyen hakedişler" in fin.get("/finans/ters-ibraz").text)
 statement = fin.get("/finans/mutabakat/ornek-ekstre.xlsx").content
 check("örnek ekstre indirildi", statement[:2] == b"PK")
 r = fin.post("/finans/mutabakat/ekstre", files={"file": ("ekstre.xlsx", statement)})
@@ -741,7 +749,9 @@ for name, (c, mine) in AREAS.items():
 check("yönetici kural, kur ve dönem değiştiremez (403)",
       all(adm.post(p, data=d).status_code == 403 for p, d in (("/finans/kurlar/tcmb", {"source": "online"}), ("/finans/donemler/1/kapat", {}),
           ("/finans/kurallar/komisyon", {"segment": "X", "rate": "1", "valid_from": "2030-01-01"}),
-          ("/finans/kurallar/makas", {"segment": "X", "rate": "1", "valid_from": "2030-01-01"}))))
+          ("/finans/kurallar/makas", {"segment": "X", "rate": "1", "valid_from": "2030-01-01"}),
+          ("/finans/kurallar/bekleme", {"segment": "X", "days": "1", "valid_from": "2030-01-01"}),
+          ("/finans/hakedis/1/itiraz", {"amount": "1", "reason_code": "OTHER", "reason": "yetkisiz deneme"}))))
 check("finans topluluk onaylayamaz (403)", fin.post("/yonetim/topluluklar/1/karar", data={"approve": "1"}).status_code == 403)
 check("yönetici yalnız yevmiyede işlem yapar, diğer finans sayfalarını okur",
       all('method="post" action="/finans' not in adm.get(p).text for p in FIN_PAGES if p != "/finans/yevmiye"))

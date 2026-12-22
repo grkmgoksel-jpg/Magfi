@@ -143,6 +143,8 @@ def rules(request: Request):
     require_page(request, "/finans/kurallar")
     tax = db.query("SELECT t.*, j.iso_country_code FROM tax_rule t JOIN jurisdiction j USING (jurisdiction_id) ORDER BY rule_code, version")
     comm = db.query("SELECT c.*, j.iso_country_code FROM commission_rule c LEFT JOIN jurisdiction j USING (jurisdiction_id) ORDER BY segment, valid_period")
+    holds = db.query("""SELECT r.*, j.iso_country_code FROM payout_hold_rule r LEFT JOIN jurisdiction j USING (jurisdiction_id)
+                        ORDER BY j.iso_country_code NULLS FIRST, r.segment NULLS FIRST, lower(r.valid_period)""")
     spread = db.query("""SELECT s.*, j.iso_country_code, j.name AS country_name FROM fx_spread_rule s
                           LEFT JOIN jurisdiction j USING (jurisdiction_id)
                          ORDER BY j.iso_country_code NULLS FIRST, s.segment NULLS FIRST, lower(s.valid_period)""")
@@ -153,7 +155,7 @@ def rules(request: Request):
                                   WHERE t.jurisdiction_id=o.jurisdiction_id AND t.valid_period @> current_date) AS tax_types
                            FROM entity_jurisdiction_obligation o JOIN jurisdiction j USING (jurisdiction_id)
                           WHERE o.valid_period @> current_date ORDER BY j.jurisdiction_id""")
-    return render(request, "fin/rules.html", tax=tax, comm=comm, spread=spread, limits=limits, countries=countries, duties=duties)
+    return render(request, "fin/rules.html", tax=tax, comm=comm, spread=spread, hold_rules=holds, limits=limits, countries=countries, duties=duties)
 
 
 @router.post("/kurallar/stopaj/{oid}")
@@ -208,6 +210,16 @@ def add_spread(request: Request, jurisdiction_id: str = Form(""), segment: str =
     db.run("fx_spread_set", lambda cur: cur.execute("SELECT fn_fx_spread_rule_set(%s, %s, %s, %s, %s)",
            (int(jurisdiction_id) if jurisdiction_id else None, segment, rate / 100, valid_from, u["id"])), u["id"])
     return redirect("/finans/kurallar", "success", "Makas kuralı eklendi; yalnız sonraki dönüşümleri etkiler.")
+
+
+@router.post("/kurallar/bekleme")
+def add_hold_rule(request: Request, jurisdiction_id: str = Form(""), segment: str = Form(""), days: int = Form(...),
+                  valid_from: dt.date = Form(...)):
+    """FR-54: hakediş bekleme süresi. Bekleyen hakedişlerin serbest kalma tarihi değişmez."""
+    u = require_page(request, "/finans/kurallar", write=True)
+    db.run("payout_hold_rule_set", lambda cur: cur.execute("SELECT fn_payout_hold_rule_set(%s, %s, %s, %s, %s)",
+           (int(jurisdiction_id) if jurisdiction_id else None, segment, days, valid_from, u["id"])), u["id"])
+    return redirect("/finans/kurallar", "success", "Bekleme süresi eklendi; yalnız sonraki hakedişleri etkiler.")
 
 
 # ---------- Dönemler (FR-47, DR-26) ----------
@@ -290,7 +302,9 @@ def chargebacks(request: Request):
                            FROM topup t JOIN wallet w USING (wallet_id) JOIN crm_account c ON c.crm_account_id = w.crm_account_id
                           WHERE t.status IN ('CONFIRMED','REFUNDED_PARTIAL') AND t.payment_method = 'CARD'
                           ORDER BY t.topup_id DESC LIMIT 40""")
-    return render(request, "fin/chargebacks.html", rows=rows, holds=holds, topups=topups)
+    payout_holds = db.query("SELECT * FROM v_payout_hold WHERE status = 'HELD' ORDER BY release_at LIMIT 50")
+    return render(request, "fin/chargebacks.html", rows=rows, holds=holds, topups=topups, payout_holds=payout_holds,
+                  dispute_reasons=DISPUTE_TR)
 
 
 @router.post("/ters-ibraz")
@@ -311,6 +325,19 @@ def chargeback_resolve(request: Request, cid: int, won: str = Form(...), note: s
     return redirect("/finans/ters-ibraz", "success",
                     "Ters ibraz kazanıldı: bakiye, borç ve blokeler geri açıldı." if won == "1"
                     else "Ters ibraz kaybedildi: bloke kazanç platforma geçti, reklamverenin karşılanamayan borcu silindi.")
+
+
+DISPUTE_TR = {"INVALID_TRAFFIC": "Geçersiz trafik", "CAMPAIGN_CANCELLED": "Kampanya iptali", "OTHER": "Diğer"}
+
+
+@router.post("/hakedis/{hid}/itiraz")
+def payout_dispute(request: Request, hid: int, amount: str = Form(...), reason_code: str = Form(...), reason: str = Form("")):
+    """FR-54: bekleme süresindeki hakedişin tamamı ya da bir kısmı gerekçeyle, ters kayıtla geri alınır."""
+    u = require_page(request, "/finans/ters-ibraz", write=True)
+    value = Decimal(amount.replace(",", "."))
+    db.run("payout_dispute", lambda cur: cur.execute("SELECT fn_payout_dispute(%s, %s, %s, %s, %s)",
+                                                      (hid, value, reason_code, reason[:300], u["id"])), u["id"], str(hid))
+    return redirect("/finans/ters-ibraz", "warning", "İtiraz işlendi: tutar ters kayıtla kampanya emanetine döndü.")
 
 
 # ---------- Yevmiye (NFR-04 ters kayıt, FR-12, FR-55) ----------

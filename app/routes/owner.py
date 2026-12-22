@@ -19,8 +19,14 @@ ROLE = ("COMMUNITY_OWNER",)
 def dashboard(request: Request):
     u = require(request, *ROLE)
     wallets = db.query("""SELECT w.*, (SELECT COALESCE(sum(h.share_amount), 0) FROM chargeback_hold h
-                                         WHERE h.wallet_id = w.wallet_id AND h.status = 'HELD') AS cb_held
+                                         WHERE h.wallet_id = w.wallet_id AND h.status = 'HELD') AS cb_held,
+                                  (SELECT COALESCE(sum(p.remaining), 0) FROM payout_hold p
+                                    WHERE p.wallet_id = w.wallet_id AND p.status = 'HELD') AS payout_held
                              FROM wallet w WHERE w.crm_account_id=%s ORDER BY w.currency_code""", (u["id"],))
+    # FR-54: bekleme süresindeki hakedişler ve serbest kalma tarihi
+    holds = db.query("""SELECT * FROM v_payout_hold WHERE crm_account_id=%s
+                          AND (status = 'HELD' OR released_at > now() - INTERVAL '7 days')
+                        ORDER BY (status = 'HELD') DESC, release_at LIMIT 20""", (u["id"],))
     earnings = db.query("""SELECT f.occurred_at, f.amount, f.currency_code, f.amount_local, f.local_currency_code, f.commission_rate, f.withholding_amount,
                                   cm.title AS community, c.title AS campaign, adv.display_name AS advertiser
                              FROM financial_transaction f JOIN community cm USING (community_id)
@@ -49,7 +55,8 @@ def dashboard(request: Request):
                           ORDER BY CASE o.status WHEN 'PENDING' THEN 0 WHEN 'ACCEPTED' THEN 1 WHEN 'PUBLISHED' THEN 2 ELSE 3 END,
                                    o.created_at DESC LIMIT 30""", (u["id"],))
     return render(request, "owner/dashboard.html", wallets=wallets, earnings=earnings, communities=communities, platforms=platforms,
-                  withdrawals=withdrawals, chart=monthly_chart(f"Aylık kazanç ({cur})", monthly, cur), offers=offers)
+                  withdrawals=withdrawals, chart=monthly_chart(f"Aylık kazanç ({cur})", monthly, cur), offers=offers,
+                  holds=holds)
 
 
 # ---------- Vitrin ve teklifler ----------
