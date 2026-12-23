@@ -35,6 +35,17 @@
   {% for r in doc_rules %}<tr><td>{{ r.iso_country_code or 'Tümü' }}</td><td>{{ r.party_status or 'Tümü' }}</td><td>{{ {'EXPENSE_VOUCHER': 'Gider pusulası', 'SELF_BILLED': 'Alıcı adına fatura', 'NONE': 'Belge yok (sahip kendi faturasını keser)'}[r.document_type] }}</td><td class="small">{{ r.valid_period.lower|d }} → {{ r.valid_period.upper|d if r.valid_period.upper else 'süresiz' }}</td></tr>
   {% else %}<tr><td colspan="4" class="small text-muted">Kural tanımlı değil; sahip adına belge düzenlenmez.</td></tr>{% endfor %}
   </tbody></table>
+  <h5 class="card-title mt-4" id="dtt-rates">Anlaşma (DTT) oranları <span class="card-sub">çifte vergilendirmeyi önleme anlaşmasının stopaj oranı; yalnız iç mevzuat oranından düşükse uygulanır</span></h5>
+  <p class="small text-muted mb-2">Oran, topluluk sahibinin <b>geçerli mukimlik belgesi</b> varsa uygulanır (FR-51); belge yoksa iç mevzuat oranı kesilir. Kaynak ülke gelirin doğduğu, mukimlik ülkesi sahibin vergi mukimi olduğu ülkedir. Oranlar örnek değerlerdir, anlaşma metninden doğrulanmalıdır.</p>
+  <table class="table table-sm align-middle"><thead><tr><th>Kaynak ülke</th><th>Mukimlik ülkesi</th><th class="text-end">Oran</th><th class="text-end">Belge</th><th>Geçerlilik</th><th></th></tr></thead><tbody>
+  {% for r in dtt_rates %}<tr class="dtt-rate"><td>{{ r.source_name }} <span class="small text-muted">{{ r.source_iso }}</span></td>
+    <td>{{ r.residence_name }} <span class="small text-muted">{{ r.residence_iso }}</span></td>
+    <td class="text-end num">%{{ r.rate|percent }}</td>
+    <td class="text-end"><span class="small {{ 'text-muted' if not r.certificate_count }}">{{ r.certificate_count }}</span></td>
+    <td class="small">{{ r.valid_period.lower|d }} → {{ r.valid_period.upper|d if r.valid_period.upper else 'süresiz' }}</td>
+    <td>{% if not r.valid_period.upper and can_write %}<form method="post" action="/finans/kurallar/anlasma/{{ r.dtt_rate_id }}/bitir" class="d-flex gap-1"><input type="date" name="end_date" class="form-control form-control-sm px-1" style="width:6.8rem" required aria-label="Geçerlilik sonu"><button class="btn btn-sm btn-outline-secondary">Bitir</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="small text-muted">Anlaşma oranı tanımlı değil; stopaj iç mevzuat oranından kesilir.</td></tr>{% endfor %}
+  </tbody></table>
   <h5 class="card-title mt-4" id="psp-fees">PSP ücretleri <span class="card-sub">ödeme sağlayıcısının kestiği ücret; Magfi'nin gideri, reklamverene yansımaz</span></h5>
   <table class="table table-sm"><thead><tr><th>Ücret</th><th>Para</th><th class="text-end">Oran</th><th class="text-end">Sabit</th><th>Geçerlilik</th></tr></thead><tbody>
   {% for r in psp_rules %}<tr class="psp-rule"><td>{{ 'Kart işlem ücreti' if r.fee_type == 'TRANSACTION' else 'Ters ibraz ücreti' }}</td><td>{{ r.currency_code }}</td><td class="text-end num">%{{ (r.rate*100)|round(2) }}</td><td class="text-end num">{{ r.fixed_amount|money(r.currency_code) }}</td><td class="small">{{ r.valid_period.lower|d }} → {{ r.valid_period.upper|d if r.valid_period.upper else 'süresiz' }}</td></tr>
@@ -120,6 +131,17 @@
         <div class="col"><select name="party_status" class="form-select form-select-sm" aria-label="Statü"><option value="">Statü: tümü</option><option value="B2B">B2B</option><option value="B2C">B2C</option></select></div></div>
       <div class="row g-2 mb-2"><div class="col"><select name="document_type" class="form-select form-select-sm" aria-label="Belge"><option value="EXPENSE_VOUCHER">Gider pusulası</option><option value="SELF_BILLED">Alıcı adına fatura</option><option value="NONE">Belge yok (sahip kendi faturasını keser)</option></select></div>
         <div class="col"><input name="valid_from" type="date" class="form-control form-control-sm" required aria-label="Geçerlilik başlangıcı"></div></div>
+      <button class="btn btn-outline-primary btn-sm w-100">Ekle</button>
+    </form>
+  </div></div>
+  <div class="card mt-4"><div class="card-body">
+    <h5 class="card-title">Yeni anlaşma oranı</h5>
+    <p class="small text-muted">Aynı ülke çifti için açık oran varsa başlangıç gününde kapatılır. Anlaşma geriye dönük yürürlüğe girebildiği için geçmiş tarih de girilebilir; çakışan tarihleri veritabanı reddeder.</p>
+    <form method="post" action="/finans/kurallar/anlasma">
+      <div class="mb-2"><label class="form-label small">Kaynak ülke (gelirin doğduğu)</label><select name="source_country_id" class="form-select form-select-sm">{% for c in countries %}<option value="{{ c.jurisdiction_id }}"{{ ' selected' if c.iso_country_code == 'TR' }}>{{ c.name }}</option>{% endfor %}</select></div>
+      <div class="mb-2"><label class="form-label small">Mukimlik ülkesi (sahibin)</label><select name="residence_country_id" class="form-select form-select-sm">{% for c in countries %}<option value="{{ c.jurisdiction_id }}">{{ c.name }}</option>{% endfor %}</select></div>
+      <div class="row g-2 mb-2"><div class="col"><label class="form-label small">Oran (%)</label><input name="rate" type="number" step="0.01" min="0" max="100" class="form-control form-control-sm" required></div>
+        <div class="col"><label class="form-label small">Başlangıç</label><input name="valid_from" type="date" class="form-control form-control-sm" required></div></div>
       <button class="btn btn-outline-primary btn-sm w-100">Ekle</button>
     </form>
   </div></div>

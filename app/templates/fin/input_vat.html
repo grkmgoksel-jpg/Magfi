@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Alış KDV'si{% endblock %}
+{% block heading %}Alış KDV'si (indirilecek KDV){% endblock %}
+{% block content %}
+<div class="alert alert-light border small"><i class="bi bi-info-circle"></i>
+  Alınan hizmette <b>ödenen</b> ya da <b>sorumlu sıfatıyla beyan edilen</b> KDV buraya işlenir. Kayıt ayrı bir vergi
+  satırı olur: indirilebilirse İndirilecek KDV, değilse gider borçlanır; sorumlu sıfatıyla beyanda Ödenecek vergi
+  alacaklanır. Yalnız <b>KDV tutarı</b> deftere yazılır, hizmet bedelinin kendisi yazılmaz (gider kaydı ayrıdır).
+  Satırlar vergi toplamı raporunda satış vergilerinden <b>ayrı</b> görünür; KDV beyannamesi üretilmez.
+  Tedarikçi vergi numarası şifreli saklanır.</div>
+
+<div class="row g-4">
+<div class="col-lg-8"><div class="card"><div class="card-body">
+  <h5 class="card-title">Kayıtlı alış KDV'si</h5>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Belge</th><th>Tarih</th><th>Tedarikçi</th><th class="text-end">Matrah</th><th class="text-end">Oran</th>
+      <th class="text-end">KDV</th><th>Beyan</th><th>İndirim</th></tr></thead><tbody>
+    {% for l in lines %}<tr class="input-vat-line{{ ' table-warning' if l.is_reversal }}">
+      <td class="small"><bdi dir="auto">{{ l.purchase_doc_no }}</bdi>{% if l.is_reversal %}<div class="small text-muted">ters kayıt</div>{% endif %}</td>
+      <td class="small text-nowrap">{{ l.purchase_doc_date|d }}</td>
+      <td class="small"><bdi dir="auto">{{ l.supplier_tax_no or '—' }}</bdi></td>
+      <td class="text-end text-nowrap num">{{ l.taxable_base|money(l.currency_code) }}</td>
+      <td class="text-end num">%{{ l.rate|percent }}</td>
+      <td class="text-end text-nowrap num">{{ l.tax_amount|money(l.currency_code) }}
+        {% if l.local_currency_code and l.local_currency_code != l.currency_code %}<div class="small text-muted">{{ l.tax_amount_local|money(l.local_currency_code) }}</div>{% endif %}</td>
+      <td class="small">{{ 'Sorumlu sıfatıyla' if l.is_reverse_charge else 'Tedarikçiye ödendi' }}</td>
+      <td class="small">{% if l.is_deductible %}<span class="badge text-bg-success">İndirilebilir</span>
+        {% else %}<span class="badge text-bg-secondary">İndirilemez</span>{% endif %}
+        <div class="text-muted">{{ reasons.get(l.deduction_reason_code, l.deduction_reason_code) }}</div></td></tr>
+    {% else %}<tr><td colspan="8" class="small text-muted">Henüz alış KDV'si kaydı yok.</td></tr>{% endfor %}
+    </tbody></table></div>
+</div></div></div>
+
+<div class="col-lg-4">
+  <div class="card mb-4"><div class="card-body">
+    <h5 class="card-title">Toplamlar</h5>
+    <p class="small text-muted">Ters kayıtlar hariç. İndirilebilir tutar İndirilecek KDV hesabında, indirilemeyen gider olarak durur.</p>
+    <table class="table table-sm mb-0"><thead><tr><th>Para</th><th>İndirim</th><th class="text-end">KDV</th><th class="text-end">Satır</th></tr></thead><tbody>
+    {% for t in totals %}<tr><td>{{ t.currency_code }}</td>
+      <td class="small">{{ 'İndirilebilir' if t.is_deductible else 'İndirilemez' }}</td>
+      <td class="text-end num">{{ t.tax_amount|money(t.currency_code) }}</td><td class="text-end num">{{ t.line_count }}</td></tr>
+    {% else %}<tr><td colspan="4" class="small text-muted">Kayıt yok.</td></tr>{% endfor %}
+    </tbody></table>
+  </div></div>
+
+  <div class="card mb-4"><div class="card-body">
+    <h5 class="card-title">Geçerli alış KDV kuralları</h5>
+    <table class="table table-sm mb-0"><thead><tr><th>Kod</th><th>Tür</th><th class="text-end">Oran</th><th>Geçerlilik</th></tr></thead><tbody>
+    {% for r in rules %}<tr><td class="small fw-semibold">{{ r.rule_code }}</td>
+      <td class="small">{{ 'Sorumlu sıfatıyla' if r.service_type == 'PURCHASE_IMPORT' else 'Yurt içi alış' }}</td>
+      <td class="text-end num">%{{ r.rate|percent }}</td>
+      <td class="small">{{ r.valid_period.lower|d }} → {{ r.valid_period.upper|d if r.valid_period.upper else 'süresiz' }}</td></tr>
+    {% else %}<tr><td colspan="4" class="small text-muted">Alış KDV kuralı tanımlı değil; kayıt girilemez.</td></tr>{% endfor %}
+    </tbody></table>
+  </div></div>
+
+  {% if can_write %}
+  <div class="card"><div class="card-body">
+    <h5 class="card-title">Yeni alış KDV kaydı</h5>
+    <form method="post" action="/finans/alis-kdv">
+      <input type="hidden" name="idem" value="{{ new_key() }}">
+      <div class="row g-2 mb-2">
+        <div class="col-8"><label class="form-label small">Matrah (KDV hariç)</label>
+          <input name="base" type="number" step="0.01" min="0.01" class="form-control form-control-sm" required></div>
+        <div class="col-4"><label class="form-label small">Para</label>
+          <input name="currency" maxlength="3" value="TRY" class="form-control form-control-sm" required></div></div>
+      <div class="row g-2 mb-2">
+        <div class="col"><label class="form-label small">Belge no</label>
+          <input name="doc_no" class="form-control form-control-sm" minlength="1" maxlength="100" required></div>
+        <div class="col"><label class="form-label small">Belge tarihi</label>
+          <input name="doc_date" type="date" class="form-control form-control-sm" value="{{ today }}" max="{{ today }}" required></div></div>
+      <div class="mb-2"><label class="form-label small">Tedarikçi vergi no</label>
+        <input name="supplier_tax_no" class="form-control form-control-sm" minlength="4" maxlength="20" required
+               placeholder="harf ve rakam, 4–20 hane"></div>
+      <div class="mb-2"><label class="form-label small">Beyan şekli</label>
+        <select name="reverse_charge" class="form-select form-select-sm">
+          <option value="">Tedarikçiye ödenen KDV (yurt içi)</option>
+          <option value="1">Sorumlu sıfatıyla beyan (yurt dışı hizmet)</option></select></div>
+      <div class="mb-3"><label class="form-label small">Gerekçe</label>
+        <select name="reason_code" class="form-select form-select-sm">
+          {% for code, label in reasons.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select>
+        <div class="form-text small">İndirilebilirliği gerekçe belirler: yalnız "işte kullanım" indirilir.</div></div>
+      <button class="btn btn-primary btn-sm w-100">Kaydet</button>
+    </form>
+  </div></div>
+  {% endif %}
+</div>
+</div>
+{% endblock %}

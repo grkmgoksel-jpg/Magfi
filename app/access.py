@@ -40,6 +40,7 @@ PAGES = (
     Page("/finans", "Finans özeti", "speedometer2", (FIN, ADM, AUD)),
     Page("/finans/kurlar", "Kurlar", "currency-exchange", (FIN, ADM, AUD), (FIN,)),
     Page("/finans/kurallar", "Vergi ve komisyon", "sliders", (FIN, ADM, AUD), (FIN,)),
+    Page("/finans/alis-kdv", "Alış KDV'si", "receipt-cutoff", (FIN, ADM, AUD), (FIN,)),   # FR-58
     Page("/finans/yevmiye", "Yevmiye", "journal-text", (FIN, ADM, AUD), (FIN, ADM)),   # FR-12: düzeltmeyi yönetici de yapar
     Page("/finans/mutabakat", "Mutabakat", "check2-square", (FIN, ADM, AUD), (FIN,)),
     Page("/finans/ters-ibraz", "Ters ibraz", "arrow-counterclockwise", (FIN, ADM, AUD), (FIN,)),   # FR-11

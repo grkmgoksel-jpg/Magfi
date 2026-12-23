@@ -24,7 +24,8 @@ SHOTS = {
     "topluluk": [("20_topluluk_ozet", "/topluluk"), ("21_para_cek", "/topluluk/cekim"), ("22_faturalar", "/topluluk/faturalar"),
                  ("23_profil_telegram", "/profil"), ("24_bildirimler", "/bildirimler")],
     "finans": [("30_finans_ozet", "/finans"), ("31_kurlar", "/finans/kurlar"), ("32_kurallar", "/finans/kurallar"),
-               ("33_mutabakat", "/finans/mutabakat"), ("34_donemler", "/finans/donemler"), ("35_raporlar", "/finans/raporlar"),
+               ("32b_alis_kdv", "/finans/alis-kdv"), ("33_mutabakat", "/finans/mutabakat"),
+               ("34_donemler", "/finans/donemler"), ("35_raporlar", "/finans/raporlar"),
                ("36_efatura", "/finans/e-belge")],
     "admin": [("37_hatalar", "/yonetim/hatalar"), ("38_denetim", "/yonetim/denetim"), ("39_yonetim_ozet", "/yonetim")],
 }

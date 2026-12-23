@@ -252,7 +252,7 @@ check("e-Fatura XML (UBL-TR)", r.status_code == 200 and b"TEMELFATURA" in r.cont
 
 # --- finans ---
 fin = login("finans")
-pages(fin, ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/yevmiye", "/finans/donemler", "/finans/mutabakat", "/finans/raporlar",
+pages(fin, ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/alis-kdv", "/finans/yevmiye", "/finans/donemler", "/finans/mutabakat", "/finans/raporlar",
             "/finans/raporlar?r=komisyon", "/finans/raporlar?r=kambiyo", "/finans/raporlar?r=kursonucu", "/finans/raporlar?r=islemler", "/finans/e-belge"])
 # Ödeme kuru TCMB'den: kurulum zaten bugünün bültenini çekti, tekrar çekmek yeni kayıt yazmaz. Aynı düğme piyasa kurunu da çeker.
 r = fin.post("/finans/kurlar/tcmb", data={"source": "online"})
@@ -317,6 +317,58 @@ doc_rule = {"jurisdiction_id": "1", "party_status": "B2C", "document_type": "EXP
 r = fin.post("/finans/kurallar/belge", data=doc_rule)
 check("belge kuralı eklendi", "Belge kuralı eklendi" in flash(r), flash(r))
 check("belge kuralı listede", all(x in fin.get("/finans/kurallar").text for x in ("Topluluk sahibi adına belge", "Gider pusulası")))
+
+# --- FR-30 / FR-51: anlaşma (DTT) oranı ekranı (520) ---
+check("anlaşma oranları listede (420 tohumu)",
+      all(x in fin.get("/finans/kurallar").text for x in ("Anlaşma (DTT) oranları", "Mukimlik ülkesi")))
+countries = dict(re.findall(r'<option value="(\d+)"[^>]*>([^<]+)</option>', fin.get("/finans/kurallar").text))
+tr_id = next((k for k, v in countries.items() if "rkiye" in v), None)
+mx_id = next((k for k, v in countries.items() if "eksika" in v), None)
+dtt = {"source_country_id": tr_id, "residence_country_id": mx_id, "rate": "12.5",
+       "valid_from": datetime.date.today().isoformat()}
+r = fin.post("/finans/kurallar/anlasma", data=dtt)
+check("anlaşma oranı eklenir", "Anlaşma oranı eklendi" in flash(r), flash(r))
+check("anlaşma oranı listede %12,50 olarak görünür", "12,50" in fin.get("/finans/kurallar").text)
+r = fin.post("/finans/kurallar/anlasma", data={**dtt, "source_country_id": tr_id, "residence_country_id": tr_id})
+check("aynı ülke kaynak ve mukimlik olamaz (MG065)", "Anlaşma oranı geçersiz" in flash(r), flash(r))
+r = adv.post("/finans/kurallar/anlasma", data=dtt)
+check("reklamveren anlaşma oranı giremez (403)", r.status_code == 403, r.status_code)
+row = re.search(r'<tr class="dtt-rate">(?:(?!</tr>).)*?12,50(?:(?!</tr>).)*?</tr>', fin.get("/finans/kurallar").text, re.S)
+rid = re.search(r'/finans/kurallar/anlasma/(\d+)/bitir', row[0])
+r = fin.post(f"/finans/kurallar/anlasma/{rid[1]}/bitir",
+             data={"end_date": (datetime.date.today() - datetime.timedelta(days=1)).isoformat()})
+check("geçerlilik sonu başlangıçtan önce olamaz (MG066)", "başlangıcından sonra" in flash(r), flash(r))
+r = fin.post(f"/finans/kurallar/anlasma/{rid[1]}/bitir",
+             data={"end_date": (datetime.date.today() + datetime.timedelta(days=30)).isoformat()})
+check("geçerlilik sonu yazılır, oran silinmez", "geçerlilik sonu güncellendi" in flash(r), flash(r))
+
+# --- FR-58: alış KDV'si ekranı (425, 505) ---
+doc_no = f"ALIS-{uuid.uuid4().hex[:8].upper()}"
+vat = {"base": "1000", "currency": "TRY", "doc_no": doc_no, "doc_date": datetime.date.today().isoformat(),
+       "supplier_tax_no": "1234567890", "reason_code": "BUSINESS_USE", "reverse_charge": "1",
+       "idem": uuid.uuid4().hex}
+r = fin.post("/finans/alis-kdv", data=vat)
+check("alış KDV'si kaydedilir", "Alış KDV'si kaydedildi" in flash(r), flash(r))
+page = fin.get("/finans/alis-kdv").text
+check("alış KDV'si listede: belge, %20 oran ve 200,00 KDV",
+      all(x in page for x in (doc_no, "Sorumlu sıfatıyla", "İndirilebilir")), page[:200])
+r = fin.post("/finans/alis-kdv", data=vat)
+check("aynı form iki kez gönderilse tek kayıt olur (FR-13)",
+      fin.get("/finans/alis-kdv").text.count(doc_no) == page.count(doc_no), flash(r))
+r = fin.post("/finans/alis-kdv", data={**vat, "idem": uuid.uuid4().hex, "reason_code": "NON_BUSINESS",
+                                       "doc_no": doc_no + "-B"})
+check("işle ilgisiz KDV indirilemez olarak yazılır", "Alış KDV'si kaydedildi" in flash(r), flash(r))
+check("indirilemeyen kayıt listede gider olarak görünür", "İndirilemez" in fin.get("/finans/alis-kdv").text)
+r = fin.post("/finans/alis-kdv", data={**vat, "idem": uuid.uuid4().hex, "doc_no": doc_no + "-C",
+                                       "supplier_tax_no": "ab"})
+check("kısa tedarikçi vergi no reddedilir (MG052)", "Alış KDV" in flash(r) and "kaydedildi" not in flash(r), flash(r))
+r = adv.post("/finans/alis-kdv", data={**vat, "idem": uuid.uuid4().hex})
+check("reklamveren alış KDV'si giremez (403)", r.status_code == 403, r.status_code)
+# 505: satış KDV'si ile alış KDV'si aynı kovada toplanmaz
+fin.post("/finans/raporlar/yenile", data={"r": "vergi"})
+rep = fin.get("/finans/raporlar?r=vergi").text
+check("vergi raporunda yön sütunu var ve alış KDV'si ayrı satırda",
+      all(x in rep for x in ("<th>Yön</th>", "si (indirilecek)", "Satış / stopaj")), rep[:200])
 oid = re.search(r'/finans/kurallar/stopaj/(\d+)', fin.get("/finans/kurallar").text)
 r = fin.post(f"/finans/kurallar/kayit/{oid[1]}", data={"registered_on": datetime.date.today().isoformat()})
 check("vergi kaydı: kayıtlı yükümlülüğe ikinci kayıt reddedilir (MG061, FR-32)", "Vergi kaydı girilemez" in flash(r), flash(r))
@@ -721,8 +773,8 @@ check("stopaj: sahip finans stopaj ekranını açamaz (403)", own.get("/finans/s
 
 # ---------- Denetçi: her şeyi okur, hiçbir şeyi değiştiremez ----------
 aud = login("denetci")
-FIN_PAGES = ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/yevmiye", "/finans/donemler", "/finans/mutabakat",
-             "/finans/ters-ibraz", "/finans/stopaj", "/finans/raporlar", "/finans/e-belge", "/yonetim/denetim"]
+FIN_PAGES = ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/alis-kdv", "/finans/yevmiye", "/finans/donemler",
+             "/finans/mutabakat", "/finans/ters-ibraz", "/finans/stopaj", "/finans/raporlar", "/finans/e-belge", "/yonetim/denetim"]
 pages(aud, FIN_PAGES)
 check("denetçi: hiçbir finans sayfasında yazma formu görmez",
       all('method="post" action="/finans' not in aud.get(p).text for p in FIN_PAGES))

@@ -161,6 +161,7 @@ def rules(request: Request):
                             FROM legal_entity le JOIN jurisdiction j ON j.jurisdiction_id = le.registration_country_id
                            WHERE le.is_active ORDER BY le.legal_entity_id""")
     countries = db.query("SELECT jurisdiction_id, iso_country_code, name FROM jurisdiction WHERE level='COUNTRY' ORDER BY name")
+    dtt_rates = db.query("""SELECT * FROM v_dtt_rates ORDER BY source_iso, residence_iso, lower(valid_period)""")
     duties = db.query("""SELECT o.obligation_id, o.is_withholding_agent, j.name, j.iso_country_code,
                                 o.registration_trigger, o.registration_status, o.registered_on, o.registration_due_on,
                                 o.registration_threshold, COALESCE(o.threshold_currency, j.reporting_currency) AS threshold_currency,
@@ -169,7 +170,8 @@ def rules(request: Request):
                            FROM entity_jurisdiction_obligation o JOIN jurisdiction j USING (jurisdiction_id)
                           WHERE o.valid_period @> current_date ORDER BY j.jurisdiction_id""")
     return render(request, "fin/rules.html", tax=tax, comm=comm, spread=spread, hold_rules=holds, limits=limits, countries=countries,
-                  duties=duties, entity_rules=entity_rules, entities=entities, doc_rules=doc_rules, psp_rules=psp_rules)
+                  duties=duties, entity_rules=entity_rules, entities=entities, doc_rules=doc_rules, psp_rules=psp_rules,
+                  dtt_rates=dtt_rates)
 
 
 @router.post("/kurallar/stopaj/{oid}")
@@ -277,6 +279,65 @@ def add_document_rule(request: Request, jurisdiction_id: str = Form(""), party_s
     db.run("payout_document_rule_set", lambda cur: cur.execute("SELECT fn_payout_document_rule_set(%s, %s, %s, %s, %s)",
            (int(jurisdiction_id) if jurisdiction_id else None, party_status, document_type, valid_from, u["id"])), u["id"])
     return redirect("/finans/kurallar", "success", "Belge kuralı eklendi; yalnız sonraki ödemeleri etkiler.")
+
+
+@router.post("/kurallar/anlasma")
+def add_dtt_rate(request: Request, source_country_id: int = Form(...), residence_country_id: int = Form(...),
+                 rate: Decimal = Form(...), valid_from: dt.date = Form(...)):
+    """FR-30: çifte vergilendirmeyi önleme anlaşmasının stopaj oranı. Geçerli mukimlik belgesi olan topluluk sahibine
+    iç mevzuat oranı yerine bu oran uygulanır (420 fn_dtt_apply), yalnız anlaşma oranı daha düşükse."""
+    u = require_page(request, "/finans/kurallar", write=True)
+    db.run("dtt_rate_set", lambda cur: cur.execute("SELECT fn_dtt_rate_set(%s, %s, %s, %s, %s)",
+           (source_country_id, residence_country_id, rate / 100, valid_from, u["id"])), u["id"])
+    return redirect("/finans/kurallar#dtt-rates", "success",
+                    "Anlaşma oranı eklendi; yalnız sonraki hakedişleri etkiler.")
+
+
+@router.post("/kurallar/anlasma/{rid}/bitir")
+def end_dtt_rate(request: Request, rid: int, end_date: dt.date = Form(...)):
+    """Anlaşma feshi ya da yeni protokol: oranın geçerlilik sonu yazılır, kayıt silinmez."""
+    u = require_page(request, "/finans/kurallar", write=True)
+    db.run("dtt_rate_end", lambda cur: cur.execute("SELECT fn_dtt_rate_end(%s, %s, %s)", (rid, end_date, u["id"])), u["id"])
+    return redirect("/finans/kurallar#dtt-rates", "success", "Anlaşma oranının geçerlilik sonu güncellendi.")
+
+
+# ---------- Alış KDV'si (FR-58) ----------
+DEDUCTION_TR = {"BUSINESS_USE": "İşte kullanım (indirilebilir)", "NON_BUSINESS": "İşle ilgisiz",
+                "NON_DEDUCTIBLE_EXPENSE": "Kanunen indirilemeyen gider", "EXEMPT_ACTIVITY": "İstisna faaliyet",
+                "INVALID_DOCUMENT": "Belge geçersiz"}
+
+
+@router.get("/alis-kdv", response_class=HTMLResponse)
+def input_vat(request: Request):
+    """Alınan hizmette ödenen ya da sorumlu sıfatıyla beyan edilen KDV. Yalnız KDV tutarı deftere yazılır;
+    hizmet bedelinin kendisi bu ekranın konusu değildir (gider kaydı ayrıdır)."""
+    require_page(request, "/finans/alis-kdv")
+    lines = db.query("""SELECT * FROM v_input_vat ORDER BY purchase_doc_date DESC, tax_line_id DESC LIMIT %s""", (SCREEN_ROWS,))
+    totals = db.query("""SELECT currency_code, is_deductible, sum(tax_amount) AS tax_amount, count(*) AS line_count
+                           FROM v_input_vat WHERE NOT is_reversal
+                          GROUP BY 1, 2 ORDER BY 1, 2 DESC""")
+    rules = db.query("""SELECT t.rule_code, t.service_type, t.rate, t.liable_party, t.valid_period, j.iso_country_code
+                          FROM tax_rule t JOIN jurisdiction j USING (jurisdiction_id)
+                         WHERE t.service_type IN ('PURCHASE_IMPORT', 'PURCHASE_DOMESTIC')
+                         ORDER BY t.service_type DESC, lower(t.valid_period)""")
+    return render(request, "fin/input_vat.html", lines=lines, totals=totals, rules=rules,
+                  reasons=DEDUCTION_TR, today=dt.date.today())
+
+
+@router.post("/alis-kdv")
+def input_vat_record(request: Request, base: Decimal = Form(...), currency: str = Form(...), doc_no: str = Form(...),
+                     doc_date: dt.date = Form(...), supplier_tax_no: str = Form(...), reason_code: str = Form(...),
+                     idem: str = Form(...), reverse_charge: str = Form("")):
+    """Gerekçe kodu indirilebilirliği belirler: yalnız "işte kullanım" indirilebilir (425 kısıtı aynı kuralı denetler).
+    Tedarikçi vergi numarası şifreli saklanır ve bölge düğümüne yönlendirilir (515)."""
+    u = require_page(request, "/finans/alis-kdv", write=True)
+    deductible = reason_code == "BUSINESS_USE"
+    db.run("input_vat_record", lambda cur: cur.execute(
+        "SELECT fn_input_vat_record(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        ("WEB", idem, base, currency.strip().upper()[:3], reverse_charge == "1", deductible, reason_code,
+         doc_no.strip(), doc_date, supplier_tax_no, u["id"])), u["id"])
+    return redirect("/finans/alis-kdv", "success",
+                    "Alış KDV'si kaydedildi; vergi toplamı raporunda satış vergisinden ayrı görünür.")
 
 
 # ---------- Dönemler (FR-47, DR-26) ----------
@@ -501,10 +562,13 @@ def sample_statement(request: Request):
 
 # ---------- Raporlar (FR-39, FR-40, FR-67) ----------
 REPORTS = {
-    "vergi": ("Vergi toplamları", "SELECT * FROM mv_tax_totals_monthly ORDER BY period_month DESC, iso_country_code, tax_type",
-              [("period_month", "Dönem"), ("iso_country_code", "Ülke"), ("tax_type", "Vergi"), ("tax_class", "Sınıf"),
-               ("currency_code", "Para birimi"), ("tax_amount", "Vergi tutarı"), ("tax_amount_local", "Yerel tutar"),
-               ("local_currency_code", "Yerel para"), ("liable_party", "Sorumlu"), ("line_count", "Satır")]),
+    # FR-58: alış KDV'si Magfi'nin ödediği vergidir, satış vergisiyle aynı kovada toplanamaz (505 vat_direction).
+    "vergi": ("Vergi toplamları", """SELECT * FROM mv_tax_totals_monthly
+                    ORDER BY period_month DESC, vat_direction, iso_country_code, tax_type""",
+              [("period_month", "Dönem"), ("direction_label", "Yön"), ("iso_country_code", "Ülke"), ("tax_type", "Vergi"),
+               ("tax_class", "Sınıf"), ("currency_code", "Para birimi"), ("tax_amount", "Vergi tutarı"),
+               ("tax_amount_local", "Yerel tutar"), ("local_currency_code", "Yerel para"), ("liable_party", "Sorumlu"),
+               ("line_count", "Satır")]),
     "dhv": ("DHV hesabı", "SELECT *, CASE WHEN is_due THEN 'Evet' ELSE 'Hayır' END AS due FROM v_periodic_tax ORDER BY period_month DESC",
             [("period_month", "Dönem"), ("iso_country_code", "Ülke"), ("rule_code", "Kural kodu"), ("version", "Sürüm"),
              ("revenue", "Aylık hasılat"), ("year_to_date", "Yıl toplamı"), ("threshold_amount", "Eşik"), ("due", "Eşik aşıldı mı"),
@@ -563,6 +627,9 @@ REPORTS = {
                     ("documentation_ref", "Belge"), ("transactions", "İşlem")]),
 }
 YEAR_REPORTS = {"dac7"}   # yıl seçilerek açılan raporlar
+# Satış vergisi Magfi'nin tahsil edip borçlandığı, alış KDV'si ödediği vergidir: toplamları ayrı satırlarda durur.
+VAT_DIRECTION_TR = {"SALES": "Satış / stopaj", "INPUT_DEDUCTIBLE": "Alış KDV'si (indirilecek)",
+                    "INPUT_NON_DEDUCTIBLE": "Alış KDV'si (gider)"}
 
 
 def _report_year(yil):
@@ -587,6 +654,9 @@ def _report_rows(r, yil, limit=None):
         for row in rows:
             row["reportable_label"] = "Evet" if row["reportable"] else "Hayır (alt sınırın altında)"
             row["complete_label"] = "Tam" if row["details_complete"] else "Eksik"
+    if r == "vergi":
+        for row in rows:
+            row["direction_label"] = VAT_DIRECTION_TR.get(row["vat_direction"], row["vat_direction"])
     return rows
 
 
