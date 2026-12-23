@@ -215,6 +215,7 @@ psql -U postgres -d magfi_test -f tests/db/99_2_credit_note.sql       # FR-49 te
 psql -U postgres -d magfi_test -f tests/db/99_3_data_subject_requests.sql  # FR-61 başvuru ve ihlal, FR-46 anonimleştirme, FR-45 saklama
 psql -U postgres -d magfi_test -f tests/db/99_4_sanctions.sql          # FR-36 yaptırım taraması (S17)
 psql -U postgres -d magfi_test -f tests/db/99_6_1_residency_dtt.sql       # FR-51, FR-30 mukimlik belgesi ve anlaşma oranı (S18, S23)
+psql -U postgres -d magfi_test -f tests/db/99_6_2_input_vat.sql           # FR-58 indirilecek KDV (S18)
 psql -U postgres -d magfi_test -f tests/db/99_8_1_fx_revaluation.sql   # FR-20 dönem sonu kur değerlemesi (S11)
 psql -U postgres -d magfi_test -f tests/db/99_8_2_aml_rules_str.sql    # FR-60 şüpheli işlem kuralları ve STR verisi (S17)
 ```
@@ -456,8 +457,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 115 gereksinimin (62 FR, 13 NFR, 30 DR ve v3.0'ın 10 gereksinimi) tamamı için durum, yer ve doğrulayan test
 [`docs/izlenebilirlik.md`](docs/izlenebilirlik.md) dosyasındadır. Aşağıdaki tablo ekrandan izlenebilen başlıca karşılıkları özetler.
 
-Durum: **114 Karşılanıyor, 0 Kısmen, 1 Yok.** [M] öncelikli eksik yoktur. Kalan [S]: FR-58 (indirilecek KDV — yalnız
-`tax_line.is_input_vat` sütunu).
+Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları bölüm 9'dadır.
 
 | Gereksinim | Nerede |
 |---|---|
@@ -508,6 +508,7 @@ Durum: **114 Karşılanıyor, 0 Kısmen, 1 Yok.** [M] öncelikli eksik yoktur. K
 | FR-32 vergi kaydı eşiği: eşik aşılınca son tarihli uyarı; kayıtla devreye giren kural kayıt tarihinden uygulanır, geçmişe dönük fark düzeltme vergi satırıyla yazılır | Finans → Kurallar (Ülkeye göre vergi), `fn_registration_record`, `tests/db/99_9_registration_threshold.sql` |
 | FR-29 KDV numarası doğrulaması (AB VIES) | Profil (Romanya, B2B topluluk sahibi), `services/vies.py` |
 | FR-30, FR-51 mukimlik belgesi: geçerli belge ve anlaşma oranı varsa stopaj anlaşma oranından, süresi dolunca iç mevzuat oranından; bitişe 30 gün kala uyarı; değişiklik tarihçesi | Topluluk → Mukimlik belgesi, `fn_residency_save`, `fn_dtt_apply`, `tests/db/99_6_1_residency_dtt.sql` |
+| FR-58 indirilecek KDV: alınan hizmette ödenen ya da sorumlu sıfatıyla beyan edilen KDV ayrı girdi vergi satırı; indirilebilirlik, gerekçe, alış belgesi, şifreli tedarikçi vergi no | `fn_input_vat_record` (ekran yok), `tests/db/99_6_2_input_vat.sql` |
 | FR-25 DHV: aylık hasılat, 20 milyon TL eşiği | Raporlar → DHV hesabı, `v_periodic_tax` |
 | FR-31 / S8 yeni ülke kod değişmeden, yalnız veriyle eklenir | migration 170, `tests/db/15_regions_platforms.sql` |
 | WhatsApp kanalı: kod + yönetici onayıyla sahiplik doğrulama | Yönetim → Topluluk doğrulama, `fn_community_add`, `fn_community_review` |
@@ -540,6 +541,11 @@ Durum: **114 Karşılanıyor, 0 Kısmen, 1 Yok.** [M] öncelikli eksik yoktur. K
   geçerli her belge anlaşma oranını uygular. Canlı kullanımdan önce yönetici/uyum onayı eklenmelidir. Anlaşma oranları
   (TR → RO, KZ, SA %10) **örnek** değerlerdir; oran ekleme ekranı yoktur (`dtt_rate` tablosu). Belge kayıtları kişisel
   veri erişim dökümüne henüz dahil değildir.
+- İndirilecek KDV (FR-58) için giriş ekranı yoktur (`fn_input_vat_record`, yalnız finans). Yalnız KDV tutarı deftere
+  yazılır, hizmet bedelinin kendisi yazılmaz; oran (TR %20) örnektir ve KDV beyannamesi üretilmez. **Vergi toplamı
+  raporu (`v_tax_totals`) girdi KDV satırlarını satış vergilerinden ayırmaz**; girdi KDV kaydı girilen dönemde toplam
+  olduğundan yüksek görünür. Tedarikçi vergi numarası şifrelidir ama bölge
+  düğümüne yönlendirilmez (`pii_column` dışında; satır bir hesaba bağlı değildir).
 - DHV raporu hesap gösterir, beyan veya defter kaydı oluşturmaz; eşik yalnız Türkiye'deki hasılata göre denetlenir (dünya geneli eşiği yoktur). Meksika CFDI e-faturası ve Meksika stopajı yoktur.
 - WhatsApp'ta yalnız **kanallar** desteklenir; sahiplik botla değil, kanal açıklamasındaki kodu yöneticinin görmesiyle doğrulanır. WhatsApp üzerinden bildirim ve giriş yoktur. Gönderi bağlantısı biçimi gerçek bir kanalla doğrulanmalıdır.
 - Anonimleştirme (FR-46) şifreli alanların **şifreli metnini silerek** yapılır. Tüm hesaplar tek veri anahtarını paylaştığı için hesap başına anahtar imhası (gerçek crypto-shredding) yoktur; `data_key_ref` yalnız imha tarihini tutar. Veritabanı yedeklerinde eski şifreli metin yedek saklama süresi boyunca kalır. Finansal kayıtlar, defter ve denetim izi DR-22 gereği yalnız `crm_account_id` ile bağlı olduğu için bozulmaz; denetim izinde önceden yazılmış değerler (şifreli) değiştirilemez olduğundan silinmez. İhlalin otoriteye ve kişilere gerçek bildirimi yapılmaz; sistem yalnız süreyi ve referansı izler.

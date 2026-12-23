@@ -14,8 +14,7 @@ Sütunlar:
 Veritabanı testleri CI'da (`.github/workflows/testler.yml`, *veritabani* işi) temiz bir PostgreSQL 16 üzerinde her
 gönderimde çalışır. Duman testi (`tests/smoke_test.py`) ve diğer `tests/*.py` testleri *uctan-uca* ve *birim* işlerindedir.
 
-Durum özeti (bu sürümde): 115 gereksinimden **114 Karşılanıyor, 0 Kısmen, 1 Yok**. Tam karşılanmayan [M] öncelikli gereksinim yoktur;
-kalan FR-58 [S].
+Durum özeti (bu sürümde): 115 gereksinimin **115'i Karşılanıyor**; Kısmen ya da Yok kalan yoktur. Sınırlar README bölüm 9'dadır.
 Satırlar her iş bittikçe güncellenir.
 
 ## Fonksiyonel gereksinimler (FR)
@@ -79,7 +78,7 @@ Satırlar her iş bittikçe güncellenir.
 | FR-55 | S | Ters ibraz itirazı, PSP ücretleri, alacak silme | Karşılanıyor | 270 `fn_chargeback_resolve` (kazanıldı / kaybedildi), 150 maker-checker; `485_psp_fees.sql`: `psp_fee_rule` (kart işlem ve ters ibraz ücreti, oran + sabit, çakışmasız, MG062), olayla aynı işlemde ayrı FEE kaydı (PSP ücret gideri B / PSP takas A), `psp_fee` değiştirilemez, `v_psp_fees` aylık. Finans → Kurallar, Ters ibraz | `tests/db/60_chargebacks.sql` 270-d, 270-e; `tests/db/99_9_psp_fees.sql` 485-a…c | Test |
 | FR-56 | S | Dış mutabakat (PSP ve banka) | Karşılanıyor | 050 `psp_statement`; 090 DR-09 (4); Finans → Mutabakat (ekstre yükleme) | `tests/smoke_test.py` (mutabakat) | Test |
 | FR-57 | S | Limit ve ücret yönetimi | Karşılanıyor | 030 `limit_fee_rule`; 110 yükleme ve çekim sınırları | `tests/smoke_test.py` (asgari çekim, hizmet bedeli) | Test |
-| FR-58 | S | İndirilecek KDV (girdi KDV'si) | Yok | Yalnız `tax_line.is_input_vat` sütunu | – | Test + İnceleme |
+| FR-58 | S | İndirilecek KDV (girdi KDV'si) | Karşılanıyor | `425_input_vat.sql`: `fn_input_vat_record` (sorumlu sıfatıyla ya da ödenen KDV; ayrı `tax_line` satırı, indirilebilirlik + gerekçe kodu, alış belgesi no ve tarihi, tedarikçi vergi no şifreli; dengeli yevmiye; MG052). Ekran yok | `tests/db/99_6_2_input_vat.sql` 425-a…d (S18) | Test + İnceleme |
 | FR-59 | S | Hizmetin yeri verisi | Karşılanıyor | 040 `financial_transaction.place_of_supply_id`; 210 ödeme kaydı | İnceleme (şema); `tests/db/30_country_taxes.sql` | Test |
 | FR-60 | S | Şüpheli işlem izleme ve bildirim verisi | Karşılanıyor | 445 `fraud_rule` kuralları `TOPUP_WITHDRAWAL_CYCLE` ve `MULTI_ACCOUNT_WITHDRAWAL` (`fn_aml_check_withdrawal`, çekim talebinde tetikleyici), yapılı STR yükü `fn_aml_str_payload` → `external_compliance_queue` (`fn_aml_case_review`); 290 kart kuralı, 400 yaptırım; Yönetim → Şüpheli işlemler | `tests/db/99_8_2_aml_rules_str.sql` 445-a…e (S17); `tests/db/80_fraud.sql` 290-d; `tests/smoke_test.py` | Test |
 | FR-61 | M | Veri sahibi hakları, rıza ve ihlal bildirimi | Karşılanıyor | 020 `consent_record`; 390 `fn_dsr_create/review/export`, `fn_breach_open/notified/close`, `v_dsr_queue`, `v_breach_status`; Profil → Kişisel verilerim, Yönetim → Veri koruma | `tests/db/99_3_data_subject_requests.sql` 390-a, b, g | Test |
