@@ -8,6 +8,8 @@ düğümü bağlanır. Denetlenenler:
     · değer değişince ve satır silinince düğümdeki eski değer silinir; geri alınan işlem düğümde artık bırakmaz
     · düğüme ulaşılamazsa okuma MG064 ile durur (veri boş görünmez)
     · Suudi Arabistan düğümü yalnız e-belge yüklerini kapsar; SA kullanıcısının adresi merkezde kalır
+    · Türkiye düğümü: alış KDV'si satırının tedarikçi vergi no'su hesaba değil yargı çevresine bağlıdır (515);
+      yalnız eklemeye açık tablonun eski satırları taşınmaz, düğüm bağlandıktan sonra yazılanlar düğüme gider
 Kopyalar sonunda silinir. Demo veritabanına bağlı sunucu kapalı olmalıdır (kopya şablondan açılır).
 
     python tests/test_region_node.py
@@ -32,6 +34,7 @@ for _s in (sys.stdout, sys.stderr):
 CENTRAL = f"magfi_merkez_{os.getpid()}"
 NODE_KZ = f"magfi_bolge_kz_{os.getpid()}"
 NODE_SA = f"magfi_bolge_sa_{os.getpid()}"
+NODE_TR = f"magfi_bolge_tr_{os.getpid()}"
 MARK = b"MGNODE|"
 ok = total = 0
 
@@ -89,6 +92,9 @@ try:
         check("taşınan değer aynen okunur (fn_contact_address)", one(c, "SELECT fn_contact_address(%s)", old_cp) == before)
         moved = vault(NODE_KZ)
         check(f"düğümde {moved} değer var (iletişim adresi + vergi no)", moved >= 2, moved)
+
+        kz_scope = [r[0] for r in c.execute("SELECT table_name FROM region_node_scope WHERE region_code = 'KZ' ORDER BY 1")]
+        check("KZ kapsamı bütün kişisel veri tablolarını alır (tax_line dahil)", "tax_line" in kz_scope, kz_scope)
 
         print("\nYeni kayıtlar")
         kz = register(c, "KZ", "astana_yeni")
@@ -152,9 +158,24 @@ try:
         check("SA e-fatura yükü SA düğümünde", p.startswith(MARK + b"SA|") and vault(NODE_SA) == 1, p[:30])
         check("yük aynen okunur",
               one(c, "SELECT pgp_sym_decrypt(fn_pii(payload_enc), fn_data_key()) FROM external_compliance_queue WHERE queue_id = %s", q) == "<Invoice/>")
+
+    print("\nTR düğümü (alış KDV'si: hesaba bağlı olmayan satır, 515)")
+    region_node.main(["--region", "TR", "--db", CENTRAL, "--node-db", NODE_TR, "--tables", "tax_line"])
+    with conn(CENTRAL) as c:
+        fin = one(c, "SELECT min(crm_account_id) FROM crm_account WHERE role = 'FINANCE'")
+        before = vault(NODE_TR)
+        check("yalnız eklemeye açık tablonun eski satırları taşınmadı (MG005 geçmişi korur)", before == 0, before)
+        txn = one(c, """SELECT fn_input_vat_record('TEST', 'bolge-1', 1000, 'TRY', TRUE, TRUE, 'BUSINESS_USE',
+                               'INV-BOLGE-1', fn_entity_today(fn_default_entity()), '1234567890', %s)""", fin)
+        enc = bytes(one(c, "SELECT supplier_tax_no_enc FROM tax_line WHERE transaction_id = %s", txn))
+        check("alış KDV'sinin tedarikçi vergi no'su TR düğümünde (merkezde yalnız işaret)",
+              enc.startswith(MARK + b"TR|"), enc[:30])
+        check("düğüme bir değer yazıldı", vault(NODE_TR) == 1, vault(NODE_TR))
+        check("değer aynen okunur (v_input_vat)",
+              one(c, "SELECT supplier_tax_no FROM v_input_vat WHERE transaction_id = %s", txn) == "1234567890")
 finally:
     with pg.connect("postgres", autocommit=True) as c:
-        for db in (CENTRAL, NODE_KZ, NODE_SA):
+        for db in (CENTRAL, NODE_KZ, NODE_SA, NODE_TR):
             c.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(db)))
 
 print(f"\n{ok}/{total} kontrol geçti")
