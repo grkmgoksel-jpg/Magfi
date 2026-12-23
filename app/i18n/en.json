@@ -1259,5 +1259,22 @@
 "IBAN": "IBAN",
 "Satıcı bilgisi": "Seller details",
 "Tam": "Complete",
-"Ekranda en yeni {} satır gösteriliyor. Tamamı için \"Hazırla ve bildir\" düğmesini kullanın.": "Showing the latest {1} rows. Use \"Prepare and notify\" for the full report."
+"Ekranda en yeni {} satır gösteriliyor. Tamamı için \"Hazırla ve bildir\" düğmesini kullanın.": "Showing the latest {1} rows. Use \"Prepare and notify\" for the full report.",
+"Mukimlik belgesi": "Residency certificate",
+"Ödeme günü geçerli bir mukimlik belgeniz varsa ve ülkeler arasında anlaşma oranı tanımlıysa stopaj anlaşma oranından kesilir; belgenin süresi dolunca iç mevzuat oranı uygulanır. Bitişe 30 gün kala bildirim gönderilir.": "If you hold a residency certificate valid on the payment date and a treaty rate is defined between the countries, tax is withheld at the treaty rate; once the certificate expires the domestic rate applies. A notification is sent 30 days before expiry.",
+"Belge kaydet": "Save certificate",
+"Kayıtlı belgeler": "Saved certificates",
+"Mukim olunan ülke": "Country of residence",
+"Geçerlilik bitişi": "Valid until",
+"Belgenin alındığı tarih": "Date received",
+"Alındığı tarih": "Received on",
+"Henüz mukimlik belgesi kaydedilmedi.": "No residency certificate saved yet.",
+"Değişiklik tarihçesi": "Change history",
+"Henüz değişiklik yok.": "No changes yet.",
+"Mukimlik belgesi kaydedildi.": "Residency certificate saved.",
+"Mukimlik belgesi geçersiz: ülke, geçerlilik aralığı, alındığı tarih ve belge numarasını kontrol edin.": "Invalid residency certificate: check the country, validity range, receipt date and document number.",
+"Bu ülke için geçerlilik aralığı çakışan bir mukimlik belgesi zaten kayıtlı.": "A residency certificate with an overlapping validity range already exists for this country.",
+"Mukimlik belgenizin ({}) süresi {} tarihinde doluyor. Yenisini kaydetmezseniz sonraki ödemelerde iç mevzuat stopaj oranı uygulanır.": "Your residency certificate ({}) expires on {}. Unless you save a new one, later payments will use the domestic withholding rate.",
+"Süresi doldu": "Expired",
+"Düzelt": "Edit"
 }

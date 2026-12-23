@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Mukimlik belgesi{% endblock %}
+{% block heading %}Mukimlik belgesi{% endblock %}
+{% macro fields(c) %}
+  <div><label class="form-label">Mukim olunan ülke</label>
+    <select name="country_id" class="form-select form-select-sm" required>
+      {% for j in countries %}<option value="{{ j.jurisdiction_id }}" {{ 'selected' if c and c.country_id == j.jurisdiction_id }}>{{ j.iso_country_code }}</option>{% endfor %}
+    </select></div>
+  <div><label class="form-label">Geçerlilik başlangıcı</label>
+    <input type="date" name="valid_from" class="form-control form-control-sm" value="{{ c.valid_from if c else '' }}" required></div>
+  <div><label class="form-label">Geçerlilik bitişi</label>
+    <input type="date" name="valid_to" class="form-control form-control-sm" value="{{ c.valid_to if c else '' }}" required></div>
+  <div><label class="form-label">Belgenin alındığı tarih</label>
+    <input type="date" name="received_on" class="form-control form-control-sm" value="{{ c.received_on if c else today }}" max="{{ today }}" required></div>
+  <div><label class="form-label">Belge no</label>
+    <input name="document_ref" class="form-control form-control-sm" value="{{ c.document_ref if c else '' }}" minlength="3" maxlength="100" required></div>
+{% endmacro %}
+{% block content %}
+<div class="alert alert-light border small"><i class="bi bi-info-circle"></i>
+  Ödeme günü geçerli bir mukimlik belgeniz varsa ve ülkeler arasında anlaşma oranı tanımlıysa stopaj anlaşma oranından kesilir;
+  belgenin süresi dolunca iç mevzuat oranı uygulanır. Bitişe 30 gün kala bildirim gönderilir.</div>
+<div class="card mb-4"><div class="card-body">
+  <h5 class="card-title">Belge kaydet</h5>
+  <form method="post" action="/topluluk/mukimlik" class="row row-cols-1 row-cols-md-3 g-3">
+    {{ fields(none) }}
+    <div class="align-self-end"><button class="btn btn-primary btn-sm">Kaydet</button></div>
+  </form>
+</div></div>
+<div class="card mb-4"><div class="card-body">
+  <h5 class="card-title">Kayıtlı belgeler</h5>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Ülke</th><th>Geçerlilik</th><th>Alındığı tarih</th><th>Belge no</th><th></th></tr></thead><tbody>
+    {% for c in certs %}<tr class="residency-cert"><td>{{ c.iso_country_code }}</td>
+      <td class="small text-nowrap">{{ c.valid_from|d }} – {{ c.valid_to|d }}
+        {% if c.valid_to < today %}<span class="badge text-bg-secondary">Süresi doldu</span>{% endif %}</td>
+      <td class="small">{{ c.received_on|d }}</td><td class="small"><bdi dir="auto">{{ c.document_ref }}</bdi></td>
+      <td><details><summary class="small">Düzelt</summary>
+        <form method="post" action="/topluluk/mukimlik" class="vstack gap-2 mt-2">
+          <input type="hidden" name="certificate_id" value="{{ c.residency_certificate_id }}">
+          {{ fields(c) }}<button class="btn btn-sm btn-primary">Kaydet</button></form></details></td></tr>
+    {% else %}<tr><td colspan="5" class="text-muted small">Henüz mukimlik belgesi kaydedilmedi.</td></tr>{% endfor %}
+    </tbody></table></div>
+</div></div>
+<div class="card"><div class="card-body">
+  <h5 class="card-title">Değişiklik tarihçesi</h5>
+  <div class="table-responsive"><table class="table table-sm mb-0">
+    <thead><tr><th>Tarih</th><th>Ülke</th><th>Geçerlilik</th><th>Alındığı tarih</th><th>Belge no</th></tr></thead><tbody>
+    {% for h in history %}<tr><td class="small">{{ h.changed_at|dt }}</td><td>{{ h.iso_country_code }}</td>
+      <td class="small text-nowrap">{{ h.valid_from|d }} – {{ h.valid_to|d }}</td><td class="small">{{ h.received_on|d }}</td>
+      <td class="small"><bdi dir="auto">{{ h.document_ref }}</bdi></td></tr>
+    {% else %}<tr><td colspan="5" class="text-muted small">Henüz değişiklik yok.</td></tr>{% endfor %}
+    </tbody></table></div>
+</div></div>
+{% endblock %}

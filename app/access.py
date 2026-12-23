@@ -27,6 +27,7 @@ PAGES = (
     Page("/topluluk", "Özet", "grid", (OWN,), (OWN,)),
     Page("/topluluk/cekim", "Para çek", "bank", (OWN,), (OWN,)),
     Page("/topluluk/kimlik", "Kimlik doğrulama", "person-vcard", (OWN,), (OWN,)),   # FR-35
+    Page("/topluluk/mukimlik", "Mukimlik belgesi", "globe2", (OWN,), (OWN,)),   # FR-51
     Page("/topluluk/faturalar", "Faturalar", "file-earmark-text", (OWN,), (OWN,)),
     Page("/topluluk/stopaj", "Stopaj belgeleri", "file-earmark-check", (OWN,)),
 

@@ -1,4 +1,5 @@
 """Topluluk sahibi paneli: kazançlar, topluluklar, 2FA'lı çekim, komisyon faturaları ve e-Fatura XML."""
+import datetime as dt
 import re
 import uuid
 from decimal import Decimal
@@ -210,6 +211,29 @@ async def kyc_upload(request: Request, doc_type: str = Form(...), file: UploadFi
     return redirect("/topluluk/kimlik", "success",
                     "Belgeleriniz incelemeye gönderildi; sonuç bildirim olarak gelecek." if st == "PENDING"
                     else "Belge yüklendi. İncelemeye gönderilmesi için diğer belgeyi de yükleyin.")
+
+
+# ---------- Mukimlik belgesi (FR-51) ----------
+@router.get("/mukimlik", response_class=HTMLResponse)
+def residency_form(request: Request):
+    u = require(request, *ROLE)
+    certs = db.query("""SELECT r.*, j.iso_country_code, lower(r.valid_period) AS valid_from, upper(r.valid_period) - 1 AS valid_to
+                          FROM residency_certificate r JOIN jurisdiction j ON j.jurisdiction_id = r.country_id
+                         WHERE r.crm_account_id=%s ORDER BY lower(r.valid_period) DESC""", (u["id"],))
+    history = db.query("""SELECT h.*, j.iso_country_code, lower(h.valid_period) AS valid_from, upper(h.valid_period) - 1 AS valid_to
+                            FROM residency_certificate_history h JOIN jurisdiction j ON j.jurisdiction_id = h.country_id
+                           WHERE h.crm_account_id=%s ORDER BY h.changed_at DESC LIMIT 30""", (u["id"],))
+    countries = db.query("SELECT jurisdiction_id, iso_country_code FROM jurisdiction WHERE level='COUNTRY' ORDER BY iso_country_code")
+    return render(request, "owner/residency.html", certs=certs, history=history, countries=countries, today=dt.date.today())
+
+
+@router.post("/mukimlik")
+def residency_save(request: Request, country_id: int = Form(...), valid_from: dt.date = Form(...), valid_to: dt.date = Form(...),
+                   received_on: dt.date = Form(...), document_ref: str = Form(...), certificate_id: int = Form(None)):
+    u = require(request, *ROLE)
+    db.run("residency_save", lambda cur: cur.execute("SELECT fn_residency_save(%s,%s,%s,%s,%s,%s,%s,%s)",
+           (u["id"], certificate_id, country_id, valid_from, valid_to, received_on, document_ref, u["id"])), u["id"])
+    return redirect("/topluluk/mukimlik", "success", "Mukimlik belgesi kaydedildi.")
 
 
 @router.post("/cekim")

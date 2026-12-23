@@ -800,7 +800,7 @@ check("yaptırım: temiz demo sahibinin çekimi bekletilmez", "Uyum incelemesind
 # ---------- Her rol yalnız kendi alanını görür (menü = erişim) ----------
 AREAS = {
     "reklamveren": (adv, ["/reklamveren", "/reklamveren/bakiye-yukle", "/reklamveren/kampanyalar", "/reklamveren/islemler"]),
-    "topluluk": (own, ["/topluluk", "/topluluk/cekim", "/topluluk/kimlik", "/topluluk/faturalar", "/topluluk/stopaj"]),
+    "topluluk": (own, ["/topluluk", "/topluluk/cekim", "/topluluk/kimlik", "/topluluk/mukimlik", "/topluluk/faturalar", "/topluluk/stopaj"]),
     "finans": (fin, FIN_PAGES[:-1]),
     "denetci": (aud, [*FIN_PAGES, "/yonetim/supheli", "/yonetim/veri-koruma"]),
     "admin": (adm, ["/yonetim", "/yonetim/topluluklar", "/yonetim/kimlik", "/yonetim/supheli", "/yonetim/veri-koruma", "/yonetim/hatalar", *FIN_PAGES]),

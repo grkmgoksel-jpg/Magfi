@@ -214,6 +214,7 @@ psql -U postgres -d magfi_test -f tests/db/99_1_realized_fx.sql       # FR-18 ge
 psql -U postgres -d magfi_test -f tests/db/99_2_credit_note.sql       # FR-49 ters çevrilen ödemenin düzeltme belgesi
 psql -U postgres -d magfi_test -f tests/db/99_3_data_subject_requests.sql  # FR-61 başvuru ve ihlal, FR-46 anonimleştirme, FR-45 saklama
 psql -U postgres -d magfi_test -f tests/db/99_4_sanctions.sql          # FR-36 yaptırım taraması (S17)
+psql -U postgres -d magfi_test -f tests/db/99_6_1_residency_dtt.sql       # FR-51, FR-30 mukimlik belgesi ve anlaşma oranı (S18, S23)
 psql -U postgres -d magfi_test -f tests/db/99_8_1_fx_revaluation.sql   # FR-20 dönem sonu kur değerlemesi (S11)
 psql -U postgres -d magfi_test -f tests/db/99_8_2_aml_rules_str.sql    # FR-60 şüpheli işlem kuralları ve STR verisi (S17)
 ```
@@ -455,10 +456,8 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 115 gereksinimin (62 FR, 13 NFR, 30 DR ve v3.0'ın 10 gereksinimi) tamamı için durum, yer ve doğrulayan test
 [`docs/izlenebilirlik.md`](docs/izlenebilirlik.md) dosyasındadır. Aşağıdaki tablo ekrandan izlenebilen başlıca karşılıkları özetler.
 
-Durum: **111 Karşılanıyor, 1 Kısmen, 3 Yok.** Tam karşılanmayan dördü de [S] önceliklidir, [M] öncelikli eksik yoktur:
-FR-30 (çifte vergilendirme anlaşması oranı), FR-51 ve DR-27 (mukimlik belgesi süre takibi — tablo var, yazan fonksiyon
-yok), FR-58 (indirilecek KDV — yalnız `tax_line.is_input_vat` sütunu). İlk ikisi aynı köktendir: mukimlik belgesi akışı
-olmadan anlaşma oranı uygulanamaz. Bu yüzden S18 ve S23 senaryoları koşulamaz; kalan 31 senaryonun karşılığı vardır.
+Durum: **114 Karşılanıyor, 0 Kısmen, 1 Yok.** [M] öncelikli eksik yoktur. Kalan [S]: FR-58 (indirilecek KDV — yalnız
+`tax_line.is_input_vat` sütunu).
 
 | Gereksinim | Nerede |
 |---|---|
@@ -508,6 +507,7 @@ olmadan anlaşma oranı uygulanamaz. Bu yüzden S18 ve S23 senaryoları koşulam
 | FR-21, FR-22, FR-27, FR-28, FR-33, S2–S5 ülkeye göre vergi, ters yükümlülük, stopaj ve brüte iblağ | Vergi ve komisyon, `fn_applicable_taxes`, `fn_payout_quote`, `tests/db/30_country_taxes.sql` |
 | FR-32 vergi kaydı eşiği: eşik aşılınca son tarihli uyarı; kayıtla devreye giren kural kayıt tarihinden uygulanır, geçmişe dönük fark düzeltme vergi satırıyla yazılır | Finans → Kurallar (Ülkeye göre vergi), `fn_registration_record`, `tests/db/99_9_registration_threshold.sql` |
 | FR-29 KDV numarası doğrulaması (AB VIES) | Profil (Romanya, B2B topluluk sahibi), `services/vies.py` |
+| FR-30, FR-51 mukimlik belgesi: geçerli belge ve anlaşma oranı varsa stopaj anlaşma oranından, süresi dolunca iç mevzuat oranından; bitişe 30 gün kala uyarı; değişiklik tarihçesi | Topluluk → Mukimlik belgesi, `fn_residency_save`, `fn_dtt_apply`, `tests/db/99_6_1_residency_dtt.sql` |
 | FR-25 DHV: aylık hasılat, 20 milyon TL eşiği | Raporlar → DHV hesabı, `v_periodic_tax` |
 | FR-31 / S8 yeni ülke kod değişmeden, yalnız veriyle eklenir | migration 170, `tests/db/15_regions_platforms.sql` |
 | WhatsApp kanalı: kod + yönetici onayıyla sahiplik doğrulama | Yönetim → Topluluk doğrulama, `fn_community_add`, `fn_community_review` |
@@ -536,6 +536,10 @@ olmadan anlaşma oranı uygulanamaz. Bu yüzden S18 ve S23 senaryoları koşulam
 - e-Fatura XML'i UBL-TR yapısında **temel alanlarla** üretilir ve bu alanları kapsayan yerel XSD ile doğrulanır (resmî GİB şema paketi değildir); GİB'e gerçek gönderim yapılmaz (kabul referansı `TEST-…`). Brezilya ve Romanya e-belgeleri tasarım aşamasındadır.
 - Prototipte tek tüzel kişilik (Magfi Teknoloji A.Ş., TR) vardır. Vergi, topluluğun ülkesine göre seçilir; oranlar gereksinim raporundan (Meksika hariç, raporda yok) alınmış **örnek** değerlerdir ve canlı kullanımdan önce mali müşavirle doğrulanmalıdır.
 - Stopajı Magfi yalnız Türkiye ve Suudi Arabistan'da keser (varsayım; *Vergi ve komisyon* sayfasından ülke bazında değiştirilir). Türkiye'de B2B hesap tam mükellef kurum sayılır (%0); şahıs şirketi ayrımı yoktur. Kazakistan stopajı için %10–15 aralığının üst sınırı tanımlıdır.
+- Mukimlik belgesi (FR-51) topluluk sahibinin **beyanıdır**: belge dosyası yüklenmez ve onay adımı yoktur, kayıtlı ve
+  geçerli her belge anlaşma oranını uygular. Canlı kullanımdan önce yönetici/uyum onayı eklenmelidir. Anlaşma oranları
+  (TR → RO, KZ, SA %10) **örnek** değerlerdir; oran ekleme ekranı yoktur (`dtt_rate` tablosu). Belge kayıtları kişisel
+  veri erişim dökümüne henüz dahil değildir.
 - DHV raporu hesap gösterir, beyan veya defter kaydı oluşturmaz; eşik yalnız Türkiye'deki hasılata göre denetlenir (dünya geneli eşiği yoktur). Meksika CFDI e-faturası ve Meksika stopajı yoktur.
 - WhatsApp'ta yalnız **kanallar** desteklenir; sahiplik botla değil, kanal açıklamasındaki kodu yöneticinin görmesiyle doğrulanır. WhatsApp üzerinden bildirim ve giriş yoktur. Gönderi bağlantısı biçimi gerçek bir kanalla doğrulanmalıdır.
 - Anonimleştirme (FR-46) şifreli alanların **şifreli metnini silerek** yapılır. Tüm hesaplar tek veri anahtarını paylaştığı için hesap başına anahtar imhası (gerçek crypto-shredding) yoktur; `data_key_ref` yalnız imha tarihini tutar. Veritabanı yedeklerinde eski şifreli metin yedek saklama süresi boyunca kalır. Finansal kayıtlar, defter ve denetim izi DR-22 gereği yalnız `crm_account_id` ile bağlı olduğu için bozulmaz; denetim izinde önceden yazılmış değerler (şifreli) değiştirilemez olduğundan silinmez. İhlalin otoriteye ve kişilere gerçek bildirimi yapılmaz; sistem yalnız süreyi ve referansı izler.

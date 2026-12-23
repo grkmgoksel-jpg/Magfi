@@ -1259,5 +1259,22 @@
 "IBAN": "IBAN",
 "Satıcı bilgisi": "Сатушы деректері",
 "Tam": "Толық",
-"Ekranda en yeni {} satır gösteriliyor. Tamamı için \"Hazırla ve bildir\" düğmesini kullanın.": "Экранда ең соңғы {1} жол көрсетілген. Толық есеп үшін \"Дайындап, хабарлау\" түймесін басыңыз."
+"Ekranda en yeni {} satır gösteriliyor. Tamamı için \"Hazırla ve bildir\" düğmesini kullanın.": "Экранда ең соңғы {1} жол көрсетілген. Толық есеп үшін \"Дайындап, хабарлау\" түймесін басыңыз.",
+"Mukimlik belgesi": "Резиденттік анықтамасы",
+"Ödeme günü geçerli bir mukimlik belgeniz varsa ve ülkeler arasında anlaşma oranı tanımlıysa stopaj anlaşma oranından kesilir; belgenin süresi dolunca iç mevzuat oranı uygulanır. Bitişe 30 gün kala bildirim gönderilir.": "Төлем күні жарамды резиденттік анықтамаңыз болса және елдер арасында шарттық мөлшерлеме белгіленсе, салық шарттық мөлшерлемемен ұсталады; анықтама мерзімі біткен соң ішкі мөлшерлеме қолданылады. Мерзім бітуге 30 күн қалғанда хабарлама жіберіледі.",
+"Belge kaydet": "Анықтаманы сақтау",
+"Kayıtlı belgeler": "Тіркелген анықтамалар",
+"Mukim olunan ülke": "Резиденттік елі",
+"Geçerlilik bitişi": "Жарамдылық соңы",
+"Belgenin alındığı tarih": "Анықтама алынған күн",
+"Alındığı tarih": "Алынған күні",
+"Henüz mukimlik belgesi kaydedilmedi.": "Резиденттік анықтамасы әлі тіркелмеген.",
+"Değişiklik tarihçesi": "Өзгерістер тарихы",
+"Henüz değişiklik yok.": "Әзірге өзгеріс жоқ.",
+"Mukimlik belgesi kaydedildi.": "Резиденттік анықтамасы сақталды.",
+"Mukimlik belgesi geçersiz: ülke, geçerlilik aralığı, alındığı tarih ve belge numarasını kontrol edin.": "Резиденттік анықтамасы жарамсыз: елді, жарамдылық мерзімін, алынған күнді және нөмірді тексеріңіз.",
+"Bu ülke için geçerlilik aralığı çakışan bir mukimlik belgesi zaten kayıtlı.": "Бұл ел үшін мерзімі қабаттасатын резиденттік анықтамасы бар.",
+"Mukimlik belgenizin ({}) süresi {} tarihinde doluyor. Yenisini kaydetmezseniz sonraki ödemelerde iç mevzuat stopaj oranı uygulanır.": "Резиденттік анықтамаңыздың ({}) мерзімі {} күні бітеді. Жаңасын тіркемесеңіз, келесі төлемдерде ішкі ұстау мөлшерлемесі қолданылады.",
+"Süresi doldu": "Мерзімі өтті",
+"Düzelt": "Түзету"
 }

@@ -1259,5 +1259,22 @@
 "IBAN": "IBAN",
 "Satıcı bilgisi": "Date vânzător",
 "Tam": "Complet",
-"Ekranda en yeni {} satır gösteriliyor. Tamamı için \"Hazırla ve bildir\" düğmesini kullanın.": "Se afișează cele mai recente {1} rânduri. Folosiți „Pregătește și anunță” pentru raportul complet."
+"Ekranda en yeni {} satır gösteriliyor. Tamamı için \"Hazırla ve bildir\" düğmesini kullanın.": "Se afișează cele mai recente {1} rânduri. Folosiți „Pregătește și anunță” pentru raportul complet.",
+"Mukimlik belgesi": "Certificat de rezidență",
+"Ödeme günü geçerli bir mukimlik belgeniz varsa ve ülkeler arasında anlaşma oranı tanımlıysa stopaj anlaşma oranından kesilir; belgenin süresi dolunca iç mevzuat oranı uygulanır. Bitişe 30 gün kala bildirim gönderilir.": "Dacă aveți un certificat de rezidență valabil în ziua plății și există o cotă din convenție între țări, impozitul se reține la cota din convenție; după expirare se aplică cota internă. Se trimite o notificare cu 30 de zile înainte de expirare.",
+"Belge kaydet": "Salvează certificatul",
+"Kayıtlı belgeler": "Certificate înregistrate",
+"Mukim olunan ülke": "Țara de rezidență",
+"Geçerlilik bitişi": "Valabil până la",
+"Belgenin alındığı tarih": "Data primirii",
+"Alındığı tarih": "Primit la",
+"Henüz mukimlik belgesi kaydedilmedi.": "Nu există încă certificate de rezidență.",
+"Değişiklik tarihçesi": "Istoricul modificărilor",
+"Henüz değişiklik yok.": "Nicio modificare încă.",
+"Mukimlik belgesi kaydedildi.": "Certificatul de rezidență a fost salvat.",
+"Mukimlik belgesi geçersiz: ülke, geçerlilik aralığı, alındığı tarih ve belge numarasını kontrol edin.": "Certificat de rezidență nevalid: verificați țara, perioada de valabilitate, data primirii și numărul.",
+"Bu ülke için geçerlilik aralığı çakışan bir mukimlik belgesi zaten kayıtlı.": "Există deja un certificat de rezidență cu perioadă suprapusă pentru această țară.",
+"Mukimlik belgenizin ({}) süresi {} tarihinde doluyor. Yenisini kaydetmezseniz sonraki ödemelerde iç mevzuat stopaj oranı uygulanır.": "Certificatul dvs. de rezidență ({}) expiră la {}. Dacă nu înregistrați unul nou, la plățile următoare se aplică cota internă de reținere.",
+"Süresi doldu": "Expirat",
+"Düzelt": "Editează"
 }

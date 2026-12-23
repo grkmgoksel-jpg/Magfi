@@ -1259,5 +1259,22 @@
 "IBAN": "IBAN",
 "Satıcı bilgisi": "بيانات البائع",
 "Tam": "مكتمل",
-"Ekranda en yeni {} satır gösteriliyor. Tamamı için \"Hazırla ve bildir\" düğmesini kullanın.": "يُعرض أحدث {1} صف. استخدم \"إعداد وإشعار\" للحصول على التقرير الكامل."
+"Ekranda en yeni {} satır gösteriliyor. Tamamı için \"Hazırla ve bildir\" düğmesini kullanın.": "يُعرض أحدث {1} صف. استخدم \"إعداد وإشعار\" للحصول على التقرير الكامل.",
+"Mukimlik belgesi": "شهادة الإقامة الضريبية",
+"Ödeme günü geçerli bir mukimlik belgeniz varsa ve ülkeler arasında anlaşma oranı tanımlıysa stopaj anlaşma oranından kesilir; belgenin süresi dolunca iç mevzuat oranı uygulanır. Bitişe 30 gün kala bildirim gönderilir.": "إذا كانت لديك شهادة إقامة سارية يوم الدفع وكان هناك معدل اتفاقية محدد بين البلدين، يُقتطع الضريبة بمعدل الاتفاقية؛ وعند انتهاء الشهادة يُطبق المعدل المحلي. يُرسل إشعار قبل 30 يومًا من الانتهاء.",
+"Belge kaydet": "حفظ الشهادة",
+"Kayıtlı belgeler": "الشهادات المسجلة",
+"Mukim olunan ülke": "بلد الإقامة",
+"Geçerlilik bitişi": "نهاية الصلاحية",
+"Belgenin alındığı tarih": "تاريخ استلام الشهادة",
+"Alındığı tarih": "تاريخ الاستلام",
+"Henüz mukimlik belgesi kaydedilmedi.": "لم تُسجل أي شهادة إقامة بعد.",
+"Değişiklik tarihçesi": "سجل التغييرات",
+"Henüz değişiklik yok.": "لا توجد تغييرات بعد.",
+"Mukimlik belgesi kaydedildi.": "تم حفظ شهادة الإقامة.",
+"Mukimlik belgesi geçersiz: ülke, geçerlilik aralığı, alındığı tarih ve belge numarasını kontrol edin.": "شهادة إقامة غير صالحة: تحقق من البلد ومدة الصلاحية وتاريخ الاستلام ورقم المستند.",
+"Bu ülke için geçerlilik aralığı çakışan bir mukimlik belgesi zaten kayıtlı.": "توجد بالفعل شهادة إقامة لهذا البلد بفترة صلاحية متداخلة.",
+"Mukimlik belgenizin ({}) süresi {} tarihinde doluyor. Yenisini kaydetmezseniz sonraki ödemelerde iç mevzuat stopaj oranı uygulanır.": "تنتهي صلاحية شهادة إقامتك ({}) في {}. إذا لم تسجل شهادة جديدة فسيُطبق معدل الاقتطاع المحلي على المدفوعات اللاحقة.",
+"Süresi doldu": "منتهية الصلاحية",
+"Düzelt": "تعديل"
 }

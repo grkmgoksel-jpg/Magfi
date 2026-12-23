@@ -1259,5 +1259,22 @@
 "IBAN": "IBAN",
 "Satıcı bilgisi": "Dados do vendedor",
 "Tam": "Completo",
-"Ekranda en yeni {} satır gösteriliyor. Tamamı için \"Hazırla ve bildir\" düğmesini kullanın.": "Mostrando as {1} linhas mais recentes. Use \"Preparar e notificar\" para o relatório completo."
+"Ekranda en yeni {} satır gösteriliyor. Tamamı için \"Hazırla ve bildir\" düğmesini kullanın.": "Mostrando as {1} linhas mais recentes. Use \"Preparar e notificar\" para o relatório completo.",
+"Mukimlik belgesi": "Certificado de residência",
+"Ödeme günü geçerli bir mukimlik belgeniz varsa ve ülkeler arasında anlaşma oranı tanımlıysa stopaj anlaşma oranından kesilir; belgenin süresi dolunca iç mevzuat oranı uygulanır. Bitişe 30 gün kala bildirim gönderilir.": "Se você tiver um certificado de residência válido na data do pagamento e houver alíquota de tratado definida entre os países, a retenção é feita pela alíquota do tratado; após o vencimento aplica-se a alíquota interna. Um aviso é enviado 30 dias antes do vencimento.",
+"Belge kaydet": "Salvar certificado",
+"Kayıtlı belgeler": "Certificados registrados",
+"Mukim olunan ülke": "País de residência",
+"Geçerlilik bitişi": "Válido até",
+"Belgenin alındığı tarih": "Data de recebimento",
+"Alındığı tarih": "Recebido em",
+"Henüz mukimlik belgesi kaydedilmedi.": "Nenhum certificado de residência registrado ainda.",
+"Değişiklik tarihçesi": "Histórico de alterações",
+"Henüz değişiklik yok.": "Nenhuma alteração ainda.",
+"Mukimlik belgesi kaydedildi.": "Certificado de residência salvo.",
+"Mukimlik belgesi geçersiz: ülke, geçerlilik aralığı, alındığı tarih ve belge numarasını kontrol edin.": "Certificado de residência inválido: verifique o país, a validade, a data de recebimento e o número.",
+"Bu ülke için geçerlilik aralığı çakışan bir mukimlik belgesi zaten kayıtlı.": "Já existe um certificado de residência com validade sobreposta para este país.",
+"Mukimlik belgenizin ({}) süresi {} tarihinde doluyor. Yenisini kaydetmezseniz sonraki ödemelerde iç mevzuat stopaj oranı uygulanır.": "Seu certificado de residência ({}) vence em {}. Se não registrar um novo, os próximos pagamentos usarão a alíquota interna de retenção.",
+"Süresi doldu": "Vencido",
+"Düzelt": "Editar"
 }

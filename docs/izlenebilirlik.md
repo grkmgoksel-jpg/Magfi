@@ -14,8 +14,8 @@ Sütunlar:
 Veritabanı testleri CI'da (`.github/workflows/testler.yml`, *veritabani* işi) temiz bir PostgreSQL 16 üzerinde her
 gönderimde çalışır. Duman testi (`tests/smoke_test.py`) ve diğer `tests/*.py` testleri *uctan-uca* ve *birim* işlerindedir.
 
-Durum özeti (bu sürümde): 115 gereksinimden **111 Karşılanıyor, 1 Kısmen, 3 Yok**. Tam karşılanmayan [M] öncelikli gereksinim yoktur;
-dördü de [S]: FR-30, FR-51, FR-58 (Yok) ve DR-27 (Kısmen). Üçü aynı kökten gelir: mukimlik belgesi akışı olmadığı için DTT indirimi de uygulanamaz.
+Durum özeti (bu sürümde): 115 gereksinimden **114 Karşılanıyor, 0 Kısmen, 1 Yok**. Tam karşılanmayan [M] öncelikli gereksinim yoktur;
+kalan FR-58 [S].
 Satırlar her iş bittikçe güncellenir.
 
 ## Fonksiyonel gereksinimler (FR)
@@ -51,7 +51,7 @@ Satırlar her iş bittikçe güncellenir.
 | FR-27 | M | Stopaj satırı ve brüte iblağ | Karşılanıyor | 210 `fn_gross_up`, `fn_campaign_payout` (WHT satırı) | `tests/db/30_country_taxes.sql` S2–S5, FR-27 | Test |
 | FR-28 | M | KDV oranı, sorumlusu ve gerekçesi | Karşılanıyor | 040 `tax_line` (`liable_party`, `reason_code`); 210 ters yükümlülük | `tests/db/30_country_taxes.sql` S2–S5 | Test |
 | FR-29 | M | B2B vergi numarası doğrulaması | Karşılanıyor | 020 `tax_id_validation_history`; 210 `fn_tax_id_record`, `fn_has_valid_tax_id`; `app/services/vies.py`; Profil → KDV numarası | `tests/db/30_country_taxes.sql` FR-29; `tests/test_vies.py` | Test |
-| FR-30 | S | Çifte vergilendirmeyi önleme (DTT) oranı | Yok | Yalnız `tax_line.reason_code` DTT_REDUCED değeri; anlaşma oranı ve mukimlik belgesine bağlı indirim yok | – | Test |
+| FR-30 | S | Çifte vergilendirmeyi önleme (DTT) oranı | Karşılanıyor | `420_residency_dtt.sql`: `dtt_rate` (kaynak ülke × mukimlik ülkesi, geçerlilik tarihli, çakışmasız, denetim izli; oranlar örnek), `fn_dtt_rate`, `fn_dtt_apply` (`fn_payout_quote` içinde): geçerli belge ve daha düşük anlaşma oranı varsa stopaj satırı DTT_REDUCED | `tests/db/99_6_1_residency_dtt.sql` 420-a…c (S18) | Test |
 | FR-31 | M | Kod değişmeden yeni yargı alanı | Karşılanıyor | 170 Meksika verisi; 160 `data_region` | `tests/db/15_regions_platforms.sql` S8(a…c) | Test |
 | FR-32 | S | Kayıt eşiği ve yükümlülük takibi | Karşılanıyor | 030 `entity_jurisdiction_obligation`; `475_registration_threshold.sql`: son 12 aylık satış eşiği (ya da ilk bireysel ödeme) aşılınca durum PENDING, son kayıt tarihi ve yönetici/finansa REGISTRATION_DEADLINE bildirimi; `tax_rule.requires_registration` kuralı kayıt tarihinden uygulanır; `fn_registration_record` geçmişe dönük farkları düzeltme vergi satırı (`is_correction`) ve defter kaydıyla yazar (MG061). Finans → Kurallar | `tests/db/99_9_registration_threshold.sql` 475-a…c | Test |
 | FR-33 | M | Tüzel kişilik ve yükümlülük tanımı | Karşılanıyor | 030 `legal_entity`, `entity_jurisdiction_obligation`; Finans → stopaj sorumlusu | `tests/db/30_country_taxes.sql` S2–S5 | Test |
@@ -72,7 +72,7 @@ Satırlar her iş bittikçe güncellenir.
 | FR-48 | M | Belge yönü ve alıcı adına belge (self-billing) | Karşılanıyor | 050 `invoice.document_type`, `direction`; `465_self_billing.sql`: `payout_document_rule` (yargı alanı + statü → gider pusulası / alıcı adına fatura / belge yok; geçerlilik tarihli, en özel kural), `fn_payout_document_issue` ödemeyle aynı işlemde ödemeyi yapan tüzel kişilik adına `ISSUED_ON_BEHALF` belge, tür başına boşluksuz seri; tür–yön tutarlılık kısıtı; uygulanan kural işlem kaydında; ters kayıtta düzeltme belgesi. Finans › Kurallar, Topluluk › Faturalar | `tests/db/99_9_self_billing.sql` (465-a…c, S22) | Test |
 | FR-49 | M | Düzeltme belgesi (credit note) | Karşılanıyor | 380 `fn_credit_note_issue`, ters kayıt tetikleyicisi (CREDIT_NOTE serisi, `fn_next_document_number`); Topluluk → Faturalar | `tests/db/99_2_credit_note.sql` 380-a…d; `tests/smoke_test.py` | Test |
 | FR-50 | S | Müşterinin kestiği stopaj belgesi takibi | Karşılanıyor | 300 `withholding_certificate`, `fn_wht_mark_overdue`; Topluluk / Finans → Stopaj belgeleri | `tests/db/90_withholding.sql` 300-a…d | Test |
-| FR-51 | S | Mukimlik belgesi süre takibi | Yok | 020 `residency_certificate` tablosu var; yükleme ve süre takibi yok | – | Test |
+| FR-51 | S | Mukimlik belgesi süre takibi | Karşılanıyor | `420_residency_dtt.sql`: `fn_residency_save` (geçerlilik aralığı, alındığı tarih; MG050, MG051), `residency_certificate_history` (değiştirilemez), `fn_residency_reminders` (bitişe `warn_days`, varsayılan 30 gün kala RESIDENCY_EXPIRING; saatlik iş); Topluluk → Mukimlik belgesi | `tests/db/99_6_1_residency_dtt.sql` 420-b…g (S18, S23(c,d)) | Test |
 | FR-52 | M | İşlemi yapan tüzel kişilik seçim kuralı | Karşılanıyor | `455_entity_selection.sql`: `entity_selection_rule` (komisyon faturası BILLING / topluluk ödemesi PAYOUT ayrı; reklamveren ülkesi, topluluk ülkesi, statü, para birimi, hizmet türü; geçerlilik tarihli, çakışmasız, değiştirilemez), `fn_select_entity` en özel kural, `fn_entity_rule_set` (MG059); `fn_campaign_payout` faturayı seçilen tüzel kişiliğin serisinden keser, `billing_entity_id`/`payout_entity_id` ile `billing_rule_id`/`payout_rule_id` işlem kaydında. Kural yoksa varsayılan tüzel kişilik. Finans › Kurallar | `tests/db/99_9_entity_selection.sql` (455-a…c, S22) | Test |
 | FR-53 | S | Kur teklifi ve kur sapma kontrolü | Karşılanıyor | 010 `max_deviation_pct`, `review_status`; 080 `fn_import_tcmb_xml` | `tests/db/10_tests.sql` S31(c) | Test |
 | FR-54 | S | Hakediş bekleme süresi, itiraz ve geri alma | Karşılanıyor | 415 `payout_hold_rule` (yargı alanı/segment, gün, geçerlilik tarihli; MG048), `payout_hold`, `payout_dispute` (değiştirilemez, gerekçeli), `fn_campaign_payout` (bloke bakiyeye), `fn_payout_dispute` (ters yönlü kayıt; MG049), `fn_payout_release_due` (saatlik iş, `reminders.run_now`), `v_payout_hold`; Topluluk paneli, Finans → Ters ibraz, Finans → Kurallar; 460 serbest kalma ve itiraz bildirimi (`tests/db/99_9_payout_alarm_notifications.sql` 460-a, b) | `tests/db/99_5_payout_hold.sql` 415-a…f (S25(a): 240 USD'nin 40'ı geri alınır, kalan 200 süre dolunca kullanılabilir) | Test |
@@ -141,7 +141,7 @@ Ek C'deki tasarım öğeleri esas alındı; durum, öğenin şemada var olduğu 
 | DR-24 | M | Çekirdek varlık tabloları | Karşılanıyor | 040 `wallet`, `community`, `campaign`, `escrow_account`, `topup`, `withdrawal`, `financial_transaction` | `tests/smoke_test.py` | Test + İnceleme |
 | DR-25 | M | Fatura ve seri tabloları | Karşılanıyor | 050 `invoice`, `invoice_line`, `invoice_series`, `credit_note` (380: CREDIT_NOTE serisi, kilitli sayaç) | `tests/db/10_tests.sql` FR-43; `tests/db/99_2_credit_note.sql` | Test |
 | DR-26 | M | Dönem tablosu | Karşılanıyor | 030 `accounting_period` | `tests/db/10_tests.sql` S21 | Test |
-| DR-27 | S | Belge takip tabloları | Kısmen | 050 `withholding_certificate` (kullanılıyor); 020 `residency_certificate` (kullanılmıyor) | `tests/db/90_withholding.sql` | Test |
+| DR-27 | S | Belge takip tabloları | Karşılanıyor | 050 `withholding_certificate`; 020 `residency_certificate` + 420 `residency_certificate_history` | `tests/db/90_withholding.sql`, `tests/db/99_6_1_residency_dtt.sql` | Test |
 | DR-28 | S | Dış mutabakat tabloları | Karşılanıyor | 050 `psp_statement`, `psp_statement_line` | `tests/smoke_test.py` (ekstre) | Test |
 | DR-29 | S | AML vaka tablosu | Karşılanıyor | 060 `aml_case` (290 kart kuralı, 400 yaptırım eşleşmesi, 445 döngü ve çok hesap kuralları) | `tests/db/80_fraud.sql`; `tests/db/99_4_sanctions.sql` | Test |
 | DR-30 | M | Gizlilik kayıt tabloları | Karşılanıyor | 020 `consent_record`; 060 `data_subject_request`, `data_breach_incident` (390: başvuru ve ihlal akışları) | `tests/db/99_3_data_subject_requests.sql` | Test |
@@ -155,6 +155,6 @@ v3.0 DR-31–34'ü birlikte "[M/S]" olarak verir; buradaki öncelikler bağlı o
 
 ## E/R tablosu → gereksinim (Ek D)
 
-Ek D'deki 45 tablonun eşlemesi şemayla aynıdır; her tablo yukarıdaki DR satırlarından birinde geçer. Uygulamada
-hiçbir fonksiyonun yazmadığı tablo: `residency_certificate` (DR-27, FR-51 [S]).
+Ek D'deki 45 tablonun eşlemesi şemayla aynıdır; her tablo yukarıdaki DR satırlarından birinde geçer. `residency_certificate`
+(DR-27, FR-51 [S]) `fn_residency_save` ile yazılır.
 v3.0 ile gelen 9 tablo (DR-31–34) Ek D'de yoktur; yukarıda ayrıca listelenmiştir (45 + 9 = 54, v3.0 bölüm 1.4 ile aynı).

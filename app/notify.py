@@ -36,6 +36,7 @@ TEMPLATES = {
     "AML_CYCLE_ALERT": "Şüpheli işlem uyarısı #{case}: hesap #{account} için yükleme–çekim döngüsü. Kısa sürede gelen {inflow} {currency} tutarın {withdrawn} {currency} kadarı çekildi.",
     "AML_MULTI_ACCOUNT_ALERT": "Şüpheli işlem uyarısı #{case}: hesap #{account} kısa sürede {count} farklı banka hesabına çekim istedi.",
     "WHT_CERT_OVERDUE": "Eksik stopaj belgesi: {period} dönemindeki {amount} {currency} stopajın belgesi {expected_by} tarihine kadar düzenlenmedi. Finans ekibi takip ediyor.",
+    "RESIDENCY_EXPIRING": "Mukimlik belgenizin ({country}) süresi {valid_until} tarihinde doluyor. Yenisini kaydetmezseniz sonraki ödemelerde iç mevzuat stopaj oranı uygulanır.",
     "WHT_CERT_READY": "Stopaj belgeniz hazır: {period} dönemi {amount} {currency} stopaj, belge no {document}.",
     "DSR_COMPLETED": "Kişisel veri başvurunuz tamamlandı. Verilerinizin dökümünü Profil sayfasından indirebilirsiniz.",
     "DSR_APPROVED": "Silme başvurunuz onaylandı: {note}. Kişisel verileriniz kısa süre içinde anonimleştirilecek.",

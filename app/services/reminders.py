@@ -1,4 +1,4 @@
-"""Takvime bağlı hatırlatmalar (FR-64): eksik stopaj belgesi ve dönem kapanışı.
+"""Takvime bağlı hatırlatmalar (FR-64): eksik stopaj belgesi, dönem kapanışı ve mukimlik belgesi bitişi.
 
 Bildirim işçisi (yalnız lider süreç) her turda çağırır; işin kendisi saatte bir çalışır. Asıl kararlar
 veritabanı fonksiyonlarındadır; her bildirim bir kez gönderilir (tekrar çalıştırmak güvenlidir).
@@ -23,6 +23,8 @@ def run_now() -> dict:
         out["period_close"] = cur.fetchone()["n"]
         cur.execute("SELECT fn_payout_release_due() AS n")   # FR-54: bekleme süresi dolan hakedişler
         out["payout_released"] = cur.fetchone()["n"]
+        cur.execute("SELECT fn_residency_reminders() AS n")   # FR-51: süresi dolmak üzere olan mukimlik belgesi
+        out["residency_expiring"] = cur.fetchone()["n"]
     with db.tx() as cur:   # DR-18: rapor özetleri saatte bir, okuyanı bekletmeden yenilenir
         cur.execute("SELECT fn_refresh_report_views() AS n")
         cur.fetchone()
