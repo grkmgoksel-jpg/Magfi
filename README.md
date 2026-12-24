@@ -130,6 +130,20 @@ Her rol yalnız kendi alanını görür. Menü ve erişim izni aynı tablodan (`
      Bağlantı düz metinde, fotoğraf açıklamasında veya gizli bağlantı olarak yazılabilir. Başka bir sohbette
      paylaşılan bağlantı teklifi değiştirmez. Bot gruplarda komut dışı mesajlara yanıt vermez.
 
+**Gerçek botla deneme listesi.** Otomatik testler Telegram'ı taklit eder; canlıdan ya da sunumdan önce bir kez elle deneyin:
+
+- [ ] Aynı token'la yalnız **tek kurulum** çalışıyor (başka bilgisayardaki ya da Docker'daki kopya kapalı). İki kurulum aynı
+      anda `getUpdates` çağırırsa Telegram 409 hatası verir ve mesajlar kaybolabilir.
+- [ ] Hesap bağlama: Profil → **Telegram'ı bağla** → **Başlat**; bot "hesabı bağlandı" der.
+- [ ] Onayla: Giriş → **Telegram ile giriş** → **Başlat**. Bot zamanı, IP'yi ve cihazı gösterip sorar, tarayıcı beklemeye
+      devam eder; **Onayla**'ya basınca giriş tamamlanır ve düğmeler kalkar.
+- [ ] Reddet: yeni bir girişte **Reddet**'e basın; tarayıcıda "Giriş reddedildi" görünür.
+- [ ] Süre: giriş sayfasını açıp 5 dakikadan uzun bekleyin, sonra **Başlat**'a basın; bot sürenin dolduğunu söyler.
+- [ ] Bağlı olmayan hesap: giriş bağlantısını Magfi'ye bağlı olmayan başka bir telefondaki Telegram'da açın; bot "bağlı değil"
+      der, giriş olmaz.
+- [ ] İki süreç: uygulamayı `WEB_CONCURRENCY=2` ile (Docker'da varsayılan) yeniden başlatıp Onayla ve Reddet adımlarını
+      birkaç kez tekrarlayın.
+
 Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (menüde **Geliştirici → Gelen kutusu**; sunumda kodu buradan okuyabilirsiniz).
 
 ---
