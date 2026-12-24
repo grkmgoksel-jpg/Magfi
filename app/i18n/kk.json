@@ -968,7 +968,7 @@
 "Zararlı dönüşüm": "Шығынды айырбастау",
 "Gerçekleşmemiş kur farkı": "Іске аспаған бағам айырмасы",
 "Düzeltme belgesi": "Түзету құжаты",
-"Yayın ödemesi geri alınırsa faturanın tamamı için düzeltme belgesi kendiliğinden düzenlenir.": "Жарияланым төлемі қайтарылса, бүкіл шот-фактураға түзету құжаты өздігінен рәсімделеді.",
+"Yayın ödemesinin tamamı ya da bir kısmı geri alınırsa o tutar için düzeltme belgesi kendiliğinden düzenlenir; özgün fatura değişmez.": "Жарияланым төлемі толық немесе ішінара қайтарылса, сол сомаға түзету құжаты автоматты түрде жасалады; бастапқы шот-фактура өзгермейді.",
 "Veri koruma": "Деректерді қорғау",
 "Veri sahibi başvuruları": "Дерек субъектілерінің өтініштері",
 "açık": "ашық",
@@ -1368,5 +1368,12 @@
 "Limit kuralı geçersiz: asgari ≤ azami, asgari ≤ günlük ≤ aylık olmalı, bedel oranı %0 ile %100 arasında olmalı ve başlangıç bugünden önce olmamalıdır.": "Лимит ережесі жарамсыз: ең аз ≤ ең көп, ең аз ≤ күндік ≤ айлық, алым 0% пен 100% аралығында, басталу күні бүгіннен ерте болмауы керек.",
 "İade bedeli": "Қайтару алымы",
 "Banka çekiminizi geri çevirdi: {} kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edip yeniden deneyin.": "Банк ақша шығаруды қайтарды: {} қолжетімді балансыңызға оралды. Шот нөмірін тексеріп, қайта көріңіз.",
-"Banka çekimi geri çevirdi; tutar kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edin.": "Банк ақша шығаруды қайтарды; сома қолжетімді балансыңызға оралды. Шот нөміріңізді тексеріңіз."
+"Banka çekimi geri çevirdi; tutar kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edin.": "Банк ақша шығаруды қайтарды; сома қолжетімді балансыңызға оралды. Шот нөміріңізді тексеріңіз.",
+"{community} topluluğundaki yayın ödemenizden {amount} {currency} geri alındı: {note}. Faturanız için düzeltme belgesi düzenlendi.": "{community} қауымдастығындағы жарияланым төлеміңізден {amount} {currency} қайтарып алынды: {note}. Шот-фактураңызға түзету құжаты жасалды.",
+"Yeni hakedişinizden {amount} {currency} Magfi'ye olan borcunuza sayıldı.": "Жаңа табысыңыздан {amount} {currency} Magfi алдындағы қарызыңызға есептелді.",
+"Kısmen düzeltildi": "Ішінара түзетілді",
+"Kısmi düzeltme": "Ішінара түзету",
+"Kısmi düzeltme yalnız yayın ödemesinde yapılır.": "Ішінара түзету тек жарияланым төлеміне жасалады.",
+"Ödeme kısmen düzeltildi; ters vergi satırı ve düzeltme belgesi düzenlendi.": "Төлем ішінара түзетілді; кері салық жолы мен түзету құжаты жасалды.",
+"Bu ödeme böyle düzeltilemez: tutar, ödemenin henüz düzeltilmemiş kısmını aşamaz. Kısmen düzeltilmiş ya da serbest bırakılmış ödemede ters kayıt yerine kısmi düzeltmeyi kullanın.": "Бұл төлемді бұлай түзету мүмкін емес: сома әлі түзетілмеген бөліктен аспауы керек. Ішінара түзетілген немесе босатылған төлемде кері жазба орнына ішінара түзетуді қолданыңыз."
 }

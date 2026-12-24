@@ -30,7 +30,7 @@ def _transactions(uid, limit=50, offset=0, f=None):
         where.append("f.occurred_at >= %s::date"); args.append(f["bas"])
     if f.get("bit"):
         where.append("f.occurred_at < %s::date + 1"); args.append(f["bit"])
-    return db.query(f"""SELECT f.transaction_id, f.occurred_at, f.transaction_type, f.amount, f.currency_code, f.status,
+    return db.query(f"""SELECT f.transaction_id, f.occurred_at, f.transaction_type, f.amount, f.corrected_amount, f.currency_code, f.status,
                               c.title AS campaign, cm.title AS community
                          FROM financial_transaction f
                          LEFT JOIN campaign c ON c.campaign_id = f.campaign_id
@@ -61,13 +61,13 @@ def _txn_filters(request: Request):
 def dashboard(request: Request):
     u = require(request, *ROLE)
     campaigns = db.query("""SELECT c.*, e.balance AS escrow,
-                                   COALESCE((SELECT sum(amount) FROM financial_transaction f WHERE f.campaign_id=c.campaign_id
+                                   COALESCE((SELECT sum(amount - corrected_amount) FROM financial_transaction f WHERE f.campaign_id=c.campaign_id
                                              AND f.transaction_type='PAYOUT' AND f.status='POSTED'),0) AS spent
                               FROM campaign c JOIN escrow_account e USING (campaign_id)
                              WHERE c.advertiser_id=%s ORDER BY c.campaign_id DESC LIMIT 5""", (u["id"],))
     wallets = _wallets(u["id"])
     cur = wallets[0]["currency_code"] if wallets else "USD"
-    spend = db.query("""SELECT date_trunc('month', occurred_at) AS m, sum(amount) AS v FROM financial_transaction
+    spend = db.query("""SELECT date_trunc('month', occurred_at) AS m, sum(amount - corrected_amount) AS v FROM financial_transaction
                          WHERE advertiser_id=%s AND transaction_type='PAYOUT' AND status='POSTED' AND currency_code=%s
                            AND occurred_at >= date_trunc('month', now()) - INTERVAL '5 months' GROUP BY 1""", (u["id"], cur))
     return render(request, "adv/dashboard.html", wallets=wallets, campaigns=campaigns, txns=_transactions(u["id"], 8),
@@ -171,7 +171,7 @@ def campaigns(request: Request):
     rows = db.query("""SELECT c.*, e.balance AS escrow,
                               COALESCE((SELECT sum(amount) FROM financial_transaction f WHERE f.campaign_id=c.campaign_id
                                         AND f.transaction_type='SPEND' AND f.status='POSTED'),0) AS funded,
-                              COALESCE((SELECT sum(amount) FROM financial_transaction f WHERE f.campaign_id=c.campaign_id
+                              COALESCE((SELECT sum(amount - corrected_amount) FROM financial_transaction f WHERE f.campaign_id=c.campaign_id
                                         AND f.transaction_type='PAYOUT' AND f.status='POSTED'),0) AS spent
                          FROM campaign c JOIN escrow_account e USING (campaign_id)
                         WHERE c.advertiser_id=%s ORDER BY c.campaign_id DESC""", (u["id"],))
@@ -248,7 +248,7 @@ def _storefront(request: Request, currency: str):
 def campaign_detail(request: Request, cid: int):
     u = require(request, *ROLE)
     c = db.one("SELECT c.*, e.balance AS escrow, e.account_id, "
-               "COALESCE((SELECT sum(amount) FROM financial_transaction f WHERE f.campaign_id=c.campaign_id "
+               "COALESCE((SELECT sum(amount - corrected_amount) FROM financial_transaction f WHERE f.campaign_id=c.campaign_id "
                "AND f.transaction_type='PAYOUT' AND f.status='POSTED'),0) AS spent FROM campaign c JOIN escrow_account e USING (campaign_id) "
                "WHERE c.campaign_id=%s AND c.advertiser_id=%s", (cid, u["id"]))
     if not c:
@@ -257,7 +257,7 @@ def campaign_detail(request: Request, cid: int):
                                 FROM community cm JOIN platform p USING (platform_code) JOIN crm_account o ON o.crm_account_id = cm.owner_id
                                 JOIN jurisdiction j ON j.jurisdiction_id = cm.country_id
                                WHERE cm.is_active ORDER BY cm.title""")
-    payouts = db.query("""SELECT f.occurred_at, f.amount, f.currency_code, f.amount_local, f.local_currency_code,
+    payouts = db.query("""SELECT f.occurred_at, f.amount, f.corrected_amount, f.currency_code, f.amount_local, f.local_currency_code,
                                  f.commission_rate, f.withholding_amount, cm.title AS community, r.rate AS fx, i.invoice_number
                             FROM financial_transaction f JOIN community cm USING (community_id)
                             LEFT JOIN fx_rate r ON r.fx_rate_id = f.fx_rate_id

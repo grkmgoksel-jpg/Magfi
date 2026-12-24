@@ -55,6 +55,8 @@ TEMPLATES = {
     "CHARGEBACK_LOST": "Ters ibraz kapandı: {amount} {currency} kart sağlayıcınıza geri ödendi.",
     "CAMPAIGN_FUNDED": "\"{title}\" kampanyasına {amount} {currency} bütçe ayrıldı.",
     "PAYOUT_RECEIVED": "{community} topluluğundaki yayın için cüzdanınıza {amount} {currency} eklendi.",
+    "PAYOUT_CORRECTED": "{community} topluluğundaki yayın ödemenizden {amount} {currency} geri alındı: {note}. Faturanız için düzeltme belgesi düzenlendi.",
+    "DEBT_OFFSET": "Yeni hakedişinizden {amount} {currency} Magfi'ye olan borcunuza sayıldı.",
     "WITHDRAWAL_STATUS": "Çekim talebiniz tamamlandı: {amount} {currency} banka hesabınıza gönderildi.",
     "WITHDRAWAL_FAILED": "Banka çekiminizi geri çevirdi: {amount} {currency} kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edip yeniden deneyin.",
     "TELEGRAM_LINKED": "Telegram hesabınız Magfi'ye bağlandı. Bildirimler artık buraya gelecek.",

@@ -968,7 +968,7 @@
 "Zararlı dönüşüm": "تحويلات بخسارة",
 "Gerçekleşmemiş kur farkı": "فرق الصرف غير المحقق",
 "Düzeltme belgesi": "إشعار دائن",
-"Yayın ödemesi geri alınırsa faturanın tamamı için düzeltme belgesi kendiliğinden düzenlenir.": "إذا أُلغيت دفعة منشور، يُصدر إشعار دائن بكامل قيمة الفاتورة تلقائيًا.",
+"Yayın ödemesinin tamamı ya da bir kısmı geri alınırsa o tutar için düzeltme belgesi kendiliğinden düzenlenir; özgün fatura değişmez.": "إذا استُردت دفعة النشر كليًا أو جزئيًا يصدر إشعار تصحيح بذلك المبلغ تلقائيًا، ولا تتغير الفاتورة الأصلية.",
 "Veri koruma": "حماية البيانات",
 "Veri sahibi başvuruları": "طلبات أصحاب البيانات",
 "açık": "مفتوحة",
@@ -1368,5 +1368,12 @@
 "Limit kuralı geçersiz: asgari ≤ azami, asgari ≤ günlük ≤ aylık olmalı, bedel oranı %0 ile %100 arasında olmalı ve başlangıç bugünden önce olmamalıdır.": "قاعدة الحد غير صالحة: الأدنى ≤ الأقصى، والأدنى ≤ اليومي ≤ الشهري، والرسوم بين 0% و100%، وألا يسبق تاريخ البدء اليوم.",
 "İade bedeli": "رسوم الاسترداد",
 "Banka çekiminizi geri çevirdi: {} kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edip yeniden deneyin.": "أعاد البنك عملية السحب: عاد {} إلى رصيدك المتاح. تحقق من رقم الحساب وحاول مرة أخرى.",
-"Banka çekimi geri çevirdi; tutar kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edin.": "أعاد البنك عملية السحب وعاد المبلغ إلى رصيدك المتاح. تحقق من رقم حسابك."
+"Banka çekimi geri çevirdi; tutar kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edin.": "أعاد البنك عملية السحب وعاد المبلغ إلى رصيدك المتاح. تحقق من رقم حسابك.",
+"{community} topluluğundaki yayın ödemenizden {amount} {currency} geri alındı: {note}. Faturanız için düzeltme belgesi düzenlendi.": "استُرد {amount} {currency} من دفعة النشر الخاصة بك في مجتمع {community}: {note}. وصدر إشعار تصحيح لفاتورتك.",
+"Yeni hakedişinizden {amount} {currency} Magfi'ye olan borcunuza sayıldı.": "خُصم {amount} {currency} من مستحقاتك الجديدة لسداد دينك لدى Magfi.",
+"Kısmen düzeltildi": "صُحِّح جزئيًا",
+"Kısmi düzeltme": "تصحيح جزئي",
+"Kısmi düzeltme yalnız yayın ödemesinde yapılır.": "التصحيح الجزئي متاح لدفعات النشر فقط.",
+"Ödeme kısmen düzeltildi; ters vergi satırı ve düzeltme belgesi düzenlendi.": "صُحِّحت الدفعة جزئيًا، وسُجِّل بند ضريبي عكسي وصدر إشعار تصحيح.",
+"Bu ödeme böyle düzeltilemez: tutar, ödemenin henüz düzeltilmemiş kısmını aşamaz. Kısmen düzeltilmiş ya da serbest bırakılmış ödemede ters kayıt yerine kısmi düzeltmeyi kullanın.": "لا يمكن تصحيح هذه الدفعة بهذه الطريقة: لا يجوز أن يتجاوز المبلغ الجزء الذي لم يُصحَّح بعد. في الدفعات المصحَّحة جزئيًا أو المُفرَج عنها استخدم التصحيح الجزئي بدل القيد العكسي."
 }

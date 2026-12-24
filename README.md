@@ -334,6 +334,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_dac7_seller_details.sql   # FR-4
 psql -U postgres -d magfi_test -f tests/db/99_9_entity_selection.sql      # FR-52 tüzel kişilik seçim kuralı (S22)
 psql -U postgres -d magfi_test -f tests/db/99_9_fraud_topup_hold.sql      # FR-38 yüklemenin Beklemede tutulması
 psql -U postgres -d magfi_test -f tests/db/99_9_limit_fee_rules.sql   # FR-57 limit ve ücret kuralı, FR-10 iade ücreti (S20)
+psql -U postgres -d magfi_test -f tests/db/99_9_partial_corrections.sql  # FR-49, FR-11 kısmi düzeltme, ters ibrazda vergi (S20)
 psql -U postgres -d magfi_test -f tests/db/99_9_payout_alarm_notifications.sql  # FR-54, NFR-13 hakediş ve alarm bildirimleri
 psql -U postgres -d magfi_test -f tests/db/99_9_psp_fees.sql              # FR-55 PSP ücretleri
 psql -U postgres -d magfi_test -f tests/db/99_9_refund_credit_notes.sql   # FR-10, FR-49 iadenin düzeltme belgesi
@@ -624,6 +625,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 550 bot anahtarı hata günlüğünde maskelenir (NFR-09)
 555 günlük/aylık limit, ülke ve segmente göre kural seçimi, çekim ve iade ücreti (FR-57, FR-10)
 560 bankanın geri çevirdiği çekim: Başarısız durumu, ters kayıt, bildirim (FR-09)
+565 kısmi düzeltme, ters ibrazda vergi ve fatura düzeltmesi, borcun yeni hakedişten mahsubu (FR-49, FR-11)
 ```
 
 </details>
@@ -655,7 +657,7 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
 | FR-36 yaptırım taraması: kayıt ve çekim anında dış servisle tarama (test modunda taklit); eşleşmede uyum vakası, bekleyen çekimler Onay Bekliyor, vaka açıkken çekim işlenemez (MG046); liste sürümü değişince yeniden tarama işi | `app/services/sanctions.py`, Yönetim → Şüpheli işlemler, `fn_sanctions_record`, `tests/db/99_4_sanctions.sql`, `tests/test_sanctions.py` |
 | FR-34 / DR-14 segment değişikliği `fn_account_set_segment` ile ve `segment_history`'ye tarihçeli yazılır | `tests/db/99_3_data_subject_requests.sql` 390-f |
 | FR-35 son 30 günde eşiği aşan çekimde kimlik ve ikametgah belgesi zorunlu; FR-34 KYC durum tarihçesi | Topluluk → Kimlik doğrulama, Yönetim → Kimlik onayı, `fn_kyc_required`, `tests/db/70_kyc.sql` |
-| FR-11 ters ibraz: önce reklamverenin bakiyesi, yetmezse borç; o paradan kazanan sahibin payı bloke, bakiyesi yetmezse eksi bakiye; FR-55 itiraz sonucu | Finans → Ters ibraz, `fn_topup_chargeback`, `fn_chargeback_resolve`, `tests/db/60_chargebacks.sql` |
+| FR-11 ters ibraz: önce reklamverenin bakiyesi, yetmezse borç; o paradan kazanan sahibin payı bloke, bakiyesi yetmezse borç; kaybedilince harcamanın vergi satırı ve faturası da düzeltilir, sahibin borcu sonraki hakedişten mahsup edilir; FR-55 itiraz sonucu | Finans → Ters ibraz, `fn_topup_chargeback`, `fn_chargeback_resolve`, `fn_wallet_debt_offset`, `tests/db/60_chargebacks.sql`, 565-d, f |
 | FR-04, FR-05, FR-13 kampanya, emanet, idempotency | Kampanyalar, `fn_campaign_fund`, `fn_wallet_spend` |
 | DR-18 raporlar materialized view'dan okunur, canlı tablolar kilitlenmez (saatte bir ve elle CONCURRENTLY yenileme) | Finans → Raporlar (son yenileme zamanı, *Yenile*), `fn_refresh_report_views`, `tests/db/97_report_matviews.sql` |
 | FR-07 kazancı seçilen tek para biriminde çekme (kur talep anında sabitlenir, FX_CLEARING üzerinden dengeli kayıt) | Topluluk → Çekim → *Ödeme para birimi*, `fn_withdrawal_set_target`, `tests/db/96_withdrawal_currency.sql` |
@@ -668,7 +670,7 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
 | FR-06, FR-15–17, FR-22, FR-28 komisyon, kur, KDV | Yayını onayla, `fn_payout_quote` (önizleme ve ödeme aynı hesap), `fn_campaign_payout`, `fn_fx_rate` |
 | FR-60 şüpheli işlem kuralları: 72 saatte yüklenen paranın çekilmesi (doğrudan ya da tek sahip üzerinden, eşik 0,80), 24 saatte 3 farklı banka hesabına çekim → vaka ve uyum ekibine bildirim; STR yükü yapılı ve şifreli | Yönetim → Şüpheli işlemler, `fraud_rule`, `fn_aml_check_withdrawal`, `fn_aml_str_payload`, `tests/db/99_8_2_aml_rules_str.sql` |
 | FR-43, FR-41, FR-67 boşluksuz fatura, e-Fatura outbox, XML | Faturalar, e-Fatura sayfası |
-| FR-49 / DR-25 düzeltme belgesi: yayın ödemesi ters çevrilince faturaya ve ters kayda bağlı credit note, `fn_next_document_number` ile boşluksuz numara | Topluluk → Faturalar (Düzeltme belgesi), `fn_credit_note_issue`, `tests/db/99_2_credit_note.sql` |
+| FR-49 / DR-25 düzeltme belgesi: yayın ödemesi ters çevrilince faturaya ve ters kayda bağlı credit note, `fn_next_document_number` ile boşluksuz numara; ödemenin bir kısmı da düzeltilir (S20: 10.000'in 2.000'i), vergi oranı kadar ters satırla düzelir, özgün belge değişmez | Finans → Yevmiye → *Kısmi düzeltme*, Topluluk → Faturalar (Düzeltme belgesi), `fn_payout_correct`, `fn_credit_note_issue`, `tests/db/99_2_credit_note.sql`, `tests/db/99_9_partial_corrections.sql` |
 | FR-66 TCMB XML, PSP ekstresi xlsx/csv | Kurlar, Mutabakat |
 | Kurların otomatik güncellenmesi (iş günleri 15:45 sonrası, saatlik yeniden deneme, süre dolmadan uyarı) | `services/fx_auto.py`, Finans özeti, Kurlar |
 | FR-17 yedek kur: TCMB kurunun süresi dolarsa Frankfurter API (ücretsiz, anahtarsız) | Kurlar, `fn_fx_rate`, `services/fx_auto.py`, `tests/db/40_fx_fallback.sql` |
@@ -722,7 +724,7 @@ Prototipin neyi yapmadığını açıkça yazıyoruz; konu başlığına tıklay
 
 - Ödeme sağlayıcısı ve banka transferi **test modundadır**; gerçek para hareketi yoktur.
 - e-Fatura XML'i UBL-TR yapısında **temel alanlarla** üretilir ve bu alanları kapsayan yerel XSD ile doğrulanır (resmî GİB şema paketi değildir); GİB'e gerçek gönderim yapılmaz (kabul referansı `TEST-…`). Brezilya ve Romanya e-belgeleri tasarım aşamasındadır.
-- Yayın ödemesi ters çevrildiğinde defter, bakiye ve vergi satırı düzelir; kesilmiş komisyon faturası için düzeltme belgesi (credit note, MGI serisi) otomatik ve boşluksuz numarayla düzenlenir. Belge faturanın tamamı içindir (kısmi düzeltme yoktur) ve e-Fatura kuyruğuna gönderilmez; GİB'e iade faturası iletimi tasarım aşamasındadır. Her onaylı yüklemeye bakiye yükleme belgesi (MGB serisi) düzenlenir; bakiye iadesinde (FR-10) bu belgeye bağlı düzeltme belgesi (MGI serisi) her kısmi iade için ayrıca düzenlenir. Bakiye kısmında KDV yoktur (ön ödeme); hizmet bedeli için ayrıca KDV hesaplanmaz. Çekim kayıtları ters çevrilemez, kendi iptal akışını kullanır.
+- Yayın ödemesi ters çevrildiğinde defter, bakiye ve vergi satırı düzelir; kesilmiş komisyon faturası için düzeltme belgesi (credit note, MGI serisi) otomatik ve boşluksuz numarayla düzenlenir. Kısmi düzeltmede belge yalnız o kısım içindir ve parçaların toplamı faturayı aşamaz (565). Düzeltme belgesi e-Fatura kuyruğuna gönderilmez; GİB'e iade faturası iletimi tasarım aşamasındadır. Her onaylı yüklemeye bakiye yükleme belgesi (MGB serisi) düzenlenir; bakiye iadesinde (FR-10) bu belgeye bağlı düzeltme belgesi (MGI serisi) her kısmi iade için ayrıca düzenlenir. Bakiye kısmında KDV yoktur (ön ödeme); hizmet bedeli için ayrıca KDV hesaplanmaz. Çekim kayıtları ters çevrilemez, kendi iptal akışını kullanır.
 - Hakediş itirazı (FR-54) yalnız topluluk sahibinin payını geri alır: komisyon, komisyon faturası, KDV ve stopaj değişmez
   (gerekirse ayrıca ters kayıt ve düzeltme belgesi gerekir). Geri alınan tutar kampanya emanetine döner; kampanya bitmişse
   reklamverene iadesi emanet kapanış akışına kalır. Hakediş serbest kalınca ve itirazla geri alınınca topluluk sahibine

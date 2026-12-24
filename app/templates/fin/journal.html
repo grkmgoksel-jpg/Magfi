@@ -23,11 +23,19 @@
         {% if e.maker %}<div><span>Oluşturan</span> <b>{{ e.maker }}</b></div>{% endif %}
         {% if e.checker %}<div><span>Onaylayan</span> <b>{{ e.checker }}</b></div>{% endif %}
         {% if e.reversed_by %}<a class="badge text-bg-secondary text-decoration-none" href="?no={{ e.reversed_by }}"><span>Ters çevrildi</span> <span>#{{ e.reversed_by }}</span></a>
-        {% elif can_write and e.entry_type not in ('REVERSAL', 'WITHDRAWAL') %}
+        {% elif can_write and e.entry_type not in ('REVERSAL', 'WITHDRAWAL') and not (e.payout and e.payout.corrected_amount) %}
         <details class="mt-1"><summary>Ters kayıt</summary>
           <form method="post" action="/finans/yevmiye/{{ e.journal_entry_id }}/ters" class="d-flex gap-1 mt-1">
             <input name="reason" class="form-control form-control-sm" placeholder="Gerekçe" aria-label="Gerekçe" maxlength="300" required>
             <button class="btn btn-sm btn-outline-danger text-nowrap">Ters çevir</button></form></details>{% endif %}
+        {% if e.payout and e.payout.corrected_amount %}<div><span class="badge text-bg-warning">Kısmen düzeltildi</span> {{ e.payout.corrected_amount|money(e.payout.cur) }}</div>{% endif %}
+        {% if can_write and e.payout and e.payout.free > 0 %}
+        <details class="mt-1"><summary>Kısmi düzeltme</summary>
+          <form method="post" action="/finans/yevmiye/{{ e.journal_entry_id }}/kismi" class="mt-1">
+            <div class="text-muted mb-1"><span>En çok</span> {{ e.payout.free|money(e.payout.cur) }}</div>
+            <div class="d-flex gap-1"><input name="amount" inputmode="decimal" class="form-control form-control-sm" placeholder="Tutar" aria-label="Tutar" required>
+            <input name="reason" class="form-control form-control-sm" placeholder="Gerekçe" aria-label="Gerekçe" minlength="5" maxlength="300" required>
+            <button class="btn btn-sm btn-outline-danger text-nowrap">Düzelt</button></div></form></details>{% endif %}
       </td>{% endif %}
       <td class="small"><code>{{ l.code }}</code>{% if l.owner %}<div class="text-muted" dir="auto">{{ l.owner }}</div>{% endif %}</td>
       <td class="text-end text-nowrap">{{ l.debit|money(l.cur, l.digits) if l.debit }}</td><td class="text-end text-nowrap">{{ l.credit|money(l.cur, l.digits) if l.credit }}</td>

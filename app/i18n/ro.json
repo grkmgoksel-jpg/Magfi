@@ -968,7 +968,7 @@
 "Zararlı dönüşüm": "Conversii cu pierdere",
 "Gerçekleşmemiş kur farkı": "Diferență de curs nerealizată",
 "Düzeltme belgesi": "Factură de stornare",
-"Yayın ödemesi geri alınırsa faturanın tamamı için düzeltme belgesi kendiliğinden düzenlenir.": "Dacă plata unei postări este anulată, se emite automat o factură de stornare pentru întreaga factură.",
+"Yayın ödemesinin tamamı ya da bir kısmı geri alınırsa o tutar için düzeltme belgesi kendiliğinden düzenlenir; özgün fatura değişmez.": "Dacă o plată pentru postare este recuperată integral sau parțial, se emite automat o notă de credit pentru acea sumă; factura originală nu se modifică.",
 "Veri koruma": "Protecția datelor",
 "Veri sahibi başvuruları": "Cereri ale persoanelor vizate",
 "açık": "deschise",
@@ -1368,5 +1368,12 @@
 "Limit kuralı geçersiz: asgari ≤ azami, asgari ≤ günlük ≤ aylık olmalı, bedel oranı %0 ile %100 arasında olmalı ve başlangıç bugünden önce olmamalıdır.": "Regulă de limită nevalidă: minim ≤ maxim, minim ≤ zilnic ≤ lunar, comision între 0% și 100%, iar data de început nu poate fi în trecut.",
 "İade bedeli": "Comision de rambursare",
 "Banka çekiminizi geri çevirdi: {} kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edip yeniden deneyin.": "Banca a returnat retragerea: {} a revenit în soldul disponibil. Verificați numărul contului și încercați din nou.",
-"Banka çekimi geri çevirdi; tutar kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edin.": "Banca a returnat retragerea; suma a revenit în soldul disponibil. Verificați numărul contului."
+"Banka çekimi geri çevirdi; tutar kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edin.": "Banca a returnat retragerea; suma a revenit în soldul disponibil. Verificați numărul contului.",
+"{community} topluluğundaki yayın ödemenizden {amount} {currency} geri alındı: {note}. Faturanız için düzeltme belgesi düzenlendi.": "{amount} {currency} din plata dvs. pentru postarea din {community} au fost recuperați: {note}. S-a emis o notă de credit pentru factura dvs.",
+"Yeni hakedişinizden {amount} {currency} Magfi'ye olan borcunuza sayıldı.": "{amount} {currency} din noile dvs. câștiguri au fost folosiți pentru datoria față de Magfi.",
+"Kısmen düzeltildi": "Corectat parțial",
+"Kısmi düzeltme": "Corecție parțială",
+"Kısmi düzeltme yalnız yayın ödemesinde yapılır.": "Corecția parțială se aplică doar plăților pentru postări.",
+"Ödeme kısmen düzeltildi; ters vergi satırı ve düzeltme belgesi düzenlendi.": "Plata a fost corectată parțial; s-au emis o linie fiscală de stornare și o notă de credit.",
+"Bu ödeme böyle düzeltilemez: tutar, ödemenin henüz düzeltilmemiş kısmını aşamaz. Kısmen düzeltilmiş ya da serbest bırakılmış ödemede ters kayıt yerine kısmi düzeltmeyi kullanın.": "Această plată nu poate fi corectată astfel: suma nu poate depăși partea încă necorectată. Pentru o plată corectată parțial sau eliberată, folosiți corecția parțială în locul stornării."
 }

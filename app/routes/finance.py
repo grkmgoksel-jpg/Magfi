@@ -45,7 +45,7 @@ def dashboard(request: Request):
     require_page(request, "/finans")
     kpi = db.query("""SELECT currency_code,
                              sum(amount) FILTER (WHERE transaction_type='TOPUP') AS topup,
-                             sum(amount) FILTER (WHERE transaction_type='PAYOUT') AS payout,
+                             sum(amount - corrected_amount) FILTER (WHERE transaction_type='PAYOUT') AS payout,
                              count(*) AS txns FROM financial_transaction WHERE status='POSTED' GROUP BY 1 ORDER BY 1""")
     balances = db.query("""SELECT a.account_type, a.currency_code, sum(l.credit - l.debit) AS bal
                              FROM ledger_line l JOIN account a USING (account_id)
@@ -512,8 +512,17 @@ def journal(request: Request, no: str = "", sayfa: str = "1"):
                            WHERE l.journal_entry_id = ANY(%s) ORDER BY l.journal_entry_id, l.line_no""",
                        ([r["journal_entry_id"] for r in rows],)):
         lines.setdefault(ln["journal_entry_id"], []).append(ln)
+    # Kısmi düzeltme formu yalnız yayın ödemesinin özgün kaydında, düzeltilmemiş tutar kaldıkça gösterilir (FR-49)
+    payouts = {p["journal_entry_id"]: p for p in db.query(
+        """SELECT je.journal_entry_id, f.amount, f.corrected_amount, f.amount - f.corrected_amount AS free, f.currency_code AS cur
+             FROM journal_entry je JOIN financial_transaction f ON f.transaction_id = je.source_transaction_id
+                                                              AND f.occurred_at = je.source_transaction_at
+            WHERE je.journal_entry_id = ANY(%s) AND je.entry_type = 'PAYOUT' AND f.transaction_type = 'PAYOUT' AND f.status = 'POSTED'
+              AND NOT EXISTS (SELECT 1 FROM payout_correction pc WHERE pc.journal_entry_id = je.journal_entry_id)""",
+        ([r["journal_entry_id"] for r in rows],))}
     for r in rows:
         r["lines"] = lines.get(r["journal_entry_id"], [])
+        r["payout"] = payouts.get(r["journal_entry_id"])
     accounts = [] if not can(u["role"], "/finans/yevmiye", write=True) else db.query(
         """SELECT a.account_id, a.account_code, o.display_name AS owner FROM account a
              LEFT JOIN crm_account o ON o.crm_account_id = a.owner_crm_account_id
@@ -544,6 +553,19 @@ def journal_reverse(request: Request, eid: int, reason: str = Form("")):
         "CALL sp_reverse_journal_entry(%s::bigint, %s::bigint, %s::text, NULL)", (eid, u["id"], reason))
         .fetchone()["p_reversal_id"], u["id"], str(eid))
     return redirect("/finans/yevmiye", "success", f"#{eid} numaralı kayıt, #{rid} numaralı ters kayıtla düzeltildi.")
+
+
+@router.post("/yevmiye/{eid}/kismi")
+def journal_correct(request: Request, eid: int, amount: str = Form(""), reason: str = Form("")):
+    """Yayın ödemesinin bir kısmını geri alır; vergi satırı ve düzeltme belgesi aynı işlemde düzenlenir (FR-49)."""
+    u = require_page(request, "/finans/yevmiye", write=True)
+    value = parse_amount(amount)
+    src = db.one("SELECT source_transaction_id AS id FROM journal_entry WHERE journal_entry_id = %s AND entry_type = 'PAYOUT'", (eid,))
+    if not src or src["id"] is None:
+        return redirect("/finans/yevmiye", "danger", "Kısmi düzeltme yalnız yayın ödemesinde yapılır.")
+    db.run("payout_correct", lambda cur: cur.execute(
+        "SELECT fn_payout_correct(%s::bigint, %s::numeric, %s::text, %s::bigint)", (src["id"], value, reason, u["id"])), u["id"], str(eid))
+    return redirect("/finans/yevmiye", "success", "Ödeme kısmen düzeltildi; ters vergi satırı ve düzeltme belgesi düzenlendi.")
 
 
 # ---------- Mutabakat (DR-09) ve PSP ekstresi (FR-56, FR-66) ----------

@@ -968,7 +968,7 @@
 "Zararlı dönüşüm": "Conversões com perda",
 "Gerçekleşmemiş kur farkı": "Variação cambial não realizada",
 "Düzeltme belgesi": "Nota de crédito",
-"Yayın ödemesi geri alınırsa faturanın tamamı için düzeltme belgesi kendiliğinden düzenlenir.": "Se o pagamento de uma publicação for estornado, uma nota de crédito do valor total da fatura é emitida automaticamente.",
+"Yayın ödemesinin tamamı ya da bir kısmı geri alınırsa o tutar için düzeltme belgesi kendiliğinden düzenlenir; özgün fatura değişmez.": "Se um pagamento por publicação for estornado no todo ou em parte, uma nota de crédito desse valor é emitida automaticamente; a fatura original não muda.",
 "Veri koruma": "Proteção de dados",
 "Veri sahibi başvuruları": "Solicitações de titulares de dados",
 "açık": "abertas",
@@ -1368,5 +1368,12 @@
 "Limit kuralı geçersiz: asgari ≤ azami, asgari ≤ günlük ≤ aylık olmalı, bedel oranı %0 ile %100 arasında olmalı ve başlangıç bugünden önce olmamalıdır.": "Regra de limite inválida: mínimo ≤ máximo, mínimo ≤ diário ≤ mensal, tarifa entre 0% e 100% e início não anterior a hoje.",
 "İade bedeli": "Tarifa de reembolso",
 "Banka çekiminizi geri çevirdi: {} kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edip yeniden deneyin.": "O banco devolveu o seu saque: {} voltou ao seu saldo disponível. Verifique o número da conta e tente novamente.",
-"Banka çekimi geri çevirdi; tutar kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edin.": "O banco devolveu o saque; o valor voltou ao seu saldo disponível. Verifique o número da conta."
+"Banka çekimi geri çevirdi; tutar kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edin.": "O banco devolveu o saque; o valor voltou ao seu saldo disponível. Verifique o número da conta.",
+"{community} topluluğundaki yayın ödemenizden {amount} {currency} geri alındı: {note}. Faturanız için düzeltme belgesi düzenlendi.": "{amount} {currency} do seu pagamento por publicação em {community} foram estornados: {note}. Foi emitida uma nota de crédito para sua fatura.",
+"Yeni hakedişinizden {amount} {currency} Magfi'ye olan borcunuza sayıldı.": "{amount} {currency} dos seus novos ganhos foram abatidos da sua dívida com a Magfi.",
+"Kısmen düzeltildi": "Corrigido parcialmente",
+"Kısmi düzeltme": "Correção parcial",
+"Kısmi düzeltme yalnız yayın ödemesinde yapılır.": "A correção parcial só se aplica a pagamentos por publicação.",
+"Ödeme kısmen düzeltildi; ters vergi satırı ve düzeltme belgesi düzenlendi.": "O pagamento foi corrigido parcialmente; foram emitidas uma linha fiscal de estorno e uma nota de crédito.",
+"Bu ödeme böyle düzeltilemez: tutar, ödemenin henüz düzeltilmemiş kısmını aşamaz. Kısmen düzeltilmiş ya da serbest bırakılmış ödemede ters kayıt yerine kısmi düzeltmeyi kullanın.": "Este pagamento não pode ser corrigido assim: o valor não pode exceder a parte ainda não corrigida. Em pagamento corrigido parcialmente ou liberado, use a correção parcial em vez do estorno."
 }

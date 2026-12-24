@@ -968,7 +968,7 @@
 "Zararlı dönüşüm": "Conversions at a loss",
 "Gerçekleşmemiş kur farkı": "Unrealised FX difference",
 "Düzeltme belgesi": "Credit note",
-"Yayın ödemesi geri alınırsa faturanın tamamı için düzeltme belgesi kendiliğinden düzenlenir.": "If a post payment is reversed, a credit note for the full invoice is issued automatically.",
+"Yayın ödemesinin tamamı ya da bir kısmı geri alınırsa o tutar için düzeltme belgesi kendiliğinden düzenlenir; özgün fatura değişmez.": "If a post payment is taken back in full or in part, a credit note for that amount is issued automatically; the original invoice does not change.",
 "Veri koruma": "Data protection",
 "Veri sahibi başvuruları": "Data subject requests",
 "açık": "open",
@@ -1368,5 +1368,12 @@
 "Limit kuralı geçersiz: asgari ≤ azami, asgari ≤ günlük ≤ aylık olmalı, bedel oranı %0 ile %100 arasında olmalı ve başlangıç bugünden önce olmamalıdır.": "Invalid limit rule: minimum ≤ maximum, minimum ≤ daily ≤ monthly, fee rate between 0% and 100%, and the start date must not be in the past.",
 "İade bedeli": "Refund fee",
 "Banka çekiminizi geri çevirdi: {} kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edip yeniden deneyin.": "The bank returned your withdrawal: {} is back in your available balance. Check your account number and try again.",
-"Banka çekimi geri çevirdi; tutar kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edin.": "The bank returned the withdrawal; the amount is back in your available balance. Check your account number."
+"Banka çekimi geri çevirdi; tutar kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edin.": "The bank returned the withdrawal; the amount is back in your available balance. Check your account number.",
+"{community} topluluğundaki yayın ödemenizden {amount} {currency} geri alındı: {note}. Faturanız için düzeltme belgesi düzenlendi.": "{amount} {currency} of your post payment in {community} was taken back: {note}. A credit note was issued for your invoice.",
+"Yeni hakedişinizden {amount} {currency} Magfi'ye olan borcunuza sayıldı.": "{amount} {currency} of your new earnings was applied to your debt to Magfi.",
+"Kısmen düzeltildi": "Partly corrected",
+"Kısmi düzeltme": "Partial correction",
+"Kısmi düzeltme yalnız yayın ödemesinde yapılır.": "Partial correction is only available for post payments.",
+"Ödeme kısmen düzeltildi; ters vergi satırı ve düzeltme belgesi düzenlendi.": "The payment was partly corrected; a reversing tax line and a credit note were issued.",
+"Bu ödeme böyle düzeltilemez: tutar, ödemenin henüz düzeltilmemiş kısmını aşamaz. Kısmen düzeltilmiş ya da serbest bırakılmış ödemede ters kayıt yerine kısmi düzeltmeyi kullanın.": "This payout cannot be corrected this way: the amount cannot exceed the part not yet corrected. For a partly corrected or released payout, use a partial correction instead of a reversal."
 }

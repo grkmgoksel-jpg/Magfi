@@ -6,7 +6,7 @@ SET magfi.audit_key = 'dev-only-audit-key';
 \set ON_ERROR_STOP 1
 
 BEGIN;
-DO $$ DECLARE v_ow BIGINT; v_je BIGINT; v_now TIMESTAMPTZ := now(); v_cb BIGINT; r RECORD; BEGIN
+DO $$ DECLARE v_ow BIGINT; v_je BIGINT; v_now TIMESTAMPTZ := now(); v_cb BIGINT; v_txn BIGINT; r RECORD; BEGIN
   v_ow := fn_open_wallet(4, 'USD');
   -- Reklamverenin 70 USD'si çıkmış (30 kaldı), sahibin cüzdanına 20 USD kalmış; hepsi dengeli kayıtla
   INSERT INTO journal_entry (legal_entity_id, entry_date, entry_type, description) VALUES (1, current_date, 'TOPUP', 'test hazırlık')
@@ -18,7 +18,11 @@ DO $$ DECLARE v_ow BIGINT; v_je BIGINT; v_now TIMESTAMPTZ := now(); v_cb BIGINT;
   UPDATE wallet SET available_balance = 30 WHERE wallet_id = 1;
   UPDATE wallet SET available_balance = 20 WHERE wallet_id = v_ow;
   INSERT INTO financial_transaction (occurred_at, transaction_type, advertiser_id, community_owner_id, amount, currency_code, commission_rate)
-  VALUES (v_now, 'PAYOUT', 3, 4, 80, 'USD', 0.15);
+  VALUES (v_now, 'PAYOUT', 3, 4, 80, 'USD', 0.15) RETURNING transaction_id INTO v_txn;
+  INSERT INTO journal_entry (legal_entity_id, entry_date, entry_type, description, source_transaction_id, source_transaction_at)
+  VALUES (1, current_date, 'PAYOUT', 'test yayın ödemesi: komisyon', v_txn, v_now) RETURNING journal_entry_id INTO v_je;
+  PERFORM fn_line(v_je, fn_sys_account('PSP_CLEARING', 'USD'), 'USD', 12, 0, v_now);
+  PERFORM fn_line(v_je, fn_sys_account('COMMISSION_INCOME', 'USD'), 'USD', 0, 12, v_now);
 
   BEGIN
     PERFORM fn_topup_chargeback(1, NULL, '', 3);
@@ -62,6 +66,10 @@ DO $$ DECLARE v_ow BIGINT; v_je BIGINT; v_now TIMESTAMPTZ := now(); v_cb BIGINT;
          'sahibin blokesi alınır, borcu kalır';
   ASSERT (SELECT status FROM chargeback_hold WHERE chargeback_id = v_cb) = 'COLLECTED', 'bloke COLLECTED olmalı';
   ASSERT (SELECT count(*) FROM v_recon_wallet_ledger) = 0 AND (SELECT count(*) FROM v_recon_journal_balance) = 0, 'mutabakat';
+  -- 565, FR-11: ödemenin 70/80'i düzeltilir, komisyonun 10,50'si geri alınır
+  ASSERT (SELECT corrected_amount = 70 AND status = 'POSTED' FROM financial_transaction WHERE transaction_id = v_txn), 'ödemenin 70''i düzeltildi';
+  ASSERT (SELECT sum(l.debit) FROM payout_correction p JOIN ledger_line l USING (journal_entry_id) JOIN account a USING (account_id)
+           WHERE p.transaction_id = v_txn AND a.account_type = 'COMMISSION_INCOME') = 10.50, 'komisyon 10,50 geri alınır';
   RAISE NOTICE 'PASS 270-e kaybedildi: bloke platforma geçti, reklamveren borcu silindi, sahibin 39,50 borcu kaldı';
   BEGIN
     PERFORM fn_chargeback_resolve(v_cb, TRUE, '', 2);

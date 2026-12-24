@@ -625,6 +625,22 @@ check("ters çevrilen ödeme reklamverende işaretlenir", "Ters çevrildi" in ad
 # FR-49: geri alınan ödemenin komisyon faturasına düzeltme belgesi kendiliğinden düzenlenir, sahibin faturalarında görünür
 check("ters çevrilen ödemenin faturasına düzeltme belgesi düzenlenir (FR-49)",
       re.search(r"Düzeltme belgesi</span> <span class=\"num\">MGI\d{13}", own.get("/topluluk/faturalar").text) is not None)
+# FR-49, S20(a): ödemenin bir kısmı geri alınır; oranı kadar vergi ve düzeltme belgesi, kalan kısım defterde durur
+r = adv.post(f"/reklamveren/kampanyalar/{cid}/yayin", data={"community_id": tek, "amount": "20", "idem": uuid.uuid4().hex})
+pay = re.search(r'id="kayit-(\d+)"', fin.get("/finans/yevmiye").text).group(1)
+check("kısmi düzeltme: form yayın ödemesinde görünür", f"/finans/yevmiye/{pay}/kismi" in fin.get(f"/finans/yevmiye?no={pay}").text)
+r = fin.post(f"/finans/yevmiye/{pay}/kismi", data={"amount": "20,01", "reason": "Duman testi: fazla tutar"})
+check("kısmi düzeltme: ödemeden fazlası reddedilir (MG070)", "böyle düzeltilemez" in flash(r), flash(r))
+notes = own.get("/topluluk/faturalar").text.count("Düzeltme belgesi</span>")
+r = fin.post(f"/finans/yevmiye/{pay}/kismi", data={"amount": "4", "reason": "Duman testi: kısmi iptal"})
+check("kısmi düzeltme: 20'nin 4'ü geri alınır", "kısmen düzeltildi" in flash(r), flash(r))
+page = fin.get(f"/finans/yevmiye?no={pay}").text
+check("kısmi düzeltme: kalan tutar gösterilir, tam ters kayıt kapanır",
+      "Kısmen düzeltildi" in page and f"/finans/yevmiye/{pay}/ters" not in page and f"/finans/yevmiye/{pay}/kismi" in page)
+check("kısmi düzeltme: faturaya düzeltme belgesi düzenlenir",
+      own.get("/topluluk/faturalar").text.count("Düzeltme belgesi</span>") > notes)
+check("kısmi düzeltme: reklamverenin işleminde işaretlenir", "Kısmen düzeltildi" in adv.get("/reklamveren/islemler?tur=PAYOUT").text)
+check("kısmi düzeltme sonrası mutabakat tutarlı", recon_ok())
 check("yevmiye: geçersiz süzgeç hata vermez", fin.get("/finans/yevmiye?no=x&sayfa=-1").status_code == 200)
 
 # ---------- FR-11 ters ibraz: bakiyeden düşülür; kazanılınca geri açılır, kaybedilince kapanır ----------
@@ -961,6 +977,7 @@ check("yönetici yevmiyede düzeltme formunu görür", "/finans/yevmiye/duzeltme
 opened = re.search(r"/finans/donemler/(\d+)/kapat", fin.get("/finans/donemler").text).group(1)
 for name, path, data in (("dönem kapatma", f"/finans/donemler/{opened}/kapat", {}),
                          ("ters kayıt", "/finans/yevmiye/1/ters", {"reason": "x"}),
+                         ("kısmi düzeltme", "/finans/yevmiye/1/kismi", {"amount": "1", "reason": "deneme"}),
                          ("topluluk onayı", "/yonetim/topluluklar/1/karar", {"approve": "1"}),
                          ("kur çekme", "/finans/kurlar/tcmb", {"source": "online"})):
     r = aud.post(path, data=data)

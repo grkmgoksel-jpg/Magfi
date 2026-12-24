@@ -28,7 +28,7 @@ def dashboard(request: Request):
     holds = db.query("""SELECT * FROM v_payout_hold WHERE crm_account_id=%s
                           AND (status = 'HELD' OR released_at > now() - INTERVAL '7 days')
                         ORDER BY (status = 'HELD') DESC, release_at LIMIT 20""", (u["id"],))
-    earnings = db.query("""SELECT f.occurred_at, f.amount, f.currency_code, f.amount_local, f.local_currency_code, f.commission_rate, f.withholding_amount,
+    earnings = db.query("""SELECT f.occurred_at, f.amount, f.corrected_amount, f.currency_code, f.amount_local, f.local_currency_code, f.commission_rate, f.withholding_amount,
                                   cm.title AS community, c.title AS campaign, adv.display_name AS advertiser
                              FROM financial_transaction f JOIN community cm USING (community_id)
                              JOIN campaign c USING (campaign_id) JOIN crm_account adv ON adv.crm_account_id = f.advertiser_id
@@ -43,7 +43,8 @@ def dashboard(request: Request):
                            "ORDER BY w.created_at DESC LIMIT 10", (u["id"],))
     cur = wallets[0]["currency_code"] if wallets else "TRY"
     monthly = db.query("""SELECT date_trunc('month', occurred_at) AS m,
-                                 sum(COALESCE(amount_local, amount * (1 - COALESCE(commission_rate, 0)) - withholding_amount)) AS v
+                                 sum(COALESCE(amount_local, amount * (1 - COALESCE(commission_rate, 0)) - withholding_amount)
+                                     * (amount - corrected_amount) / amount) AS v
                             FROM financial_transaction WHERE community_owner_id=%s AND transaction_type='PAYOUT' AND status='POSTED'
                              AND COALESCE(local_currency_code, currency_code)=%s AND occurred_at >= date_trunc('month', now()) - INTERVAL '5 months' GROUP BY 1""", (u["id"], cur))
     offers = db.query("""SELECT o.*, cm.title AS community, c.title AS campaign, c.currency_code, c.ad_text, c.ad_url,
@@ -278,7 +279,6 @@ def _issue_2fa(cur, uid, wid):
     return code, cur.fetchone()["notification_id"]
 
 
-def _after_2fa_issue(u, wid, code, notif):
 def _pay_out(u, wid, paid_message):
     """Çekimi İşleniyor durumuna alır, sonra bankanın yanıtını işler (S20 c). İkisi ayrı işlemdir: yanıt gelmezse çekim
     İşleniyor durumunda bekler ve arka plan işi sonuçlandırır."""
@@ -288,6 +288,7 @@ def _pay_out(u, wid, paid_message):
     return redirect("/topluluk", "success", paid_message)
 
 
+def _after_2fa_issue(u, wid, code, notif):
     if code:
         notify.send_direct(notif, f"Magfi çekim doğrulama kodunuz: {code}. 5 dakika geçerlidir. Kimseyle paylaşmayın.")
         return redirect(f"/topluluk/cekim/{wid}/dogrula", "info",
@@ -366,11 +367,13 @@ def wht_certificate(request: Request, month: str, currency: str):
 @router.get("/faturalar", response_class=HTMLResponse)
 def invoices(request: Request):
     u = require(request, *ROLE)
-    # FR-49: ödeme ters çevrildiyse faturanın düzeltme belgesi (credit note) de gösterilir
+    # FR-49: ödeme ters çevrildiyse ya da kısmen düzeltildiyse faturanın düzeltme belgeleri (credit note) de gösterilir
     rows = db.query("""SELECT i.*, q.status AS efatura_status, q.external_ref,
-                              cn.credit_note_number, cn.issue_date AS credit_note_date FROM invoice i
+                              (SELECT json_agg(json_build_object('no', cn.credit_note_number, 'date', to_char(cn.issue_date, 'DD.MM.YYYY'),
+                                                                 'amount', cn.net_amount + cn.tax_amount) ORDER BY cn.credit_note_id)
+                                 FROM credit_note cn WHERE cn.original_invoice_id = i.invoice_id AND cn.status = 'ISSUED') AS credit_notes
+                         FROM invoice i
                          LEFT JOIN external_compliance_queue q ON q.reference_type='INVOICE' AND q.reference_id=i.invoice_id
-                         LEFT JOIN credit_note cn ON cn.original_invoice_id=i.invoice_id AND cn.status='ISSUED'
                         WHERE i.counterparty_id=%s ORDER BY i.invoice_id DESC""", (u["id"],))
     return render(request, "owner/invoices.html", rows=rows)
 
