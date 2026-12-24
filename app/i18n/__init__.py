@@ -58,6 +58,7 @@ MONTHS = {k: v.split() for k, v in MONTHS.items()}
 MONTHS_SHORT = {k: v.split() for k, v in MONTHS_SHORT.items()}
 
 _DIR = pathlib.Path(__file__).parent
+_SLOT = re.compile(r"\{([a-z_]*)\}")
 
 
 def _load(code):
@@ -65,9 +66,17 @@ def _load(code):
     plain = {k: v for k, v in raw.items() if "{}" not in k}
     patterns = []
     for k, v in raw.items():
-        if "{}" in k:
-            rx = re.compile("^" + re.escape(k).replace(r"\{\}", "(.+?)") + "$", re.S)
-            patterns.append((rx, v))
+        slots = _SLOT.findall(k)
+        if not slots:
+            continue
+        # "{}" sırayla, "{amount}" (bildirim şablonu) adıyla eşleşir; adlılar çeviride numaralı yer tutucuya döner
+        rx, parts = "", _SLOT.split(k)
+        for n, part in enumerate(parts):
+            rx += re.escape(part) if n % 2 == 0 else "(.+?)"
+        if any(slots):
+            unnamed = iter([n for n, name in enumerate(slots, 1) if not name])
+            v = _SLOT.sub(lambda m: "{%d}" % (slots.index(m[1]) + 1 if m[1] else next(unnamed)), v)
+        patterns.append((re.compile("^" + rx + "$", re.S), v))
     # Uzun kalıp önce denensin (daha özgül olan kazansın)
     patterns.sort(key=lambda p: -len(p[0].pattern))
     return plain, patterns

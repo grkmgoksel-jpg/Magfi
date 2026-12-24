@@ -141,8 +141,15 @@ check("bilinmeyen dil Türkçeye düşer", notify.render("PAYOUT_RECEIVED", para
 check("render sayfanın dilini değiştirmez", i18n.current() == i18n.DEFAULT)
 sample = {"amount": 12.5, "fee": 1, "currency": "USD", "title": "Kış", "community": "Tekno", "campaign": "Kış",
           "url": "https://t.me/x/1", "reason": "uygun değil"}
+sample |= {n: "7" for t in notify.TEMPLATES.values() for n in re.findall(r"\{([a-z_]+)\}", t) if n not in sample}
+
+
+def _words(t):   # sayı biçimi dile göre değişir; yalnız sözcükler karşılaştırılır
+    return re.sub(r"[\d.,\s\u2066-\u2069]+", " ", t)
+
+
 missing = [(c, k) for c in i18n.LANGS if c != "tr" for k in notify.TEMPLATES
-           if notify.render(k, sample, c) == notify.render(k, sample, "tr")]
+           if _words(notify.render(k, sample, c)) == _words(notify.render(k, sample, "tr"))]
 check("her bildirim şablonunun her dilde çevirisi var", not missing, missing[:4])
 otp = "Magfi çekim doğrulama kodunuz: 123456. 5 dakika geçerlidir. Kimseyle paylaşmayın."
 check("doğrulama kodu mesajı çevrilir, kod korunur", all("123456" in notify.localize(otp, c) and notify.localize(otp, c) != otp
