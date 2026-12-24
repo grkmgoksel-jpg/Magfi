@@ -1342,5 +1342,16 @@
 "✅ Giriş onaylandı. Tarayıcınıza dönebilirsiniz.": "✅ تمت الموافقة على تسجيل الدخول. يمكنك العودة إلى المتصفح.",
 "Giriş reddedildi.": "تم رفض تسجيل الدخول.",
 "❌ Giriş bağlantısının süresi dolmuş ya da kullanılmış. Tarayıcıda yeniden deneyin.": "❌ انتهت صلاحية رابط تسجيل الدخول أو استُخدم من قبل. حاول مجددًا في المتصفح.",
-"Bot girişi onaylayıp onaylamadığınızı sorar; yalnız bu girişi siz başlattıysanız onaylayın.": "يسألك البوت هل توافق على تسجيل الدخول؛ وافق فقط إذا كنت أنت من بدأه."
+"Bot girişi onaylayıp onaylamadığınızı sorar; yalnız bu girişi siz başlattıysanız onaylayın.": "يسألك البوت هل توافق على تسجيل الدخول؛ وافق فقط إذا كنت أنت من بدأه.",
+"Veri düzeltme": "تصحيح البيانات",
+"Ad veya unvan": "الاسم أو اسم الشركة",
+"Düzeltilecek bilgi": "المعلومة المطلوب تصحيحها",
+"Doğru değer": "القيمة الصحيحة",
+"Düzeltme iste": "طلب التصحيح",
+"Hakkınızdaki bir bilgi yanlış ya da eksikse doğrusunu yazın. Talep onaylanınca kaydınız düzeltilir ve size bildirilir. Doğum tarihini YYYY-AA-GG biçiminde yazın.": "إذا كانت معلومة عنك خاطئة أو ناقصة فاكتب القيمة الصحيحة. بعد الموافقة على الطلب يُصحَّح سجلك ويتم إشعارك. اكتب تاريخ الميلاد بالصيغة YYYY-MM-DD.",
+"Düzeltme talebi onaylanınca yeni değer hesaba işlenir. Saklama süresi dolan kişisel veriler başvuru beklenmeden kapatılır. Bu işlemler denetim izine yazılır.": "عند الموافقة على طلب التصحيح تُسجَّل القيمة الجديدة في الحساب. تُزال البيانات الشخصية التي انتهت مدة الاحتفاظ بها دون انتظار طلب. تُسجَّل هذه الإجراءات في سجل التدقيق.",
+"Bu alan kendiliğinden işlenmez; onaylamadan önce kaydı elle düzeltin.": "لا يُطبَّق هذا الحقل تلقائيًا؛ صحِّح السجل يدويًا قبل الموافقة.",
+"Düzeltme talebi onaylandı ve kişiye bildirildi.": "تمت الموافقة على طلب التصحيح وإشعار الشخص.",
+"Düzeltme talebiniz uygulandı: {note}.": "تم تطبيق طلب التصحيح الخاص بك: {note}.",
+"Düzeltme talebi geçersiz: düzeltilecek alanı seçin ve doğru değeri bu alana uygun biçimde yazın.": "طلب التصحيح غير صالح: اختر الحقل المطلوب تصحيحه واكتب قيمة مناسبة له."
 }

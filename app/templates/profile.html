@@ -60,6 +60,7 @@
   {% if dsr is not none %}
   <div class="col-12">
     <div class="card"><div class="card-body">
+      {% set rectify_fields = {'NAME': 'Ad veya unvan', 'EMAIL': 'E-posta', 'TAX_NUMBER': 'Vergi no', 'ADDRESS': 'Tam adres', 'BIRTH_DATE': 'Doğum tarihi', 'REGISTRATION_NO': 'Sicil no', 'OTHER': 'Diğer'} %}
       <h5 class="card-title"><i class="bi bi-shield-lock"></i> Kişisel verilerim</h5>
       <p class="small text-muted">Hakkınızdaki verilerin dökümünü isteyebilir (erişim), makinece okunur biçimde alabilir (taşınabilirlik)
         ya da silinmesini isteyebilirsiniz. Silmede ad, iletişim ve giriş bilgileriniz geri döndürülemez biçimde kapatılır; yasal
@@ -74,9 +75,22 @@
           <input id="dsr-note" name="note" class="form-control" maxlength="500"></div>
         <div class="col-md-3"><button class="btn btn-outline-primary w-100">Başvur</button></div>
       </form>
+      <p class="small text-muted mt-3 mb-2">Hakkınızdaki bir bilgi yanlış ya da eksikse doğrusunu yazın. Talep onaylanınca kaydınız düzeltilir
+        ve size bildirilir. Doğum tarihini YYYY-AA-GG biçiminde yazın.</p>
+      <form method="post" action="/profil/duzeltme-talebi" class="row g-2 align-items-end rectify-form">
+        <div class="col-md-3"><label class="form-label small" for="rec-field">Düzeltilecek bilgi</label>
+          <select id="rec-field" name="field" class="form-select">
+            {% for k, v in rectify_fields.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+        <div class="col-md-3"><label class="form-label small" for="rec-value">Doğru değer</label>
+          <input id="rec-value" name="value" class="form-control" maxlength="500" required></div>
+        <div class="col-md-3"><label class="form-label small" for="rec-note">Not (isteğe bağlı)</label>
+          <input id="rec-note" name="note" class="form-control" maxlength="500"></div>
+        <div class="col-md-3"><button class="btn btn-outline-primary w-100">Düzeltme iste</button></div>
+      </form>
       {% if dsr %}
       <table class="table table-sm align-middle mt-3 mb-0"><thead><tr><th>Başvuru</th><th>Tarih</th><th class="d-none d-md-table-cell">Son gün</th><th>Durum</th><th></th></tr></thead><tbody>
-      {% for r in dsr %}<tr><td>{{ {'ACCESS': 'Erişim', 'ERASURE': 'Silme', 'PORTABILITY': 'Taşınabilirlik'}[r.request_type] }} <span class="small text-muted">{{ r.legal_basis }}</span></td>
+      {% for r in dsr %}<tr><td>{{ {'ACCESS': 'Erişim', 'RECTIFICATION': 'Veri düzeltme', 'ERASURE': 'Silme', 'PORTABILITY': 'Taşınabilirlik'}[r.request_type] }} <span class="small text-muted">{{ r.legal_basis }}</span>
+          {% if r.rectify_field %}<div class="small text-muted">{{ rectify_fields[r.rectify_field] }}</div>{% endif %}</td>
         <td>{{ r.received_at|d }}</td><td class="d-none d-md-table-cell">{{ r.due_at|d }}</td>
         <td>{{ badge(r.status)|safe }}{% if r.review_note %}<div class="small text-muted"><bdi dir="auto">{{ r.review_note }}</bdi></div>{% endif %}</td>
         <td>{% if r.has_export %}<a class="btn btn-sm btn-outline-secondary" href="/profil/veri-talebi/{{ r.data_subject_request_id }}.json"><i class="bi bi-download"></i> Döküm</a>{% endif %}</td></tr>

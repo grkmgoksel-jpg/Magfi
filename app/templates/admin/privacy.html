@@ -6,18 +6,24 @@
   Kullanıcılar Profil sayfasından erişim, taşınabilirlik ve silme başvurusu yapar. Yanıt süresi ve yasal dayanak hesabın
   ülkesinden gelir. Her kararda gerekçe zorunludur ve kişiye bildirilir. Silme onaylanınca anonimleştirme ayrıca başlatılır:
   ad, vergi numarası, iletişim adresleri ve giriş bilgileri geri döndürülemez biçimde kapatılır. Finansal kayıtlar, defter ve
-  denetim izi yasal saklama süresi boyunca takma adla korunur.</div>
+  denetim izi yasal saklama süresi boyunca takma adla korunur.
+  <div class="mt-1">Düzeltme talebi onaylanınca yeni değer hesaba işlenir. Saklama süresi dolan kişisel veriler başvuru beklenmeden kapatılır.
+  Bu işlemler denetim izine yazılır.</div></div>
 
 <div class="card mb-4"><div class="card-body">
   <h5 class="card-title">Veri sahibi başvuruları <span class="card-sub">{{ requests|selectattr('status', 'in', ['RECEIVED', 'IN_PROGRESS'])|list|length }} açık</span></h5>
   <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr>
     <th>Başvuru</th><th>Hesap</th><th>Tür</th><th class="d-none d-md-table-cell">Son gün</th><th>Durum</th><th>Karar</th></tr></thead><tbody>
+  {% set rectify_fields = {'NAME': 'Ad veya unvan', 'EMAIL': 'E-posta', 'TAX_NUMBER': 'Vergi no', 'ADDRESS': 'Tam adres', 'BIRTH_DATE': 'Doğum tarihi', 'REGISTRATION_NO': 'Sicil no', 'OTHER': 'Diğer'} %}
   {% for r in requests %}
-  {% set kind = {'ACCESS': 'Erişim', 'ERASURE': 'Silme', 'PORTABILITY': 'Taşınabilirlik'}[r.request_type] %}
+  {% set kind = {'ACCESS': 'Erişim', 'RECTIFICATION': 'Veri düzeltme', 'ERASURE': 'Silme', 'PORTABILITY': 'Taşınabilirlik'}[r.request_type] %}
   <tr class="dsr-row" id="basvuru-{{ r.data_subject_request_id }}">
     <td class="num">#{{ r.data_subject_request_id }}<div class="small text-muted">{{ r.received_at|dt }}</div></td>
     <td>{{ r.display_name }}<div class="small text-muted">{{ r.iso_country_code }} · {{ r.legal_basis }}</div></td>
-    <td>{{ kind }}{% if r.request_note %}<div class="small text-muted"><bdi dir="auto">{{ r.request_note }}</bdi></div>{% endif %}</td>
+    <td>{{ kind }}{% if r.rectify_field %}<div class="small">{{ rectify_fields[r.rectify_field] }}</div>{% endif %}
+      {% if r.data_subject_request_id in rectify_values %}<div class="small"><strong><bdi dir="auto">{{ rectify_values[r.data_subject_request_id] }}</bdi></strong></div>
+      {% if r.rectify_field == 'OTHER' %}<div class="small text-muted">Bu alan kendiliğinden işlenmez; onaylamadan önce kaydı elle düzeltin.</div>{% endif %}{% endif %}
+      {% if r.request_note %}<div class="small text-muted"><bdi dir="auto">{{ r.request_note }}</bdi></div>{% endif %}</td>
     <td class="d-none d-md-table-cell">{{ r.due_at|d }}{% if r.is_overdue %} <span class="badge text-bg-danger">Süre aşıldı</span>{% endif %}</td>
     <td>{{ badge(r.status)|safe }}
       {% if r.review_note %}<div class="small text-muted"><bdi dir="auto">{{ r.review_note }}</bdi>{% if r.reviewed_by_name %} · {{ r.reviewed_by_name }}{% endif %}</div>{% endif %}

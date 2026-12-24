@@ -38,6 +38,7 @@ TEMPLATES = {
     "RESIDENCY_EXPIRING": "Mukimlik belgenizin ({country}) süresi {valid_until} tarihinde doluyor. Yenisini kaydetmezseniz sonraki ödemelerde iç mevzuat stopaj oranı uygulanır.",
     "WHT_CERT_READY": "Stopaj belgeniz hazır: {period} dönemi {amount} {currency} stopaj, belge no {document}.",
     "DSR_COMPLETED": "Kişisel veri başvurunuz tamamlandı. Verilerinizin dökümünü Profil sayfasından indirebilirsiniz.",
+    "DSR_RECTIFIED": "Düzeltme talebiniz uygulandı: {note}.",
     "DSR_APPROVED": "Silme başvurunuz onaylandı: {note}. Kişisel verileriniz kısa süre içinde anonimleştirilecek.",
     "DSR_REJECTED": "Kişisel veri başvurunuz reddedildi: {note}.",
     "SANCTIONS_MATCH": "Yaptırım listesi eşleşmesi: uyum vakası #{case} açıldı ({list}). Hesabın çekimleri inceleme bitene kadar bekletiliyor.",

@@ -1342,5 +1342,16 @@
 "✅ Giriş onaylandı. Tarayıcınıza dönebilirsiniz.": "✅ Login aprovado. Você pode voltar ao navegador.",
 "Giriş reddedildi.": "Login recusado.",
 "❌ Giriş bağlantısının süresi dolmuş ya da kullanılmış. Tarayıcıda yeniden deneyin.": "❌ O link de login expirou ou já foi usado. Tente novamente no navegador.",
-"Bot girişi onaylayıp onaylamadığınızı sorar; yalnız bu girişi siz başlattıysanız onaylayın.": "O bot pergunta se você aprova o login; aprove somente se foi você quem o iniciou."
+"Bot girişi onaylayıp onaylamadığınızı sorar; yalnız bu girişi siz başlattıysanız onaylayın.": "O bot pergunta se você aprova o login; aprove somente se foi você quem o iniciou.",
+"Veri düzeltme": "Correção de dados",
+"Ad veya unvan": "Nome ou razão social",
+"Düzeltilecek bilgi": "Informação a corrigir",
+"Doğru değer": "Valor correto",
+"Düzeltme iste": "Solicitar correção",
+"Hakkınızdaki bir bilgi yanlış ya da eksikse doğrusunu yazın. Talep onaylanınca kaydınız düzeltilir ve size bildirilir. Doğum tarihini YYYY-AA-GG biçiminde yazın.": "Se alguma informação sobre você estiver errada ou incompleta, escreva o valor correto. Quando a solicitação for aprovada, seu registro será corrigido e você será avisado. Escreva a data de nascimento como AAAA-MM-DD.",
+"Düzeltme talebi onaylanınca yeni değer hesaba işlenir. Saklama süresi dolan kişisel veriler başvuru beklenmeden kapatılır. Bu işlemler denetim izine yazılır.": "Ao aprovar uma solicitação de correção, o novo valor é gravado na conta. Dados pessoais com prazo de guarda vencido são removidos sem esperar uma solicitação. Essas ações são registradas na trilha de auditoria.",
+"Bu alan kendiliğinden işlenmez; onaylamadan önce kaydı elle düzeltin.": "Este campo não é aplicado automaticamente; corrija o registro manualmente antes de aprovar.",
+"Düzeltme talebi onaylandı ve kişiye bildirildi.": "Solicitação de correção aprovada; a pessoa foi avisada.",
+"Düzeltme talebiniz uygulandı: {note}.": "Sua solicitação de correção foi aplicada: {note}.",
+"Düzeltme talebi geçersiz: düzeltilecek alanı seçin ve doğru değeri bu alana uygun biçimde yazın.": "Solicitação de correção inválida: escolha a informação a corrigir e escreva um valor adequado."
 }

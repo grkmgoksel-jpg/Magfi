@@ -1342,5 +1342,16 @@
 "✅ Giriş onaylandı. Tarayıcınıza dönebilirsiniz.": "✅ Autentificare aprobată. Puteți reveni în browser.",
 "Giriş reddedildi.": "Autentificare respinsă.",
 "❌ Giriş bağlantısının süresi dolmuş ya da kullanılmış. Tarayıcıda yeniden deneyin.": "❌ Linkul de autentificare a expirat sau a fost deja folosit. Încercați din nou în browser.",
-"Bot girişi onaylayıp onaylamadığınızı sorar; yalnız bu girişi siz başlattıysanız onaylayın.": "Botul vă întreabă dacă aprobați autentificarea; aprobați doar dacă ați inițiat-o dumneavoastră."
+"Bot girişi onaylayıp onaylamadığınızı sorar; yalnız bu girişi siz başlattıysanız onaylayın.": "Botul vă întreabă dacă aprobați autentificarea; aprobați doar dacă ați inițiat-o dumneavoastră.",
+"Veri düzeltme": "Rectificarea datelor",
+"Ad veya unvan": "Nume sau denumire",
+"Düzeltilecek bilgi": "Informația de corectat",
+"Doğru değer": "Valoarea corectă",
+"Düzeltme iste": "Cere rectificarea",
+"Hakkınızdaki bir bilgi yanlış ya da eksikse doğrusunu yazın. Talep onaylanınca kaydınız düzeltilir ve size bildirilir. Doğum tarihini YYYY-AA-GG biçiminde yazın.": "Dacă o informație despre dvs. este greșită sau incompletă, scrieți valoarea corectă. După aprobarea cererii, înregistrarea este corectată și sunteți anunțat. Scrieți data nașterii în formatul AAAA-LL-ZZ.",
+"Düzeltme talebi onaylanınca yeni değer hesaba işlenir. Saklama süresi dolan kişisel veriler başvuru beklenmeden kapatılır. Bu işlemler denetim izine yazılır.": "La aprobarea unei cereri de rectificare, noua valoare este scrisă în cont. Datele personale cu termenul de păstrare expirat sunt eliminate fără a aștepta o cerere. Aceste acțiuni sunt scrise în pista de audit.",
+"Bu alan kendiliğinden işlenmez; onaylamadan önce kaydı elle düzeltin.": "Acest câmp nu se aplică automat; corectați manual înregistrarea înainte de aprobare.",
+"Düzeltme talebi onaylandı ve kişiye bildirildi.": "Cererea de rectificare a fost aprobată; persoana a fost anunțată.",
+"Düzeltme talebiniz uygulandı: {note}.": "Cererea dvs. de rectificare a fost aplicată: {note}.",
+"Düzeltme talebi geçersiz: düzeltilecek alanı seçin ve doğru değeri bu alana uygun biçimde yazın.": "Cerere de rectificare nevalidă: alegeți informația de corectat și scrieți o valoare potrivită."
 }

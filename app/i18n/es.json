@@ -1342,5 +1342,16 @@
 "✅ Giriş onaylandı. Tarayıcınıza dönebilirsiniz.": "✅ Inicio de sesión aprobado. Puede volver al navegador.",
 "Giriş reddedildi.": "Inicio de sesión rechazado.",
 "❌ Giriş bağlantısının süresi dolmuş ya da kullanılmış. Tarayıcıda yeniden deneyin.": "❌ El enlace de acceso ha caducado o ya se usó. Inténtelo de nuevo en el navegador.",
-"Bot girişi onaylayıp onaylamadığınızı sorar; yalnız bu girişi siz başlattıysanız onaylayın.": "El bot le pregunta si aprueba el acceso; apruébelo solo si lo inició usted."
+"Bot girişi onaylayıp onaylamadığınızı sorar; yalnız bu girişi siz başlattıysanız onaylayın.": "El bot le pregunta si aprueba el acceso; apruébelo solo si lo inició usted.",
+"Veri düzeltme": "Rectificación de datos",
+"Ad veya unvan": "Nombre o razón social",
+"Düzeltilecek bilgi": "Dato que se debe corregir",
+"Doğru değer": "Valor correcto",
+"Düzeltme iste": "Solicitar rectificación",
+"Hakkınızdaki bir bilgi yanlış ya da eksikse doğrusunu yazın. Talep onaylanınca kaydınız düzeltilir ve size bildirilir. Doğum tarihini YYYY-AA-GG biçiminde yazın.": "Si algún dato sobre usted es incorrecto o está incompleto, escriba el valor correcto. Cuando se apruebe la solicitud, se corregirá su registro y se le avisará. Escriba la fecha de nacimiento como AAAA-MM-DD.",
+"Düzeltme talebi onaylanınca yeni değer hesaba işlenir. Saklama süresi dolan kişisel veriler başvuru beklenmeden kapatılır. Bu işlemler denetim izine yazılır.": "Al aprobar una solicitud de rectificación, el nuevo valor se guarda en la cuenta. Los datos personales cuyo plazo de conservación ha vencido se eliminan sin esperar una solicitud. Estas acciones quedan en la pista de auditoría.",
+"Bu alan kendiliğinden işlenmez; onaylamadan önce kaydı elle düzeltin.": "Este campo no se aplica automáticamente; corrija el registro a mano antes de aprobar.",
+"Düzeltme talebi onaylandı ve kişiye bildirildi.": "Solicitud de rectificación aprobada; se avisó a la persona.",
+"Düzeltme talebiniz uygulandı: {note}.": "Su solicitud de rectificación se aplicó: {note}.",
+"Düzeltme talebi geçersiz: düzeltilecek alanı seçin ve doğru değeri bu alana uygun biçimde yazın.": "Solicitud de rectificación no válida: elija el dato que desea corregir y escriba un valor adecuado."
 }

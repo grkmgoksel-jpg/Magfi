@@ -1342,5 +1342,16 @@
 "✅ Giriş onaylandı. Tarayıcınıza dönebilirsiniz.": "✅ Sign-in approved. You can return to your browser.",
 "Giriş reddedildi.": "Sign-in rejected.",
 "❌ Giriş bağlantısının süresi dolmuş ya da kullanılmış. Tarayıcıda yeniden deneyin.": "❌ The sign-in link has expired or was already used. Try again in your browser.",
-"Bot girişi onaylayıp onaylamadığınızı sorar; yalnız bu girişi siz başlattıysanız onaylayın.": "The bot asks whether you approve the sign-in; approve only if you started it yourself."
+"Bot girişi onaylayıp onaylamadığınızı sorar; yalnız bu girişi siz başlattıysanız onaylayın.": "The bot asks whether you approve the sign-in; approve only if you started it yourself.",
+"Veri düzeltme": "Data correction",
+"Ad veya unvan": "Name or company name",
+"Düzeltilecek bilgi": "Information to correct",
+"Doğru değer": "Correct value",
+"Düzeltme iste": "Request correction",
+"Hakkınızdaki bir bilgi yanlış ya da eksikse doğrusunu yazın. Talep onaylanınca kaydınız düzeltilir ve size bildirilir. Doğum tarihini YYYY-AA-GG biçiminde yazın.": "If information about you is wrong or incomplete, enter the correct value. Once the request is approved, your record is corrected and you are notified. Enter the date of birth as YYYY-MM-DD.",
+"Düzeltme talebi onaylanınca yeni değer hesaba işlenir. Saklama süresi dolan kişisel veriler başvuru beklenmeden kapatılır. Bu işlemler denetim izine yazılır.": "When a correction request is approved, the new value is written to the account. Personal data past its retention period is removed without waiting for a request. These actions are written to the audit trail.",
+"Bu alan kendiliğinden işlenmez; onaylamadan önce kaydı elle düzeltin.": "This field is not applied automatically; correct the record by hand before approving.",
+"Düzeltme talebi onaylandı ve kişiye bildirildi.": "Correction request approved; the person was notified.",
+"Düzeltme talebiniz uygulandı: {note}.": "Your correction request was applied: {note}.",
+"Düzeltme talebi geçersiz: düzeltilecek alanı seçin ve doğru değeri bu alana uygun biçimde yazın.": "Invalid correction request: choose the field to correct and enter a value that fits it."
 }

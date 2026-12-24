@@ -137,22 +137,32 @@ def community_review(request: Request, cmid: int, approve: str = Form(...), note
 # ---------- Veri koruma: veri sahibi başvuruları, anonimleştirme, ihlal kaydı (FR-61, FR-46, FR-45) ----------
 @router.get("/veri-koruma", response_class=HTMLResponse)
 def privacy(request: Request):
-    require_page(request, "/yonetim/veri-koruma")
+    u = require_page(request, "/yonetim/veri-koruma")
     requests_ = db.query("""SELECT * FROM v_dsr_queue
                              ORDER BY (status IN ('RECEIVED','IN_PROGRESS')) DESC, due_at LIMIT 100""")
+    # İstenen yeni değer yalnız karar verecek kişiye gösterilir (denetçi görmez)
+    wanted = [r["data_subject_request_id"] for r in requests_ if r["request_type"] == "RECTIFICATION" and r["status"] == "RECEIVED"]
+    values = {}
+    if wanted and u["role"] in ("PLATFORM_ADMIN", "COMPLIANCE"):
+        values = {r["id"]: r["v"] for r in db.run("dsr_rectify_read", lambda cur: cur.execute(
+            "SELECT id, fn_dsr_rectify_value(id, %s) AS v FROM unnest(%s::bigint[]) AS id", (u["id"], wanted)).fetchall(),
+            u["id"], serializable=False)}
     breaches = db.query("SELECT * FROM v_breach_status ORDER BY (status <> 'CLOSED') DESC, detected_at DESC LIMIT 50")
     countries = db.query("""SELECT jurisdiction_id, name, breach_notify_hours FROM jurisdiction
                              WHERE level = 'COUNTRY' AND breach_notify_hours IS NOT NULL ORDER BY name""")
-    return render(request, "admin/privacy.html", requests=requests_, breaches=breaches, countries=countries)
+    return render(request, "admin/privacy.html", requests=requests_, rectify_values=values, breaches=breaches, countries=countries)
 
 
 @router.post("/veri-koruma/basvuru/{rid}/karar")
 def dsr_review(request: Request, rid: int, decision: str = Form(...), note: str = Form("")):
     u = require_page(request, "/yonetim/veri-koruma", write=True)
-    st = db.run("dsr_review", lambda cur: cur.execute("SELECT fn_dsr_review(%s,%s,%s,%s) AS s",
-                                                      (rid, "APPROVE" if decision == "1" else "REJECT", note[:500], u["id"])).fetchone()["s"],
-                u["id"])
+    r = db.run("dsr_review", lambda cur: cur.execute(
+        """SELECT fn_dsr_review(%s,%s,%s,%s) AS s,
+                  (SELECT request_type FROM data_subject_request WHERE data_subject_request_id = %s) AS kind""",
+        (rid, "APPROVE" if decision == "1" else "REJECT", note[:500], u["id"], rid)).fetchone(), u["id"])
+    st = "RECTIFIED" if r["s"] == "COMPLETED" and r["kind"] == "RECTIFICATION" else r["s"]
     msg = {"COMPLETED": "Başvuru tamamlandı; veri dökümü hazırlandı ve kişiye bildirildi.",
+           "RECTIFIED": "Düzeltme talebi onaylandı ve kişiye bildirildi.",
            "IN_PROGRESS": "Silme başvurusu onaylandı. Anonimleştirmeyi ayrıca başlatın.",
            "REJECTED": "Başvuru reddedildi; gerekçe kişiye bildirildi."}[st]
     return redirect("/yonetim/veri-koruma", "info" if st == "REJECTED" else "success", msg)

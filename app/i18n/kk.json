@@ -1342,5 +1342,16 @@
 "✅ Giriş onaylandı. Tarayıcınıza dönebilirsiniz.": "✅ Кіру расталды. Браузерге орала аласыз.",
 "Giriş reddedildi.": "Кіру қабылданбады.",
 "❌ Giriş bağlantısının süresi dolmuş ya da kullanılmış. Tarayıcıda yeniden deneyin.": "❌ Кіру сілтемесінің мерзімі өткен немесе ол пайдаланылған. Браузерде қайта көріңіз.",
-"Bot girişi onaylayıp onaylamadığınızı sorar; yalnız bu girişi siz başlattıysanız onaylayın.": "Бот кіруді растайтыныңызды сұрайды; оны өзіңіз бастаған болсаңыз ғана растаңыз."
+"Bot girişi onaylayıp onaylamadığınızı sorar; yalnız bu girişi siz başlattıysanız onaylayın.": "Бот кіруді растайтыныңызды сұрайды; оны өзіңіз бастаған болсаңыз ғана растаңыз.",
+"Veri düzeltme": "Деректерді түзету",
+"Ad veya unvan": "Аты немесе атауы",
+"Düzeltilecek bilgi": "Түзетілетін ақпарат",
+"Doğru değer": "Дұрыс мәні",
+"Düzeltme iste": "Түзетуді сұрау",
+"Hakkınızdaki bir bilgi yanlış ya da eksikse doğrusunu yazın. Talep onaylanınca kaydınız düzeltilir ve size bildirilir. Doğum tarihini YYYY-AA-GG biçiminde yazın.": "Сіз туралы ақпарат қате немесе толық болмаса, дұрысын жазыңыз. Өтініш бекітілгеннен кейін жазбаңыз түзетіледі және сізге хабарланады. Туған күнді ЖЖЖЖ-АА-КК түрінде жазыңыз.",
+"Düzeltme talebi onaylanınca yeni değer hesaba işlenir. Saklama süresi dolan kişisel veriler başvuru beklenmeden kapatılır. Bu işlemler denetim izine yazılır.": "Түзету өтініші бекітілгенде жаңа мән шотқа жазылады. Сақтау мерзімі өткен дербес деректер өтініш күтілмей жабылады. Бұл әрекеттер аудит ізіне жазылады.",
+"Bu alan kendiliğinden işlenmez; onaylamadan önce kaydı elle düzeltin.": "Бұл өріс автоматты түрде қолданылмайды; бекітпес бұрын жазбаны қолмен түзетіңіз.",
+"Düzeltme talebi onaylandı ve kişiye bildirildi.": "Түзету өтініші бекітілді, адамға хабарланды.",
+"Düzeltme talebiniz uygulandı: {note}.": "Түзету өтінішіңіз орындалды: {note}.",
+"Düzeltme talebi geçersiz: düzeltilecek alanı seçin ve doğru değeri bu alana uygun biçimde yazın.": "Түзету өтініші жарамсыз: түзетілетін өрісті таңдап, оған сай дұрыс мәнді жазыңыз."
 }

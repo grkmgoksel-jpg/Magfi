@@ -328,7 +328,7 @@ def profile(request: Request):
                 (user["id"],))
     # FR-61: veri sahibi başvuruları yalnız müşteri hesaplarında (personel hesabı bu yolla silinmez)
     dsr = db.query("""SELECT data_subject_request_id, request_type, legal_basis, received_at, due_at, status, review_note,
-                             retention_reason, has_export FROM v_dsr_queue WHERE crm_account_id=%s ORDER BY received_at DESC""",
+                             retention_reason, has_export, rectify_field FROM v_dsr_queue WHERE crm_account_id=%s ORDER BY received_at DESC""",
                    (user["id"],)) if user["role"] in ("ADVERTISER", "COMMUNITY_OWNER") else None
     return render(request, "profile.html", contacts=contacts, sessions=sessions, tg=tg, vat=_vat_id(user), dsr=dsr,
                   seller=_seller_details(user))
@@ -366,6 +366,15 @@ def dsr_create(request: Request, request_type: str = Form(...), note: str = Form
     if request_type not in ("ACCESS", "PORTABILITY", "ERASURE"):
         return redirect("/profil", "warning", "Başvuru türü geçersiz.")
     db.run("dsr_create", lambda cur: cur.execute("SELECT fn_dsr_create(%s,%s,%s)", (user["id"], request_type, note[:500])), user["id"])
+    return redirect("/profil", "success", "Başvurunuz alındı; yasal süre içinde yanıtlanacak ve size bildirilecek.")
+
+
+@app.post("/profil/duzeltme-talebi")
+def dsr_rectify(request: Request, field: str = Form(...), value: str = Form(...), note: str = Form("")):
+    """FR-61 düzeltme: kişi alanı ve doğru değeri yazar; değer yönetici onayıyla hesaba işlenir (MG067: alana uymayan değer)."""
+    user = require(request, "ADVERTISER", "COMMUNITY_OWNER")
+    db.run("dsr_create", lambda cur: cur.execute("SELECT fn_dsr_create(%s, 'RECTIFICATION', %s, %s, %s)",
+                                                 (user["id"], note[:500], field, value[:500])), user["id"])
     return redirect("/profil", "success", "Başvurunuz alındı; yasal süre içinde yanıtlanacak ve size bildirilecek.")
 
 
