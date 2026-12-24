@@ -955,7 +955,6 @@
 "Rapor bulunamadı.": "Raportul nu a fost găsit.",
 "Ödeme para birimi": "Moneda plății",
 "Cüzdanla aynı": "La fel ca portofelul",
-"Farklı bir para birimi seçerseniz tutar talep anındaki kurla çevrilir; kur ve kaynağı kayda geçer.": "Dacă alegeți altă monedă, suma se convertește la cursul din momentul cererii; cursul și sursa lui sunt înregistrate.",
 "Özet verisi saatte bir yenilenir. Son yenileme:": "Datele sintetice se actualizează în fiecare oră. Ultima actualizare:",
 "Rapor verileri güncellendi.": "Datele raportului au fost actualizate.",
 "Kambiyo farkı": "Diferență de curs valutar",
@@ -1445,5 +1444,17 @@
 "Aşağı": "În jos",
 "Komisyon kuralı eklendi; yalnız sonraki ödemeleri etkiler.": "Regula de comision a fost adăugată; afectează doar plățile ulterioare.",
 "Yuvarlama kuralı kaydedildi; yalnız sonraki işlemleri etkiler.": "Regula de rotunjire a fost salvată; afectează doar tranzacțiile ulterioare.",
-"Komisyon kuralı geçersiz: oran %0 ile %100 arasında, başlangıç bugün ya da sonrası, hacim üst sınırı alttan büyük olmalıdır.": "Regulă de comision nevalidă: rata trebuie să fie între 0% și 100%, data de început azi sau ulterior, iar limita superioară mai mare decât cea inferioară."
+"Komisyon kuralı geçersiz: oran %0 ile %100 arasında, başlangıç bugün ya da sonrası, hacim üst sınırı alttan büyük olmalıdır.": "Regulă de comision nevalidă: rata trebuie să fie între 0% și 100%, data de început azi sau ulterior, iar limita superioară mai mare decât cea inferioară.",
+"Kur teklifi": "Ofertă de curs",
+"Çekilecek tutar": "Suma de retras",
+"Referans kur": "Curs de referință",
+"Hesabınıza geçecek tutar": "Suma pe care o veți primi",
+"Kur kilitlendi.": "Cursul este blocat.",
+"Teklif {} saniye geçerlidir.": "Oferta este valabilă {} secunde.",
+"Süre dolarsa yeni teklif almanız gerekir.": "Dacă expiră, veți avea nevoie de o ofertă nouă.",
+"Teklifi onayla ve çek": "Acceptă oferta și retrage",
+"Farklı bir para birimi seçerseniz önce kur teklifi gösterilir; onayladığınız tutar değişmez.": "Dacă alegeți altă monedă, vedeți mai întâi o ofertă de curs; suma acceptată nu se schimbă.",
+"Kur teklifinin geçerlilik süresi (saniye)": "Valabilitatea ofertei de curs (secunde)",
+"Teklif süresi güncellendi; yalnız yeni teklifleri etkiler.": "Valabilitatea ofertei a fost actualizată; afectează doar ofertele noi.",
+"Kur teklifinin süresi doldu ya da çekimle uyuşmuyor. Yeni teklif alın.": "Oferta de curs a expirat sau nu corespunde retragerii. Obțineți o ofertă nouă."
 }

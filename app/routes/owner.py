@@ -242,15 +242,23 @@ def residency_save(request: Request, country_id: int = Form(...), valid_from: dt
 
 @router.post("/cekim")
 def withdraw_request(request: Request, wallet_id: int = Form(...), amount: Decimal = Form(...), account_no: str = Form(...),
-                     idem: str = Form(...), target_currency: str = Form("")):
+                     idem: str = Form(...), target_currency: str = Form(""), quote_id: int = Form(None)):
     u = require(request, *ROLE)
     target = target_currency.strip().upper()[:3]
+    wallet = db.one("SELECT currency_code FROM wallet WHERE wallet_id=%s AND crm_account_id=%s", (wallet_id, u["id"]))
+    if wallet and target == wallet["currency_code"]:
+        target = ""
+    if target and quote_id is None:   # FR-53: önce teklif gösterilir; onay, teklifin süresi içinde aynı kurla işlenir
+        q = db.run("fx_quote", lambda cur: cur.execute("SELECT * FROM fn_fx_quote_create(%s::bigint, %s::numeric, %s::char(3), %s::bigint)",
+                                                       (wallet_id, amount, target, u["id"])).fetchone(), u["id"])
+        seconds = round((q["expires_at"] - q["created_at"]).total_seconds())
+        return render(request, "owner/quote.html", q=q, seconds=seconds, account_no=account_no, idem=idem)
 
     def work(cur):
         cur.execute("SELECT fn_withdrawal_request('WEB', %s, %s, %s, %s, %s) AS id", (idem, wallet_id, amount, account_no, u["id"]))
         wid = cur.fetchone()["id"]
-        if target:   # FR-07: seçilen para biriminde ödeme, kur talep anında sabitlenir
-            cur.execute("SELECT fn_withdrawal_set_target(%s, %s, %s)", (wid, target, u["id"]))
+        if target:   # FR-07: seçilen para biriminde ödeme, onaylanan teklifin kuruyla
+            cur.execute("SELECT fn_withdrawal_apply_quote(%s::bigint, %s::bigint, %s::bigint)", (wid, quote_id, u["id"]))
         # FR-36: çekim anında yaptırım taraması; eşleşme ya da taranamama çekimi Onay Bekliyor'a alır
         if sanctions.screen(cur, u["id"], "WITHDRAWAL", wid, u["id"]) != "CLEAR":
             return wid, None, None, True

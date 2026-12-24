@@ -955,7 +955,6 @@
 "Rapor bulunamadı.": "Informe no encontrado.",
 "Ödeme para birimi": "Moneda de pago",
 "Cüzdanla aynı": "Igual que la billetera",
-"Farklı bir para birimi seçerseniz tutar talep anındaki kurla çevrilir; kur ve kaynağı kayda geçer.": "Si eliges otra moneda, el importe se convierte al tipo vigente en el momento de la solicitud; el tipo y su fuente quedan registrados.",
 "Özet verisi saatte bir yenilenir. Son yenileme:": "Los datos resumidos se actualizan cada hora. Última actualización:",
 "Rapor verileri güncellendi.": "Datos del informe actualizados.",
 "Kambiyo farkı": "Diferencia cambiaria",
@@ -1445,5 +1444,17 @@
 "Aşağı": "Hacia abajo",
 "Komisyon kuralı eklendi; yalnız sonraki ödemeleri etkiler.": "Regla de comisión añadida; solo afecta a los pagos posteriores.",
 "Yuvarlama kuralı kaydedildi; yalnız sonraki işlemleri etkiler.": "Regla de redondeo guardada; solo afecta a las operaciones posteriores.",
-"Komisyon kuralı geçersiz: oran %0 ile %100 arasında, başlangıç bugün ya da sonrası, hacim üst sınırı alttan büyük olmalıdır.": "Regla de comisión no válida: la tasa debe estar entre 0 % y 100 %, la fecha de inicio debe ser hoy o posterior y el límite superior mayor que el inferior."
+"Komisyon kuralı geçersiz: oran %0 ile %100 arasında, başlangıç bugün ya da sonrası, hacim üst sınırı alttan büyük olmalıdır.": "Regla de comisión no válida: la tasa debe estar entre 0 % y 100 %, la fecha de inicio debe ser hoy o posterior y el límite superior mayor que el inferior.",
+"Kur teklifi": "Cotización de cambio",
+"Çekilecek tutar": "Importe a retirar",
+"Referans kur": "Tipo de cambio de referencia",
+"Hesabınıza geçecek tutar": "Importe que recibirá",
+"Kur kilitlendi.": "El tipo de cambio está bloqueado.",
+"Teklif {} saniye geçerlidir.": "La cotización es válida durante {} segundos.",
+"Süre dolarsa yeni teklif almanız gerekir.": "Si caduca, necesitará una nueva cotización.",
+"Teklifi onayla ve çek": "Aceptar la cotización y retirar",
+"Farklı bir para birimi seçerseniz önce kur teklifi gösterilir; onayladığınız tutar değişmez.": "Si elige otra moneda, primero verá una cotización de cambio; el importe que acepte no cambia.",
+"Kur teklifinin geçerlilik süresi (saniye)": "Validez de la cotización de cambio (segundos)",
+"Teklif süresi güncellendi; yalnız yeni teklifleri etkiler.": "Validez de la cotización actualizada; solo afecta a las nuevas cotizaciones.",
+"Kur teklifinin süresi doldu ya da çekimle uyuşmuyor. Yeni teklif alın.": "La cotización de cambio ha caducado o no coincide con el retiro. Obtenga una nueva cotización."
 }

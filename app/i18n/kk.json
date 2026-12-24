@@ -955,7 +955,6 @@
 "Rapor bulunamadı.": "Есеп табылмады.",
 "Ödeme para birimi": "Төлем валютасы",
 "Cüzdanla aynı": "Әмиянмен бірдей",
-"Farklı bir para birimi seçerseniz tutar talep anındaki kurla çevrilir; kur ve kaynağı kayda geçer.": "Басқа валюта таңдасаңыз, сома сұрау сәтіндегі бағаммен айырбасталады; бағам мен оның көзі тіркеледі.",
 "Özet verisi saatte bir yenilenir. Son yenileme:": "Жиынтық деректер сағат сайын жаңартылады. Соңғы жаңарту:",
 "Rapor verileri güncellendi.": "Есеп деректері жаңартылды.",
 "Kambiyo farkı": "Бағамдық айырма",
@@ -1445,5 +1444,17 @@
 "Aşağı": "Төмен",
 "Komisyon kuralı eklendi; yalnız sonraki ödemeleri etkiler.": "Комиссия ережесі қосылды; тек кейінгі төлемдерге әсер етеді.",
 "Yuvarlama kuralı kaydedildi; yalnız sonraki işlemleri etkiler.": "Дөңгелектеу ережесі сақталды; тек кейінгі операцияларға әсер етеді.",
-"Komisyon kuralı geçersiz: oran %0 ile %100 arasında, başlangıç bugün ya da sonrası, hacim üst sınırı alttan büyük olmalıdır.": "Комиссия ережесі жарамсыз: мөлшерлеме 0% пен 100% аралығында, басталуы бүгін не кейін, көлемнің жоғарғы шегі төменгісінен үлкен болуы керек."
+"Komisyon kuralı geçersiz: oran %0 ile %100 arasında, başlangıç bugün ya da sonrası, hacim üst sınırı alttan büyük olmalıdır.": "Комиссия ережесі жарамсыз: мөлшерлеме 0% пен 100% аралығында, басталуы бүгін не кейін, көлемнің жоғарғы шегі төменгісінен үлкен болуы керек.",
+"Kur teklifi": "Бағам ұсынысы",
+"Çekilecek tutar": "Шығарылатын сома",
+"Referans kur": "Анықтамалық бағам",
+"Hesabınıza geçecek tutar": "Шотыңызға түсетін сома",
+"Kur kilitlendi.": "Бағам бекітілді.",
+"Teklif {} saniye geçerlidir.": "Ұсыныс {} секунд жарамды.",
+"Süre dolarsa yeni teklif almanız gerekir.": "Мерзімі өтсе, жаңа ұсыныс алу қажет.",
+"Teklifi onayla ve çek": "Ұсынысты растап, ақшаны шығару",
+"Farklı bir para birimi seçerseniz önce kur teklifi gösterilir; onayladığınız tutar değişmez.": "Басқа валютаны таңдасаңыз, алдымен бағам ұсынысы көрсетіледі; растаған сомаңыз өзгермейді.",
+"Kur teklifinin geçerlilik süresi (saniye)": "Бағам ұсынысының жарамдылық мерзімі (секунд)",
+"Teklif süresi güncellendi; yalnız yeni teklifleri etkiler.": "Ұсыныс мерзімі жаңартылды; тек жаңа ұсыныстарға әсер етеді.",
+"Kur teklifinin süresi doldu ya da çekimle uyuşmuyor. Yeni teklif alın.": "Бағам ұсынысының мерзімі өтті немесе шығаруға сәйкес келмейді. Жаңа ұсыныс алыңыз."
 }

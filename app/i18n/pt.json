@@ -955,7 +955,6 @@
 "Rapor bulunamadı.": "Relatório não encontrado.",
 "Ödeme para birimi": "Moeda de pagamento",
 "Cüzdanla aynı": "Igual à carteira",
-"Farklı bir para birimi seçerseniz tutar talep anındaki kurla çevrilir; kur ve kaynağı kayda geçer.": "Se você escolher outra moeda, o valor é convertido pela taxa no momento da solicitação; a taxa e sua fonte são registradas.",
 "Özet verisi saatte bir yenilenir. Son yenileme:": "Os dados resumidos são atualizados a cada hora. Última atualização:",
 "Rapor verileri güncellendi.": "Dados do relatório atualizados.",
 "Kambiyo farkı": "Diferença cambial",
@@ -1445,5 +1444,17 @@
 "Aşağı": "Para baixo",
 "Komisyon kuralı eklendi; yalnız sonraki ödemeleri etkiler.": "Regra de comissão adicionada; afeta somente os pagamentos posteriores.",
 "Yuvarlama kuralı kaydedildi; yalnız sonraki işlemleri etkiler.": "Regra de arredondamento salva; afeta somente as operações posteriores.",
-"Komisyon kuralı geçersiz: oran %0 ile %100 arasında, başlangıç bugün ya da sonrası, hacim üst sınırı alttan büyük olmalıdır.": "Regra de comissão inválida: a taxa deve estar entre 0% e 100%, a data de início deve ser hoje ou posterior e o limite superior maior que o inferior."
+"Komisyon kuralı geçersiz: oran %0 ile %100 arasında, başlangıç bugün ya da sonrası, hacim üst sınırı alttan büyük olmalıdır.": "Regra de comissão inválida: a taxa deve estar entre 0% e 100%, a data de início deve ser hoje ou posterior e o limite superior maior que o inferior.",
+"Kur teklifi": "Cotação de câmbio",
+"Çekilecek tutar": "Valor a sacar",
+"Referans kur": "Taxa de referência",
+"Hesabınıza geçecek tutar": "Valor que você receberá",
+"Kur kilitlendi.": "A taxa está travada.",
+"Teklif {} saniye geçerlidir.": "A cotação é válida por {} segundos.",
+"Süre dolarsa yeni teklif almanız gerekir.": "Se expirar, será preciso obter uma nova cotação.",
+"Teklifi onayla ve çek": "Aceitar a cotação e sacar",
+"Farklı bir para birimi seçerseniz önce kur teklifi gösterilir; onayladığınız tutar değişmez.": "Se escolher outra moeda, primeiro verá uma cotação de câmbio; o valor aceito não muda.",
+"Kur teklifinin geçerlilik süresi (saniye)": "Validade da cotação de câmbio (segundos)",
+"Teklif süresi güncellendi; yalnız yeni teklifleri etkiler.": "Validade da cotação atualizada; afeta somente novas cotações.",
+"Kur teklifinin süresi doldu ya da çekimle uyuşmuyor. Yeni teklif alın.": "A cotação de câmbio expirou ou não corresponde ao saque. Obtenha uma nova cotação."
 }

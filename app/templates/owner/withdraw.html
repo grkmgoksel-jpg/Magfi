@@ -17,7 +17,7 @@
     <div class="mb-3"><label class="form-label" for="target_currency">Ödeme para birimi</label>
       <select id="target_currency" name="target_currency" class="form-select" aria-describedby="target_help">
         <option value="">Cüzdanla aynı</option>{% for c in currencies %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
-      <div class="form-text" id="target_help">Farklı bir para birimi seçerseniz tutar talep anındaki kurla çevrilir; kur ve kaynağı kayda geçer.</div></div>
+      <div class="form-text" id="target_help">Farklı bir para birimi seçerseniz önce kur teklifi gösterilir; onayladığınız tutar değişmez.</div></div>
     <div class="mb-3"><label class="form-label" for="account_no">{{ fmt.format_code }}</label>
       <input id="account_no" name="account_no" class="form-control num" placeholder="{{ fmt.example }}" autocomplete="off"
              {% if fmt.format_code == 'CLABE' %}inputmode="numeric"{% endif %} aria-describedby="account_help" required>

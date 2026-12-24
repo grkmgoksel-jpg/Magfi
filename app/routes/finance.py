@@ -178,7 +178,8 @@ def rules(request: Request):
                            FROM entity_jurisdiction_obligation o JOIN jurisdiction j USING (jurisdiction_id)
                           WHERE o.valid_period @> current_date ORDER BY j.jurisdiction_id""")
     rounding = db.query("SELECT jurisdiction_id, name, rounding_mode FROM jurisdiction WHERE level = 'COUNTRY' AND is_active ORDER BY name")
-    return render(request, "fin/rules.html", rounding=rounding, formats=formats, tax=tax, comm=comm, spread=spread, hold_rules=holds, limits=limits, countries=countries,
+    quote_seconds = db.one("SELECT valid_seconds FROM fx_quote_policy")["valid_seconds"]
+    return render(request, "fin/rules.html", quote_seconds=quote_seconds, rounding=rounding, formats=formats, tax=tax, comm=comm, spread=spread, hold_rules=holds, limits=limits, countries=countries,
                   duties=duties, entity_rules=entity_rules, entities=entities, doc_rules=doc_rules, psp_rules=psp_rules,
                   dtt_rates=dtt_rates, currencies=currencies)
 
@@ -290,6 +291,14 @@ def add_spread(request: Request, jurisdiction_id: str = Form(""), segment: str =
     db.run("fx_spread_set", lambda cur: cur.execute("SELECT fn_fx_spread_rule_set(%s, %s, %s, %s, %s)",
            (int(jurisdiction_id) if jurisdiction_id else None, segment, rate / 100, valid_from, u["id"])), u["id"])
     return redirect("/finans/kurallar", "success", "Makas kuralı eklendi; yalnız sonraki dönüşümleri etkiler.")
+
+
+@router.post("/kurallar/teklif-suresi")
+def set_quote_policy(request: Request, seconds: int = Form(...)):
+    """FR-53: kur teklifinin geçerlilik süresi (parametre)."""
+    u = require_page(request, "/finans/kurallar", write=True)
+    db.run("fx_quote_policy", lambda cur: cur.execute("SELECT fn_fx_quote_policy_set(%s::int, %s::bigint)", (seconds, u["id"])), u["id"])
+    return redirect("/finans/kurallar", "success", "Teklif süresi güncellendi; yalnız yeni teklifleri etkiler.")
 
 
 @router.post("/kurallar/limit")

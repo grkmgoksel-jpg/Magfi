@@ -215,9 +215,18 @@ check("doğru kodla çekim tamamlandı", "gönderildi" in flash(r), flash(r))
 # S6 (kısmen): kazanç başka para biriminde çekilir, tek bacak (TRY → USD).
 # FR-07: TRY kazancı USD olarak çekilir; kur talep anında sabitlenir
 check("çekim: ödeme para birimi seçilebilir", '<option value="USD">USD</option>' in own.get("/topluluk/cekim").text)
-r = own.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "100", "account_no": hesap, "idem": uuid.uuid4().hex,
-                                       "target_currency": "USD"})
-check("çekim: TRY kazanç USD olarak gönderilir", "gönderildi" in flash(r), flash(r))
+conv = {"wallet_id": wallet, "amount": "100", "account_no": hesap, "idem": uuid.uuid4().hex, "target_currency": "USD"}
+r = own.post("/topluluk/cekim", data=conv)
+offer = re.search(r'id="quote-target">([^<]+)<', r.text)
+check("çekim: başka para biriminde önce kur teklifi gösterilir (FR-53)", r.status_code == 200 and offer and "Kur kilitlendi" in r.text, flash(r))
+qid = re.search(r'name="quote_id" value="(\d+)"', r.text)[1]
+r = own.post("/topluluk/cekim", data={**conv, "amount": "120", "quote_id": qid})
+check("çekim: teklif başka tutar için kullanılamaz (MG075)", "Kur teklifinin süresi doldu" in flash(r), flash(r))
+r = own.post("/topluluk/cekim", data={**conv, "quote_id": qid})
+check("çekim: TRY kazanç onaylanan teklifle USD olarak gönderilir", "gönderildi" in flash(r), flash(r))
+check("çekim: gerçekleşen tutar teklifte gösterilenle aynı (S24)", offer[1].strip() in own.get("/topluluk").text, offer[1])
+r = own.post("/topluluk/cekim", data={**conv, "idem": uuid.uuid4().hex, "quote_id": qid})
+check("çekim: aynı teklif ikinci çekimde kullanılamaz", "Kur teklifinin süresi doldu" in flash(r), flash(r))
 check("çekim: panelde çevrilen tutar görünür", '<div class="small text-muted">→' in own.get("/topluluk").text)
 # S20(c): test bankası bu hesabı geri çevirir; çekim Başarısız olur, tutar kullanılabilir bakiyeye döner
 def _avail():
@@ -1240,6 +1249,11 @@ check("yuvarlama: ülkenin modu veriyle değişir (NFR-02)", "Yuvarlama kuralı 
 r = fin.post("/finans/kurallar/yuvarlama", data={"jurisdiction_id": kz_id, "mode": "TAVAN"})
 check("yuvarlama: tanımsız mod reddedilir", "kaydedildi" not in flash(r) and flash(r) != "", flash(r))
 fin.post("/finans/kurallar/yuvarlama", data={"jurisdiction_id": kz_id, "mode": ""})
+
+r = fin.post("/finans/kurallar/teklif-suresi", data={"seconds": "120"})
+check("kur teklifi süresi parametredir (FR-53)", "Teklif süresi güncellendi" in flash(r) and 'value="120"' in fin.get("/finans/kurallar").text, flash(r))
+fin.post("/finans/kurallar/teklif-suresi", data={"seconds": "60"})
+check("denetçi teklif süresini değiştiremez (403)", aud.post("/finans/kurallar/teklif-suresi", data={"seconds": "120"}).status_code == 403)
 
 appdb.pool.close()
 ok = sum(1 for _, v in results if v)

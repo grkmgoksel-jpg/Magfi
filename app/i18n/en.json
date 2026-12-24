@@ -955,7 +955,6 @@
 "Rapor bulunamadı.": "Report not found.",
 "Ödeme para birimi": "Payout currency",
 "Cüzdanla aynı": "Same as wallet",
-"Farklı bir para birimi seçerseniz tutar talep anındaki kurla çevrilir; kur ve kaynağı kayda geçer.": "If you choose another currency, the amount is converted at the rate at request time; the rate and its source are recorded.",
 "Özet verisi saatte bir yenilenir. Son yenileme:": "Summary data is refreshed hourly. Last refresh:",
 "Rapor verileri güncellendi.": "Report data refreshed.",
 "Kambiyo farkı": "FX difference",
@@ -1445,5 +1444,17 @@
 "Aşağı": "Down",
 "Komisyon kuralı eklendi; yalnız sonraki ödemeleri etkiler.": "Commission rule added; it only affects later payments.",
 "Yuvarlama kuralı kaydedildi; yalnız sonraki işlemleri etkiler.": "Rounding rule saved; it only affects later transactions.",
-"Komisyon kuralı geçersiz: oran %0 ile %100 arasında, başlangıç bugün ya da sonrası, hacim üst sınırı alttan büyük olmalıdır.": "Invalid commission rule: the rate must be between 0% and 100%, the start date today or later, and the upper volume above the lower one."
+"Komisyon kuralı geçersiz: oran %0 ile %100 arasında, başlangıç bugün ya da sonrası, hacim üst sınırı alttan büyük olmalıdır.": "Invalid commission rule: the rate must be between 0% and 100%, the start date today or later, and the upper volume above the lower one.",
+"Kur teklifi": "Exchange rate quote",
+"Çekilecek tutar": "Amount to withdraw",
+"Referans kur": "Reference rate",
+"Hesabınıza geçecek tutar": "Amount you will receive",
+"Kur kilitlendi.": "The rate is locked.",
+"Teklif {} saniye geçerlidir.": "The quote is valid for {} seconds.",
+"Süre dolarsa yeni teklif almanız gerekir.": "If it expires, you will need a new quote.",
+"Teklifi onayla ve çek": "Accept the quote and withdraw",
+"Farklı bir para birimi seçerseniz önce kur teklifi gösterilir; onayladığınız tutar değişmez.": "If you choose another currency, you first see an exchange rate quote; the amount you accept does not change.",
+"Kur teklifinin geçerlilik süresi (saniye)": "Exchange rate quote validity (seconds)",
+"Teklif süresi güncellendi; yalnız yeni teklifleri etkiler.": "Quote validity updated; it only affects new quotes.",
+"Kur teklifinin süresi doldu ya da çekimle uyuşmuyor. Yeni teklif alın.": "The exchange rate quote has expired or does not match the withdrawal. Please get a new quote."
 }

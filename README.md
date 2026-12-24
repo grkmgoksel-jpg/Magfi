@@ -339,6 +339,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_partial_corrections.sql  # FR-49
 psql -U postgres -d magfi_test -f tests/db/99_9_edocuments.sql  # FR-41, FR-33 e-belge ve beyan kuyruğu, yükümlülük (S8, S13)
 psql -U postgres -d magfi_test -f tests/db/99_9_rounding_commission.sql  # NFR-02 yuvarlama, FR-06 komisyon (S12)
 psql -U postgres -d magfi_test -f tests/db/99_9_tax_connection_points.sql  # FR-21, FR-24, FR-31 (S27)
+psql -U postgres -d magfi_test -f tests/db/99_9_fx_quote.sql  # FR-53 kur teklifi (S24)
 psql -U postgres -d magfi_test -f tests/db/99_9_payout_alarm_notifications.sql  # FR-54, NFR-13 hakediş ve alarm bildirimleri
 psql -U postgres -d magfi_test -f tests/db/99_9_psp_fees.sql              # FR-55 PSP ücretleri
 psql -U postgres -d magfi_test -f tests/db/99_9_refund_credit_notes.sql   # FR-10, FR-49 iadenin düzeltme belgesi
@@ -633,6 +634,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 570 ülke e-belge biçimleri, yükümlülüğe göre kuyruk, stopaj beyanı ve SAF-T verisi, yükümlülük tanımı (FR-41, FR-33)
 575 yuvarlama modu ve düzeyi, yuvarlama hesabı, reklamveren segmentine ve hacme göre komisyon (NFR-02, FR-06)
 580 işlemde tarafların ülkesi ve statüsü, vergi tarihi ülkenin gününden, belediye düzeyinde vergi kuralı (FR-21, FR-24, FR-31)
+585 süreyle kilitlenen kur teklifi (FR-53)
 ```
 
 </details>
@@ -734,8 +736,8 @@ Prototipin neyi yapmadığını açıkça yazıyoruz; konu başlığına tıklay
 
 - Ödeme sağlayıcısı ve banka transferi **test modundadır**; gerçek para hareketi yoktur.
 - Vergi yalnız Magfi'nin komisyonundan hesaplanır; reklamverenin harcaması ayrıca faturalanmaz. Raporun S2, S3, S5 ve S27 senaryoları vergiyi
-  harcamadan hesapladığı için bu senaryolardaki tutarlar birebir çıkmaz (FR-22, FR-27). Kur teklifi süreyle kilitlenmez (FR-53), kampanyanın
-  hedef ülkeleri ve gösterim dağılımı tutulmaz (FR-59).
+  harcamadan hesapladığı için bu senaryolardaki tutarlar birebir çıkmaz (FR-22, FR-27). Kampanyanın hedef ülkeleri ve
+  gösterim dağılımı tutulmaz (FR-59).
 - e-Fatura XML'i UBL-TR yapısında **temel alanlarla** üretilir ve bu alanları kapsayan yerel XSD ile doğrulanır (resmî GİB şema paketi değildir); GİB'e gerçek gönderim yapılmaz (kabul referansı `TEST-…`).
 - Diğer ülkelerin belgeleri de imzalanmaz ve gönderilmez. NFS-e (DPS ve iptal olayı), SAF-T ve UBL çıktıları geliştirme sırasında resmî XSD
   şemalarıyla doğrulandı; şemalar depoda değildir, testler yapıyı denetler. RO e-Factura'nın CIUS-RO iş kuralları, FATOORA'nın imza ve

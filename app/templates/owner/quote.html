@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Kur teklifi{% endblock %}
+{% block heading %}Kur teklifi{% endblock %}
+{% block content %}
+<div class="card" style="max-width:560px"><div class="card-body">
+  <table class="table mb-3" id="fx-quote"><tbody>
+    <tr><th class="fw-normal">Çekilecek tutar</th><td class="text-end">{{ q.amount|money(q.base_currency) }}</td></tr>
+    {% if q.fee_amount %}<tr><th class="fw-normal">Hizmet bedeli</th><td class="text-end">{{ q.fee_amount|money(q.base_currency) }}</td></tr>{% endif %}
+    <tr><th class="fw-normal">Referans kur</th><td class="text-end num">1 {{ q.base_currency }} = {{ '%.4f'|format(q.rate) }} {{ q.target_currency }}</td></tr>
+    {% if q.spread_rate %}<tr><th class="fw-normal">Kur makası</th><td class="text-end num">%{{ q.spread_rate|percent }}</td></tr>{% endif %}
+    <tr><th>Hesabınıza geçecek tutar</th><td class="text-end fw-semibold fs-5" id="quote-target">{{ q.target_amount|money(q.target_currency) }}</td></tr>
+  </tbody></table>
+  <div class="alert alert-light border small"><i class="bi bi-clock"></i> Kur kilitlendi. <span>Teklif {{ seconds }} saniye geçerlidir.</span> Süre dolarsa yeni teklif almanız gerekir.</div>
+  <form method="post" action="/topluluk/cekim">
+    <input type="hidden" name="quote_id" value="{{ q.fx_quote_id }}"><input type="hidden" name="idem" value="{{ idem }}">
+    <input type="hidden" name="wallet_id" value="{{ q.wallet_id }}"><input type="hidden" name="amount" value="{{ q.amount }}">
+    <input type="hidden" name="target_currency" value="{{ q.target_currency }}"><input type="hidden" name="account_no" value="{{ account_no }}">
+    <button class="btn btn-primary btn-lg w-100">Teklifi onayla ve çek</button>
+  </form>
+  <a class="btn btn-link w-100 mt-2" href="/topluluk/cekim">Vazgeç</a>
+</div></div>
+{% endblock %}

@@ -955,7 +955,6 @@
 "Rapor bulunamadı.": "التقرير غير موجود.",
 "Ödeme para birimi": "عملة الدفع",
 "Cüzdanla aynı": "نفس عملة المحفظة",
-"Farklı bir para birimi seçerseniz tutar talep anındaki kurla çevrilir; kur ve kaynağı kayda geçer.": "إذا اخترت عملة أخرى، يُحوَّل المبلغ بسعر الصرف وقت الطلب، ويُسجَّل السعر ومصدره.",
 "Özet verisi saatte bir yenilenir. Son yenileme:": "تُحدَّث البيانات الموجزة كل ساعة. آخر تحديث:",
 "Rapor verileri güncellendi.": "تم تحديث بيانات التقرير.",
 "Kambiyo farkı": "فرق سعر الصرف",
@@ -1445,5 +1444,17 @@
 "Aşağı": "إلى الأسفل",
 "Komisyon kuralı eklendi; yalnız sonraki ödemeleri etkiler.": "أُضيفت قاعدة العمولة؛ وتؤثر فقط على الدفعات اللاحقة.",
 "Yuvarlama kuralı kaydedildi; yalnız sonraki işlemleri etkiler.": "تم حفظ قاعدة التقريب؛ وتؤثر فقط على المعاملات اللاحقة.",
-"Komisyon kuralı geçersiz: oran %0 ile %100 arasında, başlangıç bugün ya da sonrası, hacim üst sınırı alttan büyük olmalıdır.": "قاعدة العمولة غير صالحة: يجب أن تكون النسبة بين 0% و100%، وتاريخ البدء اليوم أو بعده، والحد الأعلى للحجم أكبر من الأدنى."
+"Komisyon kuralı geçersiz: oran %0 ile %100 arasında, başlangıç bugün ya da sonrası, hacim üst sınırı alttan büyük olmalıdır.": "قاعدة العمولة غير صالحة: يجب أن تكون النسبة بين 0% و100%، وتاريخ البدء اليوم أو بعده، والحد الأعلى للحجم أكبر من الأدنى.",
+"Kur teklifi": "عرض سعر الصرف",
+"Çekilecek tutar": "المبلغ المراد سحبه",
+"Referans kur": "السعر المرجعي",
+"Hesabınıza geçecek tutar": "المبلغ الذي ستستلمه",
+"Kur kilitlendi.": "تم تثبيت السعر.",
+"Teklif {} saniye geçerlidir.": "العرض صالح لمدة {} ثانية.",
+"Süre dolarsa yeni teklif almanız gerekir.": "إذا انتهت المدة فستحتاج إلى عرض جديد.",
+"Teklifi onayla ve çek": "قبول العرض والسحب",
+"Farklı bir para birimi seçerseniz önce kur teklifi gösterilir; onayladığınız tutar değişmez.": "إذا اخترت عملة أخرى فسيظهر أولًا عرض لسعر الصرف؛ والمبلغ الذي تقبله لا يتغير.",
+"Kur teklifinin geçerlilik süresi (saniye)": "مدة صلاحية عرض سعر الصرف (بالثواني)",
+"Teklif süresi güncellendi; yalnız yeni teklifleri etkiler.": "تم تحديث مدة صلاحية العرض؛ وتؤثر فقط على العروض الجديدة.",
+"Kur teklifinin süresi doldu ya da çekimle uyuşmuyor. Yeni teklif alın.": "انتهت صلاحية عرض سعر الصرف أو لا يطابق السحب. احصل على عرض جديد."
 }
