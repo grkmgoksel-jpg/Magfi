@@ -7,7 +7,7 @@
   <div class="col-sm-6 col-xl-3"><div class="stat card {{ 'border-success' if recon.wallet + recon.escrow + recon.journal == 0 else 'border-danger' }}"><div class="card-body"><div class="stat-label">Defter mutabakatı</div>
     <div class="stat-value">{% if recon.wallet + recon.escrow + recon.journal == 0 %}<span class="text-success"><i class="bi bi-check-circle"></i> Tutarlı</span>{% else %}<span class="text-danger">{{ recon.wallet + recon.escrow + recon.journal }} sapma</span>{% endif %}</div>
     <div class="small text-muted">Cüzdan = defter, emanet = defter, borç = alacak</div></div></div></div>
-  <div class="col-sm-6 col-xl-3"><div class="stat card"><div class="card-body"><div class="stat-label">e-Fatura kuyruğu</div><div class="stat-value">{{ stats.outbox }}</div><div class="small text-muted">gönderim bekleyen</div></div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="stat card"><div class="card-body"><div class="stat-label">e-Belge kuyruğu</div><div class="stat-value">{{ stats.outbox }}</div><div class="small text-muted">gönderim bekleyen</div></div></div></div>
   <div class="col-sm-6 col-xl-3"><div class="stat card {{ 'border-danger' if not stats.open_period }}"><div class="card-body"><div class="stat-label">Bu ayın dönemi</div><div class="stat-value">{{ 'Açık' if stats.open_period else 'Kapalı' }}</div><a class="link-more" href="/finans/donemler">Dönemler <i class="bi bi-arrow-right"></i></a></div></div></div>
   <div class="col-sm-6 col-xl-3"><div class="stat card"><div class="card-body"><div class="stat-label">Aktif kampanya</div><div class="stat-value">{{ stats.campaigns }}</div></div></div></div>
 </div>

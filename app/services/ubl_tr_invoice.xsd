@@ -18,6 +18,7 @@
     <xs:element ref="cbc:InvoiceTypeCode"/>
     <xs:element ref="cbc:DocumentCurrencyCode"/>
     <xs:element ref="cbc:LineCountNumeric"/>
+    <xs:element ref="cac:BillingReference" minOccurs="0"/>
     <xs:element ref="cac:AccountingSupplierParty"/>
     <xs:element ref="cac:AccountingCustomerParty"/>
     <xs:element ref="cac:TaxTotal"/>

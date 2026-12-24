@@ -9,7 +9,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from .. import db, notify, telegram_bot
 from ..config import settings
-from ..services import bank, efatura, limits, sanctions, transfer, withholding
+from ..services import bank, edoc, efatura, limits, sanctions, transfer, withholding
 from ..web import monthly_chart, redirect, render, require
 
 router = APIRouter(prefix="/topluluk")
@@ -373,7 +373,10 @@ def invoices(request: Request):
                                                                  'amount', cn.net_amount + cn.tax_amount) ORDER BY cn.credit_note_id)
                                  FROM credit_note cn WHERE cn.original_invoice_id = i.invoice_id AND cn.status = 'ISSUED') AS credit_notes
                          FROM invoice i
-                         LEFT JOIN external_compliance_queue q ON q.reference_type='INVOICE' AND q.reference_id=i.invoice_id
+                         LEFT JOIN LATERAL (   -- fatura birden çok ülkenin biçiminde kuyrukta olabilir; önce indirilen UBL-TR gösterilir
+                              SELECT x.status, x.external_ref FROM external_compliance_queue x
+                               WHERE x.reference_type = 'INVOICE' AND x.reference_id = i.invoice_id AND x.status <> 'REJECTED'
+                               ORDER BY (x.document_format = 'UBL-TR') DESC, x.queue_id DESC LIMIT 1) q ON TRUE
                         WHERE i.counterparty_id=%s ORDER BY i.invoice_id DESC""", (u["id"],))
     return render(request, "owner/invoices.html", rows=rows)
 
@@ -384,7 +387,7 @@ def invoice_xml(request: Request, iid: int):
     inv = db.one("SELECT invoice_number, counterparty_id FROM invoice WHERE invoice_id=%s", (iid,))
     if not inv or (u["role"] == "COMMUNITY_OWNER" and inv["counterparty_id"] != u["id"]):
         return redirect("/topluluk/faturalar", "danger", "Fatura bulunamadı.")
-    xml = efatura.build_invoice_xml(iid)
+    xml = efatura.render(edoc.document("INVOICE", iid, "UBL-TR"))
     transfer.log_export("EINVOICE_UBL_TR", f"{inv['invoice_number']}.xml", 1, u["id"])
     return Response(xml, media_type="application/xml",
                     headers={"Content-Disposition": f"attachment; filename={inv['invoice_number']}.xml"})

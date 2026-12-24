@@ -1,8 +1,10 @@
 """Finans paneli: özet, kurlar (TCMB), kurallar, yevmiye, dönemler, mutabakat, ekstre, raporlar, e-belge. Denetçi salt okur."""
 import datetime as dt
+import io
 import json
 import logging
 import threading
+import zipfile
 from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
@@ -10,7 +12,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from .. import db
 from ..access import can
-from ..services import fx_auto, reminders, transfer, withholding
+from ..services import edoc, fx_auto, reminders, transfer, withholding
 from ..web import TXN_TR, monthly_chart, parse_amount, redirect, render, require_page
 
 log = logging.getLogger("magfi.finance")
@@ -159,19 +161,22 @@ def rules(request: Request):
     psp_rules = db.query("SELECT * FROM psp_fee_rule ORDER BY fee_type DESC, currency_code, lower(valid_period)")
     doc_rules = db.query("""SELECT r.*, j.iso_country_code FROM payout_document_rule r LEFT JOIN jurisdiction j USING (jurisdiction_id)
                             ORDER BY j.iso_country_code NULLS FIRST, r.party_status NULLS FIRST, lower(r.valid_period)""")
-    entities = db.query("""SELECT le.legal_entity_id, le.legal_name, j.iso_country_code, le.legal_entity_id = fn_default_entity() AS is_default
+    entities = db.query("""SELECT le.legal_entity_id, le.legal_name, le.address, j.iso_country_code, le.legal_entity_id = fn_default_entity() AS is_default
                             FROM legal_entity le JOIN jurisdiction j ON j.jurisdiction_id = le.registration_country_id
                            WHERE le.is_active ORDER BY le.legal_entity_id""")
     countries = db.query("SELECT jurisdiction_id, iso_country_code, name FROM jurisdiction WHERE level='COUNTRY' ORDER BY name")
     dtt_rates = db.query("""SELECT * FROM v_dtt_rates ORDER BY source_iso, residence_iso, lower(valid_period)""")
-    duties = db.query("""SELECT o.obligation_id, o.is_withholding_agent, j.name, j.iso_country_code,
+    formats = db.query("SELECT format_code, country_code, description FROM edocument_format WHERE kind = 'INVOICE' ORDER BY format_code")
+    duties = db.query("""SELECT o.obligation_id, o.legal_entity_id, o.jurisdiction_id, o.is_tax_agent, o.needs_local_representative, o.einvoice_required,
+                                o.einvoice_format, o.filing_method, o.interest_policy, o.valid_period,
+                                (SELECT le.legal_name FROM legal_entity le WHERE le.legal_entity_id = o.legal_entity_id) AS entity, o.is_withholding_agent, j.name, j.iso_country_code,
                                 o.registration_trigger, o.registration_status, o.registered_on, o.registration_due_on,
                                 o.registration_threshold, COALESCE(o.threshold_currency, j.reporting_currency) AS threshold_currency,
                                 (SELECT string_agg(DISTINCT t.tax_type, ',') FROM tax_rule t
                                   WHERE t.jurisdiction_id=o.jurisdiction_id AND t.valid_period @> current_date) AS tax_types
                            FROM entity_jurisdiction_obligation o JOIN jurisdiction j USING (jurisdiction_id)
                           WHERE o.valid_period @> current_date ORDER BY j.jurisdiction_id""")
-    return render(request, "fin/rules.html", tax=tax, comm=comm, spread=spread, hold_rules=holds, limits=limits, countries=countries,
+    return render(request, "fin/rules.html", formats=formats, tax=tax, comm=comm, spread=spread, hold_rules=holds, limits=limits, countries=countries,
                   duties=duties, entity_rules=entity_rules, entities=entities, doc_rules=doc_rules, psp_rules=psp_rules,
                   dtt_rates=dtt_rates, currencies=currencies)
 
@@ -183,6 +188,29 @@ def toggle_withholding(request: Request, oid: int, agent: str = Form(...)):
     db.run("withholding_agent", lambda cur: cur.execute(
         "UPDATE entity_jurisdiction_obligation SET is_withholding_agent=%s WHERE obligation_id=%s", (agent == "1", oid)), u["id"])
     return redirect("/finans/kurallar", "success", "Stopaj sorumluluğu güncellendi; yalnız sonraki ödemeleri etkiler.")
+
+
+@router.post("/kurallar/yukumluluk")
+def set_obligation(request: Request, legal_entity_id: int = Form(...), jurisdiction_id: int = Form(...), tax_agent: str = Form(""),
+                   withholding_agent: str = Form(""), local_rep: str = Form(""), einvoice: str = Form(""), einvoice_format: str = Form(""),
+                   filing_method: str = Form("RETURN"), interest_policy: str = Form("NO_INTEREST"), valid_from: dt.date = Form(...)):
+    """FR-33: tüzel kişiliğin bir ülkedeki yükümlülükleri; seçilen tarihten geçerli yeni sürüm yazılır."""
+    u = require_page(request, "/finans/kurallar", write=True)
+    db.run("obligation_set", lambda cur: cur.execute(
+        "SELECT fn_obligation_set(%s::bigint, %s::bigint, %s, %s, %s, %s, %s::text, %s::text, %s::text, %s::date, %s::bigint)",
+        (legal_entity_id, jurisdiction_id, tax_agent == "1", withholding_agent == "1", local_rep == "1", einvoice == "1", einvoice_format,
+         filing_method, interest_policy, valid_from, u["id"])), u["id"])
+    return redirect("/finans/kurallar", "success", "Yükümlülük kaydedildi; seçilen tarihten sonraki işlemleri etkiler.")
+
+
+@router.post("/kurallar/adres")
+def set_entity_address(request: Request, legal_entity_id: int = Form(...), street: str = Form(""), city: str = Form(""),
+                       region: str = Form(""), postal_code: str = Form("")):
+    u = require_page(request, "/finans/kurallar", write=True)
+    db.run("entity_address", lambda cur: cur.execute(
+        "SELECT fn_legal_entity_address_set(%s::bigint, %s::text, %s::text, %s::text, %s::text, %s::bigint)",
+        (legal_entity_id, street, city, region, postal_code, u["id"])), u["id"])
+    return redirect("/finans/kurallar", "success", "Tüzel kişiliğin adresi kaydedildi; e-belgelerde kullanılır.")
 
 
 @router.post("/kurallar/kayit/{oid}")
@@ -830,7 +858,99 @@ def report_xlsx(request: Request, r: str, yil: str = None):
 @router.get("/e-belge", response_class=HTMLResponse)
 def outbox(request: Request):
     require_page(request, "/finans/e-belge")
-    rows = db.query("""SELECT q.*, i.invoice_number, i.gross_amount, i.currency_code, c.display_name
-                         FROM external_compliance_queue q LEFT JOIN invoice i ON q.reference_type='INVOICE' AND i.invoice_id=q.reference_id
+    rows = db.query("""SELECT q.queue_id, q.target_system, q.document_format, q.reference_type, q.reference_id, q.status, q.attempts, q.max_attempts,
+                              q.external_ref, q.superseded_by, COALESCE(q.document_hash, q.payload_hash) AS hash, i.currency_code, c.display_name,
+                              COALESCE(cn.credit_note_number, i.invoice_number, d.format_code || ' ' || to_char(d.period_month, 'YYYY-MM')
+                                       || CASE WHEN d.revision > 1 THEN ' /' || d.revision ELSE '' END) AS number,
+                              COALESCE(cn.net_amount + cn.tax_amount, i.gross_amount) AS gross
+                         FROM external_compliance_queue q
+                         LEFT JOIN credit_note cn ON q.reference_type = 'CREDIT_NOTE' AND cn.credit_note_id = q.reference_id
+                         LEFT JOIN invoice i ON i.invoice_id = CASE q.reference_type WHEN 'INVOICE' THEN q.reference_id
+                                                                                     WHEN 'CREDIT_NOTE' THEN cn.original_invoice_id END
+                         LEFT JOIN tax_declaration d ON q.reference_type = 'TAX_DECLARATION' AND d.tax_declaration_id = q.reference_id
                          LEFT JOIN crm_account c ON c.crm_account_id = i.counterparty_id ORDER BY q.queue_id DESC LIMIT 100""")
-    return render(request, "fin/outbox.html", rows=rows)
+    formats = db.query("SELECT f.*, j.name AS country FROM edocument_format f JOIN jurisdiction j ON j.iso_country_code = f.country_code "
+                       "AND j.level = 'COUNTRY' ORDER BY j.name, f.kind, f.format_code")
+    entities = db.query("SELECT legal_entity_id, legal_name FROM legal_entity WHERE is_active ORDER BY legal_entity_id")
+    last_month = dt.date.today().replace(day=1) - dt.timedelta(days=1)
+    return render(request, "fin/outbox.html", rows=rows, formats=formats, entities=entities, month=last_month.strftime("%Y-%m"),
+                  adapters=edoc.ADAPTERS)
+
+
+def _month(text: str) -> dt.date:
+    try:
+        return dt.datetime.strptime(text, "%Y-%m").date()
+    except ValueError:
+        raise db.AppError("22007", "Dönem okunamadı; YYYY-AA biçiminde yazın.") from None
+
+
+def _file(data: bytes, name: str, actor: int, count: int = 1):
+    transfer.log_export("EDOCUMENT", name.replace(".zip", ".xml"), count, actor)
+    return Response(data, media_type="application/zip" if name.endswith(".zip") else "application/xml",
+                    headers={"Content-Disposition": f"attachment; filename={name}"})
+
+
+@router.get("/e-belge/indir")
+def edocument_download(request: Request, bicim: str, kisilik: int, ay: str):
+    """Beyana hazır veri (FR-41): yükümlülük olmasa da indirilir. Beyan tek dosyadır; belge biçimleri ZIP içinde ayrı dosyalardır."""
+    u = require_page(request, "/finans/e-belge")
+    adapter, month = edoc.ADAPTERS.get(bicim), _month(ay)
+    if not adapter:
+        return redirect("/finans/e-belge", "warning", "Bu biçimin eklentisi yok; belgeler kuyrukta bekler.")
+    if adapter.kind != "INVOICE":
+        out, problems = edoc.build(bicim, edoc.declaration(bicim, kisilik, month))
+        if problems:
+            return redirect("/finans/e-belge", "warning", problems[0])
+        return _file(out, f"{bicim}_{ay}.xml", u["id"])
+    docs = db.query("""WITH inv AS (
+                           SELECT DISTINCT i.invoice_id FROM invoice i JOIN invoice_line il USING (invoice_id)
+                             JOIN financial_transaction f ON f.transaction_id = il.transaction_id AND f.occurred_at = il.transaction_occurred_at
+                             JOIN jurisdiction j ON j.iso_country_code = %(country)s AND j.jurisdiction_id IN (i.jurisdiction_id, f.place_of_supply_id)
+                            WHERE i.legal_entity_id = %(entity)s AND i.document_type = 'INVOICE' AND i.direction = 'ISSUED_BY_MAGFI')
+                       SELECT 'INVOICE' AS kind, i.invoice_id AS id, i.invoice_number AS number FROM inv JOIN invoice i USING (invoice_id)
+                        WHERE i.issue_date >= %(from)s AND i.issue_date < %(from)s::date + INTERVAL '1 month'
+                       UNION ALL
+                       SELECT 'CREDIT_NOTE', cn.credit_note_id, cn.credit_note_number FROM inv JOIN credit_note cn ON cn.original_invoice_id = inv.invoice_id
+                        WHERE cn.issue_date >= %(from)s AND cn.issue_date < %(from)s::date + INTERVAL '1 month'
+                        ORDER BY 1 DESC, 2""", {"country": adapter.country, "entity": kisilik, "from": month})
+    if not docs:
+        return redirect("/finans/e-belge", "warning", "Bu dönemde belge yok.")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for d in docs:
+            out, problems = edoc.build(bicim, edoc.document(d["kind"], d["id"], bicim))
+            if out:
+                z.writestr(f"{d['number']}.xml", out)
+            if problems:   # eksik veri de dosyada görünür: hangi belge, neden üretilemedi
+                z.writestr(f"{d['number']}.eksik.txt", "\n".join(problems))
+    return _file(buf.getvalue(), f"{bicim}_{ay}.zip", u["id"], len(docs))
+
+
+@router.post("/e-belge/beyan")
+def declaration_enqueue(request: Request, bicim: str = Form(...), kisilik: int = Form(...), ay: str = Form(...)):
+    u = require_page(request, "/finans/e-belge", write=True)
+    month = _month(ay)
+    qid = db.run("declaration_enqueue", lambda cur: cur.execute(
+        "SELECT fn_declaration_enqueue(%s::text, %s::bigint, %s::date, %s::bigint) AS q", (bicim, kisilik, month, u["id"])).fetchone()["q"], u["id"], bicim)
+    return redirect("/finans/e-belge", "success", f"Beyan kuyruğa yazıldı (#{qid}).")
+
+
+@router.get("/e-belge/{qid}/dosya")
+def queue_file(request: Request, qid: int):
+    """Kuyruktaki kaydın dosyası, kayıttaki yükten yeniden üretilir."""
+    u = require_page(request, "/finans/e-belge")
+    q = db.one("SELECT document_format FROM external_compliance_queue WHERE queue_id = %s", (qid,))
+    if not q or q["document_format"] not in edoc.ADAPTERS:
+        return redirect("/finans/e-belge", "warning", "Bu biçimin eklentisi yok; belgeler kuyrukta bekler.")
+    out, problems = edoc.build(q["document_format"], edoc.job(qid))
+    if not out:
+        return redirect("/finans/e-belge", "warning", problems[0])
+    return _file(out, f"{q['document_format']}_{qid}.xml", u["id"])
+
+
+@router.post("/e-belge/{qid}/yeniden")
+def queue_retry(request: Request, qid: int):
+    u = require_page(request, "/finans/e-belge", write=True)
+    new = db.run("outbox_retry", lambda cur: cur.execute("SELECT fn_edocument_retry(%s::bigint, %s::bigint) AS q", (qid, u["id"])).fetchone()["q"],
+                 u["id"], str(qid))
+    return redirect("/finans/e-belge", "success", f"Belge güncel veriyle yeniden kuyruğa yazıldı (#{new}).")

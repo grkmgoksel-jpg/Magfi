@@ -2,7 +2,6 @@
 
 Kullanım:  python tests/test_efatura_xsd.py
 """
-import datetime as dt
 import pathlib
 import sys
 from decimal import Decimal
@@ -22,29 +21,22 @@ def check(name, cond, info=""):
     print(f"  {'OK  ' if cond else 'HATA'}  {name}" + (f"  [{info}]" if info and not cond else ""))
 
 
-INVOICE = {"legal_name": "Magfi Teknoloji A.Ş.", "tax_number": "6080000000", "display_name": "Teknoloji Haberleri TR",
-           "public_ref": "ref-1", "country_name": "Türkiye", "currency_code": "USD", "invoice_number": "MGF2026000000001",
-           "issue_date": dt.date(2026, 12, 19), "net_amount": Decimal("37.50"), "tax_amount": Decimal("7.50"),
-           "gross_amount": Decimal("45.00")}
+CUSTOMER = {"ref": "ref-1", "name": "Teknoloji Haberleri TR", "status": "B2B", "party_type": "COMPANY", "country": "TR",
+            "country_name": "Türkiye", "tax_number": "1234567890"}
 
 
-class FakeDb:
-    @staticmethod
-    def one(sql, params=None):
-        return INVOICE
-
-    taxes = [("VAT", "0.20", "7.50", "STANDARD")]
-
-    @classmethod
-    def query(cls, sql, params=None):
-        if "tax_line" in sql:
-            return [{"tax_type": t, "rate": Decimal(r), "taxable_base": Decimal("37.50"), "tax_amount": Decimal(a), "reason_code": c}
-                    for t, r, a, c in cls.taxes]
-        return [{"line_no": 1, "net_amount": Decimal("37.50"), "description": "Reklam aracılık komisyonu"}]
+def build(taxes=(("VAT", "0.20", "7.50", "STANDARD"),), **extra):
+    """fn_edocument_data'nın döndürdüğü yapı; `extra` alanları değiştirir."""
+    return efatura.render({
+        "document": "INVOICE", "id": 1, "number": "MGF2026000000001", "issue_date": "2026-12-19", "currency": "USD",
+        "net": Decimal("37.50"), "tax": Decimal("7.50"), "gross": Decimal("45.00"),
+        "taxes": [{"type": t, "rate": Decimal(r), "base": Decimal("37.50"), "amount": Decimal(a), "reason": c} for t, r, a, c in taxes],
+        "lines": [{"no": 1, "net": Decimal("37.50"), "tax": Decimal("7.50"), "description": "Reklam aracılık komisyonu"}],
+        "supplier": {"name": "Magfi Teknoloji A.Ş.", "tax_number": "6080000000", "country": "TR", "country_name": "Türkiye"},
+        "customer": CUSTOMER, **extra})
 
 
-efatura.db = FakeDb
-XML = efatura.build_invoice_xml(1).decode("utf-8")
+XML = build().decode("utf-8")
 
 
 def problems(old, new):
@@ -54,13 +46,22 @@ def problems(old, new):
 
 r = efatura.validate(XML.encode("utf-8"))
 check("uygulamanın ürettiği fatura geçerli", r == [], r)
-FakeDb.taxes = [("COFINS", "0.076", "2.85", "STANDARD"), ("ISS", "0.03", "1.13", "STANDARD"), ("PIS", "0.0165", "0.62", "STANDARD")]
-x = efatura.build_invoice_xml(1)
+x = build([("COFINS", "0.076", "2.85", "STANDARD"), ("ISS", "0.03", "1.13", "STANDARD"), ("PIS", "0.0165", "0.62", "STANDARD")])
 check("birden çok vergi ayrı satırlarda (Brezilya)", efatura.validate(x) == [] and x.count(b"<cac:TaxSubtotal>") == 3
       and b"<cbc:Percent>1.65<" in x, efatura.validate(x))
-FakeDb.taxes = [("VAT", "0", "0", "REVERSE_CHARGE")]
-x = efatura.build_invoice_xml(1)
+x = build([("VAT", "0", "0", "REVERSE_CHARGE")])
 check("ters yükümlülük gerekçesi yazılır", efatura.validate(x) == [] and b"Reverse charge" in x and b"<cbc:Percent>0<" in x, efatura.validate(x))
+check("Türkiye'deki vergi numaralı işletmeye e-Fatura, VKN ile", "TEMELFATURA" in XML and 'schemeID="VKN">1234567890<' in XML)
+x = build(customer={**CUSTOMER, "status": "B2C", "party_type": "INDIVIDUAL"})
+check("bireysel alıcıya e-Arşiv Fatura", efatura.validate(x) == [] and b"EARSIVFATURA" in x, efatura.validate(x))
+x = build(customer={**CUSTOMER, "country": "RO", "tax_number": "RO123"})
+check("yurt dışı alıcıya e-Arşiv Fatura, vergi numarası VKN sayılmaz", efatura.validate(x) == [] and b"EARSIVFATURA" in x and b"MAGFI_REF" in x)
+note = {"document": "CREDIT_NOTE", "number": "MGI2026000000001", "original": {"number": "MGF2026000000001", "issue_date": "2026-12-19"}}
+x = build(**note)
+check("düzeltme belgesi özgün faturaya bağlı IADE faturasıdır (FR-49)", efatura.validate(x) == [] and b">IADE<" in x
+      and x.count(b"MGF2026000000001") == 1, efatura.validate(x))
+r = efatura.validate(x.replace(b">IADE<", b">SATIS<"))
+check("özgün faturası olan belge satış faturası sayılmaz", r == ["İade faturası özgün faturaya bağlı olmalı"], r)
 # S33 (XML kısmı; rapor toplamları tests/test_report_totals.py): hatalı e-Fatura XML'i doğrulamadan geçmez. Doğrulamadan geçmeyen belgeyi notify.process_outbox
 # göndermez, MANUAL_REVIEW'a alır; o dal burada değil, yalnız validate() sınanır.
 r = problems("<cbc:IssueDate>2026-12-19</cbc:IssueDate>", "")

@@ -4,6 +4,7 @@ Kullanım:  python tests/smoke_test.py [http://localhost:8000]
 Önkoşul:   python scripts/setup_db.py --reset --demo  ve  uvicorn app.main:app
 """
 import datetime
+import io
 import json
 import random
 import re
@@ -11,6 +12,7 @@ import sys
 import urllib.parse
 import time
 import uuid
+import zipfile
 
 import httpx
 
@@ -280,7 +282,7 @@ check("KYC: onay bildirimi gelen kutusunda", "belgeleriniz onaylandı" in own.ge
       or "belgeleriniz onaylandı" in own.get("/bildirimler").text.lower())
 inv = re.search(r'/topluluk/faturalar/(\d+)\.xml', own.get("/topluluk/faturalar").text).group(1)
 r = own.get(f"/topluluk/faturalar/{inv}.xml")
-check("e-Fatura XML (UBL-TR)", r.status_code == 200 and b"TEMELFATURA" in r.content)
+check("bireysel alıcıya e-Arşiv Fatura XML (UBL-TR)", r.status_code == 200 and b"EARSIVFATURA" in r.content)
 
 # --- finans ---
 fin = login("finans")
@@ -1155,6 +1157,64 @@ lc.get("/dil/tr")
 t = lc.get("/reklamveren").text
 check("Türkçe varsayılan", '<html lang="tr" dir="ltr">' in t)
 check("Türkçede tarih gg.aa.yyyy", re.search(r"\b\d{2}\.\d{2}\.20\d{2}\b", lc.get("/reklamveren/islemler").text) is not None)
+
+# ---------- FR-41 / FR-33: ülke e-belgeleri, beyana hazır veri, yükümlülük ----------
+def queue_page():
+    return fin.get("/finans/e-belge").text
+
+def edoc_file(code, month, client=None):
+    return (client or fin).get("/finans/e-belge/indir", params={"bicim": code, "kisilik": ent, "ay": month})
+
+this_month = datetime.date.today().strftime("%Y-%m")
+last_month = (datetime.date.today().replace(day=1) - datetime.timedelta(days=1)).strftime("%Y-%m")
+t = queue_page()
+check("e-belge: fatura ve düzeltme belgesi kuyrukta (FR-41, FR-49)", all(x in t for x in ("GIB_EFATURA", "MGF20", "Düzeltme belgesi")))
+r = edoc_file("UBL-TR", this_month)
+names = zipfile.ZipFile(io.BytesIO(r.content)).namelist() if r.status_code == 200 else []
+check("e-belge: ayın UBL-TR belgeleri ZIP iner, eksik belge yok", len(names) > 0 and all(n.endswith(".xml") for n in names), (r.status_code, names[-3:]))
+r = edoc_file("TR-MUHTASAR", this_month)
+check("stopaj beyanı verisi XML iner", r.status_code == 200 and r.headers["content-type"].startswith("application/xml"), (r.status_code, flash(r)))
+r = edoc_file("RO-SAFT", this_month)
+check("adres tanımlı değilken SAF-T üretilmez, neden yazılır", "adresi eksik" in flash(r), flash(r))
+address = {"legal_entity_id": ent, "street": "Büyükdere Cad. 1", "city": "İstanbul", "region": "", "postal_code": "34000"}
+check("tüzel kişilik adresi kaydedilir", "adresi kaydedildi" in flash(fin.post("/finans/kurallar/adres", data=address)))
+r = edoc_file("RO-SAFT", this_month)
+check("SAF-T (D406) verisi iner", r.status_code == 200 and b"AuditFile" in r.content, (r.status_code, flash(r)))
+check("okunamayan dönem reddedilir", "Dönem okunamadı" in flash(edoc_file("UBL-TR", "2026-13")))
+check("denetçi beyana hazır veriyi indirir", edoc_file("TR-MUHTASAR", this_month, aud).status_code == 200)
+
+duty = {"legal_entity_id": ent, "jurisdiction_id": next(k for k, v in countries.items() if v == "Brezilya"), "einvoice": "1", "einvoice_format": "",
+        "filing_method": "RETURN", "interest_policy": "NO_INTEREST", "valid_from": datetime.date.today().isoformat()}
+r = fin.post("/finans/kurallar/yukumluluk", data=duty)
+check("yükümlülük: biçimsiz e-belge yükümlülüğü reddedilir (MG071)", "biçim seçilmelidir" in flash(r), flash(r))
+check("yükümlülük: reklamveren ve denetçi tanımlayamaz (403)",
+      [c.post("/finans/kurallar/yukumluluk", data=duty).status_code for c in (adv, aud)] == [403, 403])
+r = fin.post("/finans/kurallar/yukumluluk", data={**duty, "einvoice_format": "NFS-E"})
+check("yükümlülük: Brezilya için NFS-e tanımlanır (FR-33)", "Yükümlülük kaydedildi" in flash(r)
+      and re.search(r'<tr class="obligation-row"><td>Brezilya(?:(?!</tr>).)*NFS-E', fin.get("/finans/kurallar").text, re.S), flash(r))
+
+beyan = {"bicim": "TR-MUHTASAR", "kisilik": ent, "ay": this_month}
+r = fin.post("/finans/e-belge/beyan", data=beyan)
+check("bitmemiş ayın beyanı kuyruğa yazılmaz (MG072)", "ay bitmiş olmalı" in flash(r), flash(r))
+r = fin.post("/finans/e-belge/beyan", data={**beyan, "ay": last_month})
+qid = (re.findall(r"#(\d+)", flash(r)) or ["0"])[0]
+check("geçen ayın stopaj beyanı kuyruğa yazılır", "Beyan kuyruğa yazıldı" in flash(r), flash(r))
+r = fin.post("/finans/e-belge/beyan", data={**beyan, "ay": last_month})
+check("veri değişmeden ikinci beyan yazılmaz (MG072)", "değişmiş olmalıdır" in flash(r), flash(r))
+check("denetçi beyanı kuyruğa yazamaz (403)", aud.post("/finans/e-belge/beyan", data=beyan).status_code == 403)
+check("kuyruktaki beyanın dosyası iner", fin.get(f"/finans/e-belge/{qid}/dosya").status_code == 200)
+
+def queue_row(q):
+    m = re.search(rf'<tr class="queue-row"><td>{q}</td>.*?</tr>', queue_page(), re.S)
+    return m[0] if m else ""
+
+for _ in range(45):   # arka plandaki çalışan sıradaki turda gönderir
+    if "TEST-" in queue_row(qid):
+        break
+    time.sleep(1)
+check("çalışan beyanı gönderir, test kabul numarası yazılır", "Kabul edildi" in queue_row(qid) and "TEST-" in queue_row(qid), queue_row(qid)[:300])
+r = fin.post(f"/finans/e-belge/{qid}/yeniden")
+check("kabul edilmiş kayıt yeniden gönderilemez", "bulunamadı" in flash(r).lower() or "yeniden gönderilemez" in flash(r), flash(r))
 
 appdb.pool.close()
 ok = sum(1 for _, v in results if v)

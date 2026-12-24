@@ -47,7 +47,7 @@ PAGES = (
     Page("/finans/stopaj", "Stopaj belgeleri", "file-earmark-check", (FIN, ADM, AUD), (FIN,)),
     Page("/finans/donemler", "Dönemler", "calendar-check", (FIN, ADM, AUD), (FIN,)),
     Page("/finans/raporlar", "Raporlar", "bar-chart", (FIN, ADM, AUD), (FIN,)),   # yazma: raporu hazırlat (FR-64)
-    Page("/finans/e-belge", "e-Fatura", "send-check", (FIN, ADM, AUD)),
+    Page("/finans/e-belge", "e-Belge", "send-check", (FIN, ADM, AUD), (FIN,)),   # yazma: beyanı kuyruğa yaz, yeniden gönder (FR-41)
 
     Page("/yonetim/hatalar", "Hata günlüğü", "bug", (ADM,), (ADM,)),   # NFR-13 eşik ayarı
     Page("/yonetim/denetim", "Denetim izi", "shield-check", (ADM, AUD)),

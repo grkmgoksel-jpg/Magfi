@@ -3,15 +3,14 @@
 - notification tablosundaki QUEUED kayıtları Telegram (bot) veya e-posta (SMTP) ile gönderir.
   Telegram/SMTP ayarlı değilse kayıt "Geliştirici gelen kutusu"na düşer (DEV_INBOX).
 - Gönderilemeyen bildirim 5 denemeye kadar yeniden denenir, sonra MANUAL_REVIEW olur.
-- external_compliance_queue'daki PENDING e-Fatura kayıtları için XML üretir, temel alan kontrolünden geçirir
-  ve test modunda kabul edildi olarak işaretler (gerçek GİB gönderimi kapsam dışı).
+- external_compliance_queue'daki PENDING kayıtların belgesini ülkesinin eklentisiyle (services/edoc) üretir, denetler
+  ve test modunda kabul edildi olarak işaretler (otoritelere gerçek gönderim kapsam dışı).
 """
 import json
 import logging
 import smtplib
 import threading
 import time
-import uuid
 from collections import deque
 from email.message import EmailMessage
 
@@ -183,33 +182,53 @@ def process_notifications():
 
 
 def process_outbox():
-    from .services.efatura import build_invoice_xml, validate
-    if not breaker.allow("GIB_EFATURA"):
-        return   # NFR-10: devre açık; kayıtlar PENDING kalır, deneme hakkı harcanmaz, harcamalar etkilenmez
-    rows = db.query("SELECT queue_id, reference_id FROM external_compliance_queue "
-                    "WHERE status='PENDING' AND target_system='GIB_EFATURA' AND next_attempt_at <= now() LIMIT 10")
+    """E-belge ve beyan kuyruğu: her biçimi kendi eklentisi (services/edoc) üretir. Eklentisi olmayan biçim beklemede kalır (S8)."""
+    from .services import edoc
+    # Biçim başına en eski 10 kayıt: kapalı bir servisin biriken kayıtları diğer ülkelerin sırasını tutmaz
+    rows = db.query("""SELECT q.* FROM unnest(%s::text[]) AS f(code) CROSS JOIN LATERAL (
+                              SELECT queue_id, target_system, document_format FROM external_compliance_queue
+                               WHERE status = 'PENDING' AND document_format = f.code AND next_attempt_at <= now()
+                               ORDER BY queue_id LIMIT 10) q ORDER BY q.queue_id""", (list(edoc.ADAPTERS),))
+    closed = {}   # NFR-10: devre açıkken o servisin kayıtları PENDING kalır, deneme hakkı harcanmaz, harcamalar etkilenmez
     for r in rows:
+        service, adapter = r["target_system"], edoc.ADAPTERS[r["document_format"]]
+        if service not in closed:
+            closed[service] = not breaker.allow(service)
+        if closed[service]:
+            continue
         try:
-            xml = build_invoice_xml(r["reference_id"])
-            problems = validate(xml)
-            if problems:   # belge kendisi hatalı: yeniden denemek düzeltmez, doğrudan elle incelemeye
-                db.query("SELECT fn_outbox_result(%s, FALSE, NULL, %s, TRUE)", (r["queue_id"], "; ".join(problems)[:500]))
-                db.log_error("MGI01", "efatura_outbox", "; ".join(problems), request_ref=str(r["queue_id"]))
+            doc = edoc.job(r["queue_id"])
+            if adapter.waits_previous and doc.get("previous_status") == "PENDING":
+                # önceki belgenin dış numarası gerekir; deneme hakkı harcanmadan bir dakika sonra yeniden bakılır
+                db.query("UPDATE external_compliance_queue SET next_attempt_at = now() + INTERVAL '1 minute' WHERE queue_id = %s", (r["queue_id"],))
                 continue
-            db.query("SELECT fn_outbox_result(%s, TRUE, %s)", (r["queue_id"], "TEST-" + uuid.uuid4().hex[:10].upper()))
-            breaker.record("GIB_EFATURA", True)
+            payload, problems = edoc.build(r["document_format"], doc)
+        except Exception as e:  # noqa: BLE001
+            # Yük okunamadı ya da belge üretilemedi: dış servis hatası değildir, devreyi açmaz
+            db.query("SELECT fn_outbox_result(%s, FALSE, NULL, %s)", (r["queue_id"], str(e)[:500]))
+            db.log_error("MGX01", "edocument_outbox", str(e), request_ref=str(r["queue_id"]), handling="RETRIED")
+            continue
+        if problems:   # belge kendisi hatalı: yeniden denemek düzeltmez, doğrudan elle incelemeye
+            db.query("SELECT fn_outbox_result(%s, FALSE, NULL, %s, TRUE)", (r["queue_id"], "; ".join(problems)[:500]))
+            db.log_error("MGI01", "edocument_outbox", "; ".join(problems), request_ref=str(r["queue_id"]))
+            continue
+        try:
+            ref = edoc.transmit(adapter, doc, payload)
         except Exception as e:  # noqa: BLE001
             # Üstel geri çekilme (60, 120, 240 … sn), deneme sınırında MANUAL_REVIEW (fn_outbox_result)
             db.query("SELECT fn_outbox_result(%s, FALSE, NULL, %s)", (r["queue_id"], str(e)[:500]))
-            breaker.record("GIB_EFATURA", False, str(e))
-            db.log_error("MGX01", "efatura_outbox", str(e), request_ref=str(r["queue_id"]), handling="RETRIED")
-            if not breaker.allow("GIB_EFATURA"):
-                return
+            breaker.record(service, False, str(e))
+            closed[service] = not breaker.allow(service)
+            db.log_error("MGX01", "edocument_outbox", str(e), request_ref=str(r["queue_id"]), handling="RETRIED")
+            continue
+        db.query("UPDATE external_compliance_queue SET document_hash = %s WHERE queue_id = %s", (edoc.digest(payload), r["queue_id"]))
+        db.query("SELECT fn_outbox_result(%s, TRUE, %s)", (r["queue_id"], ref))
+        breaker.record(service, True)
 
 
 JOBS = (  # adlar çağrı anında çözülür (testler işleri değiştirebilsin)
     ("bildirim", lambda: process_notifications()),
-    ("e-Fatura", lambda: process_outbox()),
+    ("e-belge", lambda: process_outbox()),
     ("çekim", lambda: bank.settle_pending()),            # FR-09: yanıtı işlenmemiş banka transferleri
     ("kur", lambda: fx_auto.maybe_fetch()),
     ("hatırlatma", lambda: reminders.maybe_run()),

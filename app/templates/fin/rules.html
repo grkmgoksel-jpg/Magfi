@@ -73,6 +73,38 @@
         <form method="post" action="/finans/kurallar/stopaj/{{ d.obligation_id }}" class="d-inline"><input type="hidden" name="agent" value="{{ 0 if d.is_withholding_agent else 1 }}"><button class="btn btn-sm btn-link p-0 ms-1">Değiştir</button></form>{% endif %}</td></tr>{% endfor %}
     </tbody></table>
   </div></div>
+  <div class="card mb-4" id="obligations"><div class="card-body">
+    <h5 class="card-title">Yükümlülükler</h5>
+    <p class="small text-muted">Tüzel kişiliğin o ülkedeki yükümlülükleri. e-Belge yükümlülüğü yoksa belge kuyruğa yazılmaz, yalnız beyana hazır veri indirilir.</p>
+    <table class="table table-sm align-middle"><thead><tr><th>Ülke</th><th>e-Belge</th><th>Diğer</th><th>Geçerlilik</th></tr></thead><tbody>
+    {% for d in duties %}<tr class="obligation-row"><td>{{ d.name }}{% if entities|length > 1 %}<div class="small text-muted">{{ d.entity }}</div>{% endif %}</td><td>{% if d.einvoice_required %}<code>{{ d.einvoice_format }}</code>{% else %}–{% endif %}</td>
+      <td class="small">{% if d.is_tax_agent %}<div>Vergi acentesi</div>{% endif %}{% if d.is_withholding_agent %}<div>Stopaj sorumlusu</div>{% endif %}{% if d.needs_local_representative %}<div>Yerel temsilci</div>{% endif %}{% if d.interest_policy == 'STANDARD' %}<div>Gecikme bedeli</div>{% endif %}<div class="text-muted">{{ {'RETURN': 'Beyanname', 'PAYMENT_BASED': 'Ödeme esaslı', 'NONE': 'Beyan yok'}[d.filing_method] }}</div></td>
+      <td class="small">{{ d.valid_period.lower|d }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% if can_write %}<form method="post" action="/finans/kurallar/yukumluluk">
+      <div class="row g-2 mb-2"><div class="col"><select name="legal_entity_id" class="form-select form-select-sm" aria-label="Tüzel kişilik">{% for e in entities %}<option value="{{ e.legal_entity_id }}">{{ e.legal_name }}</option>{% endfor %}</select></div>
+        <div class="col"><select name="jurisdiction_id" class="form-select form-select-sm" aria-label="Ülke">{% for c in countries %}<option value="{{ c.jurisdiction_id }}">{{ c.name }}</option>{% endfor %}</select></div></div>
+      {% for n, label in (('einvoice', 'e-Belge yükümlüsü'), ('withholding_agent', 'Stopaj sorumlusu'), ('tax_agent', 'Vergi acentesi'), ('local_rep', 'Yerel temsilci')) %}
+      <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="{{ n }}" value="1" id="ob-{{ n }}"><label class="form-check-label small" for="ob-{{ n }}">{{ label }}</label></div>{% endfor %}
+      <div class="row g-2 my-1"><div class="col"><input name="einvoice_format" list="edoc-formats" class="form-control form-control-sm" placeholder="e-Belge biçimi" aria-label="e-Belge biçimi" maxlength="20">
+        <datalist id="edoc-formats">{% for f in formats %}<option value="{{ f.format_code }}">{{ f.country_code }} · {{ f.description }}</option>{% endfor %}</datalist></div>
+        <div class="col"><select name="filing_method" class="form-select form-select-sm" aria-label="Beyan usulü"><option value="RETURN">Beyanname</option><option value="PAYMENT_BASED">Ödeme esaslı</option><option value="NONE">Beyan yok</option></select></div></div>
+      <div class="row g-2 mb-2 mt-0"><div class="col"><select name="interest_policy" class="form-select form-select-sm" aria-label="Gecikme bedeli"><option value="NO_INTEREST">Gecikme bedeli yok</option><option value="STANDARD">Gecikme bedeli</option></select></div>
+        <div class="col"><input name="valid_from" type="date" class="form-control form-control-sm" aria-label="Başlangıç" required></div></div>
+      <button class="btn btn-primary btn-sm w-100">Yükümlülüğü kaydet</button>
+    </form>
+    <h6 class="mt-4">Tüzel kişiliğin adresi</h6>
+    <p class="small text-muted">Romanya ve Suudi Arabistan belgelerinde zorunludur.</p>
+    <form method="post" action="/finans/kurallar/adres">
+      <select name="legal_entity_id" class="form-select form-select-sm mb-2" aria-label="Tüzel kişilik">{% for e in entities %}<option value="{{ e.legal_entity_id }}">{{ e.legal_name }}</option>{% endfor %}</select>
+      {% set ad = entities[0].address or {} if entities else {} %}
+      <div class="mb-2"><input name="street" class="form-control form-control-sm" placeholder="Cadde ve numara" aria-label="Cadde ve numara" value="{{ ad.street or '' }}" maxlength="70" required></div>
+      <div class="row g-2 mb-2"><div class="col"><input name="city" class="form-control form-control-sm" placeholder="Şehir" aria-label="Şehir" value="{{ ad.city or '' }}" maxlength="35" required></div>
+        <div class="col"><input name="region" class="form-control form-control-sm" placeholder="Bölge" aria-label="Bölge" value="{{ ad.region or '' }}" maxlength="35"></div>
+        <div class="col"><input name="postal_code" class="form-control form-control-sm" placeholder="Posta kodu" aria-label="Posta kodu" value="{{ ad.postal_code or '' }}" maxlength="18"></div></div>
+      <button class="btn btn-outline-primary btn-sm w-100">Adresi kaydet</button>
+    </form>{% endif %}
+  </div></div>
   {% if can_write %}
   <div class="card mb-4"><div class="card-body">
     <h5 class="card-title">Yeni vergi kuralı / sürüm</h5>

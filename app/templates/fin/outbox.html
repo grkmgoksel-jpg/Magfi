@@ -1,13 +1,25 @@
 {% extends "base.html" %}
-{% block title %}e-Fatura{% endblock %}
-{% block heading %}e-Fatura gönderim kuyruğu{% endblock %}
+{% block title %}e-Belge{% endblock %}
+{% block heading %}e-Belge ve beyan kuyruğu{% endblock %}
 {% block content %}
-<div class="alert alert-light border small"><i class="bi bi-info-circle"></i> Fatura, ödemeyle aynı işlemde kuyruğa yazılır; arka plandaki çalışan XML'i üretir, zorunlu alanları kontrol eder ve gönderir. Dış sistem çalışmasa bile ödeme tamamlanır. <b>Test modu:</b> GİB'e gerçek gönderim yapılmaz, kabul referansı <code>TEST-</code> ile başlar.</div>
-<div class="card"><div class="card-body">
-<table class="table table-sm align-middle"><thead><tr><th>#</th><th>Hedef</th><th>Fatura</th><th>Alıcı</th><th class="text-end">Tutar</th><th>Durum</th><th>Deneme</th><th>Dış referans</th><th></th></tr></thead><tbody>
-{% for q in rows %}<tr><td>{{ q.queue_id }}</td><td>{{ q.target_system }}</td><td>{{ q.invoice_number or '' }}</td><td class="small">{{ q.display_name or '' }}</td><td class="text-end">{{ q.gross_amount|money(q.currency_code) if q.gross_amount else '' }}</td>
-<td>{{ badge(q.status)|safe }}</td><td>{{ q.attempts }}/{{ q.max_attempts }}</td><td class="small"><code>{{ q.external_ref or '' }}</code></td>
-<td>{% if q.reference_type == 'INVOICE' %}<a class="btn btn-sm btn-outline-secondary" href="/topluluk/faturalar/{{ q.reference_id }}.xml"><i class="bi bi-filetype-xml"></i></a>{% endif %}</td></tr>
-{% else %}<tr><td colspan="9" class="text-muted">Kuyruk boş.</td></tr>{% endfor %}
-</tbody></table></div></div>
+<div class="alert alert-light border small"><i class="bi bi-info-circle"></i> Fatura ve düzeltme belgesi, ödemeyle aynı işlemde yükümlülük olan her ülkenin kuyruğuna yazılır; arka plandaki çalışan belgeyi ülkenin biçiminde üretir, denetler ve gönderir. Dış sistem çalışmasa bile ödeme tamamlanır. <b>Test modu:</b> otoritelere gerçek gönderim yapılmaz, kabul referansı <code>TEST-</code> ile başlar.</div>
+<div class="card mb-4"><div class="card-body">
+  <h5 class="card-title">Beyana hazır veri</h5>
+  <p class="small text-muted">Yükümlülük olmasa da her biçim indirilebilir. Belgeler ZIP içinde ayrı dosyalardır. Beyan, ay bitince kuyruğa yazılır; veri sonradan değişirse yeni sürümü düzeltme beyanıdır.</p>
+  <form method="get" action="/finans/e-belge/indir" class="row g-2 align-items-end" data-no-busy>
+    <div class="col-md-4"><label class="form-label small" for="bicim">Biçim</label><select id="bicim" name="bicim" class="form-select form-select-sm">{% for f in formats %}<option value="{{ f.format_code }}">{{ f.country }} · {{ f.description }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label small" for="kisilik">Tüzel kişilik</label><select id="kisilik" name="kisilik" class="form-select form-select-sm">{% for e in entities %}<option value="{{ e.legal_entity_id }}">{{ e.legal_name }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label small" for="ay">Dönem</label><input id="ay" name="ay" type="month" value="{{ month }}" class="form-control form-control-sm" required></div>
+    <div class="col-md-3 d-flex gap-2"><button class="btn btn-sm btn-primary"><i class="bi bi-download"></i> İndir</button>
+    {% if can_write %}<button class="btn btn-sm btn-outline-primary" formmethod="post" formaction="/finans/e-belge/beyan">Beyanı kuyruğa yaz</button>{% endif %}</div>
+  </form>
+</div></div>
+<div class="card"><div class="card-body"><div class="table-responsive">
+<table class="table table-sm align-middle"><thead><tr><th>#</th><th>Hedef</th><th>Belge</th><th>Alıcı</th><th class="text-end">Tutar</th><th>Durum</th><th>Deneme</th><th>Dış referans</th><th>Özet</th><th></th></tr></thead><tbody>
+{% for q in rows %}<tr class="queue-row"><td>{{ q.queue_id }}</td><td class="small"><code>{{ q.target_system }}</code></td><td>{{ q.number or '' }}{% if q.reference_type == 'CREDIT_NOTE' %}<div class="small"><span class="badge text-bg-warning">Düzeltme belgesi</span></div>{% elif q.reference_type == 'TAX_DECLARATION' %}<div class="small"><span class="badge text-bg-info">Beyan</span></div>{% endif %}</td><td class="small">{{ q.display_name or '' }}</td><td class="text-end">{{ q.gross|money(q.currency_code) if q.gross else '' }}</td>
+<td>{% if q.superseded_by %}{{ badge('REPLACED')|safe }} <span class="small">#{{ q.superseded_by }}</span>{% else %}{{ badge(q.status)|safe }}{% endif %}{% if q.status == 'PENDING' and q.document_format and q.document_format not in adapters %}<div class="small text-muted">Eklenti bekleniyor</div>{% endif %}</td><td>{{ q.attempts }}/{{ q.max_attempts }}</td><td class="small text-break"><code>{{ q.external_ref or '' }}</code></td><td class="small"><code title="{{ q.hash }}">{{ q.hash[:10] }}</code></td>
+<td class="text-nowrap">{% if q.document_format in adapters %}<a class="btn btn-sm btn-outline-secondary" href="/finans/e-belge/{{ q.queue_id }}/dosya" aria-label="İndir"><i class="bi bi-filetype-xml"></i></a>{% endif %}
+{% if can_write and q.status == 'MANUAL_REVIEW' and q.reference_type in ('INVOICE', 'CREDIT_NOTE') %}<form method="post" action="/finans/e-belge/{{ q.queue_id }}/yeniden" class="d-inline"><button class="btn btn-sm btn-outline-primary">Yeniden gönder</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="10" class="text-muted">Kuyruk boş.</td></tr>{% endfor %}
+</tbody></table></div></div></div>
 {% endblock %}

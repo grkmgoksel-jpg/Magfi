@@ -39,7 +39,7 @@ flowchart LR
 |---|---|
 | 💱 **Çok para birimi** | TCMB kurları otomatik gelir, süresi dolarsa yedek kaynak devreye girer; kur farkı ve makas ayrı kalemde izlenir |
 | 📒 **Çift taraflı defter** | Kayıt silinmez, ters kayıtla düzeltilir; mutabakat, dönem kapanışı ve şifreli denetim izi vardır |
-| 🧾 **Ülkeye göre vergi** | KDV, stopaj, dijital hizmet vergisi ve ters yükümlülük; kurallar geçerlilik tarihli veridir, e-Fatura XML'i üretilir |
+| 🧾 **Ülkeye göre vergi** | KDV, stopaj, dijital hizmet vergisi ve ters yükümlülük; kurallar geçerlilik tarihli veridir; beş ülkenin e-belgesi, stopaj beyanı ve SAF-T verisi üretilir |
 | 📣 **Reklam teklifi ve takip** | Vitrinden topluluk seçme, teklif, kabul, yayın ve tıklama sayımı; ödeme onayla emanetten yapılır |
 | 🤖 **Telegram botu** | Bildirim, teklife düğmeyle karar, yayın doğrulama ve onaylı şifresiz giriş |
 | 🛡️ **Güvenlik ve uyum** | Çekimde doğrulama kodu, kimlik belgesi eşiği, yaptırım ve şüpheli işlem kontrolü, kişisel veri başvuruları |
@@ -162,7 +162,7 @@ Hepsinin şifresi `demo1234`.
 | `topluluk` | Topluluk sahibi (TR, TRY) | Kazançlar, reklam teklifleri (kabul / red / yayın), para çekme (2FA), faturalar |
 | `bucharest` | Topluluk sahibi (Romanya, RON) | Kur dönüşümüyle gelen kazanç |
 | `mexico` | Topluluk sahibi (Meksika, MXN) | WhatsApp kanalı, kodla doğrulama, CLABE ile çekim |
-| `finans` | Finans | Kurlar, vergi ve komisyon, yevmiye, mutabakat, dönemler, raporlar, e-Fatura |
+| `finans` | Finans | Kurlar, vergi ve komisyon, yevmiye, mutabakat, dönemler, raporlar, e-Belge |
 | `admin` | Platform yöneticisi | Yönetim özeti, topluluk doğrulama, hata günlüğü, denetim izi ve tüm finans ekranları (yevmiye düzeltmesi dışında salt okunur) |
 | `denetci` | Denetçi (salt okunur) | Finans ekranları ve denetim izi; hiçbir kaydı değiştiremez (403) |
 
@@ -273,6 +273,7 @@ python tests/test_telegram_login.py   # S29 Telegram ile giriş: imza ve 24 saat
 python tests/test_telegram_workers.py # Telegram ile giriş ve onay adımı iki sunucu sürecinde (Telegram taklit edilir; veritabanı gerekir, sunucu kapalıyken)
 python tests/test_fx_auto.py        # otomatik kur çekme takvimi ve tekrar deneme (ağ ve veritabanı gerekmez)
 python tests/test_efatura_xsd.py    # e-Fatura XSD doğrulaması (sunucu ve veritabanı gerekmez)
+python tests/test_edoc.py           # ülke e-belge eklentileri, kuyruk işçisi S8 ve S13 (sunucu ve veritabanı gerekmez)
 python tests/test_vies.py           # KDV numarası doğrulaması (VIES taklit edilir, ağ gerekmez)
 python tests/test_sanctions.py      # FR-36 yaptırım taraması (sağlayıcı taklit edilir, ağ gerekmez)
 python tests/test_cookies.py        # çerezler: http'de Secure yok, https'te var (ağ ve veritabanı gerekmez)
@@ -335,6 +336,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_entity_selection.sql      # FR-5
 psql -U postgres -d magfi_test -f tests/db/99_9_fraud_topup_hold.sql      # FR-38 yüklemenin Beklemede tutulması
 psql -U postgres -d magfi_test -f tests/db/99_9_limit_fee_rules.sql   # FR-57 limit ve ücret kuralı, FR-10 iade ücreti (S20)
 psql -U postgres -d magfi_test -f tests/db/99_9_partial_corrections.sql  # FR-49, FR-11 kısmi düzeltme, ters ibrazda vergi (S20)
+psql -U postgres -d magfi_test -f tests/db/99_9_edocuments.sql  # FR-41, FR-33 e-belge ve beyan kuyruğu, yükümlülük (S8, S13)
 psql -U postgres -d magfi_test -f tests/db/99_9_payout_alarm_notifications.sql  # FR-54, NFR-13 hakediş ve alarm bildirimleri
 psql -U postgres -d magfi_test -f tests/db/99_9_psp_fees.sql              # FR-55 PSP ücretleri
 psql -U postgres -d magfi_test -f tests/db/99_9_refund_credit_notes.sql   # FR-10, FR-49 iadenin düzeltme belgesi
@@ -403,7 +405,7 @@ Uygulama yoğunlukta çökmez, kontrollü yavaşlar (`app/guard.py`):
 | Veritabanı havuzu (`DB_POOL_MAX`, `DB_POOL_TIMEOUT`) | Havuz doluysa 500 hatası yerine yine 503. |
 | Sorgu zaman aşımı (`DB_STATEMENT_TIMEOUT_MS`) | Kaçak bir sorgu bağlantıyı tutup havuzu tüketemez. |
 | Giriş sınırı (`LOGIN_PER_MINUTE`) | IP başına dakikada 30 giriş denemesi, fazlası 429. Hesap başına 15 dakikada 5 hatalı deneme kilidi ayrıca vardır. |
-| Çoklu işçi süreci (`--workers` / `WEB_CONCURRENCY`) | Kapasite çekirdek sayısıyla büyür. Bildirim, e-Fatura, kur ve Telegram işleri PostgreSQL danışma kilidiyle seçilen **tek lider süreçte** çalışır; bildirimler çift gitmez, lider düşerse diğeri devralır. |
+| Çoklu işçi süreci (`--workers` / `WEB_CONCURRENCY`) | Kapasite çekirdek sayısıyla büyür. Bildirim, e-belge, kur ve Telegram işleri PostgreSQL danışma kilidiyle seçilen **tek lider süreçte** çalışır; bildirimler çift gitmez, lider düşerse diğeri devralır. |
 | Olay döngüsü | Her istekteki oturum sorgusu iş parçacığı havuzunda çalışır; sunucunun tek olay döngüsünü kilitlemez. |
 | Statik dosyalar | Adresler içerik özetiyle sürümlenir (`?v=…`); tarayıcı bir yıl önbellekte tutar, dosya değişince adres de değişir. Sayfa, CSS ve JS gzip ile sıkıştırılır (Bootstrap CSS 227 KB → ~31 KB). |
 | Veritabanı gidiş-dönüşü | Denetim/şifreleme anahtarları bağlantı açılırken bir kez yazılır. Kullanıcısız okumalar autocommit çalışır: BEGIN/COMMIT yok, bağlantı yalnız sorgu süresince tutulur. Finans özetindeki mutabakat sayımı 30 sn önbellekte (mutabakat sayfası hep canlı). Hata mesajları önbellekte. |
@@ -544,9 +546,9 @@ app/
   main.py            giriş, kayıt, profil, Telegram ile giriş, reklam takip bağlantısı (/r/<kod>)
   routes/            advertiser.py · owner.py · finance.py · admin.py
   access.py          rol → sayfa tablosu (menü ve erişim izni buradan)
-  services/          efatura.py (UBL-TR XML + ubl_tr_*.xsd doğrulaması) · transfer.py (TCMB XML, PSP ekstresi, xlsx)
+  services/          edoc/ (ülke e-belge ve beyan eklentileri) · efatura.py (UBL-TR XML + ubl_tr_*.xsd doğrulaması) · transfer.py (TCMB XML, PSP ekstresi, xlsx)
                      fx_auto.py (TCMB + ECB kurları ve Frankfurter API piyasa kurunun otomatik çekilmesi)
-  notify.py          bildirim + e-Fatura outbox çalışanı (+ otomatik kur)
+  notify.py          bildirim + e-belge outbox çalışanı (+ otomatik kur)
   telegram_bot.py    bot: hesap bağlama, /bakiye, Telegram ile giriş, topluluk sahipliği doğrulama,
                      teklif Kabul/Reddet düğmeleri, takip bağlantılı gönderiden yayın doğrulama
   db.py              transaction, SERIALIZABLE + 3 kez yeniden deneme, SQLSTATE → Türkçe mesaj, hata günlüğü,
@@ -626,6 +628,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 555 günlük/aylık limit, ülke ve segmente göre kural seçimi, çekim ve iade ücreti (FR-57, FR-10)
 560 bankanın geri çevirdiği çekim: Başarısız durumu, ters kayıt, bildirim (FR-09)
 565 kısmi düzeltme, ters ibrazda vergi ve fatura düzeltmesi, borcun yeni hakedişten mahsubu (FR-49, FR-11)
+570 ülke e-belge biçimleri, yükümlülüğe göre kuyruk, stopaj beyanı ve SAF-T verisi, yükümlülük tanımı (FR-41, FR-33)
 ```
 
 </details>
@@ -669,7 +672,9 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
 | DR-13 / FR-20 gerçekleşmemiş kambiyo farkı (açık FX_CLEARING pozisyonunun güncel kurla değeri; yalnız rapor, deftere yazılmaz) | Finans → Raporlar → *Kambiyo farkı*, `v_fx_difference`, `tests/db/98_fx_difference.sql` |
 | FR-06, FR-15–17, FR-22, FR-28 komisyon, kur, KDV | Yayını onayla, `fn_payout_quote` (önizleme ve ödeme aynı hesap), `fn_campaign_payout`, `fn_fx_rate` |
 | FR-60 şüpheli işlem kuralları: 72 saatte yüklenen paranın çekilmesi (doğrudan ya da tek sahip üzerinden, eşik 0,80), 24 saatte 3 farklı banka hesabına çekim → vaka ve uyum ekibine bildirim; STR yükü yapılı ve şifreli | Yönetim → Şüpheli işlemler, `fraud_rule`, `fn_aml_check_withdrawal`, `fn_aml_str_payload`, `tests/db/99_8_2_aml_rules_str.sql` |
-| FR-43, FR-41, FR-67 boşluksuz fatura, e-Fatura outbox, XML | Faturalar, e-Fatura sayfası |
+| FR-43, FR-67 boşluksuz fatura, e-Fatura XML | Faturalar |
+| FR-41, S8, S13 beyana hazır veri ve outbox: TR e-Fatura/e-Arşiv ve stopaj beyanı, BR NFS-e, RO e-Factura ve SAF-T, KZ ESF, SA FATOORA. Fatura ve düzeltme belgesi, yükümlülük olan ülkenin kuyruğuna ödemeyle aynı işlemde yazılır; yükümlülük yoksa veri yalnız indirilir. Her biçim ayrı eklentidir; eklentisi olmayan biçim kuyrukta bekler | Finans → e-Belge, `app/services/edoc/`, `edocument_format`, `fn_edocument_data`, `fn_declaration_enqueue`, `tests/test_edoc.py`, 570-a…f |
+| FR-33 tüzel kişiliğin ülkedeki yükümlülükleri (vergi acentesi, stopaj, yerel temsilci, e-belge, gecikme bedeli), geçerlilik tarihli | Finans → Kurallar → Yükümlülükler, `fn_obligation_set`, 570-a |
 | FR-49 / DR-25 düzeltme belgesi: yayın ödemesi ters çevrilince faturaya ve ters kayda bağlı credit note, `fn_next_document_number` ile boşluksuz numara; ödemenin bir kısmı da düzeltilir (S20: 10.000'in 2.000'i), vergi oranı kadar ters satırla düzelir, özgün belge değişmez | Finans → Yevmiye → *Kısmi düzeltme*, Topluluk → Faturalar (Düzeltme belgesi), `fn_payout_correct`, `fn_credit_note_issue`, `tests/db/99_2_credit_note.sql`, `tests/db/99_9_partial_corrections.sql` |
 | FR-66 TCMB XML, PSP ekstresi xlsx/csv | Kurlar, Mutabakat |
 | Kurların otomatik güncellenmesi (iş günleri 15:45 sonrası, saatlik yeniden deneme, süre dolmadan uyarı) | `services/fx_auto.py`, Finans özeti, Kurlar |
@@ -723,8 +728,12 @@ Prototipin neyi yapmadığını açıkça yazıyoruz; konu başlığına tıklay
 <summary><b>Ödeme, belge ve iade</b></summary>
 
 - Ödeme sağlayıcısı ve banka transferi **test modundadır**; gerçek para hareketi yoktur.
-- e-Fatura XML'i UBL-TR yapısında **temel alanlarla** üretilir ve bu alanları kapsayan yerel XSD ile doğrulanır (resmî GİB şema paketi değildir); GİB'e gerçek gönderim yapılmaz (kabul referansı `TEST-…`). Brezilya ve Romanya e-belgeleri tasarım aşamasındadır.
-- Yayın ödemesi ters çevrildiğinde defter, bakiye ve vergi satırı düzelir; kesilmiş komisyon faturası için düzeltme belgesi (credit note, MGI serisi) otomatik ve boşluksuz numarayla düzenlenir. Kısmi düzeltmede belge yalnız o kısım içindir ve parçaların toplamı faturayı aşamaz (565). Düzeltme belgesi e-Fatura kuyruğuna gönderilmez; GİB'e iade faturası iletimi tasarım aşamasındadır. Her onaylı yüklemeye bakiye yükleme belgesi (MGB serisi) düzenlenir; bakiye iadesinde (FR-10) bu belgeye bağlı düzeltme belgesi (MGI serisi) her kısmi iade için ayrıca düzenlenir. Bakiye kısmında KDV yoktur (ön ödeme); hizmet bedeli için ayrıca KDV hesaplanmaz. Çekim kayıtları ters çevrilemez, kendi iptal akışını kullanır.
+- e-Fatura XML'i UBL-TR yapısında **temel alanlarla** üretilir ve bu alanları kapsayan yerel XSD ile doğrulanır (resmî GİB şema paketi değildir); GİB'e gerçek gönderim yapılmaz (kabul referansı `TEST-…`).
+- Diğer ülkelerin belgeleri de imzalanmaz ve gönderilmez. NFS-e (DPS ve iptal olayı), SAF-T ve UBL çıktıları geliştirme sırasında resmî XSD
+  şemalarıyla doğrulandı; şemalar depoda değildir, testler yapıyı denetler. RO e-Factura'nın CIUS-RO iş kuralları, FATOORA'nın imza ve
+  clearance adımı ile IS ESF alan adları resmî bir araçla doğrulanmadı. Stopaj beyanı beyana hazır XML'dir, GİB'in beyanname dosyası değildir;
+  SAF-T'de hesap ve vergi kodları ANAF listelerine eşlenmez; NFS-e'de IBS/CBS alanları yazılmaz.
+- Yayın ödemesi ters çevrildiğinde defter, bakiye ve vergi satırı düzelir; kesilmiş komisyon faturası için düzeltme belgesi (credit note, MGI serisi) otomatik ve boşluksuz numarayla düzenlenir. Kısmi düzeltmede belge yalnız o kısım içindir ve parçaların toplamı faturayı aşamaz (565). Düzeltme belgesi de ülkenin e-belge kuyruğuna yazılır (570): Türkiye'de özgün faturaya bağlı iade faturası, Brezilya'da iptal olayı ya da yerine geçen NFS-e. Her onaylı yüklemeye bakiye yükleme belgesi (MGB serisi) düzenlenir; bakiye iadesinde (FR-10) bu belgeye bağlı düzeltme belgesi (MGI serisi) her kısmi iade için ayrıca düzenlenir. Bakiye kısmında KDV yoktur (ön ödeme); hizmet bedeli için ayrıca KDV hesaplanmaz. Çekim kayıtları ters çevrilemez, kendi iptal akışını kullanır.
 - Hakediş itirazı (FR-54) yalnız topluluk sahibinin payını geri alır: komisyon, komisyon faturası, KDV ve stopaj değişmez
   (gerekirse ayrıca ters kayıt ve düzeltme belgesi gerekir). Geri alınan tutar kampanya emanetine döner; kampanya bitmişse
   reklamverene iadesi emanet kapanış akışına kalır. Hakediş serbest kalınca ve itirazla geri alınınca topluluk sahibine
@@ -773,7 +782,7 @@ Prototipin neyi yapmadığını açıkça yazıyoruz; konu başlığına tıklay
   anonimleştirmede silinir). IBAN ayrı tutulmaz, son tamamlanan çekimin banka hesabından alınır; çekimi olmayan satıcının
   satırı "Eksik" görünür ve yine raporlanır. Kazanç işlemin para birimindedir; EUR karşılığı yalnız alt sınır için yıl sonu TCMB kurlarıyla
   hesaplanır, kur bulunamazsa satıcı ihtiyatla raporlanır. Ters çevrilmiş yayın ödemeleri kazanca girmez; gönderilmiş
-  beyanın düzeltilmesi yoktur. `DAC7` kuyruğundaki kayıtlar dış sisteme iletilmez (outbox işçisi yalnız e-Fatura işler).
+  beyanın düzeltilmesi yoktur. `DAC7` kuyruğundaki kayıtlar dış sisteme iletilmez (eklentisi yoktur; kayıt beklemede kalır).
   AB B2B raporu müşterinin AB ülkesinde olmasına bakar; Magfi'nin tüzel kişiliği Türkiye'de olduğundan iki tarafın da
   AB'de olduğu "AB içi" ayrımı yapılmaz.
 - Şirketler arası işlem (FR-62) tek para biriminde kaydedilir; iki tüzel kişiliğin fonksiyonel para birimi farklıysa

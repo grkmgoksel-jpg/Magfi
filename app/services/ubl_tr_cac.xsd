@@ -8,6 +8,8 @@
   <xs:import namespace="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2" schemaLocation="ubl_tr_cbc.xsd"/>
 
   <xs:complexType name="Named"><xs:sequence><xs:element ref="cbc:Name"/></xs:sequence></xs:complexType>
+  <xs:element name="InvoiceDocumentReference"><xs:complexType><xs:sequence><xs:element ref="cbc:ID"/><xs:element ref="cbc:IssueDate"/></xs:sequence></xs:complexType></xs:element>
+  <xs:element name="BillingReference"><xs:complexType><xs:sequence><xs:element ref="InvoiceDocumentReference"/></xs:sequence></xs:complexType></xs:element>
   <xs:element name="PartyIdentification"><xs:complexType><xs:sequence><xs:element ref="cbc:ID"/></xs:sequence></xs:complexType></xs:element>
   <xs:element name="PartyName" type="Named"/>
   <xs:element name="Country" type="Named"/>
