@@ -24,6 +24,7 @@ from .routes import admin, advertiser, finance, owner
 from .web import Redirect, redirect, render, require
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)   # INFO'da her isteğin adresini yazar; Telegram adresinde bot anahtarı var
 stop = threading.Event()
 
 

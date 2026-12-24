@@ -27,8 +27,8 @@ sys.path.insert(0, str(ROOT))
 
 if __name__ != "__main__":
     # Sunucu süreçleri bu dosyayı uygulama modülü olarak yükler: tek fark, bot sahte Telegram'a bağlanır.
-    from app import notify, telegram_bot
-    telegram_bot.API = os.environ["SAHTE_TELEGRAM"] + "/bot{token}/{method}"
+    from app import notify, telegram_api
+    telegram_api.API = os.environ["SAHTE_TELEGRAM"] + "/bot{token}/{method}"
     notify.worker = lambda stop: None   # bildirim işçisi gerçek Telegram adresine istek atmasın
     from app.main import app  # noqa: F401
 

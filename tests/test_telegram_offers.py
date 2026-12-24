@@ -4,6 +4,7 @@ Kullanım:  python tests/test_telegram_offers.py
 
 Gerçek veritabanıyla uçtan uca akış duman testindedir (bot simülasyonu); burada Telegram ve veritabanı taklit edilir.
 """
+import logging
 import pathlib
 import sys
 
@@ -13,7 +14,8 @@ for _s in (sys.stdout, sys.stderr):
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from app import db, main, notify, telegram_bot  # noqa: E402
+import httpx  # noqa: E402
+from app import db, main, notify, telegram_api, telegram_bot  # noqa: E402
 from app.config import settings  # noqa: E402
 
 results = []
@@ -148,7 +150,7 @@ check("diğer bildirimlerde düğme yok", notify.offer_buttons("PAYOUT_RECEIVED"
       and notify.offer_buttons("OFFER_RECEIVED", None, None, "tr") is None)
 
 posted = []
-real_post, real_token = notify.httpx.post, settings.telegram_bot_token
+real_post, real_token = telegram_api.httpx.post, settings.telegram_bot_token
 
 
 class Resp:
@@ -158,13 +160,51 @@ class Resp:
 
 try:
     settings.telegram_bot_token = "test:token"
-    notify.httpx.post = lambda url, json=None, timeout=None: posted.append(json) or Resp()
+    telegram_api.httpx.post = lambda url, json=None, timeout=None: posted.append(json) or Resp()
     notify.send("TELEGRAM", "12345", "Yeni teklif", buttons=b)
     check("Telegram mesajı düğmeleri reply_markup olarak taşır", posted and posted[0]["reply_markup"] == {"inline_keyboard": b}, posted)
     notify.send("TELEGRAM", "12345", "Bilgi")
     check("düğmesiz mesajda reply_markup yok", "reply_markup" not in posted[1])
 finally:
-    notify.httpx.post, settings.telegram_bot_token = real_post, real_token
+    telegram_api.httpx.post, settings.telegram_bot_token = real_post, real_token
+
+# ---------- Bot anahtarı ne hata metnine ne sunucu günlüğüne geçer ----------
+SECRET = "123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw_x"
+seen, records = [], []
+
+
+class Grab(logging.Handler):
+    def emit(self, record):
+        records.append(self.format(record))
+
+
+def answer(request):
+    seen.append(str(request.url))
+    return httpx.Response(403 if "sendMessage" in str(request.url) else 200, json={"ok": True, "result": []})
+
+
+grab = Grab()
+logging.getLogger().addHandler(grab)
+errors = []
+try:
+    settings.telegram_bot_token = SECRET
+    fake = httpx.Client(transport=httpx.MockTransport(answer))
+    telegram_api.httpx.post = fake.post
+    telegram_bot._call("getUpdates")
+    for call in (lambda: notify.send("TELEGRAM", "1", "x"), lambda: telegram_bot._call("sendMessage", chat_id=1)):
+        try:
+            call()
+        except httpx.HTTPStatusError as e:
+            errors.append(str(e))
+            logging.getLogger("magfi.test").exception("gönderilemedi")
+finally:
+    logging.getLogger().removeHandler(grab)
+    telegram_api.httpx.post, settings.telegram_bot_token = real_post, real_token
+check("istek gerçekten bot anahtarıyla gitti", len(seen) == 3 and all(SECRET in u for u in seen), len(seen))
+check("Telegram hatası durum kodunu söyler, bot anahtarını içermez",
+      len(errors) == 2 and all("403" in e and SECRET not in e for e in errors), errors)
+check("sunucu günlüğünde (istek satırı ve hata izi) bot anahtarı yok",
+      len(records) >= 2 and not any(SECRET in r for r in records), len(records))
 
 # ---------- Tıklama sayımı: insan mı bot mu ----------
 humans = ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1",

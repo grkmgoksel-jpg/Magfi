@@ -19,11 +19,10 @@ import zoneinfo
 
 import httpx
 
-from . import db
+from . import db, telegram_api
 from .config import settings
 
 log = logging.getLogger("magfi.telegram")
-API = "https://api.telegram.org/bot{token}/{method}"
 
 
 def new_login_token(ip=None, user_agent=""):
@@ -52,9 +51,7 @@ def client_label(user_agent):
 
 
 def _call(method, **params):
-    r = httpx.post(API.format(token=settings.telegram_bot_token, method=method), json=params, timeout=40)
-    r.raise_for_status()
-    return r.json()
+    return telegram_api.post(method, params, timeout=40).json()
 
 
 class ChatCheckError(Exception):

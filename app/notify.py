@@ -15,9 +15,8 @@ import uuid
 from collections import deque
 from email.message import EmailMessage
 
-import httpx
 
-from . import db
+from . import db, telegram_api
 from .config import settings
 from .services import alarms, breaker, fx_auto, reminders, sanctions
 
@@ -110,8 +109,7 @@ def send(channel, address, text, subject="Magfi bildirimi", account=None, button
         body = {"chat_id": address, "text": text}
         if buttons:  # Telegram satır içi düğmeleri: [[{"text": …, "callback_data": …}, …]]
             body["reply_markup"] = {"inline_keyboard": buttons}
-        r = httpx.post(f"https://api.telegram.org/bot{settings.telegram_bot_token}/sendMessage", json=body, timeout=10)
-        r.raise_for_status()
+        telegram_api.post("sendMessage", body, timeout=10)
         return "TELEGRAM_BOT"
     if channel == "EMAIL" and settings.smtp_host:
         msg = EmailMessage()
