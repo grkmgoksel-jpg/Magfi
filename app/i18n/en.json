@@ -1474,5 +1474,8 @@
 "Tüzel kişiliğin ülkesi": "Legal entity's country",
 "gösterim ülkesi": "impression country",
 "reklamverenin ülkesi": "advertiser's country",
-"tüzel kişiliğin ülkesi": "legal entity's country"
+"tüzel kişiliğin ülkesi": "legal entity's country",
+"Yalnız stopaj (WHT) üstlenilebilir.": "Only withholding tax (WHT) can be borne by Magfi.",
+"Magfi üstlenir (brüte iblağ)": "borne by Magfi (grossed up)",
+"Stopajı Magfi üstlenir; brüt = net ÷ (1 − oran)": "Magfi bears the withholding tax; gross = net ÷ (1 − rate)"
 }

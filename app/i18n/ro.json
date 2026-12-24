@@ -1474,5 +1474,8 @@
 "Tüzel kişiliğin ülkesi": "Țara entității juridice",
 "gösterim ülkesi": "țara afișării",
 "reklamverenin ülkesi": "țara agentului de publicitate",
-"tüzel kişiliğin ülkesi": "țara entității juridice"
+"tüzel kişiliğin ülkesi": "țara entității juridice",
+"Yalnız stopaj (WHT) üstlenilebilir.": "Magfi poate suporta numai impozitul reținut la sursă (WHT).",
+"Magfi üstlenir (brüte iblağ)": "suportat de Magfi (brutizat)",
+"Stopajı Magfi üstlenir; brüt = net ÷ (1 − oran)": "Magfi suportă impozitul reținut; brut = net ÷ (1 − cotă)"
 }

@@ -1474,5 +1474,8 @@
 "Tüzel kişiliğin ülkesi": "País de la entidad jurídica",
 "gösterim ülkesi": "país de la impresión",
 "reklamverenin ülkesi": "país del anunciante",
-"tüzel kişiliğin ülkesi": "país de la entidad jurídica"
+"tüzel kişiliğin ülkesi": "país de la entidad jurídica",
+"Yalnız stopaj (WHT) üstlenilebilir.": "Magfi solo puede asumir la retención (WHT).",
+"Magfi üstlenir (brüte iblağ)": "a cargo de Magfi (elevado al bruto)",
+"Stopajı Magfi üstlenir; brüt = net ÷ (1 − oran)": "Magfi asume la retención; bruto = neto ÷ (1 − tipo)"
 }

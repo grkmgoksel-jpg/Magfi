@@ -1272,6 +1272,13 @@ fin.post("/finans/kurallar/yuvarlama", data={"jurisdiction_id": kz_id, "mode": "
 r = fin.post("/finans/kurallar/teklif-suresi", data={"seconds": "120"})
 check("kur teklifi süresi parametredir (FR-53)", "Teklif süresi güncellendi" in flash(r) and 'value="120"' in fin.get("/finans/kurallar").text, flash(r))
 fin.post("/finans/kurallar/teklif-suresi", data={"seconds": "60"})
+RULE = {"rule_code": "ZZ-TEST", "jurisdiction_id": COUNTRY["MX"], "rate": "10", "valid_from": "2099-01-01", "valid_to": "2099-02-01"}
+r = fin.post("/finans/kurallar/vergi", data={**RULE, "tax_type": "VAT", "tax_class": "LINE", "borne_by_payer": "true"})
+check("vergi kuralı: yalnız stopaj üstlenilebilir (FR-27)", "Yalnız stopaj" in flash(r), flash(r))
+r = fin.post("/finans/kurallar/vergi", data={**RULE, "tax_type": "VAT", "tax_class": "LINE", "place_of_supply_basis": "IMPRESSION_COUNTRY"})
+check("vergi kuralı: hizmetin yeri yalnız dönemsel vergide değişir (FR-59)", "Hizmetin yeri yalnız" in flash(r), flash(r))
+r = fin.post("/finans/kurallar/vergi", data={**RULE, "tax_type": "WHT", "tax_class": "LINE", "borne_by_payer": "true"})
+check("vergi kuralı: üstlenilen stopaj kuralı eklenir ve listede görünür", "ZZ-TEST" in flash(r) and "Magfi üstlenir (brüte iblağ)" in fin.get("/finans/kurallar").text, flash(r))
 check("denetçi teklif süresini değiştiremez (403)", aud.post("/finans/kurallar/teklif-suresi", data={"seconds": "120"}).status_code == 403)
 
 appdb.pool.close()

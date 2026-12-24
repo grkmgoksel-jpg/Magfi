@@ -1474,5 +1474,8 @@
 "Tüzel kişiliğin ülkesi": "Заңды тұлғаның елі",
 "gösterim ülkesi": "көрсетілім елі",
 "reklamverenin ülkesi": "жарнама берушінің елі",
-"tüzel kişiliğin ülkesi": "заңды тұлғаның елі"
+"tüzel kişiliğin ülkesi": "заңды тұлғаның елі",
+"Yalnız stopaj (WHT) üstlenilebilir.": "Magfi тек төлем көзінен ұсталатын салықты (WHT) өзіне ала алады.",
+"Magfi üstlenir (brüte iblağ)": "Magfi көтереді (брутто сомаға келтіріледі)",
+"Stopajı Magfi üstlenir; brüt = net ÷ (1 − oran)": "Ұсталатын салықты Magfi көтереді; брутто = нетто ÷ (1 − мөлшерлеме)"
 }

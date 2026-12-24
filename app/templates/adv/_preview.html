@@ -5,7 +5,7 @@
   {% for t in p.taxes if t.tax_type != 'WHT' %}<div class="d-flex justify-content-between text-muted">
     {% if t.reason_code == 'REVERSE_CHARGE' %}<span>· KDV yok: ters yükümlülük</span><span>{{ 0|money(p.cur) }}</span>
     {% else %}<span>· içindeki {{ TAX_TR.get(t.tax_type, t.tax_type) }} (%{{ t.rate|percent }})</span><span>{{ t.amount|money(p.cur) }}</span>{% endif %}</div>{% endfor %}
-  {% for t in p.taxes if t.tax_type == 'WHT' and t.amount %}<div class="d-flex justify-content-between text-muted"><span>Stopaj (%{{ t.rate|percent }})</span><span>−{{ t.amount|money(p.cur) }}</span></div>{% endfor %}
+  {% for t in p.taxes if t.tax_type == 'WHT' and t.amount and not t.borne %}<div class="d-flex justify-content-between text-muted"><span>Stopaj (%{{ t.rate|percent }})</span><span>−{{ t.amount|money(p.cur) }}</span></div>{% endfor %}
   {% if p.fx %}<div class="d-flex justify-content-between text-muted"><span>Kur {{ p.cur }}/{{ p.local_cur }}</span><span>{{ p.fx|money(None, 4) }}</span></div>{% endif %}
   {% if p.spread %}<div class="d-flex justify-content-between text-muted"><span>Kur makası (%{{ p.spread_rate|percent }})</span><span>−{{ p.spread|money(p.local_cur) }}</span></div>{% endif %}
   <hr class="my-1"><div class="d-flex justify-content-between"><span>Topluluk sahibine geçecek</span><b class="text-success">{{ p.share_local|money(p.local_cur) }}</b></div>

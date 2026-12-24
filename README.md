@@ -341,6 +341,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_rounding_commission.sql  # NFR-0
 psql -U postgres -d magfi_test -f tests/db/99_9_tax_connection_points.sql  # FR-21, FR-24, FR-31 (S27)
 psql -U postgres -d magfi_test -f tests/db/99_9_fx_quote.sql  # FR-53 kur teklifi (S24)
 psql -U postgres -d magfi_test -f tests/db/99_9_place_of_supply.sql  # FR-59 hizmetin yeri (S27)
+psql -U postgres -d magfi_test -f tests/db/99_9_wht_gross_up.sql  # FR-27 brüte iblağ
 psql -U postgres -d magfi_test -f tests/db/99_9_payout_alarm_notifications.sql  # FR-54, NFR-13 hakediş ve alarm bildirimleri
 psql -U postgres -d magfi_test -f tests/db/99_9_psp_fees.sql              # FR-55 PSP ücretleri
 psql -U postgres -d magfi_test -f tests/db/99_9_refund_credit_notes.sql   # FR-10, FR-49 iadenin düzeltme belgesi
@@ -637,6 +638,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 580 işlemde tarafların ülkesi ve statüsü, vergi tarihi ülkenin gününden, belediye düzeyinde vergi kuralı (FR-21, FR-24, FR-31)
 585 süreyle kilitlenen kur teklifi (FR-53)
 590 hedef ülkeler, gösterimlerin ülke dağılımı, DHV'de hizmetin yeri (FR-59)
+595 Magfi'nin üstlendiği stopajda brüte iblağ (FR-27)
 ```
 
 </details>

@@ -1474,5 +1474,8 @@
 "Tüzel kişiliğin ülkesi": "دولة الكيان القانوني",
 "gösterim ülkesi": "دولة الظهور",
 "reklamverenin ülkesi": "دولة المعلن",
-"tüzel kişiliğin ülkesi": "دولة الكيان القانوني"
+"tüzel kişiliğin ülkesi": "دولة الكيان القانوني",
+"Yalnız stopaj (WHT) üstlenilebilir.": "لا يمكن لـ Magfi تحمّل سوى ضريبة الاستقطاع (WHT).",
+"Magfi üstlenir (brüte iblağ)": "تتحمله Magfi (مع إجمال المبلغ)",
+"Stopajı Magfi üstlenir; brüt = net ÷ (1 − oran)": "تتحمل Magfi ضريبة الاستقطاع؛ الإجمالي = الصافي ÷ (1 − النسبة)"
 }
