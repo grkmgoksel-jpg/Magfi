@@ -264,7 +264,7 @@ Sunum ya da video için, yaklaşık 6 dakika.
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 394 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 459 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
 python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpları, sağdan sola CSS (sunucu gerekmez)
 python tests/test_perf.py           # performans: statik önbellek ve gzip, sorgu planı ve ısıtma, TCMB süre bütçesi (sunucu gerekmez)
 python tests/test_telegram_offers.py  # bot: Kabul/Reddet ve giriş onayı düğmeleri, takip bağlantılı gönderi, tıklama sayımında bot ayrımı
@@ -357,7 +357,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_withdrawal_failed.sql   # FR-09 
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
 Windows ve Linux'ta Python 3.11 ve 3.13 ile (macOS'ta otomatik test koşmaz); `tests/db/` altındaki SQL testleri Linux'ta demo verisi olmayan
-boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); uçtan uca test (şema + demo verisi + 394 kontrol) Linux ve
+boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); uçtan uca test (şema + demo verisi + 459 kontrol) Linux ve
 Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görünür.
 
 > Duman testi Telegram botunu da sınar: kanal gönderisi botun kendi koduyla (`telegram_bot.handle_post`) gerçek
