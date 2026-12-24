@@ -1,24 +1,89 @@
-# Magfi · Çok para birimli reklam pazaryeri
+<div align="center">
+
+<img src="app/static/logo.svg" width="88" alt="Magfi logosu">
+
+# Magfi
+
+**Çok para birimli reklam pazaryeri ve finans uygulaması**
+
+Telegram ve WhatsApp topluluklarında reklam veren firmalarla topluluk sahiplerini buluşturur.
 
 [![Testler](https://github.com/grkmgoksel-jpg/Magfi/actions/workflows/testler.yml/badge.svg)](https://github.com/grkmgoksel-jpg/Magfi/actions/workflows/testler.yml)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
+![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![Windows · macOS · Linux](https://img.shields.io/badge/sistem-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-4F46E5)
-![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)
+![115/115 gereksinim](https://img.shields.io/badge/gereksinim-115%2F115-16A34A)
 
-Telegram ve WhatsApp topluluklarında reklam veren firmalarla topluluk sahiplerini buluşturan platformun finans uygulaması.
+[Hızlı başlangıç](#hızlı-başlangıç) · [Ekranlar](#ekranlar) · [Demo akışı](#3-demo-akışı) · [Testler](#4-testler) · [Gereksinimler](#8-gereksinimlerin-karşılığı) · [Sınırlar](#9-sınırlar)
+
+<img src="docs/ekran/10_reklamveren_ozet.png" width="820" alt="Reklamveren özeti">
+
+</div>
+
 Reklamveren istediği para biriminde bütçe yükler; topluluk sahibi kazancını kendi para biriminde, komisyonu ve
-vergisi kesilmiş olarak alır. Reklamveren vitrinden topluluk seçip teklif gönderir; topluluk sahibi kabul edip
-yayınlar, reklamın tıklamaları sayılır, ödeme onayla emanetten yapılır. Her kuruş çift taraflı kayıtla izlenir;
-iş kuralları PostgreSQL içinde çalışır.
+vergisi kesilmiş olarak alır. Her kuruş çift taraflı kayıtla izlenir; iş kuralları PostgreSQL içinde çalışır.
+
+```mermaid
+flowchart LR
+    A["Reklamveren<br/>cüzdanı"] -->|bütçe ayırır| B["Kampanya<br/>emaneti"]
+    B -->|yayın onaylanır| C["Ödeme hesabı<br/>komisyon · vergi · kur"]
+    C -->|kendi para biriminde| D["Topluluk sahibi<br/>cüzdanı"]
+    C -->|komisyon ve vergi| E["Magfi<br/>hesapları"]
+    D -->|doğrulama koduyla çekim| F["Banka<br/>hesabı"]
+```
+
+## Öne çıkanlar
+
+| Özellik | Ne sağlar |
+|---|---|
+| 💱 **Çok para birimi** | TCMB kurları otomatik gelir, süresi dolarsa yedek kaynak devreye girer; kur farkı ve makas ayrı kalemde izlenir |
+| 📒 **Çift taraflı defter** | Kayıt silinmez, ters kayıtla düzeltilir; mutabakat, dönem kapanışı ve şifreli denetim izi vardır |
+| 🧾 **Ülkeye göre vergi** | KDV, stopaj, dijital hizmet vergisi ve ters yükümlülük; kurallar geçerlilik tarihli veridir, e-Fatura XML'i üretilir |
+| 📣 **Reklam teklifi ve takip** | Vitrinden topluluk seçme, teklif, kabul, yayın ve tıklama sayımı; ödeme onayla emanetten yapılır |
+| 🤖 **Telegram botu** | Bildirim, teklife düğmeyle karar, yayın doğrulama ve onaylı şifresiz giriş |
+| 🛡️ **Güvenlik ve uyum** | Çekimde doğrulama kodu, kimlik belgesi eşiği, yaptırım ve şüpheli işlem kontrolü, kişisel veri başvuruları |
+| 🌍 **Yedi dil** | Türkçe, İngilizce, İspanyolca, Portekizce, Rumence, Kazakça ve sağdan sola Arapça |
+| 📱 **Arayüz** | Telefona uyumlu, aydınlık / karanlık tema, grafikler ve süzgeçler; dış CDN yok, internetsiz ağda da çalışır |
 
 **Teknoloji:** PostgreSQL 16 (PL/pgSQL, pgcrypto, btree_gist) · Python 3.11+ · FastAPI · Jinja2 + HTMX · Bootstrap 5 · Telegram Bot API · SMTP (Mailpit) · openpyxl / lxml · Docker Compose
 
-**Arayüz:** telefonda açılır menü ve ekrana sığan tablolar · aydınlık / karanlık tema (işletim sisteminin
-tercihini izler) · son 6 ayın grafiği · kampanya bütçe çubuğu · işlemlerde tür / para birimi / tarih süzgeci ve
-sayfalama · köşede kaybolan işlem sonucu kutucukları · gönderilen formda "İşleniyor…" · boş listelerde yönlendirme ·
-**yedi dil: Türkçe, İngilizce, İspanyolca, Portekizce, Rumence, Kazakça ve Arapça** (Arapçada sayfa sağdan sola döner; menüdeki seçici ile değiştirilir).
-Dış CDN yok: Bootstrap, ikonlar ve HTMX uygulamayla birlikte gelir, internetsiz ağda da çalışır.
+> [!NOTE]
+> Bu bir prototiptir: ödeme sağlayıcısı ve banka transferi **test modundadır**, gerçek para hareketi yoktur. Ayrıntılar [bölüm 9](#9-sınırlar)'da.
 
-<p align="center"><img src="docs/ekran/10_reklamveren_ozet.png" width="720" alt="Reklamveren özeti"></p>
+## Hızlı başlangıç
+
+```bash
+git clone https://github.com/grkmgoksel-jpg/Magfi.git
+cd Magfi
+docker compose up --build
+```
+
+Tarayıcıda **http://localhost:8000** adresini açın; `reklamveren` / `demo1234` ile girin.
+Diğer hesaplar [demo hesaplar](#demo-hesaplar) tablosunda, Docker'sız kurulum [bölüm 1](#1-çalıştırma)'dedir.
+
+## Ekranlar
+
+<table>
+<tr>
+<td width="50%"><img src="docs/ekran/14_islemler.png" alt="Reklamveren işlemleri"><br><b>Reklamveren:</b> işlemler, süzgeçler ve tutarlar</td>
+<td width="50%"><img src="docs/ekran/20_topluluk_ozet.png" alt="Topluluk sahibi özeti"><br><b>Topluluk sahibi:</b> kazançlar, teklifler ve çekimler</td>
+</tr>
+<tr>
+<td><img src="docs/ekran/30_finans_ozet.png" alt="Finans özeti"><br><b>Finans:</b> defter mutabakatı ve platform hesapları</td>
+<td><img src="docs/ekran/35_raporlar.png" alt="Raporlar"><br><b>Raporlar:</b> vergi, komisyon, kur ve Excel'e aktarma</td>
+</tr>
+</table>
+
+Bütün ekranlar [`docs/ekran/`](docs/ekran) klasöründedir.
+
+## İçindekiler
+
+| Kullanım | Teknik | Proje |
+|---|---|---|
+| [1. Çalıştırma](#1-çalıştırma) | [4. Testler](#4-testler) | [7. Proje yapısı](#7-proje-yapısı) |
+| [2. Telegram botu](#2-telegram-botu) | [5. Arayüz dili](#5-arayüz-dili) | [8. Gereksinimlerin karşılığı](#8-gereksinimlerin-karşılığı) |
+| [3. Demo akışı](#3-demo-akışı) | [6. Yük, veri ikameti ve yedekleme](#6-yük-veri-ikameti-ve-yedekleme) | [9. Sınırlar](#9-sınırlar) |
 
 ---
 
@@ -87,7 +152,9 @@ Veritabanını baştan kurmak için: `python scripts/setup_db.py --reset --demo`
 > **Saat dilimi:** Kurlar İstanbul saatine göre hesaplanır. Windows'ta saat dilimi verisi işletim sisteminde
 > bulunmadığı için `requirements.txt` içindeki `tzdata` paketi gereklidir (pip ile otomatik kurulur).
 
-### Demo hesaplar (şifre: `demo1234`)
+### Demo hesaplar
+
+Hepsinin şifresi `demo1234`.
 
 | Kullanıcı | Rol | Ne görür |
 |---|---|---|
@@ -103,7 +170,9 @@ Her rol yalnız kendi alanını görür. Menü ve erişim izni aynı tablodan (`
 
 ---
 
-## 2. Telegram botu (bildirim, hesap bağlama, Telegram ile giriş)
+## 2. Telegram botu
+
+Bildirim, hesap bağlama ve Telegram ile giriş için isteğe bağlı kurulum.
 
 1. Telegram'da **@BotFather**'a `/newbot` yazın, bir ad ve `..._bot` ile biten kullanıcı adı verin.
 2. Verilen token'ı ve bot kullanıcı adını `.env`'e yazın:
@@ -130,6 +199,9 @@ Her rol yalnız kendi alanını görür. Menü ve erişim izni aynı tablodan (`
      Bağlantı düz metinde, fotoğraf açıklamasında veya gizli bağlantı olarak yazılabilir. Başka bir sohbette
      paylaşılan bağlantı teklifi değiştirmez. Bot gruplarda komut dışı mesajlara yanıt vermez.
 
+<details>
+<summary><b>Gerçek botla deneme listesi</b></summary>
+
 **Gerçek botla deneme listesi.** Otomatik testler Telegram'ı taklit eder; canlıdan ya da sunumdan önce bir kez elle deneyin:
 
 - [ ] Aynı token'la yalnız **tek kurulum** çalışıyor (başka bilgisayardaki ya da Docker'daki kopya kapalı). İki kurulum aynı
@@ -144,11 +216,15 @@ Her rol yalnız kendi alanını görür. Menü ve erişim izni aynı tablodan (`
 - [ ] İki süreç: uygulamayı `WEB_CONCURRENCY=2` ile (Docker'da varsayılan) yeniden başlatıp Onayla ve Reddet adımlarını
       birkaç kez tekrarlayın.
 
+</details>
+
 Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (menüde **Geliştirici → Gelen kutusu**; sunumda kodu buradan okuyabilirsiniz).
 
 ---
 
-## 3. Sunum / video için demo akışı (≈ 6 dakika)
+## 3. Demo akışı
+
+Sunum ya da video için, yaklaşık 6 dakika.
 
 1. **Giriş** (`reklamveren`). Yanlış şifreyle bir kez deneyin → "Kullanıcı adı veya şifre hatalı" (hata günlüğüne düşer).
 2. **Bakiye yükle** → 1.000 USD → test ödeme sayfası → *Ödemeyi onayla*. Özet'te bakiye ve %2 hizmet bedeli.
@@ -211,6 +287,9 @@ python tests/load_test.py --users 300 --seconds 20   # yük testi (sunucu çalı
 python tests/screenshots.py         # docs/ekran/*.png ekran görüntüleri (playwright gerekir)
 ```
 
+<details>
+<summary><b>Veritabanı (SQL) testlerini elle çalıştırma</b></summary>
+
 Veritabanı birim testleri: `tests/db/` (S6 kısmen, S7, S8, S10, S12, S14, S15, S21, S28, S30–S32, 150-*).
 Diğer senaryolar: S6 tek bacak (TRY → USD) duman testinde, S33'ün XML kısmı `tests/test_efatura_xsd.py`'de, rapor toplamı kısmı `tests/test_report_totals.py`'de. Demo verisi olmayan **boş** bir
 veritabanında, migration'lardan sonra sırayla çalıştırılır:
@@ -263,6 +342,8 @@ psql -U postgres -d magfi_test -f tests/db/99_9_self_billing.sql          # FR-4
 psql -U postgres -d magfi_test -f tests/db/99_9_telegram_login.sql     # FR-63 Telegram giriş anahtarı: onay, ret, tek kullanım, süre, yetki
 ```
 
+</details>
+
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
 Windows ve Linux'ta Python 3.11 ve 3.13 ile (macOS'ta otomatik test koşmaz); `tests/db/` altındaki SQL testleri Linux'ta demo verisi olmayan
 boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); uçtan uca test (şema + demo verisi + 394 kontrol) Linux ve
@@ -277,7 +358,9 @@ Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görün
 
 ---
 
-## 5. Arayüz dili (Türkçe · English · Español · Português · Română · Қазақша · العربية)
+## 5. Arayüz dili
+
+Türkçe · English · Español · Português · Română · Қазақша · العربية
 
 Menünün altındaki (giriş ekranında sağ üstteki) seçiciyle dil değiştirilir; seçim tarayıcıda bir yıl saklanır,
 giriş yapmış kullanıcının hesabına da yazılır (`crm_account.preferred_language`): başka bir cihazdan girişte de o dil
@@ -304,7 +387,9 @@ Meksika İspanyolca, Brezilya Portekizce, Romanya Rumence, Kazakistan Kazakça, 
 
 ---
 
-## 6. Çok kullanıcı ve yük altında dayanıklılık
+## 6. Yük, veri ikameti ve yedekleme
+
+### Yük altında dayanıklılık
 
 Uygulama yoğunlukta çökmez, kontrollü yavaşlar (`app/guard.py`):
 
@@ -335,6 +420,9 @@ adresinden girerseniz oturum açılmaz: ya https adresini kullanın ya da o kuru
 Toplam veritabanı bağlantısı ≈ işçi sayısı × `DB_POOL_MAX`; PostgreSQL'in `max_connections` değerinin altında
 kalmalıdır (Docker Compose'da 200'e çıkarıldı). Daha fazla kapasite için aynı imaj birden çok makinede bir yük
 dengeleyicinin arkasında çalıştırılabilir; durum veritabanında tutulduğu için ek ayar gerekmez.
+
+<details>
+<summary><b>Yük ve hacim ölçümleri</b></summary>
 
 **Ölçüm** (`tests/load_test.py`, tek bilgisayarda, sanal kullanıcılar 0,05–0,3 sn arayla istek atar):
 
@@ -372,6 +460,8 @@ kaydırır (142 ms → 35,5 sn ile hedefi aşar, 120 ms → 30 sn ile geçer). �
 Yük yokken sayfalar 6–17 ms'de açılır (sorgu planı ayarından önce 30–55 ms). Bu ölçümlerde veritabanı ve sunucu
 aynı dizüstü bilgisayarda çalıştı; 200 kullanıcıda bekleme süresini işçi sayısı belirler. Gerçek kullanıcılar
 sayfalar arasında birkaç saniye geçirdiği için 4 işçi aynı anda yaklaşık 1.000–1.500 etkin kullanıcıya yeter.
+
+</details>
 
 ### Veri ikameti: bölge düğümü (NFR-06)
 
@@ -413,6 +503,9 @@ hata koduyla biter. Canlı yedekte açık outbox ve PSP kalemleri uyarı olarak 
 > `MAGFI_DATA_KEY` ve `MAGFI_AUDIT_KEY` yedeğe girmez. Bunlar ayrı ve güvenli bir yerde saklanmazsa geri yüklenen
 > şifreli alanlar (IBAN, e-posta, denetim izi) açılamaz.
 
+<details>
+<summary><b>WAL arşivi ve zamana dönük kurtarma (PITR)</b></summary>
+
 **RPO ≤ 5 dakika: WAL arşivi ve zamana dönük kurtarma (PITR).** `postgresql.conf`:
 
 ```ini
@@ -438,6 +531,8 @@ Korunacak işlemler gelir, hatalı silme gelmez, DR-09 defter mutabakatı 0 sat�
 uçtan uca işinde çalışır (Linux işinde PostgreSQL kapsayıcıda olduğu için initdb yoktur). Erişilebilirlik (%99,9) ancak
 üretimde, yedekli sunucu ve izleme ile ölçülebilir; bu depoda ölçülmedi.
 
+</details>
+
 ## 7. Proje yapısı
 
 ```
@@ -457,54 +552,7 @@ app/
   web.py             şablon yardımcıları, durum etiketleri, aylık grafik verisi
   i18n/              arayüz dili: dil başına bir katalog (en, es, pt, ro, kk, ar; anahtar = Türkçe metin) ve sayfa çevirici
 db/
-  migrations/        001…099 şema, kısıtlar, tetikleyiciler, görünümler · 110 uygulama fonksiyonları
-                     120 ek para birimleri + ECB · 130 fn_payout_quote (ödeme hesabı tek yerde)
-                     140 reklam teklifleri (vitrin, teklif, kabul, yayın, ödeme)
-                     150 saklı yordamlar (ters kayıt, düzeltme) + para birimine göre yuvarlama
-                     160 veri bölgesi, banka hesabı biçimi ve platform tabloları · 170 Meksika (yalnız veri)
-                     180 WhatsApp kanalları ve kodla sahiplik doğrulaması · 190 ülkenin varsayılan dili
-                     200 DHV oranları ve saklama süreleri (eski demo kurulumlarını düzeltir)
-                     210 ülkeye göre vergi: KDV, ISS/PIS/COFINS, ters yükümlülük, stopaj, dönemsel DHV
-                     220 piyasa kuru (Frankfurter API) ve TCMB kurunun süresi dolunca yedek kur
-                     230 kullanıcının seçtiği arayüz dili (bildirimler bu dille gider)
-                     240 reklam tıklama takibi (/r/<kod>) ve gönderinin bot tarafından doğrulanması
-                     250 işlem tablosunda reklamveren, kampanya, topluluk ve sahip indeksleri
-                     260 FR-10 kısmi ve tam iade (fn_topup_refund)
-                     270 FR-11 ters ibraz: reklamveren borcu, sahip kazancının blokesi (fn_topup_chargeback, fn_chargeback_resolve)
-                     280 FR-35 çekimde KYC eşiği, şifreli kimlik/ikametgah belgesi, uyum incelemesi (fn_kyc_upload, fn_kyc_review)
-                     290 FR-38 kart ülkesi + IP kuralı, otomatik aml_case, STR kuyruğu (fn_card_attempt, fn_aml_case_review)
-                     300 stopaj belgeleri: stopaj satırından belge beklentisi, gecikme ve hazır bildirimleri (fn_wht_mark_overdue)
-                     310 dönem kapanışı: ay sonu hatırlatması ve kapanış bildirimi (fn_period_close_reminders)
-                     320 arka planda hazırlanan rapor ve "rapor hazır" bildirimi (report_export); DR-12 para birimi FK
-                     330 çekimde ödeme para birimi seçimi: kur talepte sabitlenir, ödeme iki para biriminde dengeli (FR-07)
-                     340 vergi, komisyon ve kur raporları materialized view'dan; CONCURRENTLY yenileme (DR-18)
-                     350 hesaba göre süzülen listelerin indeksleri (kampanya, topluluk, fatura, bildirim)
-                     360 kambiyo farkı raporu: FX_CLEARING bakiyelerinin güncel kurla değeri (v_fx_difference)
-                     370 gerçekleşen kur farkı: fx_ledger kaydı ve FX_REVALUATION / FX_GAIN_LOSS satırları (fn_fx_realize, v_fx_result)
-                     380 düzeltme belgesi: ters kayıtta faturaya bağlı credit note, CREDIT_NOTE serisi (fn_credit_note_issue)
-                     390 veri koruma: veri sahibi başvurusu, anonimleştirme, ihlal kaydı, saklama süresi koruması, segment tarihçesi
-                     400 yaptırım taraması: liste sürümü, tarama kaydı, eşleşmede vaka ve çekim bekletme (fn_sanctions_*)
-                     405 bildirim şablonları tabloda (FR-64) · 410 kur makası (FR-19)
-                     415 hakediş bekleme süresi ve itiraz (FR-54) · 418 eşik alarmları (NFR-13)
-                     420 mukimlik belgesi takibi, tarihçesi ve anlaşma oranı (FR-51, FR-30) · 425 indirilecek KDV (FR-58)
-                     430 DAC7 ve AB B2B raporlama verisi (FR-42) · 435 şirketler arası işlemler (FR-62)
-                     440 dönem sonu kur değerlemesi: kapanışta UNREALIZED kayıt, izleyen ayın ilk günü ters kayıt (fn_fx_revalue)
-                     445 şüpheli işlem kuralları (yükleme–çekim döngüsü, çok hesaba çekim) ve yapılı STR yükü (fn_aml_str_payload)
-                     450 dış servisler için devre kesici ve geri çekilme (NFR-10) · 455 tüzel kişilik seçim kuralı (FR-52)
-                     460 hakediş ve alarm bildirimleri (FR-54, NFR-13) · 465 belge yönü ve alıcı adına belge (FR-48)
-                     470 iadenin düzeltme belgesi (FR-10, FR-49) · 475 vergi kaydı eşiği (FR-32)
-                     480 sahtekârlık kuralında yüklemeyi Beklemede tutma, vaka kararıyla onay ya da ret (FR-38)
-                     485 PSP ücret tarifesi ve ücretin ayrı gider kaydı (FR-55)
-                     490 DAC7 satıcı verisi: şifreli adres, doğum tarihi, sicil no, IBAN (FR-42)
-                     495 yevmiye kaydında kaynak işlem indeksi (NFR-08, NFR-09)
-                     500 veri ikameti: bölge düğümü, kişisel verinin postgres_fdw ile bölge veritabanında tutulması (NFR-06)
-                     505 vergi toplamı raporunda satış vergisi / indirilecek KDV / indirilemeyen KDV ayrımı (FR-40, FR-58)
-                     510 mukimlik belgesi ve tarihçesi kişisel veri dökümünde (FR-45, FR-51)
-                     515 tedarikçi vergi no'sunun bölge düğümüne yargı çevresi üzerinden yönlendirilmesi (NFR-06, DR-22)
-                     520 anlaşma (DTT) oranının ekrandan yönetilmesi: yeni sürüm, geçerlilik sonu, denetim izi (FR-30)
-                     525 Türkiye finansal kayıt ve fatura saklama süresi 10 yıl (FR-44, DR-19)
-                     530 Telegram ile giriş anahtarları veritabanında: birden çok işçi süreciyle çalışır (FR-63, NFR-09)
-                     535 Telegram ile girişte onay adımı: Başlat yalnız sorar, girişi Onayla tamamlar (FR-63)
+  migrations/        sırayla uygulanan numaralı şema dosyaları (liste aşağıda)
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/backup_db.py · restore_db.py  yedek alma ve geri yükleme (ortak kısım: pg_backup.py) · wal_archive.py  WAL arşivi
@@ -516,12 +564,71 @@ docs/ekran/          ekran görüntüleri
 docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 ```
 
-## 8. Gereksinimlerin uygulamadaki karşılığı
+<details>
+<summary><b>Migration listesi</b></summary>
+
+```
+001…099 şema, kısıtlar, tetikleyiciler, görünümler · 110 uygulama fonksiyonları
+120 ek para birimleri + ECB · 130 fn_payout_quote (ödeme hesabı tek yerde)
+140 reklam teklifleri (vitrin, teklif, kabul, yayın, ödeme)
+150 saklı yordamlar (ters kayıt, düzeltme) + para birimine göre yuvarlama
+160 veri bölgesi, banka hesabı biçimi ve platform tabloları · 170 Meksika (yalnız veri)
+180 WhatsApp kanalları ve kodla sahiplik doğrulaması · 190 ülkenin varsayılan dili
+200 DHV oranları ve saklama süreleri (eski demo kurulumlarını düzeltir)
+210 ülkeye göre vergi: KDV, ISS/PIS/COFINS, ters yükümlülük, stopaj, dönemsel DHV
+220 piyasa kuru (Frankfurter API) ve TCMB kurunun süresi dolunca yedek kur
+230 kullanıcının seçtiği arayüz dili (bildirimler bu dille gider)
+240 reklam tıklama takibi (/r/<kod>) ve gönderinin bot tarafından doğrulanması
+250 işlem tablosunda reklamveren, kampanya, topluluk ve sahip indeksleri
+260 FR-10 kısmi ve tam iade (fn_topup_refund)
+270 FR-11 ters ibraz: reklamveren borcu, sahip kazancının blokesi (fn_topup_chargeback, fn_chargeback_resolve)
+280 FR-35 çekimde KYC eşiği, şifreli kimlik/ikametgah belgesi, uyum incelemesi (fn_kyc_upload, fn_kyc_review)
+290 FR-38 kart ülkesi + IP kuralı, otomatik aml_case, STR kuyruğu (fn_card_attempt, fn_aml_case_review)
+300 stopaj belgeleri: stopaj satırından belge beklentisi, gecikme ve hazır bildirimleri (fn_wht_mark_overdue)
+310 dönem kapanışı: ay sonu hatırlatması ve kapanış bildirimi (fn_period_close_reminders)
+320 arka planda hazırlanan rapor ve "rapor hazır" bildirimi (report_export); DR-12 para birimi FK
+330 çekimde ödeme para birimi seçimi: kur talepte sabitlenir, ödeme iki para biriminde dengeli (FR-07)
+340 vergi, komisyon ve kur raporları materialized view'dan; CONCURRENTLY yenileme (DR-18)
+350 hesaba göre süzülen listelerin indeksleri (kampanya, topluluk, fatura, bildirim)
+360 kambiyo farkı raporu: FX_CLEARING bakiyelerinin güncel kurla değeri (v_fx_difference)
+370 gerçekleşen kur farkı: fx_ledger kaydı ve FX_REVALUATION / FX_GAIN_LOSS satırları (fn_fx_realize, v_fx_result)
+380 düzeltme belgesi: ters kayıtta faturaya bağlı credit note, CREDIT_NOTE serisi (fn_credit_note_issue)
+390 veri koruma: veri sahibi başvurusu, anonimleştirme, ihlal kaydı, saklama süresi koruması, segment tarihçesi
+400 yaptırım taraması: liste sürümü, tarama kaydı, eşleşmede vaka ve çekim bekletme (fn_sanctions_*)
+405 bildirim şablonları tabloda (FR-64) · 410 kur makası (FR-19)
+415 hakediş bekleme süresi ve itiraz (FR-54) · 418 eşik alarmları (NFR-13)
+420 mukimlik belgesi takibi, tarihçesi ve anlaşma oranı (FR-51, FR-30) · 425 indirilecek KDV (FR-58)
+430 DAC7 ve AB B2B raporlama verisi (FR-42) · 435 şirketler arası işlemler (FR-62)
+440 dönem sonu kur değerlemesi: kapanışta UNREALIZED kayıt, izleyen ayın ilk günü ters kayıt (fn_fx_revalue)
+445 şüpheli işlem kuralları (yükleme–çekim döngüsü, çok hesaba çekim) ve yapılı STR yükü (fn_aml_str_payload)
+450 dış servisler için devre kesici ve geri çekilme (NFR-10) · 455 tüzel kişilik seçim kuralı (FR-52)
+460 hakediş ve alarm bildirimleri (FR-54, NFR-13) · 465 belge yönü ve alıcı adına belge (FR-48)
+470 iadenin düzeltme belgesi (FR-10, FR-49) · 475 vergi kaydı eşiği (FR-32)
+480 sahtekârlık kuralında yüklemeyi Beklemede tutma, vaka kararıyla onay ya da ret (FR-38)
+485 PSP ücret tarifesi ve ücretin ayrı gider kaydı (FR-55)
+490 DAC7 satıcı verisi: şifreli adres, doğum tarihi, sicil no, IBAN (FR-42)
+495 yevmiye kaydında kaynak işlem indeksi (NFR-08, NFR-09)
+500 veri ikameti: bölge düğümü, kişisel verinin postgres_fdw ile bölge veritabanında tutulması (NFR-06)
+505 vergi toplamı raporunda satış vergisi / indirilecek KDV / indirilemeyen KDV ayrımı (FR-40, FR-58)
+510 mukimlik belgesi ve tarihçesi kişisel veri dökümünde (FR-45, FR-51)
+515 tedarikçi vergi no'sunun bölge düğümüne yargı çevresi üzerinden yönlendirilmesi (NFR-06, DR-22)
+520 anlaşma (DTT) oranının ekrandan yönetilmesi: yeni sürüm, geçerlilik sonu, denetim izi (FR-30)
+525 Türkiye finansal kayıt ve fatura saklama süresi 10 yıl (FR-44, DR-19)
+530 Telegram ile giriş anahtarları veritabanında: birden çok işçi süreciyle çalışır (FR-63, NFR-09)
+535 Telegram ile girişte onay adımı: Başlat yalnız sorar, girişi Onayla tamamlar (FR-63)
+```
+
+</details>
+
+## 8. Gereksinimlerin karşılığı
 
 115 gereksinimin (62 FR, 13 NFR, 30 DR ve v3.0'ın 10 gereksinimi) tamamı için durum, yer ve doğrulayan test
 [`docs/izlenebilirlik.md`](docs/izlenebilirlik.md) dosyasındadır. Aşağıdaki tablo ekrandan izlenebilen başlıca karşılıkları özetler.
 
 Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları bölüm 9'dadır.
+
+<details>
+<summary><b>Başlıca karşılıklar tablosu</b></summary>
 
 | Gereksinim | Nerede |
 |---|---|
@@ -594,11 +701,33 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
 | Reklam tıklama takibi (kişisel veri tutmadan) | `/r/<kod>`, `ad_click`, `fn_ad_click`, kampanyada "N tıklama · M tekil" |
 | Yayının bot tarafından doğrulanması, teklife Telegram'dan karar | `telegram_bot.py`, `fn_offer_seen_post`, `fn_offer_decide` |
 
-## 9. Sınırlar (dürüst not)
+</details>
+
+## 9. Sınırlar
+
+Prototipin neyi yapmadığını açıkça yazıyoruz; konu başlığına tıklayınca ayrıntı açılır.
+
+<details>
+<summary><b>Ödeme, belge ve iade</b></summary>
 
 - Ödeme sağlayıcısı ve banka transferi **test modundadır**; gerçek para hareketi yoktur.
-- Yaptırım taraması `SANCTIONS_URL` verilmedikçe **test modundadır**: yerleşik iki kişilik kurgusal listeyle ad eşleştirilir (Türkçe harf ve büyük/küçük harf farkı yok sayılır, doğum tarihi gibi ikincil alan yoktur). Gerçek sağlayıcı için `/version` ve `/screen` uçlarını sunan bir adaptör gerekir. Servis yanıt vermezse çekim temiz sayılmaz, Onay Bekliyor'da kalır ve yeniden tarama işi tarar.
 - e-Fatura XML'i UBL-TR yapısında **temel alanlarla** üretilir ve bu alanları kapsayan yerel XSD ile doğrulanır (resmî GİB şema paketi değildir); GİB'e gerçek gönderim yapılmaz (kabul referansı `TEST-…`). Brezilya ve Romanya e-belgeleri tasarım aşamasındadır.
+- Yayın ödemesi ters çevrildiğinde defter, bakiye ve vergi satırı düzelir; kesilmiş komisyon faturası için düzeltme belgesi (credit note, MGI serisi) otomatik ve boşluksuz numarayla düzenlenir. Belge faturanın tamamı içindir (kısmi düzeltme yoktur) ve e-Fatura kuyruğuna gönderilmez; GİB'e iade faturası iletimi tasarım aşamasındadır. Her onaylı yüklemeye bakiye yükleme belgesi (MGB serisi) düzenlenir; bakiye iadesinde (FR-10) bu belgeye bağlı düzeltme belgesi (MGI serisi) her kısmi iade için ayrıca düzenlenir. Bakiye kısmında KDV yoktur (ön ödeme); hizmet bedeli için ayrıca KDV hesaplanmaz. Çekim kayıtları ters çevrilemez, kendi iptal akışını kullanır.
+- Hakediş itirazı (FR-54) yalnız topluluk sahibinin payını geri alır: komisyon, komisyon faturası, KDV ve stopaj değişmez
+  (gerekirse ayrıca ters kayıt ve düzeltme belgesi gerekir). Geri alınan tutar kampanya emanetine döner; kampanya bitmişse
+  reklamverene iadesi emanet kapanış akışına kalır. Hakediş serbest kalınca ve itirazla geri alınınca topluluk sahibine
+  tutarla bildirim gider (460, `PAYOUT_RELEASED`, `PAYOUT_DISPUTED`); itirazın gerekçesi bildirimde yazmaz. Demo verisinde
+  bekleme süresi tanımlı değildir; Finans → Kurallar'dan eklenir.
+- Alıcı adına belge (FR-48): gider pusulası ve alıcı adına fatura kampanya para biriminde, sahibin brüt payı üzerinden
+  düzenlenir; stopaj satır açıklamasında yazar, KDV hesaplanmaz. Bu belgeler e-Fatura/e-SMM kuyruğuna gönderilmez ve
+  XML'i üretilmez. "Belge yok" kuralında sahibin kestiği faturanın sisteme yüklenmesi yoktur. Demo verisinde kural tanımlı
+  değildir; Finans → Kurallar'dan eklenir.
+
+</details>
+
+<details>
+<summary><b>Vergi</b></summary>
+
 - Prototipte tek tüzel kişilik (Magfi Teknoloji A.Ş., TR) vardır. Vergi, topluluğun ülkesine göre seçilir; oranlar gereksinim raporundan (Meksika hariç, raporda yok) alınmış **örnek** değerlerdir ve canlı kullanımdan önce mali müşavirle doğrulanmalıdır.
 - Stopajı Magfi yalnız Türkiye ve Suudi Arabistan'da keser (varsayım; *Vergi ve komisyon* sayfasından ülke bazında değiştirilir). Türkiye'de B2B hesap tam mükellef kurum sayılır (%0); şahıs şirketi ayrımı yoktur. Kazakistan stopajı için %10–15 aralığının üst sınırı tanımlıdır.
 - Mukimlik belgesi (FR-51) topluluk sahibinin **beyanıdır**: belge dosyası yüklenmez ve onay adımı yoktur, kayıtlı ve
@@ -612,36 +741,13 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
   Tedarikçi vergi numarası şifrelidir ve bölge düğümüne yargı çevresi üzerinden yönlendirilir (515); `tax_line`
   yalnız eklemeye açık olduğu için düğüm bağlanmadan **önce** yazılmış satırların şifreli metni merkezde kalır.
 - DHV raporu hesap gösterir, beyan veya defter kaydı oluşturmaz; eşik yalnız Türkiye'deki hasılata göre denetlenir (dünya geneli eşiği yoktur). Meksika CFDI e-faturası ve Meksika stopajı yoktur.
-- WhatsApp'ta yalnız **kanallar** desteklenir; sahiplik botla değil, kanal açıklamasındaki kodu yöneticinin görmesiyle doğrulanır. WhatsApp üzerinden bildirim ve giriş yoktur. Gönderi bağlantısı biçimi gerçek bir kanalla doğrulanmalıdır.
-- Anonimleştirme (FR-46) şifreli alanların **şifreli metnini silerek** yapılır. Tüm hesaplar tek veri anahtarını paylaştığı için hesap başına anahtar imhası (gerçek crypto-shredding) yoktur; `data_key_ref` yalnız imha tarihini tutar. Veritabanı yedeklerinde eski şifreli metin yedek saklama süresi boyunca kalır. Finansal kayıtlar, defter ve denetim izi DR-22 gereği yalnız `crm_account_id` ile bağlı olduğu için bozulmaz; denetim izinde önceden yazılmış değerler (şifreli) değiştirilemez olduğundan silinmez. İhlalin otoriteye ve kişilere gerçek bildirimi yapılmaz; sistem yalnız süreyi ve referansı izler.
-- Yayın ödemesi ters çevrildiğinde defter, bakiye ve vergi satırı düzelir; kesilmiş komisyon faturası için düzeltme belgesi (credit note, MGI serisi) otomatik ve boşluksuz numarayla düzenlenir. Belge faturanın tamamı içindir (kısmi düzeltme yoktur) ve e-Fatura kuyruğuna gönderilmez; GİB'e iade faturası iletimi tasarım aşamasındadır. Her onaylı yüklemeye bakiye yükleme belgesi (MGB serisi) düzenlenir; bakiye iadesinde (FR-10) bu belgeye bağlı düzeltme belgesi (MGI serisi) her kısmi iade için ayrıca düzenlenir. Bakiye kısmında KDV yoktur (ön ödeme); hizmet bedeli için ayrıca KDV hesaplanmaz. Çekim kayıtları ters çevrilemez, kendi iptal akışını kullanır.
-- Hakediş itirazı (FR-54) yalnız topluluk sahibinin payını geri alır: komisyon, komisyon faturası, KDV ve stopaj değişmez
-  (gerekirse ayrıca ters kayıt ve düzeltme belgesi gerekir). Geri alınan tutar kampanya emanetine döner; kampanya bitmişse
-  reklamverene iadesi emanet kapanış akışına kalır. Hakediş serbest kalınca ve itirazla geri alınınca topluluk sahibine
-  tutarla bildirim gider (460, `PAYOUT_RELEASED`, `PAYOUT_DISPUTED`); itirazın gerekçesi bildirimde yazmaz. Demo verisinde
-  bekleme süresi tanımlı değildir; Finans → Kurallar'dan eklenir.
-- Alıcı adına belge (FR-48): gider pusulası ve alıcı adına fatura kampanya para biriminde, sahibin brüt payı üzerinden
-  düzenlenir; stopaj satır açıklamasında yazar, KDV hesaplanmaz. Bu belgeler e-Fatura/e-SMM kuyruğuna gönderilmez ve
-  XML'i üretilmez. "Belge yok" kuralında sahibin kestiği faturanın sisteme yüklenmesi yoktur. Demo verisinde kural tanımlı
-  değildir; Finans → Kurallar'dan eklenir.
-- Yayın ödemesi, topluluk sahibinin o para biriminde henüz cüzdanı yoksa hata veriyordu (cüzdan aynı sorguda açılıp
-  okunuyordu); 415'te düzeltildi.
-- Eşik alarmı (NFR-13) Yönetim → Hata günlüğünde ve sunucu günlüğünde (uyarı) görünür; alarm açılınca bütün yöneticilere
-  Telegram/e-posta bildirimi gider (460, `ALARM_RAISED`; sorun sürerken tekrarlanmaz, kapanınca ayrıca bildirim gitmez).
-  Dışarıya (Prometheus, PagerDuty vb.) aktarım yoktur.
-  "Kritik işlem gecikmesi" en eski bekleyen bildirimin yaşıyla ölçülür; istek başına yanıt süresi tutulmaz. Hata günlüğü
-  maskesi kalıp tabanlıdır (IBAN, 11+ haneli sayı, e-posta, uluslararası telefon); serbest metindeki ad soyad maskelenmez.
-- Yedekleme (NFR-12): mantıksal yedek (`pg_dump`) elle ya da zamanlayıcıyla çalıştırılır; depoda zamanlanmış görev yoktur.
-  WAL arşivi ve zamana dönük kurtarma geçici bir kümede denenir (`tests/test_pitr.py`); üretim sunucusunda arşivin ayrı bir
-  makineye yazılması kurulum işidir. %99,9 erişilebilirlik ölçülmedi. RPO/RTO küçük demo verisiyle ölçülür; gerçek veri
-  hacminde ayrıca denenmelidir.
-- Saklama süreleri ve yasal dayanakları örnektir; canlı kullanımdan önce hukuken doğrulanmalıdır.
-- Telegram ile giriş taklit edilen bir Telegram sunucusuyla, iki sunucu sürecinde denendi (`tests/test_telegram_workers.py`);
-  gerçek botla ayrıca denenmelidir.
-- Gönderinin botla doğrulanması yalnız Telegram'da vardır (WhatsApp kanalları bot API'si sunmaz). Bot kanala yönetici
-  olarak eklenmemişse gönderiyi göremez; topluluk sahibi bağlantıyı elle girer. Tıklama sayımı tarayıcı bilgisine
-  bakarak önizleme botlarını ayırır; bilerek sahte tıklama üreten birini engellemez.
 - Stopaj belgesi bu sürümde muhtasar tahakkuk numarasıyla elle işlenir; GİB'den otomatik alınmaz.
+
+</details>
+
+<details>
+<summary><b>Kur ve raporlama</b></summary>
+
 - Gerçekleşen kur farkında taşıma kuru, paranın cüzdana girdiği tarihlerdeki kurların **ağırlıklı ortalamasıdır** (FIFO değil).
   O tarihte kur kaydı yoksa ilk kayıtlı kur alınır. `v_fx_difference` yalnız rapordur ve dönüşümlerin açık
   pozisyonunu gösterir; dönem sonu değerlemesi (FR-20) ondan ayrı hesaplanır, ikisi toplanmamalıdır.
@@ -664,9 +770,47 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
   fiyatlandırma belgesi (OECD) yalnız kuraldaki belge referansıyla izlenir. Kural ekleme ve işlem girişi için arayüz
   formu yoktur (`fn_tp_rule_add`, `fn_intercompany_post`); demo verisinde ikinci tüzel kişilik olmadığından bu raporlar
   demoda boş açılır.
+
+</details>
+
+<details>
+<summary><b>Uyum ve kişisel veri</b></summary>
+
+- Yaptırım taraması `SANCTIONS_URL` verilmedikçe **test modundadır**: yerleşik iki kişilik kurgusal listeyle ad eşleştirilir (Türkçe harf ve büyük/küçük harf farkı yok sayılır, doğum tarihi gibi ikincil alan yoktur). Gerçek sağlayıcı için `/version` ve `/screen` uçlarını sunan bir adaptör gerekir. Servis yanıt vermezse çekim temiz sayılmaz, Onay Bekliyor'da kalır ve yeniden tarama işi tarar.
 - Şüpheli işlem kurallarında (FR-38, FR-60) kartın ülkesini test ödeme sayfası sorar, gerçek sağlayıcıda BIN sorgusundan
   gelir. FR-60 eşikleri (72 saat / 0,80 ve 24 saat / 3 hesap) varsayımdır, gerçek veriyle ayarlanmadı: bütçesinin çoğunu
   tek topluluğa harcayan olağan bir reklamveren de vaka açtırabilir, bu yüzden kurallar çekimi durdurmaz. Hakediş bekleme
   süresi 72 saatten uzunsa sahip üzerinden dönen döngü pencere dışında kalır; pencere en çok 7 gün olabilir. Eşikleri
   değiştirmek için arayüz yoktur (`fraud_rule` tablosu). İki kişiden uzun zincirler ve ayrı hesapların aynı banka hesabını
   kullanması aranmaz. STR yükü (`MAGFI-STR-1`) kendi biçimimizdir, resmî bir otorite şeması değildir; dış sisteme gönderilmez.
+- Anonimleştirme (FR-46) şifreli alanların **şifreli metnini silerek** yapılır. Tüm hesaplar tek veri anahtarını paylaştığı için hesap başına anahtar imhası (gerçek crypto-shredding) yoktur; `data_key_ref` yalnız imha tarihini tutar. Veritabanı yedeklerinde eski şifreli metin yedek saklama süresi boyunca kalır. Finansal kayıtlar, defter ve denetim izi DR-22 gereği yalnız `crm_account_id` ile bağlı olduğu için bozulmaz; denetim izinde önceden yazılmış değerler (şifreli) değiştirilemez olduğundan silinmez. İhlalin otoriteye ve kişilere gerçek bildirimi yapılmaz; sistem yalnız süreyi ve referansı izler.
+- Saklama süreleri ve yasal dayanakları örnektir; canlı kullanımdan önce hukuken doğrulanmalıdır.
+
+</details>
+
+<details>
+<summary><b>Telegram ve WhatsApp</b></summary>
+
+- WhatsApp'ta yalnız **kanallar** desteklenir; sahiplik botla değil, kanal açıklamasındaki kodu yöneticinin görmesiyle doğrulanır. WhatsApp üzerinden bildirim ve giriş yoktur. Gönderi bağlantısı biçimi gerçek bir kanalla doğrulanmalıdır.
+- Telegram ile giriş taklit edilen bir Telegram sunucusuyla, iki sunucu sürecinde denendi (`tests/test_telegram_workers.py`);
+  gerçek botla ayrıca denenmelidir.
+- Gönderinin botla doğrulanması yalnız Telegram'da vardır (WhatsApp kanalları bot API'si sunmaz). Bot kanala yönetici
+  olarak eklenmemişse gönderiyi göremez; topluluk sahibi bağlantıyı elle girer. Tıklama sayımı tarayıcı bilgisine
+  bakarak önizleme botlarını ayırır; bilerek sahte tıklama üreten birini engellemez.
+
+</details>
+
+<details>
+<summary><b>İşletim</b></summary>
+
+- Eşik alarmı (NFR-13) Yönetim → Hata günlüğünde ve sunucu günlüğünde (uyarı) görünür; alarm açılınca bütün yöneticilere
+  Telegram/e-posta bildirimi gider (460, `ALARM_RAISED`; sorun sürerken tekrarlanmaz, kapanınca ayrıca bildirim gitmez).
+  Dışarıya (Prometheus, PagerDuty vb.) aktarım yoktur.
+  "Kritik işlem gecikmesi" en eski bekleyen bildirimin yaşıyla ölçülür; istek başına yanıt süresi tutulmaz. Hata günlüğü
+  maskesi kalıp tabanlıdır (IBAN, 11+ haneli sayı, e-posta, uluslararası telefon); serbest metindeki ad soyad maskelenmez.
+- Yedekleme (NFR-12): mantıksal yedek (`pg_dump`) elle ya da zamanlayıcıyla çalıştırılır; depoda zamanlanmış görev yoktur.
+  WAL arşivi ve zamana dönük kurtarma geçici bir kümede denenir (`tests/test_pitr.py`); üretim sunucusunda arşivin ayrı bir
+  makineye yazılması kurulum işidir. %99,9 erişilebilirlik ölçülmedi. RPO/RTO küçük demo verisiyle ölçülür; gerçek veri
+  hacminde ayrıca denenmelidir.
+
+</details>
