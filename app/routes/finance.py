@@ -230,16 +230,19 @@ def record_registration(request: Request, oid: int, registered_on: dt.date = For
 def add_tax_rule(request: Request, rule_code: str = Form(...), jurisdiction_id: int = Form(...), tax_type: str = Form(...),
                  tax_class: str = Form(...), customer_status: str = Form("ANY"), rate: Decimal = Form(...),
                  valid_from: dt.date = Form(...), valid_to: str = Form(""), reason_code: str = Form("STANDARD"),
-                 rounding_level: str = Form("LINE")):
+                 rounding_level: str = Form("LINE"), place_of_supply_basis: str = Form("COMMUNITY_COUNTRY")):
     u = require_page(request, "/finans/kurallar", write=True)
+    if place_of_supply_basis != "COMMUNITY_COUNTRY" and tax_class != "PERIODIC":   # işlemden kesilen vergi topluluğun ülkesine bağlıdır
+        return redirect("/finans/kurallar", "warning", "Hizmetin yeri yalnız dönemsel (PERIODIC) vergilerde değiştirilebilir.")
 
     def work(cur):
         cur.execute("SELECT COALESCE(max(version),0)+1 AS v FROM tax_rule WHERE rule_code=%s", (rule_code.strip().upper(),))
         v = cur.fetchone()["v"]
         cur.execute("""INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate,
-                         liable_party, reason_code, rounding_level, valid_period) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s, daterange(%s, %s))""",
+                         liable_party, reason_code, rounding_level, place_of_supply_basis, valid_period) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s, daterange(%s, %s))""",
                     (rule_code.strip().upper(), v, jurisdiction_id, tax_type.strip().upper(), tax_class, customer_status,
-                     rate / 100, 'CUSTOMER' if reason_code == 'REVERSE_CHARGE' else 'MAGFI', reason_code, rounding_level, valid_from, valid_to or None))
+                     rate / 100, 'CUSTOMER' if reason_code == 'REVERSE_CHARGE' else 'MAGFI', reason_code, rounding_level, place_of_supply_basis,
+                     valid_from, valid_to or None))
         return v
     v = db.run("tax_rule_add", work, u["id"], rule_code)
     return redirect("/finans/kurallar", "success", f"{rule_code.upper()} kuralının {v}. sürümü eklendi; değişiklik denetim izine yazıldı.")

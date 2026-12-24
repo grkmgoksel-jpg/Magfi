@@ -146,7 +146,10 @@ row, page = refund_row(tid)
 check("iade: iki iade için iki düzeltme belgesi", len(re.findall(r"MGI\d{13}", row)) == 2, row[:600])
 r = adv.post(f"/reklamveren/odemeler/{tid}/iade", data={"amount": "1", "idem": uuid.uuid4().hex})
 check("iade: tamamı iade edilen ödeme tekrar iade edilemez (MG034)", "iade edilemez" in flash(r), flash(r))
-r = adv.post("/reklamveren/kampanyalar", data={"title": "Test Kampanyası", "currency": "USD", "budget": "800", "days": "10"})
+COUNTRY = {r["iso_country_code"]: r["jurisdiction_id"] for r in
+           appdb.query("SELECT iso_country_code, jurisdiction_id FROM jurisdiction WHERE level = 'COUNTRY'")}
+r = adv.post("/reklamveren/kampanyalar", data={"title": "Test Kampanyası", "currency": "USD", "budget": "800", "days": "10",
+                                                "targets": [COUNTRY["TR"], COUNTRY["RO"]]})
 cid = r.headers["location"].split("/")[-1]
 check("kampanya oluşturuldu", cid.isdigit(), r.headers.get("location"))
 r = adv.post(f"/reklamveren/kampanyalar/{cid}/butce", data={"amount": "500", "idem": uuid.uuid4().hex})
@@ -556,6 +559,22 @@ check("teklif: reklamveren gönderi bağlantısını ve 'Onayla ve öde'yi gör�
 idem = uuid.uuid4().hex
 r = adv.post(f"/reklamveren/teklifler/{oid}/ode", data={"idem": idem})
 check("teklif: onaylanıp ödenir", "Yayın onaylandı" in flash(r), flash(r))
+# FR-59, S27: gösterimlerin ülke dağılımı girilince Türkiye'nin DHV hasılatı paya göre değişir
+def _dst():
+    return appdb.one("SELECT COALESCE(sum(revenue), 0) AS v FROM v_periodic_tax WHERE iso_country_code='TR' AND tax_type='DST'")["v"]
+check("gösterim: yayınlanan kampanya için dağılım formu açılır", f'action="/topluluk/gosterim/{cid}/{tek}"' in own2.get("/topluluk").text)
+full = _dst()
+r = own2.post(f"/topluluk/gosterim/{cid}/{tek}", data={f"j{COUNTRY['TR']}": "600", f"j{COUNTRY['BR']}": "300", "j0": "100"})
+check("gösterim: dağılım kaydedilir", "Gösterim dağılımı kaydedildi" in flash(r), flash(r))
+check("gösterim: DHV hasılatı Türkiye payına göre azalır (S27)", 0 < _dst() < full, (full, _dst()))
+t = adv.get(f"/reklamveren/kampanyalar/{cid}").text
+check("gösterim: reklamveren hedef ülkeleri ve dağılımı görür", 'id="impressions"' in t and "Hedef ülkeler" in t and "Diğer ülkeler" in t)
+r = own2.post(f"/topluluk/gosterim/{cid}/{tek}", data={"j0": ""})
+check("gösterim: boş dağılım kaydedilmez", "En az bir ülke" in flash(r), flash(r))
+r = own.post(f"/topluluk/gosterim/{cid}/999999", data={"j0": "5"})
+check("gösterim: başkasının topluluğuna yazılamaz", "Gösterim dağılımı kaydedildi" not in flash(r), flash(r))
+r = adv.post(f"/reklamveren/kampanyalar/{cid}/hedef", data={"targets": [COUNTRY["BR"]]})
+check("kampanya: hedef ülkeler değiştirilebilir (FR-59)", "Hedef ülkeler kaydedildi" in flash(r), flash(r))
 r = adv.post(f"/reklamveren/teklifler/{oid}/ode", data={"idem": uuid.uuid4().hex})
 check("teklif: ikinci kez ödenmez", "aşamada" in flash(r), flash(r))
 page = adv.get(f"/reklamveren/kampanyalar/{cid}").text

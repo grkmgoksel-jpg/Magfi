@@ -1,5 +1,6 @@
 """Topluluk sahibi paneli: kazançlar, topluluklar, 2FA'lı çekim, komisyon faturaları ve e-Fatura XML."""
 import datetime as dt
+import json
 import re
 import uuid
 from decimal import Decimal
@@ -56,7 +57,15 @@ def dashboard(request: Request):
                                 OR o.decided_at > now() - INTERVAL '7 days' OR o.paid_at > now() - INTERVAL '7 days')
                           ORDER BY CASE o.status WHEN 'PENDING' THEN 0 WHEN 'ACCEPTED' THEN 1 WHEN 'PUBLISHED' THEN 2 ELSE 3 END,
                                    o.created_at DESC LIMIT 30""", (u["id"],))
-    return render(request, "owner/dashboard.html", wallets=wallets, earnings=earnings, communities=communities, platforms=platforms,
+    # FR-59: yayınlanan kampanyaların ülke dağılımı; DHV hasılatı buradan hesaplanır
+    shown = db.query("""SELECT DISTINCT o.campaign_id, o.community_id, c.title AS campaign, cm.title AS community, max(o.created_at) AS last_offer,
+                               (SELECT jsonb_object_agg(COALESCE(i.jurisdiction_id, 0), i.impressions) FROM campaign_impression i
+                                 WHERE i.campaign_id = o.campaign_id AND i.community_id = o.community_id) AS counts
+                          FROM ad_offer o JOIN community cm USING (community_id) JOIN campaign c USING (campaign_id)
+                         WHERE cm.owner_id=%s AND o.status IN ('PUBLISHED','PAID')
+                         GROUP BY o.campaign_id, o.community_id, c.title, cm.title ORDER BY last_offer DESC LIMIT 5""", (u["id"],))
+    countries = db.query("SELECT jurisdiction_id, name FROM jurisdiction WHERE level = 'COUNTRY' AND is_active ORDER BY name")
+    return render(request, "owner/dashboard.html", shown=shown, countries=countries, wallets=wallets, earnings=earnings, communities=communities, platforms=platforms,
                   withdrawals=withdrawals, chart=monthly_chart(f"Aylık kazanç ({cur})", monthly, cur), offers=offers,
                   holds=holds)
 
@@ -106,6 +115,20 @@ def offer_decide(request: Request, oid: int, accept: str = Form(...)):
     db.run("offer_decide", lambda cur: cur.execute("SELECT fn_offer_decide(%s, %s, %s)", (oid, ok, u["id"])), u["id"])
     return redirect("/topluluk#teklifler", "success" if ok else "info",
                     "Teklif kabul edildi. Reklamı yayınlayınca gönderi bağlantısını girin." if ok else "Teklif reddedildi.")
+
+
+@router.post("/gosterim/{cid}/{cmid}")
+async def impressions_save(request: Request, cid: int, cmid: int):
+    """FR-59: gösterimlerin ülke dağılımı. Alan adları ülke numarasıdır; 0 = diğer ülkeler."""
+    u = require(request, *ROLE)
+    form = await request.form()
+    rows = [{"country": int(k[1:]) or None, "count": int(v)} for k, v in form.items()
+            if re.fullmatch(r"j\d{1,9}", k) and re.fullmatch(r"\d{1,12}", str(v)) and int(v) > 0]
+    if not rows:
+        return redirect("/topluluk#gosterimler", "warning", "En az bir ülke için gösterim sayısı girin.")
+    db.run("impressions", lambda cur: cur.execute("SELECT fn_impressions_set(%s::bigint, %s::bigint, %s::jsonb, %s::bigint)",
+                                                  (cid, cmid, json.dumps(rows), u["id"])), u["id"])
+    return redirect("/topluluk#gosterimler", "success", "Gösterim dağılımı kaydedildi.")
 
 
 @router.post("/teklifler/{oid}/yayin")

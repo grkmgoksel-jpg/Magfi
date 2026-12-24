@@ -1,0 +1,16 @@
+{% if shown %}
+<div class="card mb-4" id="gosterimler"><div class="card-body">
+  <h5 class="card-title"><i class="bi bi-globe2"></i> Gösterimlerin ülke dağılımı</h5>
+  <p class="small text-muted">Yayının istatistiklerindeki görüntülenmeleri ülkelere göre yazın. Vergi hesabında hizmetin verildiği ülke buradan belirlenir.</p>
+  {% for s in shown %}{% set counts = s.counts or {} %}
+  <details class="border rounded p-2 mb-2"><summary><b>{{ s.campaign }}</b> <span class="text-muted small">· {{ s.community }}</span>{% if s.counts %} <i class="bi bi-check2 text-success"></i>{% endif %}</summary>
+    <form method="post" action="/topluluk/gosterim/{{ s.campaign_id }}/{{ s.community_id }}" class="row g-2 mt-1">
+      {% for j in countries %}<div class="col-6 col-md-3"><label class="form-label small mb-0" for="g{{ s.campaign_id }}-{{ s.community_id }}-{{ j.jurisdiction_id }}">{{ j.name }}</label>
+        <input id="g{{ s.campaign_id }}-{{ s.community_id }}-{{ j.jurisdiction_id }}" name="j{{ j.jurisdiction_id }}" type="number" min="0" class="form-control form-control-sm" value="{{ counts.get(j.jurisdiction_id|string, '') }}"></div>{% endfor %}
+      <div class="col-6 col-md-3"><label class="form-label small mb-0" for="g{{ s.campaign_id }}-{{ s.community_id }}-0">Diğer ülkeler</label>
+        <input id="g{{ s.campaign_id }}-{{ s.community_id }}-0" name="j0" type="number" min="0" class="form-control form-control-sm" value="{{ counts.get('0', '') }}"></div>
+      <div class="col-12"><button class="btn btn-sm btn-primary">Kaydet</button></div>
+    </form></details>
+  {% endfor %}
+</div></div>
+{% endif %}

@@ -40,6 +40,13 @@
         <button type="button" id="payout-open" class="btn btn-success w-100" {{ 'disabled' if c.status != 'ACTIVE' }}>Onayla ve öde</button>
       </form>
     </div></div>
+    <div class="card mt-4"><div class="card-body">
+      <h5 class="card-title"><i class="bi bi-globe2"></i> Hedef ülkeler</h5>
+      <form method="post" action="/reklamveren/kampanyalar/{{ c.campaign_id }}/hedef">{% include "adv/_targets.html" %}
+        <button class="btn btn-outline-primary btn-sm mt-2">Kaydet</button></form>
+      {% if impressions %}{% set total = impressions|sum(attribute='n') %}<h6 class="mt-3">Gösterimlerin ülke dağılımı</h6>
+      <ul class="list-unstyled small mb-0" id="impressions">{% for i in impressions %}<li class="d-flex justify-content-between border-bottom py-1"><span>{{ i.country or 'Diğer ülkeler' }}</span><span class="num">{{ i.n|money(None, 0) }} (%{{ (i.n * 100 / total)|round(1) }})</span></li>{% endfor %}</ul>{% endif %}
+    </div></div>
     <!-- Ödeme onayı: para tek tıkla gitmesin, kullanıcı topluluğu ve tutarları son kez görsün. -->
     <div class="modal fade" id="payout-confirm" tabindex="-1" aria-labelledby="payout-confirm-title" aria-hidden="true">
       <div class="modal-dialog modal-dialog-centered"><div class="modal-content">

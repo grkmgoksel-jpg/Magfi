@@ -22,8 +22,8 @@ SELECT 1, jurisdiction_id, iso_country_code = 'SA', 'REGISTERED', daterange('202
 INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate, base_method, liable_party, valid_period)
 SELECT 'TR-KDV', 1, jurisdiction_id, 'VAT', 'LINE', 'ANY', 0.20, 'NET', 'MAGFI', daterange('2023-07-10', NULL)
   FROM jurisdiction WHERE iso_country_code = 'TR';
-INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate, base_method, liable_party, threshold_amount, valid_period)
-SELECT 'TR-DHV', v.version, jurisdiction_id, 'DST', 'PERIODIC', 'ANY', v.rate, 'PERIOD_REVENUE', 'MAGFI', 20000000, v.period
+INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate, base_method, liable_party, threshold_amount, valid_period, place_of_supply_basis)
+SELECT 'TR-DHV', v.version, jurisdiction_id, 'DST', 'PERIODIC', 'ANY', v.rate, 'PERIOD_REVENUE', 'MAGFI', 20000000, v.period, 'IMPRESSION_COUNTRY'
   FROM jurisdiction, (VALUES (1, 0.075, daterange('2020-03-01', '2026-01-01')),
                              (2, 0.05,  daterange('2026-01-01', '2027-01-01')),
                              (3, 0.025, daterange('2027-01-01', NULL))) AS v(version, rate, period)
@@ -106,6 +106,7 @@ BEGIN
   t := fn_topup_create('SEED', 'topup-1', w_usd, 5000, 'CARD', adv);
   PERFORM fn_topup_confirm(t, 'PSP-SEED-0001', adv);
   c := fn_campaign_create(adv, 'Kış Kampanyası 2026', 'USD', 3000, now(), now() + INTERVAL '30 days');
+  PERFORM fn_campaign_targets_set(c, ARRAY(SELECT jurisdiction_id FROM jurisdiction WHERE level = 'COUNTRY' AND iso_country_code IN ('TR','RO')), adv);
   PERFORM fn_campaign_fund('SEED', 'fund-1', c, 2000, adv);
   SELECT community_id INTO cm1 FROM community WHERE title = 'Teknoloji Haberleri';
   SELECT community_id INTO cm3 FROM community WHERE title = 'Bucharest Tech';

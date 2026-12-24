@@ -175,16 +175,21 @@ def campaigns(request: Request):
                                         AND f.transaction_type='PAYOUT' AND f.status='POSTED'),0) AS spent
                          FROM campaign c JOIN escrow_account e USING (campaign_id)
                         WHERE c.advertiser_id=%s ORDER BY c.campaign_id DESC""", (u["id"],))
-    return render(request, "adv/campaigns.html", rows=rows, wallets=_wallets(u["id"]))
+    countries = db.query("SELECT jurisdiction_id, name FROM jurisdiction WHERE level = 'COUNTRY' AND is_active ORDER BY name")
+    return render(request, "adv/campaigns.html", rows=rows, wallets=_wallets(u["id"]), countries=countries, targets=[u["country_id"]])
 
 
 @router.post("/kampanyalar")
 def campaign_create(request: Request, title: str = Form(...), currency: str = Form(...), budget: Decimal = Form(...),
-                    days: int = Form(30)):
+                    days: int = Form(30), targets: list[int] = Form(...)):
     u = require(request, *ROLE)
-    cid = db.run("campaign_create", lambda cur: cur.execute(
-        "SELECT fn_campaign_create(%s,%s,%s,%s, now(), now() + make_interval(days => %s)) AS id",
-        (u["id"], title.strip(), currency, budget, days)).fetchone()["id"], u["id"])
+
+    def work(cur):
+        cid = cur.execute("SELECT fn_campaign_create(%s,%s,%s,%s, now(), now() + make_interval(days => %s)) AS id",
+                          (u["id"], title.strip(), currency, budget, days)).fetchone()["id"]
+        cur.execute("SELECT fn_campaign_targets_set(%s::bigint, %s::bigint[], %s::bigint)", (cid, targets, u["id"]))   # FR-59
+        return cid
+    cid = db.run("campaign_create", work, u["id"])
     return redirect(f"/reklamveren/kampanyalar/{cid}", "success", "Kampanya oluşturuldu. Şimdi bütçe ayırarak yayına alın.")
 
 
@@ -285,9 +290,21 @@ def campaign_detail(request: Request, cid: int):
     open_ids = {o["community_id"] for o in offers if o["status"] in ("PENDING", "ACCEPTED", "PUBLISHED")}
     market, market_filter = _storefront(request, c["currency_code"])
     committed = db.one("SELECT fn_campaign_committed(%s) AS v", (cid,))["v"]
-    return render(request, "adv/campaign.html", c=c, communities=communities, payouts=payouts, ledger=ledger,
+    countries = db.query("SELECT jurisdiction_id, name FROM jurisdiction WHERE level = 'COUNTRY' AND is_active ORDER BY name")
+    targets = [r["jurisdiction_id"] for r in db.query("SELECT jurisdiction_id FROM campaign_target_country WHERE campaign_id=%s", (cid,))]
+    impressions = db.query("""SELECT j.name AS country, sum(i.impressions) AS n FROM campaign_impression i LEFT JOIN jurisdiction j USING (jurisdiction_id)
+                               WHERE i.campaign_id=%s GROUP BY j.name ORDER BY n DESC""", (cid,))
+    return render(request, "adv/campaign.html", countries=countries, targets=targets, impressions=impressions, c=c, communities=communities, payouts=payouts, ledger=ledger,
                   wallet=wallet, idem=uuid.uuid4().hex, offers=offers, market=market, open_ids=open_ids, mf=market_filter,
                   committed=committed, free_escrow=(c["escrow"] or 0) - committed)
+
+
+@router.post("/kampanyalar/{cid}/hedef")
+def campaign_targets(request: Request, cid: int, targets: list[int] = Form(...)):
+    u = require(request, *ROLE)
+    db.run("campaign_targets", lambda cur: cur.execute(
+        "SELECT fn_campaign_targets_set(%s::bigint, %s::bigint[], %s::bigint)", (cid, targets, u["id"])), u["id"])
+    return redirect(f"/reklamveren/kampanyalar/{cid}", "success", "Hedef ülkeler kaydedildi.")
 
 
 @router.post("/kampanyalar/{cid}/icerik")

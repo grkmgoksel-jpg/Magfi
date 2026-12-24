@@ -1,0 +1,3 @@
+<label class="form-label" for="targets">Hedef ülkeler</label>
+<select id="targets" name="targets" class="form-select" multiple size="5" aria-describedby="targets-help" required>{% for j in countries %}<option value="{{ j.jurisdiction_id }}" {{ 'selected' if j.jurisdiction_id in targets }}>{{ j.name }}</option>{% endfor %}</select>
+<div class="form-text" id="targets-help">Birden çok ülke seçmek için Ctrl tuşunu basılı tutun.</div>
