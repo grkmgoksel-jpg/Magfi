@@ -451,6 +451,7 @@ db/
                      510 mukimlik belgesi ve tarihçesi kişisel veri dökümünde (FR-45, FR-51)
                      515 tedarikçi vergi no'sunun bölge düğümüne yargı çevresi üzerinden yönlendirilmesi (NFR-06, DR-22)
                      520 anlaşma (DTT) oranının ekrandan yönetilmesi: yeni sürüm, geçerlilik sonu, denetim izi (FR-30)
+                     525 Türkiye finansal kayıt ve fatura saklama süresi 10 yıl (FR-44, DR-19)
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
@@ -507,7 +508,7 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
 | NFR-04 / DR-07 ters kayıt: özgün kayda dokunulmaz, yevmiye, defter, vergi, kur defteri ve denetim izi yalnız eklenir (MG005) | Yevmiye, `CALL sp_reverse_journal_entry`, `fn_append_only`, `tests/db/10_tests.sql` S10, 150-REV |
 | FR-12, FR-55 çift onaylı manuel düzeltme | Yevmiye, `CALL sp_create_manual_adjustment` |
 | FR-55 PSP kart işlem ve ters ibraz ücreti ayrı gider kalemi: tarife finansça tanımlanır, ücret olayla aynı işlemde PSP ücret gideri / PSP takas kaydıyla yazılır; reklamverene yansımaz | Finans → Kurallar (PSP ücretleri), Ters ibraz (PSP ücret gideri), `fn_psp_fee_post`, `tests/db/99_9_psp_fees.sql` |
-| FR-44 / DR-19 yasal saklama süreleri (ülke × kayıt türü, örnek değerler) | `retention_policy`, migration 390 (önceden `db/seed/demo.sql`), 170 |
+| FR-44 / DR-19 yasal saklama süreleri (ülke × kayıt türü, örnek değerler) | `retention_policy`, migration 390 (önceden `db/seed/demo.sql`), 170, 525 (TR finansal kayıt ve fatura 10 yıl: TTK m. 82, VUK m. 253'ün 5 yılından uzun) |
 | FR-45 saklama süresi dolmamış hesap ve KYC belgesi silinemez (MG042) | `fn_retention_until`, `fn_account_retention_until`, `fn_retention_guard`, 390-e |
 | FR-61 veri sahibi başvurusu (erişim, silme, taşınabilirlik): süre ve yasal dayanak ülkeden, gerekçeli yönetici kararı, şifreli JSON döküm; kişisel veri ihlali kaydı ve ülkenin bildirim süresi (KVKK/GDPR 72 s, KZ 24 s) | Profil → Kişisel verilerim, Yönetim → Veri koruma, `fn_dsr_*`, `fn_breach_*`, `v_dsr_queue`, `v_breach_status`, 390-a, b, g |
 | FR-46 onaylı silme başvurusunda anonimleştirme: ad, vergi no, iletişim, giriş ve oturumlar geri döndürülemez kapatılır, `anonymized_at` dolar; bakiye veya açık çekim varsa reddedilir (MG043) | `fn_dsr_anonymize`, 390-c, d |

@@ -90,7 +90,8 @@ DO $$ DECLARE v_acc BIGINT; v_r BIGINT; v_e BIGINT; v_out TEXT; v_json JSONB; v_
   RAISE NOTICE 'PASS 390-d anonimleştirme ad, vergi no, iletişim ve girişi geri dönmez biçimde kapatır; finansal kayıt ve bağı kalır';
 
   -- (e) saklama süresi: başlangıç kuralına göre hesaplanır; süresi dolmamış kaydı olan hesap silinemez (MG042)
-  ASSERT fn_retention_until(1, 'FINANCIAL', '2026-06-15') = '2032-01-01', 'TR: izleyen yılın başından 5 yıl';
+  ASSERT fn_retention_until(1, 'FINANCIAL', '2026-06-15') = '2037-01-01', 'TR: izleyen yılın başından 10 yıl (TTK m. 82)';
+  ASSERT fn_retention_until(1, 'INVOICE', '2026-06-15') = '2037-01-01', 'TR fatura: 10 yıl (525)';
   ASSERT fn_retention_until(3, 'FINANCIAL', '2026-08-01') = '2032-07-01', 'RO: izleyen 1 Temmuz''dan 5 yıl';
   ASSERT fn_retention_until(5, 'FINANCIAL', '2026-08-10') = '2036-09-01', 'SA: dönem sonundan 10 yıl';
   BEGIN DELETE FROM crm_account WHERE crm_account_id = v_acc; RAISE EXCEPTION 'saklama süresindeki hesap silindi';
