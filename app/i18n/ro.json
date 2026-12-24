@@ -1330,5 +1330,7 @@
 "Kaynak ülke (gelirin doğduğu)": "Țara sursă (unde apare venitul)",
 "Mukimlik ülkesi (sahibin)": "Țara de rezidență (a proprietarului)",
 "Anlaşma oranı eklendi; yalnız sonraki hakedişleri etkiler.": "Cota din tratat a fost adăugată; afectează doar plățile ulterioare.",
-"Anlaşma oranının geçerlilik sonu güncellendi.": "Sfârșitul valabilității cotei din tratat a fost actualizat."
+"Anlaşma oranının geçerlilik sonu güncellendi.": "Sfârșitul valabilității cotei din tratat a fost actualizat.",
+"Tutar okunamadı; binlik ayırıcı kullanmadan yazın (ör. 1250,50).": "Suma nu a putut fi citită; introduceți-o fără separator de mii (ex.: 1250,50).",
+"Kartın ülkesini seçin.": "Selectați țara cardului."
 }

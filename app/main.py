@@ -100,6 +100,13 @@ async def _db_busy(request: Request, exc):
     return _busy()
 
 
+@app.exception_handler(psycopg.DataError)
+async def _bad_value(request: Request, exc):
+    # Adresteki değer veritabanı türüne sığmıyor (13. ay, çok büyük sayfa numarası): 500 yerine 400.
+    logging.getLogger("magfi").warning("geçersiz değer (%s): %s", request.url.path, exc.sqlstate)
+    return await _http_error(request, HTTPException(400, "Geçersiz parametre."))
+
+
 @app.exception_handler(Redirect)
 async def _redir(request, exc):
     return RedirectResponse(exc.url, status_code=303)

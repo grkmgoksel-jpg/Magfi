@@ -1330,5 +1330,7 @@
 "Kaynak ülke (gelirin doğduğu)": "País de origen (donde surge la renta)",
 "Mukimlik ülkesi (sahibin)": "País de residencia (del propietario)",
 "Anlaşma oranı eklendi; yalnız sonraki hakedişleri etkiler.": "Tipo de convenio añadido; solo afecta a los pagos posteriores.",
-"Anlaşma oranının geçerlilik sonu güncellendi.": "Se actualizó el fin de vigencia del tipo de convenio."
+"Anlaşma oranının geçerlilik sonu güncellendi.": "Se actualizó el fin de vigencia del tipo de convenio.",
+"Tutar okunamadı; binlik ayırıcı kullanmadan yazın (ör. 1250,50).": "No se pudo leer el importe; escríbalo sin separador de miles (p. ej. 1250.50).",
+"Kartın ülkesini seçin.": "Seleccione el país de la tarjeta."
 }

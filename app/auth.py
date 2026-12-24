@@ -55,5 +55,10 @@ def verify_telegram_login(data: dict) -> bool:
     check = "\n".join(f"{k}={data[k]}" for k in sorted(data) if k != "hash")
     secret = hashlib.sha256(settings.telegram_bot_token.encode()).digest()
     calc = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
-    fresh = time.time() - int(data.get("auth_date", 0)) <= 86400
-    return hmac.compare_digest(calc, data["hash"]) and fresh
+    # Bayt karşılaştırılır: ASCII dışı karakter içeren metinde compare_digest hata verir
+    if not hmac.compare_digest(calc.encode(), data["hash"].encode("utf-8", "replace")):
+        return False
+    try:
+        return time.time() - int(data.get("auth_date", 0)) <= 86400
+    except ValueError:
+        return False

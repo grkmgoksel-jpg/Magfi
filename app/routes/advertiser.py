@@ -141,9 +141,16 @@ def client_ip(request: Request) -> str | None:
 @router.post("/odeme/{tid}")
 def psp_result(request: Request, tid: int, result: str = Form(...), card_country: str = Form("")):
     u = require(request, *ROLE)
-    # FR-38: sonuç ne olursa olsun deneme kaydedilir; aynı IP'den farklı ülke kartları fraud uyarısı açar
-    country = card_country.strip().upper()[:2]
-    if re.fullmatch(r"[A-Z]{2}", country):
+    t = db.one("SELECT t.payment_method FROM topup t JOIN wallet w USING (wallet_id) WHERE t.topup_id=%s AND w.crm_account_id=%s",
+               (tid, u["id"]))
+    if not t:
+        return redirect("/reklamveren", "danger", "Ödeme bulunamadı.")
+    # FR-38: sonuç ne olursa olsun deneme kaydedilir; aynı IP'den farklı ülke kartları fraud uyarısı açar.
+    # Kart ödemesinde ülke zorunludur: boş bırakmak sahtekârlık kuralını atlatırdı.
+    country = card_country.strip().upper()
+    if t["payment_method"] == "CARD":
+        if not re.fullmatch(r"[A-Z]{2}", country):
+            return redirect(f"/reklamveren/odeme/{tid}", "warning", "Kartın ülkesini seçin.")
         db.run("card_attempt", lambda cur: cur.execute("SELECT fn_card_attempt(%s, %s, %s, %s)",
                                                         (tid, country, client_ip(request), u["id"])), u["id"], str(tid))
     if result == "ok":

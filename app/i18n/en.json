@@ -1330,5 +1330,7 @@
 "Kaynak ülke (gelirin doğduğu)": "Source country (where the income arises)",
 "Mukimlik ülkesi (sahibin)": "Country of residence (of the owner)",
 "Anlaşma oranı eklendi; yalnız sonraki hakedişleri etkiler.": "Treaty rate added; it affects only later payouts.",
-"Anlaşma oranının geçerlilik sonu güncellendi.": "The end of validity of the treaty rate was updated."
+"Anlaşma oranının geçerlilik sonu güncellendi.": "The end of validity of the treaty rate was updated.",
+"Tutar okunamadı; binlik ayırıcı kullanmadan yazın (ör. 1250,50).": "The amount could not be read; enter it without a thousands separator (e.g. 1250.50).",
+"Kartın ülkesini seçin.": "Select the card's country."
 }

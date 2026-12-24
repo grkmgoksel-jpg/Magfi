@@ -1330,5 +1330,7 @@
 "Kaynak ülke (gelirin doğduğu)": "Көз елі (табыс пайда болған)",
 "Mukimlik ülkesi (sahibin)": "Резиденттік елі (иесінің)",
 "Anlaşma oranı eklendi; yalnız sonraki hakedişleri etkiler.": "Келісім мөлшерлемесі қосылды; тек кейінгі төлемдерге әсер етеді.",
-"Anlaşma oranının geçerlilik sonu güncellendi.": "Келісім мөлшерлемесінің жарамдылық соңы жаңартылды."
+"Anlaşma oranının geçerlilik sonu güncellendi.": "Келісім мөлшерлемесінің жарамдылық соңы жаңартылды.",
+"Tutar okunamadı; binlik ayırıcı kullanmadan yazın (ör. 1250,50).": "Соманы оқу мүмкін болмады; мыңдық бөлгішсіз жазыңыз (мыс. 1250,50).",
+"Kartın ülkesini seçin.": "Картаның елін таңдаңыз."
 }

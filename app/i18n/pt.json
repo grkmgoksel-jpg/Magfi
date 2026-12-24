@@ -1330,5 +1330,7 @@
 "Kaynak ülke (gelirin doğduğu)": "País de origem (onde surge o rendimento)",
 "Mukimlik ülkesi (sahibin)": "País de residência (do proprietário)",
 "Anlaşma oranı eklendi; yalnız sonraki hakedişleri etkiler.": "Taxa de tratado adicionada; afeta apenas os pagamentos seguintes.",
-"Anlaşma oranının geçerlilik sonu güncellendi.": "O fim de validade da taxa de tratado foi atualizado."
+"Anlaşma oranının geçerlilik sonu güncellendi.": "O fim de validade da taxa de tratado foi atualizado.",
+"Tutar okunamadı; binlik ayırıcı kullanmadan yazın (ör. 1250,50).": "Não foi possível ler o valor; digite sem separador de milhar (ex.: 1250,50).",
+"Kartın ülkesini seçin.": "Selecione o país do cartão."
 }

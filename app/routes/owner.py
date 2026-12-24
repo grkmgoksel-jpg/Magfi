@@ -81,6 +81,8 @@ def storefront_save(request: Request, cmid: int, category: str = Form(""), membe
     try:
         members = int(member_count) if member_count.strip() else None
         price = Decimal(price_per_post.replace(",", ".")) if price_per_post.strip() else None
+        if price is not None and not price.is_finite():   # Decimal "NaN" ve "Infinity" yazılarını da kabul eder
+            raise ValueError
     except (ValueError, ArithmeticError):
         return redirect(back, "warning", "Üye sayısı ve fiyat sayı olmalı.")
     if members is not None and members < 0 or price is not None and price <= 0:

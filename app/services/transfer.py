@@ -182,6 +182,9 @@ def to_xlsx(title: str, columns: list, rows: list) -> bytes:
         cell.alignment = Alignment(horizontal="center")
     for r in rows:
         ws.append([float(r[c[0]]) if isinstance(r[c[0]], Decimal) else r[c[0]] for c in columns])
+        for cell in ws[ws.max_row]:
+            if cell.data_type == "f":   # "=" ile başlayan kullanıcı metni (ör. şirket adı) formül olarak çalışmasın
+                cell.data_type, cell.quotePrefix = "s", True
     for i, c in enumerate(columns, start=1):
         ws.column_dimensions[ws.cell(1, i).column_letter].width = max(12, len(c[1]) + 4)
     ws.freeze_panes = "A2"

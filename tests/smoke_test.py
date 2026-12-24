@@ -80,15 +80,38 @@ r = adv.post("/reklamveren/bakiye-yukle", data={"wallet_id": wallet, "amount": "
 check("yükleme oluşturuldu → ödeme sayfası", r.status_code == 303 and "/odeme/" in r.headers["location"], r.text[:200])
 r2 = adv.post("/reklamveren/bakiye-yukle", data={"wallet_id": wallet, "amount": "1000", "method": "CARD", "idem": key})
 check("aynı form iki kez → aynı ödeme (idempotency)", r2.headers.get("location") == r.headers["location"])
-r = adv.post(r.headers["location"], data={"result": "ok"})
+r = adv.post(r.headers["location"], data={"result": "ok", "card_country": "TR"})
 check("ödeme onaylandı", "onaylandı" in flash(r), flash(r))
+
+# ---------- Ödemeyi yalnız sahibi sonuçlandırır; kart ülkesi olmadan sonuçlandırılamaz ----------
+r = adv.post("/reklamveren/bakiye-yukle", data={"wallet_id": wallet, "amount": "100", "method": "CARD", "idem": uuid.uuid4().hex})
+pay_url = r.headers["location"]
+
+
+def topup_status():
+    return appdb.one("SELECT status FROM topup WHERE topup_id = %s", (int(pay_url.rstrip("/").split("/")[-1]),))["status"]
+
+
+other_name = f"yabanci_{uuid.uuid4().hex[:8]}"
+appdb.run("smoke", lambda cur: cur.execute("SELECT fn_register_user('ADVERTISER', %s, 'demo1234', %s, 'TR', 'B2B', NULL)",
+                                           (other_name, f"=1+1 {other_name}")))
+other = login(other_name)
+for result in ("ok", "fail"):
+    for country in ("", "TR"):
+        r = other.post(pay_url, data={"result": result, "card_country": country})
+        check(f"başkasının ödemesi sonuçlandırılamaz ({result}, ülke: {country or 'boş'})",
+              "bulunamadı" in flash(r) and topup_status() == "PENDING", (flash(r), topup_status()))
+r = adv.post(pay_url, data={"result": "ok"})
+check("kart ülkesi boşken ödeme sonuçlanmaz (FR-38 atlatılamaz)", "ülkesini seçin" in flash(r) and topup_status() == "PENDING", flash(r))
+adv.post(pay_url, data={"result": "fail", "card_country": "TR"})
+check("sahibi ödemeyi sonuçlandırır", topup_status() == "FAILED", topup_status())
 r = adv.post("/reklamveren/bakiye-yukle", data={"wallet_id": wallet, "amount": "5", "method": "CARD", "idem": uuid.uuid4().hex})
 check("limit altı yükleme reddedilir (MG006)", "limit" in flash(r).lower(), flash(r))
 
 # ---------- FR-10 iade: kısmi, fazlası reddedilir, kalanı tam iade ----------
 r = adv.post("/reklamveren/bakiye-yukle", data={"wallet_id": wallet, "amount": "100", "method": "CARD", "idem": uuid.uuid4().hex})
 tid = r.headers["location"].rstrip("/").split("/")[-1]
-adv.post(r.headers["location"], data={"result": "ok"})
+adv.post(r.headers["location"], data={"result": "ok", "card_country": "TR"})
 
 
 def refund_row(tid):
@@ -584,7 +607,7 @@ adv_usd = re.search(r'<option value="(\d+)">USD', adv.get("/reklamveren/bakiye-y
 def card_topup(amount):
     r = adv.post("/reklamveren/bakiye-yukle", data={"wallet_id": adv_usd, "amount": amount, "method": "CARD", "idem": uuid.uuid4().hex})
     tid = r.headers["location"].rstrip("/").split("/")[-1]
-    adv.post(r.headers["location"], data={"result": "ok"})
+    adv.post(r.headers["location"], data={"result": "ok", "card_country": "TR"})
     return tid
 
 
@@ -1005,6 +1028,32 @@ check("WhatsApp: gerekçeyle reddedilir, sahibi gerekçeyi görür",
       "reddedildi" in flash(r) and "Kod açıklamada yok" in mx.get("/topluluk").text, flash(r))
 check("kayıt ve giriş sayfaları Meksika'yı listeler",
       "Meksika (MXN)" in c0.get("/kayit").text and "Meksika" in c0.get("/giris").text and "6 ülkede" in c0.get("/giris").text)
+
+# ---------- Geçersiz girdi: sunucu hatası (500) yerine anlaşılır yanıt ----------
+own = login("topluluk")
+r = own.get("/topluluk/stopaj/2026-13/TRY")
+check("olmayan ay → 400", r.status_code == 400 and "Geçersiz parametre" in r.text, r.status_code)
+r = adv.get("/reklamveren/islemler?sayfa=99999999999999999999")
+check("çok büyük sayfa numarası → 400", r.status_code == 400, r.status_code)
+for path, data in (("/finans/ters-ibraz", {"topup_id": tid, "amount": "1.000,50"}),
+                   ("/finans/hakedis/1/itiraz", {"amount": "abc", "reason_code": "OTHER"}),
+                   ("/finans/hakedis/1/itiraz", {"amount": "NaN", "reason_code": "OTHER"})):
+    r = fin.post(path, data=data)
+    check(f"okunamayan tutar uyarı verir ({path}, {data['amount']})", r.status_code == 303 and "Tutar okunamadı" in flash(r),
+          (r.status_code, flash(r)))
+cm = appdb.one("SELECT community_id AS id FROM community WHERE verification_status = 'VERIFIED' AND owner_id = "
+               "(SELECT crm_account_id FROM auth_identity WHERE provider_user_id = 'topluluk') LIMIT 1")["id"]
+r = own.post(f"/topluluk/topluluklar/{cm}/vitrin", data={"price_per_post": "NaN"})
+check("vitrinde sayı olmayan fiyat uyarı verir", r.status_code == 303 and "sayı olmalı" in flash(r), (r.status_code, flash(r)))
+r = c0.get("/auth/telegram", params={"id": "1", "hash": "ş", "auth_date": "abc"})
+check("bozuk Telegram giriş verisi reddedilir", r.status_code == 303 and "başarısız" in flash(r), (r.status_code, flash(r)))
+
+# Excel: "=" ile başlayan metin formül değil, düz metin olarak yazılır
+from io import BytesIO  # noqa: E402
+from openpyxl import load_workbook  # noqa: E402
+from app.services import transfer  # noqa: E402
+cell = load_workbook(BytesIO(transfer.to_xlsx("Deneme", [("a", "A")], [{"a": "=1+1"}]))).active["A2"]
+check("xlsx: '=' ile başlayan ad formül olmaz", cell.data_type == "s" and cell.value == "=1+1", (cell.data_type, cell.value))
 
 # ---------- Arayüz dili ----------
 lc = login("reklamveren")

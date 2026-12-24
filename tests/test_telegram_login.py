@@ -64,6 +64,9 @@ check("hash alanı olmayan veri reddedilir", not auth.verify_telegram_login(d))
 d = signed()
 d["auth_date"] = str(int(d["auth_date"]) + 1)
 check("imzalandıktan sonra değiştirilen auth_date reddedilir", not auth.verify_telegram_login(d))
+check("ASCII dışı hash hata vermeden reddedilir", not auth.verify_telegram_login({**signed(), "hash": "ş"}))
+check("sayı olmayan auth_date hata vermeden reddedilir", not auth.verify_telegram_login({**signed(), "auth_date": "abc"})
+      and not auth.verify_telegram_login(signed(auth_date="abc")))
 settings.telegram_bot_token = ""
 check("bot anahtarı ayarlı değilse hiçbir giriş kabul edilmez", not auth.verify_telegram_login(signed()))
 settings.telegram_bot_token = TOKEN

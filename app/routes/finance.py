@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, Response
 from .. import db
 from ..access import can
 from ..services import fx_auto, reminders, transfer, withholding
-from ..web import TXN_TR, monthly_chart, redirect, render, require_page
+from ..web import TXN_TR, monthly_chart, parse_amount, redirect, render, require_page
 
 log = logging.getLogger("magfi.finance")
 
@@ -431,7 +431,7 @@ def chargebacks(request: Request):
 @router.post("/ters-ibraz")
 def chargeback_open(request: Request, topup_id: int = Form(...), amount: str = Form(""), reason: str = Form("")):
     u = require_page(request, "/finans/ters-ibraz", write=True)
-    value = Decimal(amount.replace(",", ".")) if amount.strip() else None
+    value = parse_amount(amount) if amount.strip() else None
     db.run("chargeback_open", lambda cur: cur.execute("SELECT fn_topup_chargeback(%s, %s, %s, %s)",
                                                        (topup_id, value, reason[:300], u["id"])), u["id"], str(topup_id))
     return redirect("/finans/ters-ibraz", "warning",
@@ -455,7 +455,7 @@ DISPUTE_TR = {"INVALID_TRAFFIC": "Geçersiz trafik", "CAMPAIGN_CANCELLED": "Kamp
 def payout_dispute(request: Request, hid: int, amount: str = Form(...), reason_code: str = Form(...), reason: str = Form("")):
     """FR-54: bekleme süresindeki hakedişin tamamı ya da bir kısmı gerekçeyle, ters kayıtla geri alınır."""
     u = require_page(request, "/finans/ters-ibraz", write=True)
-    value = Decimal(amount.replace(",", "."))
+    value = parse_amount(amount)
     db.run("payout_dispute", lambda cur: cur.execute("SELECT fn_payout_dispute(%s, %s, %s, %s, %s)",
                                                       (hid, value, reason_code, reason[:300], u["id"])), u["id"], str(hid))
     return redirect("/finans/ters-ibraz", "warning", "İtiraz işlendi: tutar ters kayıtla kampanya emanetine döndü.")

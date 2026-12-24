@@ -2,13 +2,13 @@
 import json
 import urllib.parse
 import uuid
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from fastapi import HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from . import access, auth, i18n
+from . import access, auth, db, i18n
 from .config import settings
 
 import pathlib
@@ -103,6 +103,17 @@ templates.env.globals.update(static=static, badge=badge, ROLE_TR=auth.ROLE_TR, T
 def flash(resp, kind, msg):
     resp.set_cookie("flash", urllib.parse.quote(json.dumps([kind, msg])), max_age=30, httponly=True, samesite="lax")
     return resp
+
+
+def parse_amount(text: str) -> Decimal:
+    """Formdaki serbest metin tutarı okur ("1250,50" ya da "1250.50"). Okunamazsa kullanıcıya uyarı gösterilir."""
+    try:
+        value = Decimal(text.strip().replace(",", "."))
+    except InvalidOperation:
+        value = None
+    if value is None or not value.is_finite():
+        raise db.AppError("22P02", "Tutar okunamadı; binlik ayırıcı kullanmadan yazın (ör. 1250,50).")
+    return value
 
 
 def redirect(url, kind=None, msg=None):
