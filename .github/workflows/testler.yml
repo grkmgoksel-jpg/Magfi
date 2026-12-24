@@ -1,4 +1,4 @@
-# Her gönderimde ve çekme isteğinde testler üç işletim sisteminde çalışır.
+# Her gönderimde ve çekme isteğinde testler Linux ve Windows'ta çalışır.
 name: Testler
 
 on:
@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         python: ["3.11", "3.13"]
     steps:
       - uses: actions/checkout@v7

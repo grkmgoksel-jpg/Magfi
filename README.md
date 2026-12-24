@@ -249,7 +249,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_telegram_login.sql     # FR-63 T
 ```
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
-Windows, macOS ve Linux'ta Python 3.11 ve 3.13 ile; `tests/db/` altındaki SQL testleri Linux'ta demo verisi olmayan
+Windows ve Linux'ta Python 3.11 ve 3.13 ile (macOS'ta otomatik test koşmaz); `tests/db/` altındaki SQL testleri Linux'ta demo verisi olmayan
 boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); uçtan uca test (şema + demo verisi + 394 kontrol) Linux ve
 Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görünür.
 
@@ -492,7 +492,7 @@ scripts/backup_db.py · restore_db.py  yedek alma ve geri yükleme (ortak kısı
 scripts/region_node.py  veri ikameti için bölge düğümü kurulumu (NFR-06)
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
 tests/               duman testi, birim testleri, tests/db (VTYS testleri), screenshots.py
-.github/workflows/   testler.yml: Windows / macOS / Linux üzerinde otomatik testler
+.github/workflows/   testler.yml: Windows ve Linux üzerinde otomatik testler
 docs/ekran/          ekran görüntüleri
 docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 ```
