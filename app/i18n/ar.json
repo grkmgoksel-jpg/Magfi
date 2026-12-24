@@ -1332,5 +1332,15 @@
 "Anlaşma oranı eklendi; yalnız sonraki hakedişleri etkiler.": "أُضيفت نسبة الاتفاقية؛ ولا تؤثر إلا في المستحقات اللاحقة.",
 "Anlaşma oranının geçerlilik sonu güncellendi.": "تم تحديث نهاية سريان نسبة الاتفاقية.",
 "Tutar okunamadı; binlik ayırıcı kullanmadan yazın (ör. 1250,50).": "تعذّرت قراءة المبلغ؛ اكتبه دون فاصل الآلاف (مثال: 1250.50).",
-"Kartın ülkesini seçin.": "اختر بلد البطاقة."
+"Kartın ülkesini seçin.": "اختر بلد البطاقة.",
+"Girişi onaylıyor musunuz?": "هل توافق على تسجيل الدخول هذا؟",
+"IP adresi": "عنوان IP",
+"Cihaz": "الجهاز",
+"tanınmadı": "غير معروف",
+"Bu girişi siz başlatmadıysanız Reddet'e basın. Bağlantıyı size başkası gönderdiyse onaylamayın.": "إذا لم تبدأ تسجيل الدخول هذا بنفسك فاضغط على رفض. وإذا أرسل إليك شخص آخر الرابط فلا توافق.",
+"✅ Onayla": "✅ موافقة",
+"✅ Giriş onaylandı. Tarayıcınıza dönebilirsiniz.": "✅ تمت الموافقة على تسجيل الدخول. يمكنك العودة إلى المتصفح.",
+"Giriş reddedildi.": "تم رفض تسجيل الدخول.",
+"❌ Giriş bağlantısının süresi dolmuş ya da kullanılmış. Tarayıcıda yeniden deneyin.": "❌ انتهت صلاحية رابط تسجيل الدخول أو استُخدم من قبل. حاول مجددًا في المتصفح.",
+"Bot girişi onaylayıp onaylamadığınızı sorar; yalnız bu girişi siz başlattıysanız onaylayın.": "يسألك البوت هل توافق على تسجيل الدخول؛ وافق فقط إذا كنت أنت من بدأه."
 }

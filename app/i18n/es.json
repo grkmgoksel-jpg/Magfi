@@ -1332,5 +1332,15 @@
 "Anlaşma oranı eklendi; yalnız sonraki hakedişleri etkiler.": "Tipo de convenio añadido; solo afecta a los pagos posteriores.",
 "Anlaşma oranının geçerlilik sonu güncellendi.": "Se actualizó el fin de vigencia del tipo de convenio.",
 "Tutar okunamadı; binlik ayırıcı kullanmadan yazın (ör. 1250,50).": "No se pudo leer el importe; escríbalo sin separador de miles (p. ej. 1250.50).",
-"Kartın ülkesini seçin.": "Seleccione el país de la tarjeta."
+"Kartın ülkesini seçin.": "Seleccione el país de la tarjeta.",
+"Girişi onaylıyor musunuz?": "¿Aprueba este inicio de sesión?",
+"IP adresi": "Dirección IP",
+"Cihaz": "Dispositivo",
+"tanınmadı": "no reconocido",
+"Bu girişi siz başlatmadıysanız Reddet'e basın. Bağlantıyı size başkası gönderdiyse onaylamayın.": "Si usted no inició este acceso, pulse Rechazar. Si otra persona le envió el enlace, no lo apruebe.",
+"✅ Onayla": "✅ Aprobar",
+"✅ Giriş onaylandı. Tarayıcınıza dönebilirsiniz.": "✅ Inicio de sesión aprobado. Puede volver al navegador.",
+"Giriş reddedildi.": "Inicio de sesión rechazado.",
+"❌ Giriş bağlantısının süresi dolmuş ya da kullanılmış. Tarayıcıda yeniden deneyin.": "❌ El enlace de acceso ha caducado o ya se usó. Inténtelo de nuevo en el navegador.",
+"Bot girişi onaylayıp onaylamadığınızı sorar; yalnız bu girişi siz başlattıysanız onaylayın.": "El bot le pregunta si aprueba el acceso; apruébelo solo si lo inició usted."
 }

@@ -1332,5 +1332,15 @@
 "Anlaşma oranı eklendi; yalnız sonraki hakedişleri etkiler.": "Treaty rate added; it affects only later payouts.",
 "Anlaşma oranının geçerlilik sonu güncellendi.": "The end of validity of the treaty rate was updated.",
 "Tutar okunamadı; binlik ayırıcı kullanmadan yazın (ör. 1250,50).": "The amount could not be read; enter it without a thousands separator (e.g. 1250.50).",
-"Kartın ülkesini seçin.": "Select the card's country."
+"Kartın ülkesini seçin.": "Select the card's country.",
+"Girişi onaylıyor musunuz?": "Do you approve this sign-in?",
+"IP adresi": "IP address",
+"Cihaz": "Device",
+"tanınmadı": "not recognised",
+"Bu girişi siz başlatmadıysanız Reddet'e basın. Bağlantıyı size başkası gönderdiyse onaylamayın.": "If you did not start this sign-in, press Reject. If someone else sent you the link, do not approve it.",
+"✅ Onayla": "✅ Approve",
+"✅ Giriş onaylandı. Tarayıcınıza dönebilirsiniz.": "✅ Sign-in approved. You can return to your browser.",
+"Giriş reddedildi.": "Sign-in rejected.",
+"❌ Giriş bağlantısının süresi dolmuş ya da kullanılmış. Tarayıcıda yeniden deneyin.": "❌ The sign-in link has expired or was already used. Try again in your browser.",
+"Bot girişi onaylayıp onaylamadığınızı sorar; yalnız bu girişi siz başlattıysanız onaylayın.": "The bot asks whether you approve the sign-in; approve only if you started it yourself."
 }

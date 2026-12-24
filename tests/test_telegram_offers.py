@@ -109,6 +109,25 @@ try:
     telegram_bot.handle_callback({"id": "cb5", "from": {"id": 5}, "data": "offer:x;DROP"})
     check("bozuk düğme verisi veritabanına gitmez", not calls and sent[0][0] == "answerCallbackQuery")
 
+    # ---------- Giriş onayı düğmesi teklif düğmesiyle karışmaz ----------
+    db.one = lambda sql, params=None, actor=None: {"id": 3, "lang": "en"}
+    calls.clear(); sent.clear()
+
+    class LoginCur(Cur):
+        def fetchone(self):
+            return {"s": "REJECTED"}
+    db.run = lambda routine, fn, actor=None, request_ref=None, **k: fn(LoginCur(None))
+    key = "ab" * 16
+    telegram_bot.handle_callback({"id": "cb6", "from": {"id": 99}, "data": f"login:{key}:0",
+                                  "message": {"chat": {"id": 99}, "message_id": 8}})
+    check("giriş düğmesi teklif kararı vermez, kararı basanın Telegram kimliğiyle sorar",
+          len(calls) == 1 and "fn_telegram_login_reject" in calls[0][0] and calls[0][1] == (key, "99"), calls)
+    check("giriş kararından sonra düğmeler kalkar, yanıt kullanıcının dilinde",
+          [m for m, _ in sent] == ["editMessageReplyMarkup", "answerCallbackQuery"] and sent[1][1]["text"] == "Sign-in rejected.", sent)
+    check("cihaz adı yalnız tanınan adlardan oluşur", telegram_bot.client_label("Onayla'ya basın") is None
+          and telegram_bot.client_label("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Safari/604.1") == "Safari · iPhone"
+          and telegram_bot.client_label("Mozilla/5.0 (Windows NT 10.0) Chrome/130.0 Safari/537.36 Edg/130.0") == "Edge · Windows")
+
     def crash(m):
         raise RuntimeError("beklenmedik")
     real_handle = telegram_bot.handle

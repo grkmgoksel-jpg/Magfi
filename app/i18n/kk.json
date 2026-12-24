@@ -1332,5 +1332,15 @@
 "Anlaşma oranı eklendi; yalnız sonraki hakedişleri etkiler.": "Келісім мөлшерлемесі қосылды; тек кейінгі төлемдерге әсер етеді.",
 "Anlaşma oranının geçerlilik sonu güncellendi.": "Келісім мөлшерлемесінің жарамдылық соңы жаңартылды.",
 "Tutar okunamadı; binlik ayırıcı kullanmadan yazın (ör. 1250,50).": "Соманы оқу мүмкін болмады; мыңдық бөлгішсіз жазыңыз (мыс. 1250,50).",
-"Kartın ülkesini seçin.": "Картаның елін таңдаңыз."
+"Kartın ülkesini seçin.": "Картаның елін таңдаңыз.",
+"Girişi onaylıyor musunuz?": "Бұл кіруді растайсыз ба?",
+"IP adresi": "IP мекенжайы",
+"Cihaz": "Құрылғы",
+"tanınmadı": "танылмады",
+"Bu girişi siz başlatmadıysanız Reddet'e basın. Bağlantıyı size başkası gönderdiyse onaylamayın.": "Бұл кіруді өзіңіз бастамасаңыз, «Бас тарту» түймесін басыңыз. Сілтемені сізге басқа біреу жіберсе, растамаңыз.",
+"✅ Onayla": "✅ Растау",
+"✅ Giriş onaylandı. Tarayıcınıza dönebilirsiniz.": "✅ Кіру расталды. Браузерге орала аласыз.",
+"Giriş reddedildi.": "Кіру қабылданбады.",
+"❌ Giriş bağlantısının süresi dolmuş ya da kullanılmış. Tarayıcıda yeniden deneyin.": "❌ Кіру сілтемесінің мерзімі өткен немесе ол пайдаланылған. Браузерде қайта көріңіз.",
+"Bot girişi onaylayıp onaylamadığınızı sorar; yalnız bu girişi siz başlattıysanız onaylayın.": "Бот кіруді растайтыныңызды сұрайды; оны өзіңіз бастаған болсаңыз ғана растаңыз."
 }

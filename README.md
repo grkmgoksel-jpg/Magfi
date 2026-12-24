@@ -117,7 +117,9 @@ Her rol yalnız kendi alanını görür. Menü ve erişim izni aynı tablodan (`
 5. Artık:
    - bildirimler ve çekim doğrulama kodları Telegram'a gelir,
    - botta `/bakiye` yazınca cüzdan bakiyeleri görünür,
-   - giriş ekranında **Telegram ile giriş** şifresiz girişi sağlar,
+   - giriş ekranında **Telegram ile giriş** şifresiz girişi sağlar: **Başlat**'a basınca bot isteğin zamanını, IP'sini ve
+     cihazını gösterip sorar, girişi yalnız **Onayla** tamamlar. Girişi siz başlatmadıysanız ya da bağlantıyı başkası
+     gönderdiyse **Reddet**'e basın,
    - topluluk eklerken sahiplik doğrulanır: bot gruba/kanala yönetici olarak eklenmiş, bağlı Telegram
      hesabınız da o sohbetin kurucusu veya yöneticisi olmalıdır. Bot ayarlı değilse topluluk yalnız
      geliştirme modunda (`DEV_MODE=1`) "doğrulanmadı" uyarısıyla eklenir; üretimde reddedilir,
@@ -175,10 +177,10 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 python tests/smoke_test.py          # 394 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
 python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpları, sağdan sola CSS (sunucu gerekmez)
 python tests/test_perf.py           # performans: statik önbellek ve gzip, sorgu planı ve ısıtma, TCMB süre bütçesi (sunucu gerekmez)
-python tests/test_telegram_offers.py  # bot: Kabul/Reddet düğmeleri, takip bağlantılı gönderi, tıklama sayımında bot ayrımı
+python tests/test_telegram_offers.py  # bot: Kabul/Reddet ve giriş onayı düğmeleri, takip bağlantılı gönderi, tıklama sayımında bot ayrımı
 python tests/test_telegram_verify.py  # topluluk sahipliği doğrulaması (Telegram taklit edilir, sunucu gerekmez)
 python tests/test_telegram_login.py   # S29 Telegram ile giriş: imza ve 24 saat sınırı (ağ ve veritabanı gerekmez)
-python tests/test_telegram_workers.py # Telegram ile giriş iki sunucu sürecinde (Telegram taklit edilir; veritabanı gerekir, sunucu kapalıyken)
+python tests/test_telegram_workers.py # Telegram ile giriş ve onay adımı iki sunucu sürecinde (Telegram taklit edilir; veritabanı gerekir, sunucu kapalıyken)
 python tests/test_fx_auto.py        # otomatik kur çekme takvimi ve tekrar deneme (ağ ve veritabanı gerekmez)
 python tests/test_efatura_xsd.py    # e-Fatura XSD doğrulaması (sunucu ve veritabanı gerekmez)
 python tests/test_vies.py           # KDV numarası doğrulaması (VIES taklit edilir, ağ gerekmez)
@@ -243,7 +245,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_refund_credit_notes.sql   # FR-1
 psql -U postgres -d magfi_test -f tests/db/99_9_region_nodes.sql          # NFR-06 bölge düğümü
 psql -U postgres -d magfi_test -f tests/db/99_9_registration_threshold.sql  # FR-32 vergi kaydı eşiği
 psql -U postgres -d magfi_test -f tests/db/99_9_self_billing.sql          # FR-48 alıcı adına belge (S22)
-psql -U postgres -d magfi_test -f tests/db/99_9_telegram_login.sql     # FR-63 Telegram giriş anahtarı: tek kullanım, süre, yetki
+psql -U postgres -d magfi_test -f tests/db/99_9_telegram_login.sql     # FR-63 Telegram giriş anahtarı: onay, ret, tek kullanım, süre, yetki
 ```
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
@@ -483,6 +485,7 @@ db/
                      520 anlaşma (DTT) oranının ekrandan yönetilmesi: yeni sürüm, geçerlilik sonu, denetim izi (FR-30)
                      525 Türkiye finansal kayıt ve fatura saklama süresi 10 yıl (FR-44, DR-19)
                      530 Telegram ile giriş anahtarları veritabanında: birden çok işçi süreciyle çalışır (FR-63, NFR-09)
+                     535 Telegram ile girişte onay adımı: Başlat yalnız sorar, girişi Onayla tamamlar (FR-63)
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/backup_db.py · restore_db.py  yedek alma ve geri yükleme (ortak kısım: pg_backup.py) · wal_archive.py  WAL arşivi
@@ -504,7 +507,7 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
 | Gereksinim | Nerede |
 |---|---|
 | NFR-07 kullanıcı girişi (şifre, bcrypt) + 5 hatalı denemede 15 dk kilit | `fn_login`, Giriş ekranı |
-| FR-63 Telegram ile giriş / hesap bağlama | Profil → Telegram'ı bağla, Giriş → Telegram ile giriş, bot |
+| FR-63 Telegram ile giriş / hesap bağlama | Profil → Telegram'ı bağla, Giriş → Telegram ile giriş, bot (Onayla / Reddet) |
 | NFR-12 yedekleme ve geri yükleme denemesi; WAL arşivi ve zamana dönük kurtarma, RPO ve RTO ölçümü (erişilebilirlik üretimde ölçülür) | `scripts/backup_db.py`, `scripts/restore_db.py`, `scripts/wal_archive.py`, `tests/test_backup_restore.py`, `tests/test_pitr.py`, CI |
 | FR-64 bildirimler (Telegram, e-posta yedek); şablon kodları tabloda, yeni şablon tek satırla eklenir | `fn_notify`, `notify.py`, `notification_template`, Bildirimler, `tests/db/99_8_0_notification_templates.sql` |
 | FR-65 / FR-37 çekimde tek kullanımlık kod; yeni banka hesabına kodsuz çekim veritabanında reddedilir | Para çek → doğrulama, `fn_withdrawal_complete` → MG015, `tests/db/10_tests.sql` S30 |

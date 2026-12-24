@@ -11,9 +11,11 @@ Ayrıca:
   - Bot yönetici olduğu kanal/grupta Magfi takip bağlantısı (/r/<kod>) içeren gönderiyi görünce teklif
     kendiliğinden "yayınlandı" olur ve gönderi doğrulanmış işaretlenir (fn_offer_seen_post).
 """
+import ipaddress
 import re
 import logging
 import threading
+import zoneinfo
 
 import httpx
 
@@ -24,11 +26,29 @@ log = logging.getLogger("magfi.telegram")
 API = "https://api.telegram.org/bot{token}/{method}"
 
 
-def new_login_token():
+def new_login_token(ip=None, user_agent=""):
     """Telegram ile giriş için tek kullanımlık anahtar (5 dk). Veritabanında tutulur: sayfayı açan süreç ile
-    botun çalıştığı lider süreç farklı olabilir (guard.run_as_leader)."""
-    return db.run("telegram_login_start", lambda cur: cur.execute("SELECT fn_telegram_login_start() AS t").fetchone()["t"],
-                  serializable=False)
+    botun çalıştığı lider süreç farklı olabilir (guard.run_as_leader). IP ve tarayıcı onay sorusunda gösterilir."""
+    try:
+        ip = str(ipaddress.ip_address(ip or ""))
+    except ValueError:
+        ip = None
+    return db.run("telegram_login_start", lambda cur: cur.execute(
+        "SELECT fn_telegram_login_start(%s::inet, %s) AS t", (ip, client_label(user_agent))).fetchone()["t"], serializable=False)
+
+
+# Sıra önemli: Edge ve Opera kendini Chrome, Chrome da Safari diye tanıtır; Android "Linux", iPhone "Mac OS X" içerir.
+_BROWSERS = (("Edg", "Edge"), ("OPR/", "Opera"), ("SamsungBrowser", "Samsung Internet"), ("Firefox/", "Firefox"),
+             ("FxiOS", "Firefox"), ("CriOS", "Chrome"), ("Chrome/", "Chrome"), ("Safari/", "Safari"))
+_SYSTEMS = (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Windows", "Windows"), ("Mac OS X", "macOS"),
+            ("CrOS", "ChromeOS"), ("Linux", "Linux"))
+
+
+def client_label(user_agent):
+    """"Chrome · Windows" gibi kısa ad. Tarayıcı bilgisini isteği yapan yazar: ham metin onay sorusuna konsaydı saldırgan
+    oraya kandırıcı bir cümle yerleştirebilirdi. Bu yüzden yalnız tanınan adlar kullanılır; hiçbiri yoksa None."""
+    parts = [next((name for key, name in table if key in (user_agent or "")), None) for table in (_BROWSERS, _SYSTEMS)]
+    return " · ".join(p for p in parts if p) or None
 
 
 def _call(method, **params):
@@ -107,9 +127,61 @@ def _account_of(telegram_user_id):
     return row
 
 
-def handle_callback(cq):
-    """Bildirimdeki "Kabul et / Reddet" düğmesi. callback_data: offer:<id>:<1|0>."""
+LOGIN_EXPIRED = "❌ Giriş bağlantısının süresi dolmuş ya da kullanılmış. Tarayıcıda yeniden deneyin."
+
+
+def ask_login(chat_id, token, req, lang):
+    """Girişi onaylatan soru: isteğin zamanı, IP'si ve cihazı ile Onayla / Reddet düğmeleri."""
+    from . import i18n, notify
+
+    def tr(text):
+        return notify.localize(text, lang)
+    when = i18n.date(req["requested_at"].astimezone(zoneinfo.ZoneInfo("Europe/Istanbul")), 1, lang)
+    text = "\n".join((tr("Girişi onaylıyor musunuz?"), "",
+                      f"{tr('Zaman')}: {when} (Istanbul)",
+                      f"{tr('IP adresi')}: {req['client_ip'] or '–'}",
+                      f"{tr('Cihaz')}: {req['client_label'] or tr('tanınmadı')}", "",
+                      "⚠️ " + tr("Bu girişi siz başlatmadıysanız Reddet'e basın. Bağlantıyı size başkası gönderdiyse onaylamayın.")))
+    _call("sendMessage", chat_id=chat_id, text=text, reply_markup={"inline_keyboard": [[
+        {"text": tr("✅ Onayla"), "callback_data": f"login:{token}:1"},
+        {"text": tr("❌ Reddet"), "callback_data": f"login:{token}:0"}]]})
+
+
+def handle_login_decision(cq, token, accept):
+    """Giriş sorusundaki "Onayla / Reddet" düğmesi. Hesap, düğmeye basanın Telegram kimliğinden bulunur."""
     from . import notify
+    tg_id = str(cq.get("from", {}).get("id"))
+    acc = _account_of(tg_id)
+    lang = acc["lang"] if acc else "tr"
+    fn = "fn_telegram_login_approve" if accept else "fn_telegram_login_reject"
+    try:
+        status = db.run("telegram_login_approve" if accept else "telegram_login_reject",
+                        lambda cur: cur.execute(f"SELECT {fn}(%s, %s) AS s", (token, tg_id)).fetchone()["s"],
+                        request_ref=tg_id, serializable=False)
+        answer = {"APPROVED": "✅ Giriş onaylandı. Tarayıcınıza dönebilirsiniz.", "REJECTED": "Giriş reddedildi.",
+                  "NOT_LINKED": "Bu Telegram hesabı bir Magfi hesabına bağlı değil."}.get(status, LOGIN_EXPIRED)
+        msg = cq.get("message") or {}
+        if msg and status != "NOT_LINKED":
+            try:  # karar verildi ya da anahtar artık geçersiz: düğmeler kalkar
+                _call("editMessageReplyMarkup", chat_id=msg["chat"]["id"], message_id=msg["message_id"],
+                      reply_markup={"inline_keyboard": []})
+            except Exception:  # noqa: BLE001
+                log.warning("düğmeler kaldırılamadı")
+        answer = notify.localize(answer, lang)
+    except db.AppError as e:
+        answer = f"❌ {notify.localize(e.message, lang)}"
+    try:
+        _call("answerCallbackQuery", callback_query_id=cq["id"], text=answer[:200], show_alert=not answer.startswith("✅"))
+    except Exception:  # noqa: BLE001
+        log.exception("düğme yanıtı gönderilemedi")
+
+
+def handle_callback(cq):
+    """Bildirimdeki "Kabul et / Reddet" düğmesi (offer:<id>:<1|0>) ve giriş onayı (login:<anahtar>:<1|0>)."""
+    from . import notify
+    login = re.fullmatch(r"login:([0-9a-f]{32}):([01])", cq.get("data") or "")
+    if login:
+        return handle_login_decision(cq, login[1], login[2] == "1")
     m = re.fullmatch(r"offer:(\d+):([01])", cq.get("data") or "")
     acc = _account_of(cq.get("from", {}).get("id"))
     lang = acc["lang"] if acc else "tr"
@@ -148,20 +220,22 @@ def handle(msg):
         return
     if text.startswith("/start login_"):
         tok = text.split("login_", 1)[1].strip()
-        try:
-            status = db.run("telegram_login_approve", lambda cur: cur.execute(
-                "SELECT fn_telegram_login_approve(%s, %s) AS s", (tok, str(user.get("id")))).fetchone()["s"],
+        try:   # Başlat girişi onaylamaz, yalnız soruyu açar: bağlantıyı saldırgan göndermiş olabilir (535)
+            req = db.run("telegram_login_ask", lambda cur: cur.execute(
+                "SELECT * FROM fn_telegram_login_ask(%s, %s)", (tok, str(user.get("id")))).fetchone(),
                 request_ref=str(user.get("id")), serializable=False)
         except db.AppError as e:
             reply(chat_id, f"❌ {e.message}")
             return
-        if status == "EXPIRED":
-            reply(chat_id, "❌ Giriş bağlantısının süresi dolmuş. Tarayıcıda yeniden deneyin.")
-        elif status == "NOT_LINKED":
+        if req["status"] == "EXPIRED":
+            from . import notify
+            acc = _account_of(user.get("id"))
+            reply(chat_id, notify.localize(LOGIN_EXPIRED, acc["lang"] if acc else "tr"))
+        elif req["status"] == "NOT_LINKED":
             db.log_error("MG013", "telegram_login", "bağlı hesap yok", request_ref=str(user.get("id")))
             reply(chat_id, "❌ Bu Telegram hesabı bir Magfi hesabına bağlı değil. Önce şifreyle girip Profil → Telegram'ı bağla adımını yapın.")
         else:
-            reply(chat_id, "✅ Giriş onaylandı. Tarayıcınıza dönebilirsiniz.")
+            ask_login(chat_id, tok, req, _account_of(user.get("id"))["lang"])
         return
     if text.startswith("/start"):
         parts = text.split(maxsplit=1)

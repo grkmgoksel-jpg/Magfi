@@ -1332,5 +1332,15 @@
 "Anlaşma oranı eklendi; yalnız sonraki hakedişleri etkiler.": "Cota din tratat a fost adăugată; afectează doar plățile ulterioare.",
 "Anlaşma oranının geçerlilik sonu güncellendi.": "Sfârșitul valabilității cotei din tratat a fost actualizat.",
 "Tutar okunamadı; binlik ayırıcı kullanmadan yazın (ör. 1250,50).": "Suma nu a putut fi citită; introduceți-o fără separator de mii (ex.: 1250,50).",
-"Kartın ülkesini seçin.": "Selectați țara cardului."
+"Kartın ülkesini seçin.": "Selectați țara cardului.",
+"Girişi onaylıyor musunuz?": "Aprobați această autentificare?",
+"IP adresi": "Adresa IP",
+"Cihaz": "Dispozitiv",
+"tanınmadı": "nerecunoscut",
+"Bu girişi siz başlatmadıysanız Reddet'e basın. Bağlantıyı size başkası gönderdiyse onaylamayın.": "Dacă nu ați inițiat această autentificare, apăsați Respinge. Dacă altcineva v-a trimis linkul, nu aprobați.",
+"✅ Onayla": "✅ Aprobă",
+"✅ Giriş onaylandı. Tarayıcınıza dönebilirsiniz.": "✅ Autentificare aprobată. Puteți reveni în browser.",
+"Giriş reddedildi.": "Autentificare respinsă.",
+"❌ Giriş bağlantısının süresi dolmuş ya da kullanılmış. Tarayıcıda yeniden deneyin.": "❌ Linkul de autentificare a expirat sau a fost deja folosit. Încercați din nou în browser.",
+"Bot girişi onaylayıp onaylamadığınızı sorar; yalnız bu girişi siz başlattıysanız onaylayın.": "Botul vă întreabă dacă aprobați autentificarea; aprobați doar dacă ați inițiat-o dumneavoastră."
 }

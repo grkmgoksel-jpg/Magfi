@@ -255,7 +255,7 @@ def telegram_bot_login(request: Request):
     """Telegram ile giriş (bot üzerinden; alan adı gerektirmez, localhost'ta çalışır)."""
     if not (settings.telegram_bot_token and settings.telegram_bot_username):
         return redirect("/giris", "warning", "Telegram botu ayarlı değil (README → Telegram botu).")
-    tok = telegram_bot.new_login_token()
+    tok = telegram_bot.new_login_token(request.client.host if request.client else None, request.headers.get("user-agent", ""))
     return render(request, "telegram_login.html", token=tok,
                   link=f"https://t.me/{settings.telegram_bot_username}?start=login_{tok}")
 
@@ -270,6 +270,9 @@ def telegram_bot_login_status(request: Request, tok: str):
     login, token = db.run("telegram_login", work, serializable=False)
     if login["status"] == "EXPIRED":
         return HTMLResponse('<span class="text-danger">Süre doldu, sayfayı yenileyin.</span>')
+    if login["status"] == "REJECTED":   # 286: htmx durum sorgusunu bırakır
+        from . import i18n
+        return HTMLResponse(f'<span class="text-danger">{i18n.text(i18n.pick(request), "Giriş reddedildi.")}</span>', status_code=286)
     if login["status"] == "PENDING":
         return HTMLResponse('<span class="text-muted"><span class="spinner-border spinner-border-sm"></span> Telegram onayı bekleniyor…</span>')
     acc = login["account_id"]
