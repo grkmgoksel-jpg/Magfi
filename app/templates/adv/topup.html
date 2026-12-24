@@ -16,8 +16,8 @@
 </div></div></div>
 <div class="col-lg-6"><div class="card"><div class="card-body">
   <h6>Limitler ve hizmet bedeli</h6>
-  <table class="table table-sm"><thead><tr><th>Para</th><th>En az</th><th>En çok</th><th>Bedel</th></tr></thead><tbody>
-  {% for r in rules %}<tr><td>{{ r.currency_code }}</td><td>{{ r.min_amount|money }}</td><td>{{ r.max_amount|money }}</td><td>%{{ (r.fee_rate*100)|round(2) }} (en az {{ r.fee_min|money }})</td></tr>{% endfor %}
+  <table class="table table-sm"><thead><tr><th>Para</th><th>En az</th><th>En çok</th><th>Günlük limit</th><th>Aylık limit</th><th>Bedel</th></tr></thead><tbody>
+  {% for r in rules %}<tr><td>{{ r.currency_code }}</td><td>{{ r.min_amount|money }}</td><td>{{ r.max_amount|money if r.max_amount is not none else '–' }}</td>{% include "_limit_cells.html" %}<td>%{{ (r.fee_rate*100)|round(2) }} (en az {{ r.fee_min|money }})</td></tr>{% endfor %}
   </tbody></table>
   <p class="small text-muted mb-0">Aynı form iki kez gönderilse bile ödeme bir kez oluşur (idempotency anahtarı).</p>
 </div></div></div>
@@ -48,6 +48,7 @@
           <span class="input-group-text">{{ t.currency_code }}</span>
           <button class="btn btn-outline-primary">İade iste</button></form>
         <div class="small text-muted mt-1">en çok {{ t.refundable|money(t.currency_code) }}</div>
+        {% with r = refund_rules.get(t.currency_code) %}{% if r and (r.fee_rate or r.fee_min) %}<div class="small text-muted"><span>İade bedeli</span> <span>%{{ (r.fee_rate*100)|round(2) }} (en az {{ r.fee_min|money }})</span></div>{% endif %}{% endwith %}
       {% else %}<span class="small text-muted">–</span>{% endif %}</td></tr>
     {% else %}{% with cols=6, icon='bi-credit-card', text='Henüz ödeme yok', hint='Yukarıdan bakiye yükleyebilirsiniz.', href='', action='' %}{% include "_empty.html" %}{% endwith %}{% endfor %}
   </tbody></table></div>

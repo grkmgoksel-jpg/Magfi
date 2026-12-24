@@ -3,7 +3,7 @@ import datetime as dt
 import json
 import logging
 import threading
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
@@ -148,7 +148,9 @@ def rules(request: Request):
     spread = db.query("""SELECT s.*, j.iso_country_code, j.name AS country_name FROM fx_spread_rule s
                           LEFT JOIN jurisdiction j USING (jurisdiction_id)
                          ORDER BY j.iso_country_code NULLS FIRST, s.segment NULLS FIRST, lower(s.valid_period)""")
-    limits = db.query("SELECT * FROM limit_fee_rule ORDER BY operation_type, currency_code")
+    limits = db.query("""SELECT r.*, j.iso_country_code FROM limit_fee_rule r LEFT JOIN jurisdiction j USING (jurisdiction_id)
+                          ORDER BY r.operation_type, r.currency_code, j.iso_country_code NULLS FIRST, r.segment, lower(r.valid_period)""")
+    currencies = [r["currency_code"] for r in db.query("SELECT currency_code FROM currency WHERE is_active ORDER BY currency_code")]
     entity_rules = db.query("""SELECT r.*, le.legal_name, ja.iso_country_code AS adv_iso, jo.iso_country_code AS owner_iso
                                 FROM entity_selection_rule r JOIN legal_entity le USING (legal_entity_id)
                                 LEFT JOIN jurisdiction ja ON ja.jurisdiction_id = r.advertiser_country_id
@@ -171,7 +173,7 @@ def rules(request: Request):
                           WHERE o.valid_period @> current_date ORDER BY j.jurisdiction_id""")
     return render(request, "fin/rules.html", tax=tax, comm=comm, spread=spread, hold_rules=holds, limits=limits, countries=countries,
                   duties=duties, entity_rules=entity_rules, entities=entities, doc_rules=doc_rules, psp_rules=psp_rules,
-                  dtt_rates=dtt_rates)
+                  dtt_rates=dtt_rates, currencies=currencies)
 
 
 @router.post("/kurallar/stopaj/{oid}")
@@ -236,6 +238,26 @@ def add_spread(request: Request, jurisdiction_id: str = Form(""), segment: str =
     db.run("fx_spread_set", lambda cur: cur.execute("SELECT fn_fx_spread_rule_set(%s, %s, %s, %s, %s)",
            (int(jurisdiction_id) if jurisdiction_id else None, segment, rate / 100, valid_from, u["id"])), u["id"])
     return redirect("/finans/kurallar", "success", "Makas kuralı eklendi; yalnız sonraki dönüşümleri etkiler.")
+
+
+@router.post("/kurallar/limit")
+def add_limit_rule(request: Request, operation_type: str = Form(...), currency_code: str = Form(...), jurisdiction_id: str = Form(""),
+                   segment: str = Form(""), min_amount: Decimal = Form(Decimal(0)), max_amount: str = Form(""), daily_limit: str = Form(""),
+                   monthly_limit: str = Form(""), fee_rate: Decimal = Form(Decimal(0)), fee_min: Decimal = Form(Decimal(0)),
+                   valid_from: dt.date = Form(...)):
+    """FR-57: limit ve işlem ücreti. İşlem kaydı uygulanan kuralın sürümünü taşır; yalnız sonraki işlemleri etkiler."""
+    u = require_page(request, "/finans/kurallar", write=True)
+    try:
+        top, daily, monthly = (Decimal(x) if x.strip() else None for x in (max_amount, daily_limit, monthly_limit))
+        finite = all(x is None or x.is_finite() for x in (min_amount, top, daily, monthly, fee_rate, fee_min))
+    except InvalidOperation:
+        finite = False
+    if not finite:
+        raise db.AppError("MG069", db.user_message("MG069"))
+    db.run("limit_rule_set", lambda cur: cur.execute("SELECT fn_limit_rule_set(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+           (operation_type, int(jurisdiction_id) if jurisdiction_id else None, segment, currency_code.strip().upper()[:3], min_amount, top,
+            daily, monthly, fee_rate / 100, fee_min, valid_from, u["id"])), u["id"])
+    return redirect("/finans/kurallar#limits", "success", "Limit kuralı eklendi; yalnız sonraki işlemleri etkiler.")
 
 
 @router.post("/kurallar/bekleme")

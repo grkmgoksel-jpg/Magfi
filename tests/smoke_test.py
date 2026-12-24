@@ -365,6 +365,29 @@ r = fin.post(f"/finans/kurallar/anlasma/{rid[1]}/bitir",
              data={"end_date": (datetime.date.today() + datetime.timedelta(days=30)).isoformat()})
 check("geçerlilik sonu yazılır, oran silinmez", "geçerlilik sonu güncellendi" in flash(r), flash(r))
 
+# --- FR-57: limit ve bedel kuralı ekranı, günlük limit (555) ---
+kz_id = next((k for k, v in countries.items() if "azak" in v), None)
+lim = {"operation_type": "TOPUP", "currency_code": "KZT", "jurisdiction_id": kz_id, "min_amount": "100", "daily_limit": "5000",
+       "monthly_limit": "90000", "fee_rate": "1", "fee_min": "5", "valid_from": datetime.date.today().isoformat()}
+r = fin.post("/finans/kurallar/limit", data={**lim, "monthly_limit": "4000"})
+check("limit: aylık limit günlükten küçük olamaz (MG069)", "Limit kuralı geçersiz" in flash(r), flash(r))
+r = adv.post("/finans/kurallar/limit", data=lim)
+check("limit: reklamveren kural ekleyemez (403)", r.status_code == 403, r.status_code)
+r = fin.post("/finans/kurallar/limit", data=lim)
+check("limit: kural eklenir", "Limit kuralı eklendi" in flash(r), flash(r))
+check("limit: kural listede günlük limitiyle", re.search(r'<tr class="limit-rule">(?:(?!</tr>).)*KZT(?:(?!</tr>).)*5\.000,00', fin.get("/finans/kurallar").text, re.S))
+lname = "lim" + uuid.uuid4().hex[:8]
+httpx.post(f"{BASE}/kayit", data={"role": "ADVERTISER", "username": lname, "password": "demo1234", "display_name": "Limit KZ",
+                                  "country": "KZ", "b2b": "B2C", "email": f"{lname}@ornek.local", "consent": "1"})
+lk = login(lname)
+page = lk.get("/reklamveren/bakiye-yukle").text
+kzt = re.search(r'<option value="(\d+)">KZT', page)[1]
+check("limit: kullanıcı kendi günlük limitini görür", "Günlük limit" in page and "5.000,00" in page)
+r = lk.post("/reklamveren/bakiye-yukle", data={"wallet_id": kzt, "amount": "4000", "method": "CARD", "idem": uuid.uuid4().hex})
+check("limit: limit içindeki yükleme geçer", "/odeme/" in r.headers.get("location", ""), flash(r))
+r = lk.post("/reklamveren/bakiye-yukle", data={"wallet_id": kzt, "amount": "1500", "method": "CARD", "idem": uuid.uuid4().hex})
+check("limit: günlük limiti aşan yükleme reddedilir (MG068)", "günlük veya aylık" in flash(r), flash(r))
+
 # --- FR-58: alış KDV'si ekranı (425, 505) ---
 doc_no = f"ALIS-{uuid.uuid4().hex[:8].upper()}"
 vat = {"base": "1000", "currency": "TRY", "doc_no": doc_no, "doc_date": datetime.date.today().isoformat(),

@@ -333,6 +333,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_circuit_breaker.sql       # NFR-
 psql -U postgres -d magfi_test -f tests/db/99_9_dac7_seller_details.sql   # FR-42 DAC7 satıcı bilgileri
 psql -U postgres -d magfi_test -f tests/db/99_9_entity_selection.sql      # FR-52 tüzel kişilik seçim kuralı (S22)
 psql -U postgres -d magfi_test -f tests/db/99_9_fraud_topup_hold.sql      # FR-38 yüklemenin Beklemede tutulması
+psql -U postgres -d magfi_test -f tests/db/99_9_limit_fee_rules.sql   # FR-57 limit ve ücret kuralı, FR-10 iade ücreti (S20)
 psql -U postgres -d magfi_test -f tests/db/99_9_payout_alarm_notifications.sql  # FR-54, NFR-13 hakediş ve alarm bildirimleri
 psql -U postgres -d magfi_test -f tests/db/99_9_psp_fees.sql              # FR-55 PSP ücretleri
 psql -U postgres -d magfi_test -f tests/db/99_9_refund_credit_notes.sql   # FR-10, FR-49 iadenin düzeltme belgesi
@@ -620,6 +621,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 540 kişisel veri düzeltme talebi (FR-61)
 545 en uzun saklama süresi, süre sonunda anonimleştirme, dış bildirim yükünde satır anahtarı (FR-44, FR-46)
 550 bot anahtarı hata günlüğünde maskelenir (NFR-09)
+555 günlük/aylık limit, ülke ve segmente göre kural seçimi, çekim ve iade ücreti (FR-57, FR-10)
 ```
 
 </details>
@@ -641,7 +643,8 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
 | NFR-12 yedekleme ve geri yükleme denemesi; WAL arşivi ve zamana dönük kurtarma, RPO ve RTO ölçümü (erişilebilirlik üretimde ölçülür) | `scripts/backup_db.py`, `scripts/restore_db.py`, `scripts/wal_archive.py`, `tests/test_backup_restore.py`, `tests/test_pitr.py`, CI |
 | FR-64 bildirimler (Telegram, e-posta yedek); şablon kodları tabloda, yeni şablon tek satırla eklenir | `fn_notify`, `notify.py`, `notification_template`, Bildirimler, `tests/db/99_8_0_notification_templates.sql` |
 | FR-65 / FR-37 çekimde tek kullanımlık kod; yeni banka hesabına kodsuz çekim veritabanında reddedilir | Para çek → doğrulama, `fn_withdrawal_complete` → MG015, `tests/db/10_tests.sql` S30 |
-| FR-01, FR-08, FR-57 yükleme, durum makinesi, limit ve bedel | Bakiye yükle, `fn_topup_*` |
+| FR-01, FR-08 yükleme, durum makinesi | Bakiye yükle, `fn_topup_*` |
+| FR-57 yükleme, çekim ve iade için asgari/azami tutar, günlük/aylık limit (MG068) ve ücret: ülke, segment, para birimi ve geçerlilik tarihine göre; işlem kural sürümünü ve ücreti taşır | Finans → Kurallar → Limit, `fn_limit_rule`, `fn_limit_apply`, `tests/db/99_9_limit_fee_rules.sql` |
 | FR-10 kısmi ve tam iade (hizmet bedeli düşülür), FR-08 iade durumları | Bakiye yükle → Ödemelerim, `fn_topup_refund`, `tests/db/50_refunds.sql` |
 | FR-64 "rapor hazır" bildirimi: rapor arka planda hazırlanır, saklanır, hazır olunca bildirilir | Finans → Raporlar → *Hazırla ve bildir*, `report_export` |
 | FR-64 "dönem kapanışı" bildirimi: ay sonuna üç gün kala finansa hatırlatma, kapatılınca finans ve yönetime bilgi | Finans → Dönemler (son kapanış günü), `fn_period_close_reminders`, `fn_period_closed_notice`, `tests/db/95_period_close.sql` |

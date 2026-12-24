@@ -7,7 +7,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, Response
 
 from .. import db
-from ..services import transfer
+from ..services import limits, transfer
 from ..web import monthly_chart, redirect, render, require
 
 router = APIRouter(prefix="/reklamveren")
@@ -78,8 +78,7 @@ def dashboard(request: Request):
 @router.get("/bakiye-yukle", response_class=HTMLResponse)
 def topup_form(request: Request):
     u = require(request, *ROLE)
-    rules = db.query("SELECT currency_code, min_amount, max_amount, fee_rate, fee_min FROM limit_fee_rule "
-                     "WHERE operation_type='TOPUP' AND valid_period @> current_date ORDER BY currency_code")
+    rules = limits.rules_for("TOPUP", u["id"])
     payments = db.query("""SELECT t.topup_id, t.created_at, t.amount, t.fee_amount, t.currency_code, t.payment_method,
                                   t.psp_reference, t.status, fn_topup_refunded(t.topup_id) AS refunded,
                                   i.invoice_number AS document_no,
@@ -94,7 +93,7 @@ def topup_form(request: Request):
         t["refundable"] = max(min(t["amount"] - t["fee_amount"] - t["refunded"], t["available_balance"]), 0) \
             if t["status"] in ("CONFIRMED", "REFUNDED_PARTIAL") else 0
     return render(request, "adv/topup.html", wallets=_wallets(u["id"]), rules=rules, idem=uuid.uuid4().hex,
-                  payments=payments, new_key=lambda: uuid.uuid4().hex)
+                  payments=payments, refund_rules={r["currency_code"]: r for r in limits.rules_for("REFUND", u["id"])}, new_key=lambda: uuid.uuid4().hex)
 
 
 @router.post("/odemeler/{tid}/iade")

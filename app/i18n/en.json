@@ -1353,5 +1353,18 @@
 "Bu alan kendiliğinden işlenmez; onaylamadan önce kaydı elle düzeltin.": "This field is not applied automatically; correct the record by hand before approving.",
 "Düzeltme talebi onaylandı ve kişiye bildirildi.": "Correction request approved; the person was notified.",
 "Düzeltme talebiniz uygulandı: {note}.": "Your correction request was applied: {note}.",
-"Düzeltme talebi geçersiz: düzeltilecek alanı seçin ve doğru değeri bu alana uygun biçimde yazın.": "Invalid correction request: choose the field to correct and enter a value that fits it."
+"Düzeltme talebi geçersiz: düzeltilecek alanı seçin ve doğru değeri bu alana uygun biçimde yazın.": "Invalid correction request: choose the field to correct and enter a value that fits it.",
+"Günlük limit": "Daily limit",
+"Aylık limit": "Monthly limit",
+"kullanılan": "used",
+"ülke ve segmente en uygun kural uygulanır; işlem kuralın sürümünü taşır": "the rule that best fits the country and segment applies; the transaction carries the rule version",
+"Yeni limit ve bedel kuralı": "New limit and fee rule",
+"Boş bırakılan limit uygulanmaz. Segment boşsa kural bütün segmentler içindir (STANDARD). Günlük ve aylık limit hesabın ülkesinin takvimine göre sayılır.": "An empty limit is not applied. With no segment, the rule covers all segments (STANDARD). Daily and monthly limits follow the calendar of the account's country.",
+"Bedel %": "Fee %",
+"En az bedel": "Minimum fee",
+"Çekim bedeli varsa çekilen tutardan düşülür.": "Any withdrawal fee is deducted from the amount withdrawn.",
+"Limit kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Limit rule added; it affects only later transactions.",
+"Bu tutarla günlük veya aylık işlem limitiniz aşılıyor. Daha küçük bir tutar deneyin ya da limitin yenilenmesini bekleyin.": "This amount exceeds your daily or monthly limit. Try a smaller amount or wait until the limit resets.",
+"Limit kuralı geçersiz: asgari ≤ azami, asgari ≤ günlük ≤ aylık olmalı, bedel oranı %0 ile %100 arasında olmalı ve başlangıç bugünden önce olmamalıdır.": "Invalid limit rule: minimum ≤ maximum, minimum ≤ daily ≤ monthly, fee rate between 0% and 100%, and the start date must not be in the past.",
+"İade bedeli": "Refund fee"
 }

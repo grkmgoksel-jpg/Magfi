@@ -1353,5 +1353,18 @@
 "Bu alan kendiliğinden işlenmez; onaylamadan önce kaydı elle düzeltin.": "Acest câmp nu se aplică automat; corectați manual înregistrarea înainte de aprobare.",
 "Düzeltme talebi onaylandı ve kişiye bildirildi.": "Cererea de rectificare a fost aprobată; persoana a fost anunțată.",
 "Düzeltme talebiniz uygulandı: {note}.": "Cererea dvs. de rectificare a fost aplicată: {note}.",
-"Düzeltme talebi geçersiz: düzeltilecek alanı seçin ve doğru değeri bu alana uygun biçimde yazın.": "Cerere de rectificare nevalidă: alegeți informația de corectat și scrieți o valoare potrivită."
+"Düzeltme talebi geçersiz: düzeltilecek alanı seçin ve doğru değeri bu alana uygun biçimde yazın.": "Cerere de rectificare nevalidă: alegeți informația de corectat și scrieți o valoare potrivită.",
+"Günlük limit": "Limită zilnică",
+"Aylık limit": "Limită lunară",
+"kullanılan": "folosit",
+"ülke ve segmente en uygun kural uygulanır; işlem kuralın sürümünü taşır": "se aplică regula care se potrivește cel mai bine țării și segmentului; tranzacția păstrează versiunea regulii",
+"Yeni limit ve bedel kuralı": "Regulă nouă de limită și comision",
+"Boş bırakılan limit uygulanmaz. Segment boşsa kural bütün segmentler içindir (STANDARD). Günlük ve aylık limit hesabın ülkesinin takvimine göre sayılır.": "O limită goală nu se aplică. Fără segment, regula acoperă toate segmentele (STANDARD). Limitele zilnice și lunare urmează calendarul țării contului.",
+"Bedel %": "Comision %",
+"En az bedel": "Comision minim",
+"Çekim bedeli varsa çekilen tutardan düşülür.": "Comisionul de retragere, dacă există, se scade din suma retrasă.",
+"Limit kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Regula de limită a fost adăugată; afectează doar tranzacțiile ulterioare.",
+"Bu tutarla günlük veya aylık işlem limitiniz aşılıyor. Daha küçük bir tutar deneyin ya da limitin yenilenmesini bekleyin.": "Suma depășește limita zilnică sau lunară. Încercați o sumă mai mică sau așteptați reînnoirea limitei.",
+"Limit kuralı geçersiz: asgari ≤ azami, asgari ≤ günlük ≤ aylık olmalı, bedel oranı %0 ile %100 arasında olmalı ve başlangıç bugünden önce olmamalıdır.": "Regulă de limită nevalidă: minim ≤ maxim, minim ≤ zilnic ≤ lunar, comision între 0% și 100%, iar data de început nu poate fi în trecut.",
+"İade bedeli": "Comision de rambursare"
 }

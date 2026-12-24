@@ -1353,5 +1353,18 @@
 "Bu alan kendiliğinden işlenmez; onaylamadan önce kaydı elle düzeltin.": "Este campo não é aplicado automaticamente; corrija o registro manualmente antes de aprovar.",
 "Düzeltme talebi onaylandı ve kişiye bildirildi.": "Solicitação de correção aprovada; a pessoa foi avisada.",
 "Düzeltme talebiniz uygulandı: {note}.": "Sua solicitação de correção foi aplicada: {note}.",
-"Düzeltme talebi geçersiz: düzeltilecek alanı seçin ve doğru değeri bu alana uygun biçimde yazın.": "Solicitação de correção inválida: escolha a informação a corrigir e escreva um valor adequado."
+"Düzeltme talebi geçersiz: düzeltilecek alanı seçin ve doğru değeri bu alana uygun biçimde yazın.": "Solicitação de correção inválida: escolha a informação a corrigir e escreva um valor adequado.",
+"Günlük limit": "Limite diário",
+"Aylık limit": "Limite mensal",
+"kullanılan": "usado",
+"ülke ve segmente en uygun kural uygulanır; işlem kuralın sürümünü taşır": "aplica-se a regra que melhor corresponde ao país e ao segmento; a transação guarda a versão da regra",
+"Yeni limit ve bedel kuralı": "Nova regra de limite e tarifa",
+"Boş bırakılan limit uygulanmaz. Segment boşsa kural bütün segmentler içindir (STANDARD). Günlük ve aylık limit hesabın ülkesinin takvimine göre sayılır.": "Um limite vazio não é aplicado. Sem segmento, a regra vale para todos os segmentos (STANDARD). Os limites diário e mensal seguem o calendário do país da conta.",
+"Bedel %": "Tarifa %",
+"En az bedel": "Tarifa mínima",
+"Çekim bedeli varsa çekilen tutardan düşülür.": "A tarifa de saque, se houver, é descontada do valor sacado.",
+"Limit kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Regra de limite adicionada; afeta apenas as próximas transações.",
+"Bu tutarla günlük veya aylık işlem limitiniz aşılıyor. Daha küçük bir tutar deneyin ya da limitin yenilenmesini bekleyin.": "Este valor excede seu limite diário ou mensal. Tente um valor menor ou aguarde a renovação do limite.",
+"Limit kuralı geçersiz: asgari ≤ azami, asgari ≤ günlük ≤ aylık olmalı, bedel oranı %0 ile %100 arasında olmalı ve başlangıç bugünden önce olmamalıdır.": "Regra de limite inválida: mínimo ≤ máximo, mínimo ≤ diário ≤ mensal, tarifa entre 0% e 100% e início não anterior a hoje.",
+"İade bedeli": "Tarifa de reembolso"
 }

@@ -24,6 +24,11 @@
       <div class="form-text" id="account_help">{{ fmt.description }}</div></div>
     <button class="btn btn-primary btn-lg w-100">Çekim talep et</button>
   </form>
+  {% if rules %}<h6 class="mt-4">Limitler ve hizmet bedeli</h6>
+  <div class="table-responsive"><table class="table table-sm small mb-0"><thead><tr><th>Para</th><th>En az</th><th>En çok</th><th>Günlük limit</th><th>Aylık limit</th><th>Bedel</th></tr></thead><tbody>
+  {% for r in rules %}<tr><td>{{ r.currency_code }}</td><td>{{ r.min_amount|money }}</td><td>{{ r.max_amount|money if r.max_amount is not none else '–' }}</td>{% include "_limit_cells.html" %}<td>{% if r.fee_rate or r.fee_min %}%{{ (r.fee_rate*100)|round(2) }} (en az {{ r.fee_min|money }}){% else %}–{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  <p class="small text-muted mb-0">Çekim bedeli varsa çekilen tutardan düşülür.</p>{% endif %}
   <p class="small text-muted mt-3 mb-0"><i class="bi bi-shield-lock"></i> Daha önce kullanılmamış bir banka hesabına çekimde Telegram veya e-postanıza 6 haneli kod gönderilir. Tutar, kod doğrulanana kadar bloke edilir. Hesap numarası şifreli saklanır.</p>
 </div></div>
 {% endblock %}

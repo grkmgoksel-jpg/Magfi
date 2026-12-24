@@ -1353,5 +1353,18 @@
 "Bu alan kendiliğinden işlenmez; onaylamadan önce kaydı elle düzeltin.": "Бұл өріс автоматты түрде қолданылмайды; бекітпес бұрын жазбаны қолмен түзетіңіз.",
 "Düzeltme talebi onaylandı ve kişiye bildirildi.": "Түзету өтініші бекітілді, адамға хабарланды.",
 "Düzeltme talebiniz uygulandı: {note}.": "Түзету өтінішіңіз орындалды: {note}.",
-"Düzeltme talebi geçersiz: düzeltilecek alanı seçin ve doğru değeri bu alana uygun biçimde yazın.": "Түзету өтініші жарамсыз: түзетілетін өрісті таңдап, оған сай дұрыс мәнді жазыңыз."
+"Düzeltme talebi geçersiz: düzeltilecek alanı seçin ve doğru değeri bu alana uygun biçimde yazın.": "Түзету өтініші жарамсыз: түзетілетін өрісті таңдап, оған сай дұрыс мәнді жазыңыз.",
+"Günlük limit": "Күндік лимит",
+"Aylık limit": "Айлық лимит",
+"kullanılan": "пайдаланылған",
+"ülke ve segmente en uygun kural uygulanır; işlem kuralın sürümünü taşır": "ел мен сегментке ең сәйкес ереже қолданылады; операция ереженің нұсқасын сақтайды",
+"Yeni limit ve bedel kuralı": "Жаңа лимит және алым ережесі",
+"Boş bırakılan limit uygulanmaz. Segment boşsa kural bütün segmentler içindir (STANDARD). Günlük ve aylık limit hesabın ülkesinin takvimine göre sayılır.": "Бос қалдырылған лимит қолданылмайды. Сегмент бос болса, ереже барлық сегменттерге арналған (STANDARD). Күндік және айлық лимит шот елінің күнтізбесімен есептеледі.",
+"Bedel %": "Алым %",
+"En az bedel": "Ең аз алым",
+"Çekim bedeli varsa çekilen tutardan düşülür.": "Шығару алымы болса, шығарылатын сомадан ұсталады.",
+"Limit kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Лимит ережесі қосылды; тек кейінгі операцияларға әсер етеді.",
+"Bu tutarla günlük veya aylık işlem limitiniz aşılıyor. Daha küçük bir tutar deneyin ya da limitin yenilenmesini bekleyin.": "Бұл сома күндік немесе айлық лимитіңізден асады. Азырақ сома енгізіңіз немесе лимит жаңарғанша күтіңіз.",
+"Limit kuralı geçersiz: asgari ≤ azami, asgari ≤ günlük ≤ aylık olmalı, bedel oranı %0 ile %100 arasında olmalı ve başlangıç bugünden önce olmamalıdır.": "Лимит ережесі жарамсыз: ең аз ≤ ең көп, ең аз ≤ күндік ≤ айлық, алым 0% пен 100% аралығында, басталу күні бүгіннен ерте болмауы керек.",
+"İade bedeli": "Қайтару алымы"
 }

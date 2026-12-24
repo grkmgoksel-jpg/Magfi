@@ -1353,5 +1353,18 @@
 "Bu alan kendiliğinden işlenmez; onaylamadan önce kaydı elle düzeltin.": "Este campo no se aplica automáticamente; corrija el registro a mano antes de aprobar.",
 "Düzeltme talebi onaylandı ve kişiye bildirildi.": "Solicitud de rectificación aprobada; se avisó a la persona.",
 "Düzeltme talebiniz uygulandı: {note}.": "Su solicitud de rectificación se aplicó: {note}.",
-"Düzeltme talebi geçersiz: düzeltilecek alanı seçin ve doğru değeri bu alana uygun biçimde yazın.": "Solicitud de rectificación no válida: elija el dato que desea corregir y escriba un valor adecuado."
+"Düzeltme talebi geçersiz: düzeltilecek alanı seçin ve doğru değeri bu alana uygun biçimde yazın.": "Solicitud de rectificación no válida: elija el dato que desea corregir y escriba un valor adecuado.",
+"Günlük limit": "Límite diario",
+"Aylık limit": "Límite mensual",
+"kullanılan": "usado",
+"ülke ve segmente en uygun kural uygulanır; işlem kuralın sürümünü taşır": "se aplica la regla que mejor se ajusta al país y al segmento; la operación lleva la versión de la regla",
+"Yeni limit ve bedel kuralı": "Nueva regla de límite y comisión",
+"Boş bırakılan limit uygulanmaz. Segment boşsa kural bütün segmentler içindir (STANDARD). Günlük ve aylık limit hesabın ülkesinin takvimine göre sayılır.": "Un límite vacío no se aplica. Sin segmento, la regla cubre todos los segmentos (STANDARD). Los límites diario y mensual siguen el calendario del país de la cuenta.",
+"Bedel %": "Comisión %",
+"En az bedel": "Comisión mínima",
+"Çekim bedeli varsa çekilen tutardan düşülür.": "La comisión de retiro, si existe, se descuenta del importe retirado.",
+"Limit kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Regla de límite añadida; solo afecta a las operaciones posteriores.",
+"Bu tutarla günlük veya aylık işlem limitiniz aşılıyor. Daha küçük bir tutar deneyin ya da limitin yenilenmesini bekleyin.": "Este importe supera su límite diario o mensual. Pruebe con un importe menor o espere a que se renueve el límite.",
+"Limit kuralı geçersiz: asgari ≤ azami, asgari ≤ günlük ≤ aylık olmalı, bedel oranı %0 ile %100 arasında olmalı ve başlangıç bugünden önce olmamalıdır.": "Regla de límite no válida: mínimo ≤ máximo, mínimo ≤ diario ≤ mensual, comisión entre 0 % y 100 % y fecha de inicio no anterior a hoy.",
+"İade bedeli": "Comisión de reembolso"
 }

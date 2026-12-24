@@ -9,7 +9,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from .. import db, notify, telegram_bot
 from ..config import settings
-from ..services import efatura, sanctions, transfer, withholding
+from ..services import efatura, limits, sanctions, transfer, withholding
 from ..web import monthly_chart, redirect, render, require
 
 router = APIRouter(prefix="/topluluk")
@@ -170,7 +170,8 @@ def withdraw_form(request: Request):
     currencies = [r["currency_code"] for r in db.query(
         "SELECT currency_code FROM currency WHERE is_active AND currency_code IN "
         "(SELECT currency_code FROM wallet UNION SELECT reporting_currency FROM jurisdiction) ORDER BY currency_code")]
-    return render(request, "owner/withdraw.html", wallets=wallets, fmt=fmt, idem=uuid.uuid4().hex, kyc=kyc, currencies=currencies)
+    return render(request, "owner/withdraw.html", wallets=wallets, fmt=fmt, idem=uuid.uuid4().hex, kyc=kyc, currencies=currencies,
+                  rules=limits.rules_for("WITHDRAWAL", u["id"]))
 
 
 # ---------- Kimlik doğrulama (FR-35) ----------

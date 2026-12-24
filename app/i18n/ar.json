@@ -1353,5 +1353,18 @@
 "Bu alan kendiliğinden işlenmez; onaylamadan önce kaydı elle düzeltin.": "لا يُطبَّق هذا الحقل تلقائيًا؛ صحِّح السجل يدويًا قبل الموافقة.",
 "Düzeltme talebi onaylandı ve kişiye bildirildi.": "تمت الموافقة على طلب التصحيح وإشعار الشخص.",
 "Düzeltme talebiniz uygulandı: {note}.": "تم تطبيق طلب التصحيح الخاص بك: {note}.",
-"Düzeltme talebi geçersiz: düzeltilecek alanı seçin ve doğru değeri bu alana uygun biçimde yazın.": "طلب التصحيح غير صالح: اختر الحقل المطلوب تصحيحه واكتب قيمة مناسبة له."
+"Düzeltme talebi geçersiz: düzeltilecek alanı seçin ve doğru değeri bu alana uygun biçimde yazın.": "طلب التصحيح غير صالح: اختر الحقل المطلوب تصحيحه واكتب قيمة مناسبة له.",
+"Günlük limit": "الحد اليومي",
+"Aylık limit": "الحد الشهري",
+"kullanılan": "المستخدم",
+"ülke ve segmente en uygun kural uygulanır; işlem kuralın sürümünü taşır": "تُطبَّق القاعدة الأنسب للبلد والشريحة؛ وتحمل المعاملة إصدار القاعدة",
+"Yeni limit ve bedel kuralı": "قاعدة جديدة للحد والرسوم",
+"Boş bırakılan limit uygulanmaz. Segment boşsa kural bütün segmentler içindir (STANDARD). Günlük ve aylık limit hesabın ülkesinin takvimine göre sayılır.": "لا يُطبَّق الحد المتروك فارغًا. إذا كانت الشريحة فارغة فالقاعدة لجميع الشرائح (STANDARD). يُحسب الحد اليومي والشهري وفق تقويم بلد الحساب.",
+"Bedel %": "الرسوم %",
+"En az bedel": "الحد الأدنى للرسوم",
+"Çekim bedeli varsa çekilen tutardan düşülür.": "تُخصم رسوم السحب، إن وُجدت، من المبلغ المسحوب.",
+"Limit kuralı eklendi; yalnız sonraki işlemleri etkiler.": "أُضيفت قاعدة الحد؛ ولا تؤثر إلا في المعاملات اللاحقة.",
+"Bu tutarla günlük veya aylık işlem limitiniz aşılıyor. Daha küçük bir tutar deneyin ya da limitin yenilenmesini bekleyin.": "يتجاوز هذا المبلغ حدك اليومي أو الشهري. جرّب مبلغًا أقل أو انتظر تجدد الحد.",
+"Limit kuralı geçersiz: asgari ≤ azami, asgari ≤ günlük ≤ aylık olmalı, bedel oranı %0 ile %100 arasında olmalı ve başlangıç bugünden önce olmamalıdır.": "قاعدة الحد غير صالحة: الأدنى ≤ الأقصى، والأدنى ≤ اليومي ≤ الشهري، والرسوم بين 0% و100%، وألا يسبق تاريخ البدء اليوم.",
+"İade bedeli": "رسوم الاسترداد"
 }
