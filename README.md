@@ -178,6 +178,7 @@ python tests/test_perf.py           # performans: statik önbellek ve gzip, sorg
 python tests/test_telegram_offers.py  # bot: Kabul/Reddet düğmeleri, takip bağlantılı gönderi, tıklama sayımında bot ayrımı
 python tests/test_telegram_verify.py  # topluluk sahipliği doğrulaması (Telegram taklit edilir, sunucu gerekmez)
 python tests/test_telegram_login.py   # S29 Telegram ile giriş: imza ve 24 saat sınırı (ağ ve veritabanı gerekmez)
+python tests/test_telegram_workers.py # Telegram ile giriş iki sunucu sürecinde (Telegram taklit edilir; veritabanı gerekir, sunucu kapalıyken)
 python tests/test_fx_auto.py        # otomatik kur çekme takvimi ve tekrar deneme (ağ ve veritabanı gerekmez)
 python tests/test_efatura_xsd.py    # e-Fatura XSD doğrulaması (sunucu ve veritabanı gerekmez)
 python tests/test_vies.py           # KDV numarası doğrulaması (VIES taklit edilir, ağ gerekmez)
@@ -221,6 +222,7 @@ psql -U postgres -d magfi_test -f tests/db/99_6_4_dtt_rate_admin.sql      # FR-3
 psql -U postgres -d magfi_test -f tests/db/99_6_5_residency_export.sql    # FR-45, FR-51 belge kişisel veri dökümünde (S23)
 psql -U postgres -d magfi_test -f tests/db/99_8_1_fx_revaluation.sql   # FR-20 dönem sonu kur değerlemesi (S11)
 psql -U postgres -d magfi_test -f tests/db/99_8_2_aml_rules_str.sql    # FR-60 şüpheli işlem kuralları ve STR verisi (S17)
+psql -U postgres -d magfi_test -f tests/db/99_9_telegram_login.sql     # FR-63 Telegram giriş anahtarı: tek kullanım, süre, yetki
 ```
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
@@ -452,6 +454,7 @@ db/
                      515 tedarikçi vergi no'sunun bölge düğümüne yargı çevresi üzerinden yönlendirilmesi (NFR-06, DR-22)
                      520 anlaşma (DTT) oranının ekrandan yönetilmesi: yeni sürüm, geçerlilik sonu, denetim izi (FR-30)
                      525 Türkiye finansal kayıt ve fatura saklama süresi 10 yıl (FR-44, DR-19)
+                     530 Telegram ile giriş anahtarları veritabanında: birden çok işçi süreciyle çalışır (FR-63, NFR-09)
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
@@ -581,7 +584,8 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
   makineye yazılması kurulum işidir. %99,9 erişilebilirlik ölçülmedi. RPO/RTO küçük demo verisiyle ölçülür; gerçek veri
   hacminde ayrıca denenmelidir.
 - Saklama süreleri ve yasal dayanakları örnektir; canlı kullanımdan önce hukuken doğrulanmalıdır.
-- Telegram ile giriş anahtarları tek sunucu için bellekte tutulur.
+- Telegram ile giriş taklit edilen bir Telegram sunucusuyla, iki sunucu sürecinde denendi (`tests/test_telegram_workers.py`);
+  gerçek botla ayrıca denenmelidir.
 - Gönderinin botla doğrulanması yalnız Telegram'da vardır (WhatsApp kanalları bot API'si sunmaz). Bot kanala yönetici
   olarak eklenmemişse gönderiyi göremez; topluluk sahibi bağlantıyı elle girer. Tıklama sayımı tarayıcı bilgisine
   bakarak önizleme botlarını ayırır; bilerek sahte tıklama üreten birini engellemez.

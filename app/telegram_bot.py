@@ -14,7 +14,6 @@ Ayrıca:
 import re
 import logging
 import threading
-import time
 
 import httpx
 
@@ -23,17 +22,13 @@ from .config import settings
 
 log = logging.getLogger("magfi.telegram")
 API = "https://api.telegram.org/bot{token}/{method}"
-# Telegram ile giriş: tarayıcıdaki tek kullanımlık giriş anahtarları (tek sunucu için bellekte, 5 dk)
-LOGIN_TOKENS = {}
 
 
 def new_login_token():
-    import secrets
-    for k in [k for k, v in LOGIN_TOKENS.items() if time.time() - v["t"] > 300]:
-        LOGIN_TOKENS.pop(k, None)
-    tok = secrets.token_urlsafe(12).replace("-", "x").replace("_", "y")
-    LOGIN_TOKENS[tok] = {"t": time.time(), "account": None}
-    return tok
+    """Telegram ile giriş için tek kullanımlık anahtar (5 dk). Veritabanında tutulur: sayfayı açan süreç ile
+    botun çalıştığı lider süreç farklı olabilir (guard.run_as_leader)."""
+    return db.run("telegram_login_start", lambda cur: cur.execute("SELECT fn_telegram_login_start() AS t").fetchone()["t"],
+                  serializable=False)
 
 
 def _call(method, **params):
@@ -153,16 +148,19 @@ def handle(msg):
         return
     if text.startswith("/start login_"):
         tok = text.split("login_", 1)[1].strip()
-        entry = LOGIN_TOKENS.get(tok)
-        row = db.one("SELECT crm_account_id, auth_identity_id FROM auth_identity WHERE provider='TELEGRAM' "
-                     "AND provider_user_id=%s AND is_active", (str(user.get("id")),))
-        if not entry or time.time() - entry["t"] > 300:
+        try:
+            status = db.run("telegram_login_approve", lambda cur: cur.execute(
+                "SELECT fn_telegram_login_approve(%s, %s) AS s", (tok, str(user.get("id")))).fetchone()["s"],
+                request_ref=str(user.get("id")), serializable=False)
+        except db.AppError as e:
+            reply(chat_id, f"❌ {e.message}")
+            return
+        if status == "EXPIRED":
             reply(chat_id, "❌ Giriş bağlantısının süresi dolmuş. Tarayıcıda yeniden deneyin.")
-        elif not row:
+        elif status == "NOT_LINKED":
             db.log_error("MG013", "telegram_login", "bağlı hesap yok", request_ref=str(user.get("id")))
             reply(chat_id, "❌ Bu Telegram hesabı bir Magfi hesabına bağlı değil. Önce şifreyle girip Profil → Telegram'ı bağla adımını yapın.")
         else:
-            entry["account"] = (row["crm_account_id"], row["auth_identity_id"])
             reply(chat_id, "✅ Giriş onaylandı. Tarayıcınıza dönebilirsiniz.")
         return
     if text.startswith("/start"):

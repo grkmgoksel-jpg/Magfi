@@ -155,6 +155,9 @@ jobs:
       - name: "Veri ikameti: Kazakistan ve Suudi Arabistan bölge düğümü (NFR-06)"
         shell: bash
         run: python tests/test_region_node.py
+      - name: "Telegram ile giriş iki sunucu sürecinde (FR-63: onayı lider alır, sayfayı diğeri açmış olabilir)"
+        shell: bash   # sunucudan önce: lider kilidini bu testin süreçleri almalı
+        run: python tests/test_telegram_workers.py
       - name: Sunucuyu başlat ve duman testini çalıştır
         shell: bash
         run: |

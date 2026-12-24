@@ -255,14 +255,17 @@ def telegram_bot_login(request: Request):
 
 @app.get("/giris/telegram/durum/{tok}")
 def telegram_bot_login_status(request: Request, tok: str):
-    entry = telegram_bot.LOGIN_TOKENS.get(tok)
-    if not entry:
+    def work(cur):   # anahtarın tüketilmesi ve oturumun açılması tek transaction: biri olmazsa diğeri de olmaz
+        r = cur.execute("SELECT * FROM fn_telegram_login_claim(%s)", (tok,)).fetchone()
+        if r["status"] != "APPROVED":
+            return r, None
+        return r, auth.create_session(cur, r["account_id"], r["identity_id"], request.client.host if request.client else None)
+    login, token = db.run("telegram_login", work, serializable=False)
+    if login["status"] == "EXPIRED":
         return HTMLResponse('<span class="text-danger">Süre doldu, sayfayı yenileyin.</span>')
-    if not entry["account"]:
+    if login["status"] == "PENDING":
         return HTMLResponse('<span class="text-muted"><span class="spinner-border spinner-border-sm"></span> Telegram onayı bekleniyor…</span>')
-    telegram_bot.LOGIN_TOKENS.pop(tok, None)
-    acc, ident = entry["account"]
-    token = db.run("telegram_login", lambda cur: auth.create_session(cur, acc, ident, request.client.host if request.client else None))
+    acc = login["account_id"]
     role = db.one("SELECT role FROM crm_account WHERE crm_account_id=%s", (acc,))["role"]
     resp = HTMLResponse("Giriş yapıldı", headers={"HX-Redirect": auth.ROLE_HOME[role]})
     resp.set_cookie(auth.COOKIE, token, httponly=True, samesite="lax", max_age=settings.session_hours * 3600)
