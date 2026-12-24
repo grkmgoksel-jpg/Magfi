@@ -1366,5 +1366,7 @@
 "Limit kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Limit rule added; it affects only later transactions.",
 "Bu tutarla günlük veya aylık işlem limitiniz aşılıyor. Daha küçük bir tutar deneyin ya da limitin yenilenmesini bekleyin.": "This amount exceeds your daily or monthly limit. Try a smaller amount or wait until the limit resets.",
 "Limit kuralı geçersiz: asgari ≤ azami, asgari ≤ günlük ≤ aylık olmalı, bedel oranı %0 ile %100 arasında olmalı ve başlangıç bugünden önce olmamalıdır.": "Invalid limit rule: minimum ≤ maximum, minimum ≤ daily ≤ monthly, fee rate between 0% and 100%, and the start date must not be in the past.",
-"İade bedeli": "Refund fee"
+"İade bedeli": "Refund fee",
+"Banka çekiminizi geri çevirdi: {} kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edip yeniden deneyin.": "The bank returned your withdrawal: {} is back in your available balance. Check your account number and try again.",
+"Banka çekimi geri çevirdi; tutar kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edin.": "The bank returned the withdrawal; the amount is back in your available balance. Check your account number."
 }

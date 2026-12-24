@@ -342,6 +342,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_registration_threshold.sql  # FR
 psql -U postgres -d magfi_test -f tests/db/99_9_retention_expiry.sql  # FR-44, FR-46, FR-61 en uzun süre, süre sonu, düzeltme (S16)
 psql -U postgres -d magfi_test -f tests/db/99_9_self_billing.sql          # FR-48 alıcı adına belge (S22)
 psql -U postgres -d magfi_test -f tests/db/99_9_telegram_login.sql     # FR-63 Telegram giriş anahtarı: onay, ret, tek kullanım, süre, yetki
+psql -U postgres -d magfi_test -f tests/db/99_9_withdrawal_failed.sql   # FR-09 bankanın geri çevirdiği çekim (S20)
 ```
 
 </details>
@@ -622,6 +623,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 545 en uzun saklama süresi, süre sonunda anonimleştirme, dış bildirim yükünde satır anahtarı (FR-44, FR-46)
 550 bot anahtarı hata günlüğünde maskelenir (NFR-09)
 555 günlük/aylık limit, ülke ve segmente göre kural seçimi, çekim ve iade ücreti (FR-57, FR-10)
+560 bankanın geri çevirdiği çekim: Başarısız durumu, ters kayıt, bildirim (FR-09)
 ```
 
 </details>

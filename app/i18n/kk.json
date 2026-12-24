@@ -1366,5 +1366,7 @@
 "Limit kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Лимит ережесі қосылды; тек кейінгі операцияларға әсер етеді.",
 "Bu tutarla günlük veya aylık işlem limitiniz aşılıyor. Daha küçük bir tutar deneyin ya da limitin yenilenmesini bekleyin.": "Бұл сома күндік немесе айлық лимитіңізден асады. Азырақ сома енгізіңіз немесе лимит жаңарғанша күтіңіз.",
 "Limit kuralı geçersiz: asgari ≤ azami, asgari ≤ günlük ≤ aylık olmalı, bedel oranı %0 ile %100 arasında olmalı ve başlangıç bugünden önce olmamalıdır.": "Лимит ережесі жарамсыз: ең аз ≤ ең көп, ең аз ≤ күндік ≤ айлық, алым 0% пен 100% аралығында, басталу күні бүгіннен ерте болмауы керек.",
-"İade bedeli": "Қайтару алымы"
+"İade bedeli": "Қайтару алымы",
+"Banka çekiminizi geri çevirdi: {} kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edip yeniden deneyin.": "Банк ақша шығаруды қайтарды: {} қолжетімді балансыңызға оралды. Шот нөмірін тексеріп, қайта көріңіз.",
+"Banka çekimi geri çevirdi; tutar kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edin.": "Банк ақша шығаруды қайтарды; сома қолжетімді балансыңызға оралды. Шот нөміріңізді тексеріңіз."
 }

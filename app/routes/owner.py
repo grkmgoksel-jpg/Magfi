@@ -9,7 +9,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from .. import db, notify, telegram_bot
 from ..config import settings
-from ..services import efatura, limits, sanctions, transfer, withholding
+from ..services import bank, efatura, limits, sanctions, transfer, withholding
 from ..web import monthly_chart, redirect, render, require
 
 router = APIRouter(prefix="/topluluk")
@@ -279,12 +279,20 @@ def _issue_2fa(cur, uid, wid):
 
 
 def _after_2fa_issue(u, wid, code, notif):
+def _pay_out(u, wid, paid_message):
+    """Çekimi İşleniyor durumuna alır, sonra bankanın yanıtını işler (S20 c). İkisi ayrı işlemdir: yanıt gelmezse çekim
+    İşleniyor durumunda bekler ve arka plan işi sonuçlandırır."""
+    db.run("withdrawal_process", lambda cur: cur.execute("SELECT fn_withdrawal_process(%s,%s)", (wid, u["id"])), u["id"], str(wid))
+    if bank.settle(wid, u["id"]) == "FAILED":
+        return redirect("/topluluk", "danger", "Banka çekimi geri çevirdi; tutar kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edin.")
+    return redirect("/topluluk", "success", paid_message)
+
+
     if code:
         notify.send_direct(notif, f"Magfi çekim doğrulama kodunuz: {code}. 5 dakika geçerlidir. Kimseyle paylaşmayın.")
         return redirect(f"/topluluk/cekim/{wid}/dogrula", "info",
                         "Bu banka hesabına ilk kez çekim yapıyorsunuz. Telegram veya e-posta ile gelen 6 haneli kodu girin.")
-    db.run("withdrawal_complete", lambda cur: cur.execute("SELECT fn_withdrawal_complete(%s,%s)", (wid, u["id"])), u["id"], str(wid))
-    return redirect("/topluluk", "success", "Çekim talebiniz işlendi ve banka hesabınıza gönderildi (test).")
+    return _pay_out(u, wid, "Çekim talebiniz işlendi ve banka hesabınıza gönderildi (test).")
 
 
 @router.post("/cekim/{wid}/devam")
@@ -318,8 +326,7 @@ def withdraw_verify(request: Request, wid: int, code: str = Form(...)):
     if not ok:
         ref = db.log_error("MG008", "otp_verify", "hatalı kod", account=u["id"], request_ref=str(wid))
         return redirect(f"/topluluk/cekim/{wid}/dogrula", "danger", f"{db.user_message('MG008')} (Hata ref: #{ref})")
-    db.run("withdrawal_complete", lambda cur: cur.execute("SELECT fn_withdrawal_complete(%s,%s)", (wid, u["id"])), u["id"], str(wid))
-    return redirect("/topluluk", "success", "Kod doğrulandı. Çekim banka hesabınıza gönderildi (test).")
+    return _pay_out(u, wid, "Kod doğrulandı. Çekim banka hesabınıza gönderildi (test).")
 
 
 @router.post("/cekim/{wid}/iptal")

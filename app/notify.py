@@ -18,7 +18,7 @@ from email.message import EmailMessage
 
 from . import db, telegram_api
 from .config import settings
-from .services import alarms, breaker, fx_auto, reminders, sanctions
+from .services import alarms, bank, breaker, fx_auto, reminders, sanctions
 
 log = logging.getLogger("magfi.notify")
 DEV_INBOX = deque(maxlen=200)   # geliştirme modunda gönderilen mesajlar (OTP dahil)
@@ -56,6 +56,7 @@ TEMPLATES = {
     "CAMPAIGN_FUNDED": "\"{title}\" kampanyasına {amount} {currency} bütçe ayrıldı.",
     "PAYOUT_RECEIVED": "{community} topluluğundaki yayın için cüzdanınıza {amount} {currency} eklendi.",
     "WITHDRAWAL_STATUS": "Çekim talebiniz tamamlandı: {amount} {currency} banka hesabınıza gönderildi.",
+    "WITHDRAWAL_FAILED": "Banka çekiminizi geri çevirdi: {amount} {currency} kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edip yeniden deneyin.",
     "TELEGRAM_LINKED": "Telegram hesabınız Magfi'ye bağlandı. Bildirimler artık buraya gelecek.",
     "WELCOME": "Magfi'ye hoş geldiniz.",
     "EXPORT_READY": "Raporunuz hazır: {title} ({rows} satır). Finans → Raporlar sayfasından indirebilirsiniz.",
@@ -207,6 +208,7 @@ def process_outbox():
 JOBS = (  # adlar çağrı anında çözülür (testler işleri değiştirebilsin)
     ("bildirim", lambda: process_notifications()),
     ("e-Fatura", lambda: process_outbox()),
+    ("çekim", lambda: bank.settle_pending()),            # FR-09: yanıtı işlenmemiş banka transferleri
     ("kur", lambda: fx_auto.maybe_fetch()),
     ("hatırlatma", lambda: reminders.maybe_run()),
     ("yaptırım", lambda: sanctions.maybe_rescreen()),   # FR-36: liste güncellenince yeniden tarama

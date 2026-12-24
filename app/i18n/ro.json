@@ -1366,5 +1366,7 @@
 "Limit kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Regula de limită a fost adăugată; afectează doar tranzacțiile ulterioare.",
 "Bu tutarla günlük veya aylık işlem limitiniz aşılıyor. Daha küçük bir tutar deneyin ya da limitin yenilenmesini bekleyin.": "Suma depășește limita zilnică sau lunară. Încercați o sumă mai mică sau așteptați reînnoirea limitei.",
 "Limit kuralı geçersiz: asgari ≤ azami, asgari ≤ günlük ≤ aylık olmalı, bedel oranı %0 ile %100 arasında olmalı ve başlangıç bugünden önce olmamalıdır.": "Regulă de limită nevalidă: minim ≤ maxim, minim ≤ zilnic ≤ lunar, comision între 0% și 100%, iar data de început nu poate fi în trecut.",
-"İade bedeli": "Comision de rambursare"
+"İade bedeli": "Comision de rambursare",
+"Banka çekiminizi geri çevirdi: {} kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edip yeniden deneyin.": "Banca a returnat retragerea: {} a revenit în soldul disponibil. Verificați numărul contului și încercați din nou.",
+"Banka çekimi geri çevirdi; tutar kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edin.": "Banca a returnat retragerea; suma a revenit în soldul disponibil. Verificați numărul contului."
 }

@@ -1366,5 +1366,7 @@
 "Limit kuralı eklendi; yalnız sonraki işlemleri etkiler.": "أُضيفت قاعدة الحد؛ ولا تؤثر إلا في المعاملات اللاحقة.",
 "Bu tutarla günlük veya aylık işlem limitiniz aşılıyor. Daha küçük bir tutar deneyin ya da limitin yenilenmesini bekleyin.": "يتجاوز هذا المبلغ حدك اليومي أو الشهري. جرّب مبلغًا أقل أو انتظر تجدد الحد.",
 "Limit kuralı geçersiz: asgari ≤ azami, asgari ≤ günlük ≤ aylık olmalı, bedel oranı %0 ile %100 arasında olmalı ve başlangıç bugünden önce olmamalıdır.": "قاعدة الحد غير صالحة: الأدنى ≤ الأقصى، والأدنى ≤ اليومي ≤ الشهري، والرسوم بين 0% و100%، وألا يسبق تاريخ البدء اليوم.",
-"İade bedeli": "رسوم الاسترداد"
+"İade bedeli": "رسوم الاسترداد",
+"Banka çekiminizi geri çevirdi: {} kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edip yeniden deneyin.": "أعاد البنك عملية السحب: عاد {} إلى رصيدك المتاح. تحقق من رقم الحساب وحاول مرة أخرى.",
+"Banka çekimi geri çevirdi; tutar kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edin.": "أعاد البنك عملية السحب وعاد المبلغ إلى رصيدك المتاح. تحقق من رقم حسابك."
 }

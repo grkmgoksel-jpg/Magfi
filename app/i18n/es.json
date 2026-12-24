@@ -1366,5 +1366,7 @@
 "Limit kuralı eklendi; yalnız sonraki işlemleri etkiler.": "Regla de límite añadida; solo afecta a las operaciones posteriores.",
 "Bu tutarla günlük veya aylık işlem limitiniz aşılıyor. Daha küçük bir tutar deneyin ya da limitin yenilenmesini bekleyin.": "Este importe supera su límite diario o mensual. Pruebe con un importe menor o espere a que se renueve el límite.",
 "Limit kuralı geçersiz: asgari ≤ azami, asgari ≤ günlük ≤ aylık olmalı, bedel oranı %0 ile %100 arasında olmalı ve başlangıç bugünden önce olmamalıdır.": "Regla de límite no válida: mínimo ≤ máximo, mínimo ≤ diario ≤ mensual, comisión entre 0 % y 100 % y fecha de inicio no anterior a hoy.",
-"İade bedeli": "Comisión de reembolso"
+"İade bedeli": "Comisión de reembolso",
+"Banka çekiminizi geri çevirdi: {} kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edip yeniden deneyin.": "El banco devolvió tu retiro: {} ha vuelto a tu saldo disponible. Revisa el número de cuenta e inténtalo de nuevo.",
+"Banka çekimi geri çevirdi; tutar kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edin.": "El banco devolvió el retiro; el importe ha vuelto a tu saldo disponible. Revisa tu número de cuenta."
 }

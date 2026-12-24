@@ -217,6 +217,15 @@ r = own.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "100", "acc
                                        "target_currency": "USD"})
 check("çekim: TRY kazanç USD olarak gönderilir", "gönderildi" in flash(r), flash(r))
 check("çekim: panelde çevrilen tutar görünür", '<div class="small text-muted">→' in own.get("/topluluk").text)
+# S20(c): test bankası bu hesabı geri çevirir; çekim Başarısız olur, tutar kullanılabilir bakiyeye döner
+def _avail():
+    return re.search(r'<option value="' + str(wallet) + r'"[^>]*>([^<]*)', own.get("/topluluk/cekim").text)[1]
+before = _avail()
+r = own.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "100", "account_no": "TR050009900000000000000001", "idem": uuid.uuid4().hex})
+code = re.search(r"doğrulama kodunuz: (\d{6})", own.get("/gelistirici/gelen-kutusu").text).group(1)
+r = own.post(r.headers["location"], data={"code": code})
+check("çekim: bankanın geri çevirdiği çekim başarısız olur, tutar bakiyeye döner", "geri çevirdi" in flash(r) and _avail() == before, (flash(r), before, _avail()))
+check("çekim: başarısız çekim panelde görünür", "Başarısız" in own.get("/topluluk").text)
 
 # FR-35: eşik üstü çekim kimlik ve ikametgah belgesi onaylanmadan yapılamaz
 PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
