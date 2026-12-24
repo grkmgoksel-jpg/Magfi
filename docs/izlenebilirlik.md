@@ -26,7 +26,7 @@ Satırlar her iş bittikçe güncellenir.
 | FR-03 | M | Çoklu topluluk yönetimi | Karşılanıyor | 040 `community`; 180 `fn_community_add`, `fn_community_review`; Topluluk → Topluluklarım | `tests/db/15_regions_platforms.sql` 180; `tests/smoke_test.py` | Test |
 | FR-04 | M | Çapraz para birimli harcama | Karşılanıyor | 080 `fn_wallet_spend`; 110 `fn_campaign_fund` (kur bacağı FX_CLEARING) | `tests/smoke_test.py` (kampanya fonlama) | Test |
 | FR-05 | M | Emanet (escrow) ve hakediş | Karşılanıyor | 040 `escrow_account`; 210 `fn_campaign_payout` | `tests/db/30_country_taxes.sql` S7; `tests/smoke_test.py` | Test |
-| FR-06 | M | Segment bazlı dinamik komisyon | Karşılanıyor | 030 `commission_rule`; 210 `fn_payout_quote`; Finans → Vergi ve komisyon | `tests/db/30_country_taxes.sql` S2–S5; `tests/smoke_test.py` | Test |
+| FR-06 | M | Segment bazlı dinamik komisyon | Karşılanıyor | 030 `commission_rule`; 575 `fn_payout_quote` (reklamveren ya da sahip segmenti, ülke, işlem hacmi), `fn_commission_rule_set` (MG074); Finans → Vergi ve komisyon | `tests/db/99_9_rounding_commission.sql` 575-b, 575-c (S12); `tests/db/30_country_taxes.sql` S2–S5; `tests/smoke_test.py` | Test |
 | FR-07 | M | Tek para biriminde çekim | Karşılanıyor | 330 `fn_withdrawal_set_target`, `fn_withdrawal_complete`; Topluluk → Çekim | `tests/db/96_withdrawal_currency.sql` 330-a, 330-b | Test |
 | FR-08 | M | Yükleme durum makinesi | Karşılanıyor | 080 `fn_transition_state`; 099 `state_transition_rule` (TOPUP); 260, 270 | `tests/db/10_tests.sql` S14(a); `tests/db/50_refunds.sql` 260-b | Test |
 | FR-09 | M | Çekim durum makinesi | Karşılanıyor | 080 `fn_transition_state`; 099 `state_transition_rule` (WITHDRAWAL); 560 `fn_withdrawal_process`, `fn_withdrawal_fail`: banka reddinde Başarısız, bloke ters kayıtla kullanılabilir bakiyeye döner (iptal de); `app/services/bank.py` (test bankası) | `tests/db/10_tests.sql` S30; `tests/db/99_9_withdrawal_failed.sql` 560-a…c (S20 c); `tests/smoke_test.py` | Test |
@@ -94,7 +94,7 @@ Satırlar her iş bittikçe güncellenir.
 | No | Öncelik | Başlık | Durum | Nerede | Test | Yöntem |
 |---|---|---|---|---|---|---|
 | NFR-01 | M | Uçtan uca izlenebilirlik | Karşılanıyor | 090 DR-09 (1) cüzdan = defter; işlem → yevmiye → defter → vergi satırı bağları | `tests/db/10_tests.sql` S7; `tests/db/30_country_taxes.sql` S7 | Test |
-| NFR-02 | M | Sayısal doğruluk ve yuvarlama | Karşılanıyor | 150 `fn_round_money` (`currency.minor_unit`); NUMERIC sütunlar | `tests/db/10_tests.sql` 150-ROUND, S12 | Test |
+| NFR-02 | M | Sayısal doğruluk ve yuvarlama | Karşılanıyor | 150 `fn_round_money` (`currency.minor_unit`); 575 `jurisdiction.rounding_mode`, `tax_rule.rounding_level`, kalan kuruş `ROUNDING` hesabına; NUMERIC sütunlar | `tests/db/10_tests.sql` 150-ROUND; `tests/db/99_9_rounding_commission.sql` 575-a, 575-d, 575-e | Test |
 | NFR-03 | M | ACID ve eşzamanlılık | Karşılanıyor | `app/db.py` `run` (SERIALIZABLE, yeniden deneme); satır kilitleri | `tests/test_perf.py`; `tests/load_test.py` | Test |
 | NFR-04 | M | Değiştirilemezlik | Karşılanıyor | 080 `fn_append_only` (MG005); 150 `sp_reverse_journal_entry`; 095 yetkiler | `tests/db/10_tests.sql` S10, S28, 150-REV | Test |
 | NFR-05 | M | Denetim izi | Karşılanıyor | 060 `audit_log`; 080 `fn_audit_row` (şifreli eski/yeni değer); Yönetim → Denetim izi | `tests/db/10_tests.sql` S10, S21(c); `tests/smoke_test.py` | Test |
@@ -136,7 +136,7 @@ Ek C'deki tasarım öğeleri esas alındı; durum, öğenin şemada var olduğu 
 | DR-20 | M | Durum makinesi tabloları | Karşılanıyor | 040 `state_transition_rule`, `state_history` | `tests/db/10_tests.sql` S14(a) | Test |
 | DR-21 | M | Idempotency kısıtı | Karşılanıyor | 040 `idempotency_key` (UNIQUE) | `tests/db/50_refunds.sql` 260-b | Test |
 | DR-22 | M | Veri ikamet bölgesi | Karşılanıyor | `residency_region` (crm_account, wallet, invoice, outbox); 160 `data_region`; 500 `pii_column`; 515 `tax_line.supplier_tax_no_enc` (yargı çevresinin bölgesi) | `tests/db/15_regions_platforms.sql` S8(c); `tests/test_region_node.py` | Test |
-| DR-23 | M | Hesap planı | Karşılanıyor | 040 `account` | `tests/db/10_tests.sql` S7 | Test |
+| DR-23 | M | Hesap planı | Karşılanıyor | 040 `account`; 575 yuvarlama farkı `ROUNDING` hesabında | `tests/db/10_tests.sql` S7; `tests/db/99_9_rounding_commission.sql` 575-d | Test |
 | DR-24 | M | Çekirdek varlık tabloları | Karşılanıyor | 040 `wallet`, `community`, `campaign`, `escrow_account`, `topup`, `withdrawal`, `financial_transaction` | `tests/smoke_test.py` | Test + İnceleme |
 | DR-25 | M | Fatura ve seri tabloları | Karşılanıyor | 050 `invoice`, `invoice_line`, `invoice_series`, `credit_note` (380: CREDIT_NOTE serisi, kilitli sayaç) | `tests/db/10_tests.sql` FR-43; `tests/db/99_2_credit_note.sql` | Test |
 | DR-26 | M | Dönem tablosu | Karşılanıyor | 030 `accounting_period` | `tests/db/10_tests.sql` S21 | Test |

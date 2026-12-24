@@ -144,7 +144,8 @@ def rates_import(request: Request, source: str = Form("online")):
 def rules(request: Request):
     require_page(request, "/finans/kurallar")
     tax = db.query("SELECT t.*, j.iso_country_code FROM tax_rule t JOIN jurisdiction j USING (jurisdiction_id) ORDER BY rule_code, version")
-    comm = db.query("SELECT c.*, j.iso_country_code FROM commission_rule c LEFT JOIN jurisdiction j USING (jurisdiction_id) ORDER BY segment, valid_period")
+    comm = db.query("SELECT c.*, j.iso_country_code FROM commission_rule c LEFT JOIN jurisdiction j USING (jurisdiction_id) "
+                    "ORDER BY applies_to, segment, volume_range, valid_period")
     holds = db.query("""SELECT r.*, j.iso_country_code FROM payout_hold_rule r LEFT JOIN jurisdiction j USING (jurisdiction_id)
                         ORDER BY j.iso_country_code NULLS FIRST, r.segment NULLS FIRST, lower(r.valid_period)""")
     spread = db.query("""SELECT s.*, j.iso_country_code, j.name AS country_name FROM fx_spread_rule s
@@ -176,7 +177,8 @@ def rules(request: Request):
                                   WHERE t.jurisdiction_id=o.jurisdiction_id AND t.valid_period @> current_date) AS tax_types
                            FROM entity_jurisdiction_obligation o JOIN jurisdiction j USING (jurisdiction_id)
                           WHERE o.valid_period @> current_date ORDER BY j.jurisdiction_id""")
-    return render(request, "fin/rules.html", formats=formats, tax=tax, comm=comm, spread=spread, hold_rules=holds, limits=limits, countries=countries,
+    rounding = db.query("SELECT jurisdiction_id, name, rounding_mode FROM jurisdiction WHERE level = 'COUNTRY' AND is_active ORDER BY name")
+    return render(request, "fin/rules.html", rounding=rounding, formats=formats, tax=tax, comm=comm, spread=spread, hold_rules=holds, limits=limits, countries=countries,
                   duties=duties, entity_rules=entity_rules, entities=entities, doc_rules=doc_rules, psp_rules=psp_rules,
                   dtt_rates=dtt_rates, currencies=currencies)
 
@@ -226,16 +228,17 @@ def record_registration(request: Request, oid: int, registered_on: dt.date = For
 @router.post("/kurallar/vergi")
 def add_tax_rule(request: Request, rule_code: str = Form(...), jurisdiction_id: int = Form(...), tax_type: str = Form(...),
                  tax_class: str = Form(...), customer_status: str = Form("ANY"), rate: Decimal = Form(...),
-                 valid_from: dt.date = Form(...), valid_to: str = Form(""), reason_code: str = Form("STANDARD")):
+                 valid_from: dt.date = Form(...), valid_to: str = Form(""), reason_code: str = Form("STANDARD"),
+                 rounding_level: str = Form("LINE")):
     u = require_page(request, "/finans/kurallar", write=True)
 
     def work(cur):
         cur.execute("SELECT COALESCE(max(version),0)+1 AS v FROM tax_rule WHERE rule_code=%s", (rule_code.strip().upper(),))
         v = cur.fetchone()["v"]
         cur.execute("""INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate,
-                         liable_party, reason_code, valid_period) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s, daterange(%s, %s))""",
+                         liable_party, reason_code, rounding_level, valid_period) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s, daterange(%s, %s))""",
                     (rule_code.strip().upper(), v, jurisdiction_id, tax_type.strip().upper(), tax_class, customer_status,
-                     rate / 100, 'CUSTOMER' if reason_code == 'REVERSE_CHARGE' else 'MAGFI', reason_code, valid_from, valid_to or None))
+                     rate / 100, 'CUSTOMER' if reason_code == 'REVERSE_CHARGE' else 'MAGFI', reason_code, rounding_level, valid_from, valid_to or None))
         return v
     v = db.run("tax_rule_add", work, u["id"], rule_code)
     return redirect("/finans/kurallar", "success", f"{rule_code.upper()} kuralının {v}. sürümü eklendi; değişiklik denetim izine yazıldı.")
@@ -250,12 +253,33 @@ def end_tax_rule(request: Request, rid: int, end_date: dt.date = Form(...)):
 
 
 @router.post("/kurallar/komisyon")
-def add_commission(request: Request, segment: str = Form(...), rate: Decimal = Form(...), valid_from: dt.date = Form(...)):
+def add_commission(request: Request, segment: str = Form(...), rate: Decimal = Form(...), valid_from: dt.date = Form(...),
+                   applies_to: str = Form("COMMUNITY_OWNER"), jurisdiction_id: str = Form(""), volume_from: str = Form(""),
+                   volume_to: str = Form("")):
+    """FR-06: segmentin hangi tarafa ait olduğu (AS-10), ülke ve işlem hacmi kuraldadır. Aynı kapsamdaki süresiz kural kapanır."""
     u = require_page(request, "/finans/kurallar", write=True)
     db.run("commission_add", lambda cur: cur.execute(
-        "INSERT INTO commission_rule (segment, applies_to, rate, valid_period) VALUES (%s,'COMMUNITY_OWNER',%s,daterange(%s,NULL))",
-        (segment.strip().upper(), rate / 100, valid_from)), u["id"])
-    return redirect("/finans/kurallar", "success", "Komisyon kuralı eklendi.")
+        "SELECT fn_commission_rule_set(%s::text, %s::text, %s::bigint, %s::numeric, %s::numeric, %s::numeric, %s::date, %s::bigint)",
+        (applies_to, segment, int(jurisdiction_id) if jurisdiction_id else None, parse_amount(volume_from) if volume_from.strip() else None,
+         parse_amount(volume_to) if volume_to.strip() else None, rate / 100, valid_from, u["id"])), u["id"])
+    return redirect("/finans/kurallar", "success", "Komisyon kuralı eklendi; yalnız sonraki ödemeleri etkiler.")
+
+
+@router.post("/kurallar/komisyon/{rid}/bitir")
+def end_commission(request: Request, rid: int, end_date: dt.date = Form(...)):
+    u = require_page(request, "/finans/kurallar", write=True)
+    db.run("commission_end", lambda cur: cur.execute(
+        "UPDATE commission_rule SET valid_period = daterange(lower(valid_period), %s) WHERE commission_rule_id=%s", (end_date, rid)), u["id"])
+    return redirect("/finans/kurallar", "success", "Kuralın geçerlilik sonu güncellendi.")
+
+
+@router.post("/kurallar/yuvarlama")
+def set_rounding(request: Request, jurisdiction_id: int = Form(...), mode: str = Form("")):
+    """NFR-02: ülkenin yuvarlama modu; boşsa varsayılan yarım yukarı. Düzey vergi kuralındadır."""
+    u = require_page(request, "/finans/kurallar", write=True)
+    db.run("rounding_mode_set", lambda cur: cur.execute("SELECT fn_rounding_mode_set(%s::bigint, %s::text, %s::bigint)",
+                                                        (jurisdiction_id, mode or None, u["id"])), u["id"])
+    return redirect("/finans/kurallar", "success", "Yuvarlama kuralı kaydedildi; yalnız sonraki işlemleri etkiler.")
 
 
 @router.post("/kurallar/makas")

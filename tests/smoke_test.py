@@ -1216,6 +1216,31 @@ check("çalışan beyanı gönderir, test kabul numarası yazılır", "Kabul edi
 r = fin.post(f"/finans/e-belge/{qid}/yeniden")
 check("kabul edilmiş kayıt yeniden gönderilemez", "bulunamadı" in flash(r).lower() or "yeniden gönderilemez" in flash(r), flash(r))
 
+# ---------- FR-06 / NFR-02: komisyon kuralının tarafı ve hacmi, yuvarlama kuralı ----------
+seg6 = "VIPAJANS" + uuid.uuid4().hex[:5].upper()
+rule6 = {"segment": seg6.lower(), "applies_to": "ADVERTISER", "rate": "12", "volume_from": "0", "volume_to": "5000",
+         "jurisdiction_id": "", "valid_from": datetime.date.today().isoformat()}
+r = fin.post("/finans/kurallar/komisyon", data={**rule6, "rate": "120"})
+check("komisyon: %100 üstü oran reddedilir (MG074)", "Komisyon kuralı geçersiz" in flash(r), flash(r))
+r = fin.post("/finans/kurallar/komisyon", data=rule6)
+row6 = re.search(rf'<tr class="commission-rule"><td>{seg6}</td>.*?</tr>', fin.get("/finans/kurallar").text, re.S)
+check("komisyon: reklamveren segmentine ve hacme göre kural listede (FR-06, AS-10)",
+      "Komisyon kuralı eklendi" in flash(r) and row6 and "Reklamveren" in row6[0] and "5.000,00" in row6[0], flash(r))
+r = fin.post("/finans/kurallar/komisyon", data={**rule6, "volume_from": "100"})
+check("komisyon: kısmen çakışan hacim dilimi reddedilir", "eklendi" not in flash(r) and flash(r) != "", flash(r))
+rid6 = re.search(r"/komisyon/(\d+)/bitir", row6[0])[1]
+r = fin.post(f"/finans/kurallar/komisyon/{rid6}/bitir", data={"end_date": (datetime.date.today() + datetime.timedelta(days=30)).isoformat()})
+check("komisyon: kuralın geçerlilik sonu yazılır", "geçerlilik sonu güncellendi" in flash(r), flash(r))
+check("komisyon ve yuvarlama kuralını denetçi giremez (403)", [aud.post("/finans/kurallar/komisyon", data=rule6).status_code,
+      aud.post("/finans/kurallar/yuvarlama", data={"jurisdiction_id": tr_id, "mode": "UP"}).status_code] == [403, 403])
+kz_id = next(k for k, v in countries.items() if v == "Kazakistan")
+r = fin.post("/finans/kurallar/yuvarlama", data={"jurisdiction_id": kz_id, "mode": "HALF_EVEN"})
+check("yuvarlama: ülkenin modu veriyle değişir (NFR-02)", "Yuvarlama kuralı kaydedildi" in flash(r)
+      and re.search(r'<tr class="rounding-rule"><td>Kazakistan</td><td[^>]*>Yarım çifte', fin.get("/finans/kurallar").text), flash(r))
+r = fin.post("/finans/kurallar/yuvarlama", data={"jurisdiction_id": kz_id, "mode": "TAVAN"})
+check("yuvarlama: tanımsız mod reddedilir", "kaydedildi" not in flash(r) and flash(r) != "", flash(r))
+fin.post("/finans/kurallar/yuvarlama", data={"jurisdiction_id": kz_id, "mode": ""})
+
 appdb.pool.close()
 ok = sum(1 for _, v in results if v)
 print(f"\n{ok}/{len(results)} kontrol geçti")

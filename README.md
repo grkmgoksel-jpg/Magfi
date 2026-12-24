@@ -337,6 +337,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_fraud_topup_hold.sql      # FR-3
 psql -U postgres -d magfi_test -f tests/db/99_9_limit_fee_rules.sql   # FR-57 limit ve ücret kuralı, FR-10 iade ücreti (S20)
 psql -U postgres -d magfi_test -f tests/db/99_9_partial_corrections.sql  # FR-49, FR-11 kısmi düzeltme, ters ibrazda vergi (S20)
 psql -U postgres -d magfi_test -f tests/db/99_9_edocuments.sql  # FR-41, FR-33 e-belge ve beyan kuyruğu, yükümlülük (S8, S13)
+psql -U postgres -d magfi_test -f tests/db/99_9_rounding_commission.sql  # NFR-02 yuvarlama, FR-06 komisyon (S12)
 psql -U postgres -d magfi_test -f tests/db/99_9_payout_alarm_notifications.sql  # FR-54, NFR-13 hakediş ve alarm bildirimleri
 psql -U postgres -d magfi_test -f tests/db/99_9_psp_fees.sql              # FR-55 PSP ücretleri
 psql -U postgres -d magfi_test -f tests/db/99_9_refund_credit_notes.sql   # FR-10, FR-49 iadenin düzeltme belgesi
@@ -629,6 +630,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 560 bankanın geri çevirdiği çekim: Başarısız durumu, ters kayıt, bildirim (FR-09)
 565 kısmi düzeltme, ters ibrazda vergi ve fatura düzeltmesi, borcun yeni hakedişten mahsubu (FR-49, FR-11)
 570 ülke e-belge biçimleri, yükümlülüğe göre kuyruk, stopaj beyanı ve SAF-T verisi, yükümlülük tanımı (FR-41, FR-33)
+575 yuvarlama modu ve düzeyi, yuvarlama hesabı, reklamveren segmentine ve hacme göre komisyon (NFR-02, FR-06)
 ```
 
 </details>
@@ -701,7 +703,8 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
 | FR-31 / S8 yeni ülke kod değişmeden, yalnız veriyle eklenir | migration 170, `tests/db/15_regions_platforms.sql` |
 | WhatsApp kanalı: kod + yönetici onayıyla sahiplik doğrulama | Yönetim → Topluluk doğrulama, `fn_community_add`, `fn_community_review` |
 | Ülkeye göre banka hesabı (IBAN, denetim haneli CLABE) | Para çek, `bank_account_format`, `fn_bank_account_ok` |
-| NFR-02 para birimine göre yuvarlama (JPY 0, USD 2, KWD 3 hane) | `fn_round_money`, `fn_payout_quote` |
+| NFR-02, DR-23 para birimine göre yuvarlama (JPY 0, USD 2, KWD 3 hane); mod ülke kuralından (varsayılan yarım yukarı), vergi yuvarlamasının düzeyi vergi kuralından (satır / fatura toplamı); kalan kuruş `ROUNDING` hesabına | Finans → Kurallar → Yuvarlama, `fn_round_money`, `fn_payout_quote`, 575-a, d, e |
+| FR-06, S12 komisyon kuralı: tarafı (reklamveren ya da topluluk sahibi), segmenti, ülkesi ve işlem hacmi veridir; reklamverenin segmentine tanımlı kural önce gelir | Finans → Kurallar, `fn_commission_rule_set`, 575-b, c |
 | DR-17 aylık bölümleme | `tests/db/20_explain_partition.sql` |
 | FR-47 / DR-26 dönem kilidi | Dönemler |
 | DR-05 çakışmayan kural sürümleri | Vergi ve komisyon |
