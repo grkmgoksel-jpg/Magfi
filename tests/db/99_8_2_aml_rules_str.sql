@@ -94,8 +94,8 @@ DO $$ DECLARE a wallet; o wallet; b wallet; v_t BIGINT; v_f BIGINT; v_w1 BIGINT;
   -- (d) STR yükü yapılı ve şifreli: vaka, kural, hesap, ülke, işlemler, tutarlar, inceleme sonucu
   PERFORM fn_aml_case_review(c.aml_case_id, 'REPORT', 'Paravan kampanya şüphesi', 1);
   SELECT x.* INTO q FROM external_compliance_queue x JOIN aml_case z ON z.str_queue_id = x.queue_id WHERE z.aml_case_id = c.aml_case_id;
-  s := pgp_sym_decrypt(q.payload_enc, fn_data_key())::JSONB;
-  ASSERT q.target_system = 'STR' AND q.payload_hash = encode(digest(pgp_sym_decrypt(q.payload_enc, fn_data_key()), 'sha256'), 'hex'), 'kuyruk ve özet';
+  s := fn_outbox_payload(q.queue_id)::JSONB;
+  ASSERT q.target_system = 'STR' AND q.payload_hash = encode(digest(fn_outbox_payload(q.queue_id), 'sha256'), 'hex'), 'kuyruk ve özet';
   ASSERT s ->> 'country' = 'TR' AND (s #>> '{case,id}')::BIGINT = c.aml_case_id AND s #>> '{rule,code}' = 'TOPUP_WITHDRAWAL_CYCLE'
      AND s #>> '{account,name}' = 'Döngü sahibi Kimlik' AND s #>> '{review,result}' = 'Paravan kampanya şüphesi' AND s #>> '{review,reviewed_by}' = '1', 'başlık';
   ASSERT (SELECT count(*) = 4 AND sum((x ->> 'amount')::NUMERIC) FILTER (WHERE x ->> 'type' = 'WITHDRAWAL') = 70
@@ -113,7 +113,7 @@ DO $$ DECLARE a wallet; o wallet; b wallet; v_t BIGINT; v_f BIGINT; v_w1 BIGINT;
   ASSERT (SELECT status FROM withdrawal WHERE withdrawal_id = v_w1) = 'PENDING_APPROVAL', 'S17: çekim Onay Bekliyor';
   SELECT * INTO c FROM pg_temp.vaka(b, 'SANCTIONS_MATCH');
   PERFORM fn_aml_case_review(c.aml_case_id, 'REPORT', 'Listedeki kişi', 1);
-  SELECT pgp_sym_decrypt(x.payload_enc, fn_data_key())::JSONB INTO s FROM external_compliance_queue x WHERE x.reference_type = 'AML_CASE' AND x.reference_id = c.aml_case_id;
+  SELECT fn_outbox_payload(x.queue_id)::JSONB INTO s FROM external_compliance_queue x WHERE x.reference_type = 'AML_CASE' AND x.reference_id = c.aml_case_id;
   ASSERT s #>> '{evidence,matches,0,ref}' = 'TEST-SDN-0445' AND s #>> '{evidence,list}' = 'TEST T-445' AND s #>> '{rule,description}' IS NOT NULL
      AND jsonb_array_length(s -> 'transactions') = 1 AND (s #>> '{transactions,0,id}')::BIGINT = v_w1 AND s #>> '{transactions,0,status}' = 'PENDING_APPROVAL', 'S17 STR';
   RAISE NOTICE 'PASS 445-e S17: eşleşen kullanıcının bekleyen çekimi Onay Bekliyor''a alınır; eşleşme, liste sürümü ve çekim STR yükünde';

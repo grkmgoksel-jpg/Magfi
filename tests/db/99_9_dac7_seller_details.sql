@@ -68,7 +68,7 @@ DO $$ DECLARE v_year INT := extract(year FROM fn_entity_today(fn_default_entity(
 
   -- (c) gönderim yükünde ve erişim dökümünde; anonimleştirmede silinir
   PERFORM fn_dac7_enqueue(v_year, (SELECT crm_account_id FROM crm_account WHERE role = 'FINANCE' LIMIT 1));
-  SELECT pgp_sym_decrypt(q.payload_enc, fn_data_key())::jsonb INTO v_payload FROM dac7_submission d JOIN external_compliance_queue q USING (queue_id)
+  SELECT fn_outbox_payload(q.queue_id)::jsonb INTO v_payload FROM dac7_submission d JOIN external_compliance_queue q USING (queue_id)
    WHERE d.crm_account_id = v_owner AND d.reporting_year = v_year;
   ASSERT v_payload -> 'amounts' -> 0 ->> 'iban' = 'RO49AAAA1B31007593840000' AND v_payload -> 'amounts' -> 0 ->> 'birth_date' = '1990-05-17',
          'yükte IBAN ve doğum tarihi';

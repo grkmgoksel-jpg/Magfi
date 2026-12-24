@@ -157,7 +157,7 @@ try:
         p = bytes(one(c, "SELECT payload_enc FROM external_compliance_queue WHERE queue_id = %s", q))
         check("SA e-fatura yükü SA düğümünde", p.startswith(MARK + b"SA|") and vault(NODE_SA) == 1, p[:30])
         check("yük aynen okunur",
-              one(c, "SELECT pgp_sym_decrypt(fn_pii(payload_enc), fn_data_key()) FROM external_compliance_queue WHERE queue_id = %s", q) == "<Invoice/>")
+              one(c, "SELECT fn_outbox_payload(%s)", q) == "<Invoice/>")
 
     print("\nTR düğümü (alış KDV'si: hesaba bağlı olmayan satır, 515)")
     region_node.main(["--region", "TR", "--db", CENTRAL, "--node-db", NODE_TR, "--tables", "tax_line"])

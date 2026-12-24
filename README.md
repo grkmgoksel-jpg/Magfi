@@ -338,6 +338,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_psp_fees.sql              # FR-5
 psql -U postgres -d magfi_test -f tests/db/99_9_refund_credit_notes.sql   # FR-10, FR-49 iadenin düzeltme belgesi
 psql -U postgres -d magfi_test -f tests/db/99_9_region_nodes.sql          # NFR-06 bölge düğümü
 psql -U postgres -d magfi_test -f tests/db/99_9_registration_threshold.sql  # FR-32 vergi kaydı eşiği
+psql -U postgres -d magfi_test -f tests/db/99_9_retention_expiry.sql  # FR-44, FR-46, FR-61 en uzun süre, süre sonu, düzeltme (S16)
 psql -U postgres -d magfi_test -f tests/db/99_9_self_billing.sql          # FR-48 alıcı adına belge (S22)
 psql -U postgres -d magfi_test -f tests/db/99_9_telegram_login.sql     # FR-63 Telegram giriş anahtarı: onay, ret, tek kullanım, süre, yetki
 ```
@@ -616,6 +617,9 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 525 Türkiye finansal kayıt ve fatura saklama süresi 10 yıl (FR-44, DR-19)
 530 Telegram ile giriş anahtarları veritabanında: birden çok işçi süreciyle çalışır (FR-63, NFR-09)
 535 Telegram ile girişte onay adımı: Başlat yalnız sorar, girişi Onayla tamamlar (FR-63)
+540 kişisel veri düzeltme talebi (FR-61)
+545 en uzun saklama süresi, süre sonunda anonimleştirme, dış bildirim yükünde satır anahtarı (FR-44, FR-46)
+550 bot anahtarı hata günlüğünde maskelenir (NFR-09)
 ```
 
 </details>
@@ -670,10 +674,11 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
 | NFR-04 / DR-07 ters kayıt: özgün kayda dokunulmaz, yevmiye, defter, vergi, kur defteri ve denetim izi yalnız eklenir (MG005) | Yevmiye, `CALL sp_reverse_journal_entry`, `fn_append_only`, `tests/db/10_tests.sql` S10, 150-REV |
 | FR-12, FR-55 çift onaylı manuel düzeltme | Yevmiye, `CALL sp_create_manual_adjustment` |
 | FR-55 PSP kart işlem ve ters ibraz ücreti ayrı gider kalemi: tarife finansça tanımlanır, ücret olayla aynı işlemde PSP ücret gideri / PSP takas kaydıyla yazılır; reklamverene yansımaz | Finans → Kurallar (PSP ücretleri), Ters ibraz (PSP ücret gideri), `fn_psp_fee_post`, `tests/db/99_9_psp_fees.sql` |
-| FR-44 / DR-19 yasal saklama süreleri (ülke × kayıt türü, örnek değerler) | `retention_policy`, migration 390 (önceden `db/seed/demo.sql`), 170, 525 (TR finansal kayıt ve fatura 10 yıl: TTK m. 82, VUK m. 253'ün 5 yılından uzun) |
+| FR-44 / DR-19 yasal saklama süreleri (ülke × kayıt türü, örnek değerler) | `retention_policy`, migration 390 (önceden `db/seed/demo.sql`), 170, 525 (TR finansal kayıt ve fatura 10 yıl: TTK m. 82, VUK m. 253'ün 5 yılından uzun); kayıt birden fazla yargı alanına bağlıysa en uzun süre: `fn_account_retention_until`, 545-b |
 | FR-45 saklama süresi dolmamış hesap ve KYC belgesi silinemez (MG042) | `fn_retention_until`, `fn_account_retention_until`, `fn_retention_guard`, 390-e |
-| FR-61 veri sahibi başvurusu (erişim, silme, taşınabilirlik): süre ve yasal dayanak ülkeden, gerekçeli yönetici kararı, şifreli JSON döküm; kişisel veri ihlali kaydı ve ülkenin bildirim süresi (KVKK/GDPR 72 s, KZ 24 s) | Profil → Kişisel verilerim, Yönetim → Veri koruma, `fn_dsr_*`, `fn_breach_*`, `v_dsr_queue`, `v_breach_status`, 390-a, b, g |
+| FR-61 veri sahibi başvurusu (erişim, düzeltme, silme, taşınabilirlik): süre ve yasal dayanak ülkeden, gerekçeli yönetici kararı, şifreli JSON döküm; kişisel veri ihlali kaydı ve ülkenin bildirim süresi (KVKK/GDPR 72 s, KZ 24 s) | Profil → Kişisel verilerim, Yönetim → Veri koruma, `fn_dsr_*`, `fn_breach_*`, `v_dsr_queue`, `v_breach_status`, 390-a, b, g, 540-a, b |
 | FR-46 onaylı silme başvurusunda anonimleştirme: ad, vergi no, iletişim, giriş ve oturumlar geri döndürülemez kapatılır, `anonymized_at` dolar; bakiye veya açık çekim varsa reddedilir (MG043) | `fn_dsr_anonymize`, 390-c, d |
+| FR-46 / S16(b) saklama süresi dolunca başvuru beklemeden: hesap anonimleşir; KYC belgesi, banka hesabı, IP ve vaka ayrıntısı kapatılır, dış bildirim yükünün anahtarı silinir; her işlem denetim izinde | `fn_retention_expire` (saatlik iş, `app/services/reminders.py`), `outbox_payload_key`, 545-c…f |
 | FR-23, FR-24 S1 DHV oranı işlem tarihine göre (%7,5 → %5 → %2,5) | Vergi ve komisyon, `tax_rule`, `tests/db/15_regions_platforms.sql` |
 | FR-21, FR-22, FR-27, FR-28, FR-33, S2–S5 ülkeye göre vergi, ters yükümlülük, stopaj ve brüte iblağ | Vergi ve komisyon, `fn_applicable_taxes`, `fn_payout_quote`, `tests/db/30_country_taxes.sql` |
 | FR-32 vergi kaydı eşiği: eşik aşılınca son tarihli uyarı; kayıtla devreye giren kural kayıt tarihinden uygulanır, geçmişe dönük fark düzeltme vergi satırıyla yazılır | Finans → Kurallar (Ülkeye göre vergi), `fn_registration_record`, `tests/db/99_9_registration_threshold.sql` |
@@ -783,7 +788,7 @@ Prototipin neyi yapmadığını açıkça yazıyoruz; konu başlığına tıklay
   süresi 72 saatten uzunsa sahip üzerinden dönen döngü pencere dışında kalır; pencere en çok 7 gün olabilir. Eşikleri
   değiştirmek için arayüz yoktur (`fraud_rule` tablosu). İki kişiden uzun zincirler ve ayrı hesapların aynı banka hesabını
   kullanması aranmaz. STR yükü (`MAGFI-STR-1`) kendi biçimimizdir, resmî bir otorite şeması değildir; dış sisteme gönderilmez.
-- Anonimleştirme (FR-46) şifreli alanların **şifreli metnini silerek** yapılır. Tüm hesaplar tek veri anahtarını paylaştığı için hesap başına anahtar imhası (gerçek crypto-shredding) yoktur; `data_key_ref` yalnız imha tarihini tutar. Veritabanı yedeklerinde eski şifreli metin yedek saklama süresi boyunca kalır. Finansal kayıtlar, defter ve denetim izi DR-22 gereği yalnız `crm_account_id` ile bağlı olduğu için bozulmaz; denetim izinde önceden yazılmış değerler (şifreli) değiştirilemez olduğundan silinmez. İhlalin otoriteye ve kişilere gerçek bildirimi yapılmaz; sistem yalnız süreyi ve referansı izler.
+- Anonimleştirme (FR-46): dış bildirim yükleri (DAC7, STR, e-belge) satır başına anahtarla şifrelenir ve süre dolunca **anahtarı silinir** (crypto-shredding); yedeklerdeki kopya için de geçerlidir, ancak anahtar tablosunun kendisi o tarihten eski yedeklerde yedek saklama süresi boyunca kalır. Diğer kişisel alanların **şifreli metni silinir** (hesap başına anahtar yoktur; `data_key_ref` imha tarihini tutar); bunların eski şifreli metni de yedek saklama süresi boyunca yedeklerde kalır. Süresi dolan hesapta bakiye, açık borç veya bekleyen çekim varsa hesap anonimleştirilmez; açık şüpheli işlem vakasının verisi vaka kapanana kadar korunur. Saklama kuralının başlangıcından (2025) önceki kayıtlar kural eklenene kadar silinmez. Finansal kayıtlar, defter ve denetim izi DR-22 gereği yalnız `crm_account_id` ile bağlı olduğu için bozulmaz. İhlalin otoriteye ve kişilere gerçek bildirimi yapılmaz; sistem yalnız süreyi ve referansı izler.
 - Saklama süreleri ve yasal dayanakları örnektir; canlı kullanımdan önce hukuken doğrulanmalıdır.
 
 </details>

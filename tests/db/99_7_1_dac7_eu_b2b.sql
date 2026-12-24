@@ -101,7 +101,7 @@ DO $$ DECLARE v_year INT := extract(year FROM fn_entity_today(fn_default_entity(
            WHERE s.reporting_year = v_year AND q.target_system = 'DAC7' AND q.residency_region = 'EU'
              AND q.status = 'PENDING' AND q.payload_enc IS NOT NULL) = v_n, 'kuyruk satırları';
   IF EXISTS (SELECT 1 FROM fn_dac7_sellers(v_year) WHERE crm_account_id = v_owner AND reportable) THEN
-    SELECT pgp_sym_decrypt(q.payload_enc, fn_data_key())::jsonb INTO v_payload
+    SELECT fn_outbox_payload(q.queue_id)::jsonb INTO v_payload
       FROM external_compliance_queue q JOIN dac7_submission s USING (queue_id)
      WHERE s.reporting_year = v_year AND s.crm_account_id = v_owner;
     ASSERT (v_payload -> 'amounts' -> 0 ->> 'total_consideration')::numeric = 850
