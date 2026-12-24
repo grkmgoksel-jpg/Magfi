@@ -172,7 +172,7 @@ Bot ayarlı değilse mesajlar **Geliştirici gelen kutusu** sayfasına düşer (
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 271 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 394 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
 python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpları, sağdan sola CSS (sunucu gerekmez)
 python tests/test_perf.py           # performans: statik önbellek ve gzip, sorgu planı ve ısıtma, TCMB süre bütçesi (sunucu gerekmez)
 python tests/test_telegram_offers.py  # bot: Kabul/Reddet düğmeleri, takip bağlantılı gönderi, tıklama sayımında bot ayrımı
@@ -182,8 +182,13 @@ python tests/test_telegram_workers.py # Telegram ile giriş iki sunucu sürecind
 python tests/test_fx_auto.py        # otomatik kur çekme takvimi ve tekrar deneme (ağ ve veritabanı gerekmez)
 python tests/test_efatura_xsd.py    # e-Fatura XSD doğrulaması (sunucu ve veritabanı gerekmez)
 python tests/test_vies.py           # KDV numarası doğrulaması (VIES taklit edilir, ağ gerekmez)
+python tests/test_sanctions.py      # FR-36 yaptırım taraması (sağlayıcı taklit edilir, ağ gerekmez)
+python tests/test_worker.py         # arka plan işçisi: bir işin hatası kur çekimini durdurmaz (ağ ve veritabanı gerekmez)
 python tests/test_guard.py          # yük koruması: eşzamanlı istek sınırı, giriş sınırı, tek lider
 python tests/test_backup_restore.py  # NFR-12, S28(d): yedek al, boş veritabanına geri yükle, mutabakat 0 satır (demo verisiyle, sunucu gerekmez)
+python tests/test_pitr.py           # NFR-12: WAL arşivi ve zamana dönük kurtarma (geçici küme; initdb gerekir)
+python tests/test_volume.py --steps 20000,200000 --repeat 10   # NFR-08, NFR-09: defter büyüdükçe işlem ve rapor süresi
+python tests/test_region_node.py    # NFR-06: Kazakistan ve Suudi Arabistan bölge düğümü (demo verisiyle)
 python tests/test_report_totals.py # S33: rapor xlsx toplamları kaynak tablolarla aynı (sunucu çalışırken, demo verisiyle)
 python tests/load_test.py --users 300 --seconds 20   # yük testi (sunucu çalışırken)
 python tests/screenshots.py         # docs/ekran/*.png ekran görüntüleri (playwright gerekir)
@@ -215,27 +220,43 @@ psql -U postgres -d magfi_test -f tests/db/99_1_realized_fx.sql       # FR-18 ge
 psql -U postgres -d magfi_test -f tests/db/99_2_credit_note.sql       # FR-49 ters çevrilen ödemenin düzeltme belgesi
 psql -U postgres -d magfi_test -f tests/db/99_3_data_subject_requests.sql  # FR-61 başvuru ve ihlal, FR-46 anonimleştirme, FR-45 saklama
 psql -U postgres -d magfi_test -f tests/db/99_4_sanctions.sql          # FR-36 yaptırım taraması (S17)
+psql -U postgres -d magfi_test -f tests/db/99_5_fx_spread.sql             # FR-19 kur makası
+psql -U postgres -d magfi_test -f tests/db/99_5_payout_hold.sql           # FR-54 hakediş bekleme süresi ve itiraz
+psql -U postgres -d magfi_test -f tests/db/99_5_threshold_alarms.sql      # NFR-13 eşik alarmları
 psql -U postgres -d magfi_test -f tests/db/99_6_1_residency_dtt.sql       # FR-51, FR-30 mukimlik belgesi ve anlaşma oranı (S18, S23)
 psql -U postgres -d magfi_test -f tests/db/99_6_2_input_vat.sql           # FR-58 indirilecek KDV (S18)
 psql -U postgres -d magfi_test -f tests/db/99_6_3_input_vat_report.sql    # FR-40, FR-58 raporda girdi KDV ayrımı (S18)
 psql -U postgres -d magfi_test -f tests/db/99_6_4_dtt_rate_admin.sql      # FR-30 anlaşma oranının yönetimi (S18)
 psql -U postgres -d magfi_test -f tests/db/99_6_5_residency_export.sql    # FR-45, FR-51 belge kişisel veri dökümünde (S23)
+psql -U postgres -d magfi_test -f tests/db/99_7_1_dac7_eu_b2b.sql         # FR-42 DAC7 ve AB B2B raporu (S3)
+psql -U postgres -d magfi_test -f tests/db/99_7_2_intercompany.sql        # FR-62 şirketler arası işlemler (S22)
+psql -U postgres -d magfi_test -f tests/db/99_8_0_notification_templates.sql  # FR-64 bildirim şablonları
 psql -U postgres -d magfi_test -f tests/db/99_8_1_fx_revaluation.sql   # FR-20 dönem sonu kur değerlemesi (S11)
 psql -U postgres -d magfi_test -f tests/db/99_8_2_aml_rules_str.sql    # FR-60 şüpheli işlem kuralları ve STR verisi (S17)
+psql -U postgres -d magfi_test -f tests/db/99_9_circuit_breaker.sql       # NFR-10 dış servis kesintisi: devre kesici (S3, S13)
+psql -U postgres -d magfi_test -f tests/db/99_9_dac7_seller_details.sql   # FR-42 DAC7 satıcı bilgileri
+psql -U postgres -d magfi_test -f tests/db/99_9_entity_selection.sql      # FR-52 tüzel kişilik seçim kuralı (S22)
+psql -U postgres -d magfi_test -f tests/db/99_9_fraud_topup_hold.sql      # FR-38 yüklemenin Beklemede tutulması
+psql -U postgres -d magfi_test -f tests/db/99_9_payout_alarm_notifications.sql  # FR-54, NFR-13 hakediş ve alarm bildirimleri
+psql -U postgres -d magfi_test -f tests/db/99_9_psp_fees.sql              # FR-55 PSP ücretleri
+psql -U postgres -d magfi_test -f tests/db/99_9_refund_credit_notes.sql   # FR-10, FR-49 iadenin düzeltme belgesi
+psql -U postgres -d magfi_test -f tests/db/99_9_region_nodes.sql          # NFR-06 bölge düğümü
+psql -U postgres -d magfi_test -f tests/db/99_9_registration_threshold.sql  # FR-32 vergi kaydı eşiği
+psql -U postgres -d magfi_test -f tests/db/99_9_self_billing.sql          # FR-48 alıcı adına belge (S22)
 psql -U postgres -d magfi_test -f tests/db/99_9_telegram_login.sql     # FR-63 Telegram giriş anahtarı: tek kullanım, süre, yetki
 ```
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
 Windows, macOS ve Linux'ta Python 3.11 ve 3.13 ile; `tests/db/` altındaki SQL testleri Linux'ta demo verisi olmayan
-boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); uçtan uca test (şema + demo verisi + 271 kontrol) Linux ve
+boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); uçtan uca test (şema + demo verisi + 394 kontrol) Linux ve
 Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görünür.
 
 > Duman testi Telegram botunu da sınar: kanal gönderisi botun kendi koduyla (`telegram_bot.handle_post`) gerçek
 > veritabanında işlenir; gerçek bir bot anahtarı gerekmez.
 >
-> Duman testi art arda çalıştırılabilir: yanlış şifre denemesi demo hesabıyla değil rastgele bir kullanıcı adıyla
-> yapılır, 15 dakikada 5 hatalı deneme kilidi demo hesaplarını etkilemez. Her çalıştırma test kampanyaları ve
-> toplulukları ekler; sunumdan önce `python scripts/setup_db.py --reset --demo` ile temiz demo verisine dönün.
+> Duman testi temiz demo verisi ister: her çalıştırma test kampanyaları, toplulukları ve o günün tarihiyle kurallar
+> ekler, aynı gün ikinci kez çalıştırılırsa kural tarihleri çakışır. Tekrar çalıştırmadan ve sunumdan önce
+> `python scripts/setup_db.py --reset --demo` ile temiz demo verisine dönün.
 
 ---
 
@@ -348,7 +369,7 @@ tetikleyici değeri düğüme yazar, merkezde `MGNODE|KZ|<uuid>` işareti kalır
 getirir; değer değişince ya da satır silinince (anonimleştirme, saklama süresi) düğümdeki eski değer de silinir, geri
 alınan işlem düğümde artık bırakmaz. Düğüme ulaşılamazsa işlem MG064 ile durur, veri boş görünmez. Defter ve finans
 tabloları kişisel veri taşımaz (takma adlı hesap kimliği, DR-22), merkezde kalır. Merkez yedeği düğümdeki veriyi içermez;
-düğüm bölgede ayrıca yedeklenir. `tests/test_region_node.py` uçtan uca dener (20 kontrol).
+düğüm bölgede ayrıca yedeklenir. `tests/test_region_node.py` uçtan uca dener (25 kontrol).
 
 ### Yedekleme ve felaket kurtarma (NFR-12)
 
@@ -436,14 +457,21 @@ db/
                      320 arka planda hazırlanan rapor ve "rapor hazır" bildirimi (report_export); DR-12 para birimi FK
                      330 çekimde ödeme para birimi seçimi: kur talepte sabitlenir, ödeme iki para biriminde dengeli (FR-07)
                      340 vergi, komisyon ve kur raporları materialized view'dan; CONCURRENTLY yenileme (DR-18)
+                     350 hesaba göre süzülen listelerin indeksleri (kampanya, topluluk, fatura, bildirim)
                      360 kambiyo farkı raporu: FX_CLEARING bakiyelerinin güncel kurla değeri (v_fx_difference)
                      370 gerçekleşen kur farkı: fx_ledger kaydı ve FX_REVALUATION / FX_GAIN_LOSS satırları (fn_fx_realize, v_fx_result)
                      380 düzeltme belgesi: ters kayıtta faturaya bağlı credit note, CREDIT_NOTE serisi (fn_credit_note_issue)
                      390 veri koruma: veri sahibi başvurusu, anonimleştirme, ihlal kaydı, saklama süresi koruması, segment tarihçesi
                      400 yaptırım taraması: liste sürümü, tarama kaydı, eşleşmede vaka ve çekim bekletme (fn_sanctions_*)
-                     440 dönem sonu kur değerlemesi: kapanışta UNREALIZED kayıt, izleyen ayın ilk günü ters kayıt (fn_fx_revalue)
+                     405 bildirim şablonları tabloda (FR-64) · 410 kur makası (FR-19)
+                     415 hakediş bekleme süresi ve itiraz (FR-54) · 418 eşik alarmları (NFR-13)
                      420 mukimlik belgesi takibi, tarihçesi ve anlaşma oranı (FR-51, FR-30) · 425 indirilecek KDV (FR-58)
+                     430 DAC7 ve AB B2B raporlama verisi (FR-42) · 435 şirketler arası işlemler (FR-62)
+                     440 dönem sonu kur değerlemesi: kapanışta UNREALIZED kayıt, izleyen ayın ilk günü ters kayıt (fn_fx_revalue)
                      445 şüpheli işlem kuralları (yükleme–çekim döngüsü, çok hesaba çekim) ve yapılı STR yükü (fn_aml_str_payload)
+                     450 dış servisler için devre kesici ve geri çekilme (NFR-10) · 455 tüzel kişilik seçim kuralı (FR-52)
+                     460 hakediş ve alarm bildirimleri (FR-54, NFR-13) · 465 belge yönü ve alıcı adına belge (FR-48)
+                     470 iadenin düzeltme belgesi (FR-10, FR-49) · 475 vergi kaydı eşiği (FR-32)
                      480 sahtekârlık kuralında yüklemeyi Beklemede tutma, vaka kararıyla onay ya da ret (FR-38)
                      485 PSP ücret tarifesi ve ücretin ayrı gider kaydı (FR-55)
                      490 DAC7 satıcı verisi: şifreli adres, doğum tarihi, sicil no, IBAN (FR-42)
@@ -457,6 +485,8 @@ db/
                      530 Telegram ile giriş anahtarları veritabanında: birden çok işçi süreciyle çalışır (FR-63, NFR-09)
   seed/demo.sql      demo verisi (kurlar hariç; kurlar TCMB'den gelir)
 scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıcısı (magfi_web) + demo kurulumu
+scripts/backup_db.py · restore_db.py  yedek alma ve geri yükleme (ortak kısım: pg_backup.py) · wal_archive.py  WAL arşivi
+scripts/region_node.py  veri ikameti için bölge düğümü kurulumu (NFR-06)
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
 tests/               duman testi, birim testleri, tests/db (VTYS testleri), screenshots.py
 .github/workflows/   testler.yml: Windows / macOS / Linux üzerinde otomatik testler
