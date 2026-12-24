@@ -199,6 +199,7 @@ python tests/test_fx_auto.py        # otomatik kur çekme takvimi ve tekrar dene
 python tests/test_efatura_xsd.py    # e-Fatura XSD doğrulaması (sunucu ve veritabanı gerekmez)
 python tests/test_vies.py           # KDV numarası doğrulaması (VIES taklit edilir, ağ gerekmez)
 python tests/test_sanctions.py      # FR-36 yaptırım taraması (sağlayıcı taklit edilir, ağ gerekmez)
+python tests/test_cookies.py        # çerezler: http'de Secure yok, https'te var (ağ ve veritabanı gerekmez)
 python tests/test_worker.py         # arka plan işçisi: bir işin hatası kur çekimini durdurmaz (ağ ve veritabanı gerekmez)
 python tests/test_guard.py          # yük koruması: eşzamanlı istek sınırı, giriş sınırı, tek lider
 python tests/test_backup_restore.py  # NFR-12, S28(d): yedek al, boş veritabanına geri yükle, mutabakat 0 satır (demo verisiyle, sunucu gerekmez)
@@ -326,6 +327,10 @@ Uygulama yoğunlukta çökmez, kontrollü yavaşlar (`app/guard.py`):
 ```bash
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
 ```
+
+**HTTPS ve çerezler:** `PUBLIC_URL` `https://` ile başlıyorsa oturum, dil ve bildirim çerezleri `Secure` olarak yazılır;
+tarayıcı bunları yalnız HTTPS'te gönderir. `COOKIE_SECURE=1` ya da `0` bu seçimi ezer. `PUBLIC_URL` https iken siteye http
+adresinden girerseniz oturum açılmaz: ya https adresini kullanın ya da o kurulumda `COOKIE_SECURE=0` verin.
 
 Toplam veritabanı bağlantısı ≈ işçi sayısı × `DB_POOL_MAX`; PostgreSQL'in `max_connections` değerinin altında
 kalmalıdır (Docker Compose'da 200'e çıkarıldı). Daha fazla kapasite için aynı imaj birden çok makinede bir yük

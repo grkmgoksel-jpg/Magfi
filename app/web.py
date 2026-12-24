@@ -101,7 +101,7 @@ templates.env.globals.update(static=static, badge=badge, ROLE_TR=auth.ROLE_TR, T
 
 
 def flash(resp, kind, msg):
-    resp.set_cookie("flash", urllib.parse.quote(json.dumps([kind, msg])), max_age=30, httponly=True, samesite="lax")
+    auth.set_cookie(resp, "flash", urllib.parse.quote(json.dumps([kind, msg])), 30)
     return resp
 
 
@@ -135,7 +135,7 @@ def render(request: Request, name: str, **ctx):
     body = i18n.translate_html(page.body.decode("utf-8"), lang)
     resp = HTMLResponse(body, status_code=page.status_code)
     if raw:
-        resp.delete_cookie("flash")
+        auth.delete_cookie(resp, "flash")
     return resp
 
 

@@ -20,6 +20,19 @@ ROLE_TR = {"ADVERTISER": "Reklamveren", "COMMUNITY_OWNER": "Topluluk sahibi", "F
            "PLATFORM_ADMIN": "Yönetici", "AUDITOR": "Denetçi"}
 
 
+def set_cookie(resp, name, value, max_age):
+    """Uygulamanın bütün çerezleri buradan yazılır: HttpOnly, SameSite=Lax ve HTTPS kurulumda Secure (COOKIE_SECURE)."""
+    resp.set_cookie(name, value, max_age=max_age, httponly=True, samesite="lax", secure=settings.cookie_secure)
+
+
+def delete_cookie(resp, name):
+    resp.delete_cookie(name, httponly=True, samesite="lax", secure=settings.cookie_secure)
+
+
+def set_session_cookie(resp, token):
+    set_cookie(resp, COOKIE, token, settings.session_hours * 3600)
+
+
 def _hash(token):
     return hashlib.sha256(token.encode()).hexdigest()
 

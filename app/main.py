@@ -154,7 +154,7 @@ def set_language(request: Request, code: str, geri: str = "/"):
         geri = "/"
     resp = RedirectResponse(geri, status_code=303)
     if code in i18n.LANGS:
-        resp.set_cookie(i18n.COOKIE, code, max_age=365 * 24 * 3600, samesite="lax", httponly=True)
+        auth.set_cookie(resp, i18n.COOKIE, code, 365 * 24 * 3600)
         user = request.state.user
         if user:
             # Hesaba da yazılır: bildirimler bu dille gider, başka cihazdan girişte de bu dil açılır.
@@ -172,7 +172,7 @@ def country_language(request: Request, resp, account_id: int):
     row = db.one("SELECT COALESCE(c.preferred_language, j.default_language) AS code FROM crm_account c "
                  "JOIN jurisdiction j ON j.jurisdiction_id = c.country_id WHERE c.crm_account_id=%s", (account_id,))
     if row and row["code"] in i18n.LANGS:
-        resp.set_cookie(i18n.COOKIE, row["code"], max_age=365 * 24 * 3600, samesite="lax", httponly=True)
+        auth.set_cookie(resp, i18n.COOKIE, row["code"], 365 * 24 * 3600)
 
 
 # Bağlantı önizlemesi yapan botlar ve tarayıcı dışı istemciler tıklama sayılmaz (yönlendirme yine yapılır).
@@ -225,7 +225,7 @@ def login(request: Request, username: str = Form(...), password: str = Form(...)
         return redirect("/giris", "danger", e.message)
     role = db.one("SELECT role FROM crm_account WHERE crm_account_id=%s", (acc,))["role"]
     resp = redirect(auth.ROLE_HOME[role])
-    resp.set_cookie(auth.COOKIE, token, httponly=True, samesite="lax", max_age=settings.session_hours * 3600)
+    auth.set_session_cookie(resp, token)
     country_language(request, resp, acc)
     return resp
 
@@ -245,7 +245,7 @@ def telegram_login(request: Request):
                                                                       request.client.host if request.client else None))
     role = db.one("SELECT role FROM crm_account WHERE crm_account_id=%s", (row["crm_account_id"],))["role"]
     resp = redirect(auth.ROLE_HOME[role])
-    resp.set_cookie(auth.COOKIE, token, httponly=True, samesite="lax", max_age=settings.session_hours * 3600)
+    auth.set_session_cookie(resp, token)
     country_language(request, resp, row["crm_account_id"])
     return resp
 
@@ -278,7 +278,7 @@ def telegram_bot_login_status(request: Request, tok: str):
     acc = login["account_id"]
     role = db.one("SELECT role FROM crm_account WHERE crm_account_id=%s", (acc,))["role"]
     resp = HTMLResponse("Giriş yapıldı", headers={"HX-Redirect": auth.ROLE_HOME[role]})
-    resp.set_cookie(auth.COOKIE, token, httponly=True, samesite="lax", max_age=settings.session_hours * 3600)
+    auth.set_session_cookie(resp, token)
     country_language(request, resp, acc)
     return resp
 
@@ -311,7 +311,7 @@ def register(request: Request, role: str = Form(...), username: str = Form(...),
 def logout(request: Request):
     auth.revoke(request.cookies.get(auth.COOKIE))
     resp = redirect("/giris", "info", "Çıkış yapıldı.")
-    resp.delete_cookie(auth.COOKIE)
+    auth.delete_cookie(resp, auth.COOKIE)
     return resp
 
 

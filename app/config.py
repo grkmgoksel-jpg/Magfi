@@ -18,6 +18,14 @@ def _load_env():
 _load_env()
 
 
+def cookie_secure(value: str, public_url: str) -> bool:
+    """Çerezler yalnız HTTPS ile mi gönderilsin? COOKIE_SECURE=1/0; boşsa PUBLIC_URL https:// ile başlıyorsa açık."""
+    value = value.strip()
+    if value not in ("", "0", "1"):   # "true" gibi bir değer sessizce kapalı sayılmasın
+        raise ValueError("COOKIE_SECURE yalnız 1, 0 ya da boş olabilir")
+    return value == "1" if value else public_url.strip().lower().startswith("https://")
+
+
 class Settings:
     db_host = os.getenv("DB_HOST", "localhost")
     db_port = os.getenv("DB_PORT", "5432")
@@ -37,6 +45,7 @@ class Settings:
     telegram_login_widget = os.getenv("TELEGRAM_LOGIN_WIDGET", "0") == "1"
     # Dışarıdan erişilen adres: reklam takip bağlantıları (/r/<kod>) bununla verilir
     public_url = os.getenv("PUBLIC_URL", "http://localhost:8000").rstrip("/")
+    cookie_secure = cookie_secure(os.getenv("COOKIE_SECURE", ""), public_url)
     # E-posta (isteğe bağlı): geliştirmede Mailpit
     smtp_host = os.getenv("SMTP_HOST", "")
     smtp_port = int(os.getenv("SMTP_PORT", "1025"))
