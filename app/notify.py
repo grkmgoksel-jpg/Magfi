@@ -151,10 +151,16 @@ def offer_buttons(template, related_type, related_id, lang):
 
 def send_direct(notification_id, text):
     """OTP gibi açık metni veritabanına yazılmayan mesajlar: uygulama aynı istekte gönderir."""
-    row = db.one(f"SELECT n.channel, n.crm_account_id, fn_contact_address(n.contact_point_id) AS address, {LANG_SQL} AS lang "
-                 f"FROM notification n {LANG_JOIN} WHERE notification_id = %s", (notification_id,))
-    if not row:
-        return
+    # FR-64: aynı işlemde yazılan e-posta kopyası da gönderilir (Telegram bağlı kullanıcı)
+    for row in db.query(f"""SELECT n.notification_id, n.channel, n.crm_account_id, fn_contact_address(n.contact_point_id) AS address, {LANG_SQL} AS lang
+                              FROM notification m JOIN notification n ON (n.crm_account_id, n.template_code, n.created_at) = (m.crm_account_id, m.template_code, m.created_at)
+                               AND (n.related_type, n.related_id) IS NOT DISTINCT FROM (m.related_type, m.related_id) {LANG_JOIN}
+                             WHERE m.notification_id = %s AND n.status = 'QUEUED' ORDER BY n.notification_id""", (notification_id,)):
+        _send_code(row, text)
+
+
+def _send_code(row, text):
+    notification_id = row["notification_id"]
     try:
         provider = send(row["channel"], row["address"], localize(text, row["lang"]),
                         localize("Magfi doğrulama kodu", row["lang"]), account=row["crm_account_id"])

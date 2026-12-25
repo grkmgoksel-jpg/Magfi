@@ -4,7 +4,7 @@
 
 Kullanım:  python tests/gereksinim/test_fr_64.py
 """
-from ortak import gap, main, test
+from ortak import main, test
 
 
 @test("altı olayın şablonu tanımlı")
@@ -38,13 +38,20 @@ def _(db):
     assert db.balance(o) == (60, 0, 0)
 
 
-@gap("Telegram bağlı kullanıcıya bu olaylarda e-posta gitmiyor, yalnız Telegram mesajı yazılıyor")
+@test("bu olaylarda Telegram bağlı kullanıcıya da e-posta yazılır; diğer olaylar tek kanaldan gider")
 def _(db):
     o = db.owner(email=True)
     db.run("INSERT INTO contact_point (crm_account_id, channel, address_enc, address_hash, is_verified, verified_at) "
            "VALUES (%s, 'TELEGRAM', pgp_sym_encrypt('42', fn_data_key()), md5(random()::text) || md5(random()::text), TRUE, now())", o)
-    db.run("SELECT fn_notify(%s, 'WITHDRAWAL_STATUS', '{}'::jsonb, NULL, NULL)", o)
-    assert db.val("SELECT count(*) FROM notification WHERE crm_account_id = %s AND channel = 'EMAIL'", o) >= 1, "e-posta yazılmadı"
+    sent = "SELECT string_agg(channel, ',' ORDER BY channel) FROM notification WHERE crm_account_id = %s AND template_code = %s"
+    for code in ("WITHDRAWAL_STATUS", "CHARGEBACK_NOTICE", "WHT_CERT_MISSING", "PERIOD_CLOSE_REMINDER", "EXPORT_READY"):
+        db.run("SELECT fn_notify(%s, %s, '{}'::jsonb, NULL, NULL)", o, code)
+        assert db.val(sent, o, code) == "EMAIL,TELEGRAM", code
+    db.run("SELECT fn_notify(%s, 'PAYOUT_RECEIVED', '{}'::jsonb, NULL, NULL)", o)
+    assert db.val(sent, o, "PAYOUT_RECEIVED") == "TELEGRAM"
+    cp = db.val("SELECT contact_point_id FROM contact_point WHERE crm_account_id = %s AND channel = 'TELEGRAM'", o)
+    db.run("SELECT fn_issue_otp(%s, 'WITHDRAWAL_2FA', 'WITHDRAWAL', 1, %s)", o, cp)
+    assert db.val(sent, o, "OTP_WITHDRAWAL") == "EMAIL,TELEGRAM"
 
 
 if __name__ == "__main__":
