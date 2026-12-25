@@ -31,6 +31,8 @@ BEGIN
 
   -- belge geçerli
   v_cert := fn_residency_save(own, NULL, v_ro, v_today - 100, v_today + 100, v_today - 100, 'RO-2026-1', own);
+  ASSERT (SELECT withholding = 150 FROM fn_payout_quote(c, cm, 1000)), 'onaysız belge oranı düşürmez';
+  PERFORM fn_residency_review(v_cert, TRUE, '', 1);
   t := fn_campaign_payout('TEST', 'p1' || k, c, cm, 1000, adv);
   ASSERT (SELECT tax_amount = 100 AND rate = 0.10 AND reason_code = 'DTT_REDUCED' AND taxable_base = 1000
             FROM tax_line WHERE transaction_id = t AND tax_type = 'WHT'), 'DTT satırı';
@@ -77,13 +79,14 @@ BEGIN
   ON CONFLICT DO NOTHING;
   v_cert := fn_residency_save(own, NULL, (SELECT jurisdiction_id FROM jurisdiction WHERE iso_country_code = 'KZ' AND level = 'COUNTRY'),
                              DATE '2026-01-01', DATE '2026-12-31', DATE '2026-01-05', 'KZ-S23', own);
+  PERFORM fn_residency_review(v_cert, TRUE, '', 1);
   PERFORM fn_residency_reminders(DATE '2026-11-30');
-  ASSERT NOT EXISTS (SELECT 1 FROM notification WHERE related_type = 'RESIDENCY' AND related_id = v_cert), '31 gün kala uyarı yok';
+  ASSERT NOT EXISTS (SELECT 1 FROM notification WHERE template_code = 'RESIDENCY_EXPIRING' AND related_id = v_cert), '31 gün kala uyarı yok';
   v_n := fn_residency_reminders(DATE '2026-12-01');
   ASSERT v_n >= 1 AND (SELECT count(*) = 1 FROM notification WHERE related_type = 'RESIDENCY' AND related_id = v_cert
            AND template_code = 'RESIDENCY_EXPIRING' AND template_params ->> 'valid_until' = '2026-12-31'), '30 gün kala uyarı';
   PERFORM fn_residency_reminders(DATE '2026-12-02');
-  ASSERT (SELECT count(*) = 1 FROM notification WHERE related_type = 'RESIDENCY' AND related_id = v_cert), 'bir kez';
+  ASSERT (SELECT count(*) = 1 FROM notification WHERE template_code = 'RESIDENCY_EXPIRING' AND related_id = v_cert), 'bir kez';
   RAISE NOTICE 'PASS 420-f S23(c) 01.12.2026 (30 gün kala) uyarı, bir kez';
 
   ASSERT fn_dtt_rate(own, v_tr, DATE '2026-12-31') = 0.10 AND fn_dtt_rate(own, v_tr, DATE '2027-01-01') IS NULL, 'bitiş';

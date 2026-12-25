@@ -10,8 +10,8 @@ from fastapi.responses import HTMLResponse, Response
 
 from .. import db, notify, telegram_bot
 from ..config import settings
-from ..services import bank, edoc, efatura, limits, sanctions, transfer, withholding
-from ..web import monthly_chart, redirect, render, require
+from ..services import bank, documents, edoc, efatura, limits, sanctions, transfer, withholding
+from ..web import monthly_chart, parse_amount, redirect, render, require
 
 router = APIRouter(prefix="/topluluk")
 ROLE = ("COMMUNITY_OWNER",)
@@ -101,10 +101,8 @@ def storefront_save(request: Request, cmid: int, category: str = Form(""), membe
     if listed and price is None:
         return redirect(back, "warning", "Vitrine çıkmak için gönderi başı fiyat girin.")
     db.run("storefront_save", lambda cur: cur.execute(
-        """UPDATE community SET category=%s, member_count=%s, price_per_post=%s, description=%s, is_listed=%s
-            WHERE community_id=%s AND owner_id=%s AND verification_status='VERIFIED'""",
-        (category if category in CATEGORIES else None, members, price, description.strip()[:500] or None, listed,
-         cmid, u["id"])), u["id"], serializable=False)
+        "SELECT fn_storefront_save(%s::bigint, %s::text, %s::int, %s::numeric, %s::text, %s::boolean, %s::bigint)",
+        (cmid, category if category in CATEGORIES else None, members, price, description.strip()[:500] or None, listed, u["id"])), u["id"], serializable=False)
     return redirect("/topluluk", "success", "Vitrin bilgileri kaydedildi." + (" Topluluk artık teklif alıyor." if listed else ""))
 
 
@@ -199,10 +197,6 @@ def withdraw_form(request: Request):
 
 
 # ---------- Kimlik doğrulama (FR-35) ----------
-KYC_MAX = 5 * 1024 * 1024
-KYC_MAGIC = ((b"%PDF-", "application/pdf"), (b"\xff\xd8\xff", "image/jpeg"), (b"\x89PNG\r\n\x1a\n", "image/png"))
-
-
 def kyc_state(account: int) -> dict:
     """Hesabın KYC durumu ve cüzdan başına son 30 günlük çekim eşiği."""
     acc = db.one("SELECT kyc_status FROM crm_account WHERE crm_account_id=%s", (account,))
@@ -227,11 +221,8 @@ def kyc_form(request: Request):
 @router.post("/kimlik")
 async def kyc_upload(request: Request, doc_type: str = Form(...), file: UploadFile = File(...)):
     u = require(request, *ROLE)
-    data = await file.read(KYC_MAX + 1)
-    # Tür, tarayıcının söylediğine değil dosyanın ilk baytlarına bakılarak belirlenir
-    mime = next((m for magic, m in KYC_MAGIC if data.startswith(magic)), "application/octet-stream")
-    if len(data) > KYC_MAX:
-        mime = "application/octet-stream"
+    data = await file.read(documents.MAX_BYTES + 1)
+    mime = documents.sniff(data)
     db.run("kyc_upload", lambda cur: cur.execute("SELECT fn_kyc_upload(%s, %s, %s, %s, %s)",
                                                   (u["id"], doc_type, (file.filename or "")[:200], mime, data)), u["id"])
     st = db.one("SELECT kyc_status FROM crm_account WHERE crm_account_id=%s", (u["id"],))["kyc_status"]
@@ -255,12 +246,28 @@ def residency_form(request: Request):
 
 
 @router.post("/mukimlik")
-def residency_save(request: Request, country_id: int = Form(...), valid_from: dt.date = Form(...), valid_to: dt.date = Form(...),
-                   received_on: dt.date = Form(...), document_ref: str = Form(...), certificate_id: int = Form(None)):
+async def residency_save(request: Request, country_id: int = Form(...), valid_from: dt.date = Form(...), valid_to: dt.date = Form(...),
+                   received_on: dt.date = Form(...), document_ref: str = Form(...), certificate_id: int = Form(None),
+                   file: UploadFile = File(None)):
     u = require(request, *ROLE)
-    db.run("residency_save", lambda cur: cur.execute("SELECT fn_residency_save(%s,%s,%s,%s,%s,%s,%s,%s)",
-           (u["id"], certificate_id, country_id, valid_from, valid_to, received_on, document_ref, u["id"])), u["id"])
-    return redirect("/topluluk/mukimlik", "success", "Mukimlik belgesi kaydedildi.")
+    doc = await documents.read(file)
+    if doc is None and certificate_id is None:
+        return redirect("/topluluk/mukimlik", "warning", "Mukimlik belgesinin dosyasını seçin.")
+
+    def work(cur):
+        cur.execute("SELECT fn_residency_save(%s,%s,%s,%s,%s,%s,%s,%s) AS id",
+                    (u["id"], certificate_id, country_id, valid_from, valid_to, received_on, document_ref, u["id"]))
+        cid = cur.fetchone()["id"]
+        if doc:   # DR-27: dosya şifreli saklanır
+            cur.execute("SELECT fn_residency_file_set(%s::bigint, %s::bigint, %s::bigint)", (cid, documents.add(cur, u["id"], "RESIDENCY", doc, u["id"]), u["id"]))
+    db.run("residency_save", work, u["id"])
+    return redirect("/topluluk/mukimlik", "success", "Mukimlik belgesi kaydedildi ve incelemeye gönderildi; onaylanınca anlaşma oranı uygulanır.")
+
+
+@router.get("/belge/{fid}")
+def document_file(request: Request, fid: int):
+    u = require(request, *ROLE, "ADVERTISER")   # stopaj belgesi reklamverenin de olabilir
+    return documents.open_file(fid, u["id"]) or redirect("/profil", "warning", "Belge bulunamadı.")
 
 
 @router.post("/cekim")
@@ -419,7 +426,22 @@ def invoices(request: Request):
                                WHERE x.reference_type = 'INVOICE' AND x.reference_id = i.invoice_id AND x.status <> 'REJECTED'
                                ORDER BY (x.document_format = 'UBL-TR') DESC, x.queue_id DESC LIMIT 1) q ON TRUE
                         WHERE i.counterparty_id=%s ORDER BY i.invoice_id DESC""", (u["id"],))
-    return render(request, "owner/invoices.html", rows=rows)
+    due = db.query("SELECT * FROM v_owner_invoice_due WHERE crm_account_id = %s ORDER BY due_date, transaction_id", (u["id"],))
+    return render(request, "owner/invoices.html", rows=rows, due=due, today=dt.date.today())
+
+
+@router.post("/faturalar/kendi")
+async def own_invoice(request: Request, number: str = Form(...), issue_date: dt.date = Form(...), tax: str = Form("0"), txn: list[int] = Form([]),
+                      file: UploadFile = File(None)):
+    """FR-48: belge kuralı "sahip fatura keser" olan ödemelerde topluluk sahibinin kendi faturası kaydedilir."""
+    u = require(request, *ROLE)
+    doc, vat = await documents.read(file), parse_amount(tax or "0")
+    if doc is None or not txn:
+        return redirect("/topluluk/faturalar", "warning", "Ödemeleri işaretleyin ve faturanın dosyasını seçin.")
+    db.run("owner_invoice", lambda cur: cur.execute(
+        "SELECT fn_owner_invoice_record(%s::bigint, %s::text, %s::date, %s::numeric, %s::bigint[], %s::bigint, %s::bigint)",
+        (u["id"], number[:50], issue_date, vat, txn, documents.add(cur, u["id"], "OWNER_INVOICE", doc, u["id"]), u["id"])), u["id"], number[:50])
+    return redirect("/topluluk/faturalar", "success", "Faturanız kaydedildi.")
 
 
 @router.get("/faturalar/{iid}.xml")
@@ -430,8 +452,8 @@ def invoice_xml(request: Request, iid: int):
 
 def invoice_file(u, iid, back):
     """Faturanın UBL-TR dosyası; topluluk sahibi ve reklamveren yalnız kendi adına kesileni indirir."""
-    inv = db.one("SELECT invoice_number, counterparty_id FROM invoice WHERE invoice_id=%s AND document_type='INVOICE'", (iid,)) \
-        if u["role"] == "ADVERTISER" else db.one("SELECT invoice_number, counterparty_id FROM invoice WHERE invoice_id=%s", (iid,))
+    inv = db.one("SELECT invoice_number, counterparty_id FROM invoice WHERE invoice_id=%s AND document_type='INVOICE' AND direction <> 'ISSUED_BY_COUNTERPARTY'", (iid,)) \
+        if u["role"] == "ADVERTISER" else db.one("SELECT invoice_number, counterparty_id FROM invoice WHERE invoice_id=%s AND direction <> 'ISSUED_BY_COUNTERPARTY'", (iid,))
     if not inv or (u["role"] in ("COMMUNITY_OWNER", "ADVERTISER") and inv["counterparty_id"] != u["id"]):
         return redirect(back, "danger", "Fatura bulunamadı.")
     xml = efatura.render(edoc.document("INVOICE", iid, "UBL-TR"))

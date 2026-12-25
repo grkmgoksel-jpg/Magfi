@@ -21,13 +21,14 @@
         {% if g.open_amount and g.status != 'RECEIVED' and g.open_amount != g.amount %}<div class="small text-muted">açık {{ g.open_amount|money(g.currency_code) }}</div>{% endif %}</td>
       <td class="small text-nowrap {{ 'text-danger' if g.status == 'OVERDUE' }}">{{ g.expected_by|d }}</td>
       <td>{{ badge(g.status)|safe }}</td>
-      <td>{% if g.documents %}<div class="small"><bdi dir="auto">{{ g.documents }}</bdi>{% if g.received_on %} · {{ g.received_on|d }}{% endif %}</div>{% endif %}
+      <td>{% if g.documents %}<div class="small"><bdi dir="auto">{{ g.documents }}</bdi>{% if g.received_on %} · {{ g.received_on|d }}{% endif %}{% if g.document_file_id %} · <a href="/finans/stopaj/dosya/{{ g.document_file_id }}" target="_blank" rel="noopener"><i class="bi bi-file-earmark"></i> Dosya</a>{% endif %}</div>{% endif %}
         {% if can_write and g.status != 'RECEIVED' %}
-        <form method="post" action="/finans/stopaj" class="d-flex flex-wrap gap-1 mt-1">
+        <form method="post" action="/finans/stopaj" enctype="multipart/form-data" class="d-flex flex-wrap gap-1 mt-1">
           <input type="hidden" name="owner" value="{{ g.community_owner_id }}"><input type="hidden" name="month" value="{{ g.period_month }}">
           <input type="hidden" name="currency" value="{{ g.currency_code }}">
           <input name="document_ref" class="form-control form-control-sm" style="max-width:11rem" placeholder="Tahakkuk / belge no" aria-label="Belge no" minlength="3" maxlength="100" required>
           <input name="received_on" type="date" class="form-control form-control-sm" style="max-width:10rem" value="{{ today }}" max="{{ today }}" aria-label="Belge tarihi">
+          <input name="file" type="file" class="form-control form-control-sm" style="max-width:14rem" accept="application/pdf,image/jpeg,image/png" aria-label="Belgenin dosyası" title="PDF, JPEG ya da PNG, en çok 5 MB">
           <button class="btn btn-sm btn-primary">Belgeyi işle</button></form>{% endif %}</td></tr>
     {% else %}{% with cols=7, icon='bi-file-earmark-check', text='Stopaj kaydı yok', hint='Stopajlı yayın ödemeleri yapılınca burada görünür.', href='', action='' %}{% include "_empty.html" %}{% endwith %}{% endfor %}
   </tbody></table></div>

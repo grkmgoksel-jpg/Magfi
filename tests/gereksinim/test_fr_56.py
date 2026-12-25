@@ -4,9 +4,8 @@ Ekstre dosyası alınır, defterdeki tahsilat, iade, çekim ve ücretlerle eşle
 
 Kullanım:  python tests/gereksinim/test_fr_56.py
 """
-import re
 
-from ortak import gap, key, main, source, test
+from ortak import key, main, test
 from app.services import transfer  # noqa: E402
 
 
@@ -42,26 +41,46 @@ def _(db):
     assert "PSP-YOK" in refs and a not in refs, refs
 
 
-@gap("çekim satırları ekstreyle eşleştirilmiyor (yalnız yüklemeler)")
+@test("çekim, iade ve PSP ücreti de defterdeki hareketle eşleşir")
 def _(db):
-    o = db.owner()
+    db.run("DELETE FROM psp_fee_rule WHERE fee_type = 'TRANSACTION' AND currency_code = 'USD'")
+    db.run("SELECT fn_psp_fee_rule_set('TRANSACTION', 'USD', 0.025, 0.5, fn_entity_today(%s), %s)", db.entity, db.finance)
+    adv, o = db.advertiser(), db.owner()
+    top = db.topup(adv, 100)
+    ref = db.val("SELECT psp_reference FROM topup WHERE topup_id = %s", top)
+    db.run("SELECT fn_topup_refund('TEST', %s, %s, 30, 'iade', %s)", key(), top, adv)
     db.credit(o, 100)
     w = db.withdraw(o, 40)
     db.complete(w, o)
-    refs = [str(w), f"CEK-{w}", db.val("SELECT max(bank_reference) FROM bank_order WHERE withdrawal_id = %s", w) or "-"]
-    assert "MATCHED" in statement(db, *((r, -40, "USD") for r in refs)).values(), "çekim defterde bulunamadı"
+    got = statement(db, (ref, 100, "USD"), (ref, -30, "USD"), (ref, -3, "USD"), (f"CEK-{w}", -40, "USD"), (f"CEK-{w}", -41, "USD"), (ref, -30, "USD"))
+    assert [s for _n, s in sorted(got.items())] == ["MATCHED"] * 4 + ["DUPLICATE"] * 2, got
 
 
-@gap("defterde olup ekstrede olmayan hareket listelenmiyor")
+@test("defterde olup ekstrede olmayan hareket listelenir")
 def _(db):
     a, missing = confirmed(db, 100), confirmed(db, 70)
     statement(db, (a, 100, "USD"))
-    assert missing in [r["psp_reference"] for r in db.rows("SELECT psp_reference FROM v_recon_psp")], "eksik satır görünmüyor"
+    r = {x["psp_reference"]: x for x in db.rows("SELECT * FROM v_recon_psp")}
+    assert a not in r and r[missing]["match_status"] == "MISSING_IN_STATEMENT" and r[missing]["ledger_amount"] == 70, r
 
 
-@gap("mutabakat farkı finans onayıyla düzeltme kaydına dönüştürülemiyor")
-def _():
-    assert re.search(r"SET[^;]*resolution_entry_id|match_status\s*=\s*'RESOLVED'", source("app/**/*.py", "db/migrations/*.sql")), "RESOLVED durumunu yazan yol yok"
+@test("fark ikinci kişinin onayıyla düzeltme kaydına dönüşür ve listeden düşer")
+def _(db):
+    a = confirmed(db, 100)
+    statement(db, (a, 98, "USD"))
+    line = db.val("SELECT psp_statement_line_id FROM v_recon_psp WHERE psp_reference = %s", a)
+    fix = "SELECT fn_recon_resolve(%s, NULL, 'FEE_EXPENSE', 'PSP kesintisi', 'FIN-7', %s, %s)"
+    db.fails("42501", fix, line, db.advertiser(), db.admin)
+    db.fails("MG027", fix, line, db.finance, db.finance)
+    e = db.val(fix, line, db.finance, db.admin)
+    assert db.val("SELECT match_status FROM psp_statement_line WHERE psp_statement_line_id = %s AND resolution_entry_id = %s", line, e) == "RESOLVED"
+    got = {r["account_type"]: (r["debit"], r["credit"]) for r in db.rows("SELECT a.account_type, l.debit, l.credit FROM ledger_line l JOIN account a USING (account_id) WHERE journal_entry_id = %s", e)}
+    assert got == {"PSP_CLEARING": (0, 2), "FEE_EXPENSE": (2, 0)}, got
+    db.fails("MG089", fix, line, db.finance, db.admin)
+    late = confirmed(db, 55)
+    move = db.val("SELECT ledger_line_id FROM v_recon_psp WHERE psp_reference = %s", late)
+    assert db.val("SELECT fn_recon_resolve(NULL, %s, NULL, 'Sonraki ekstrede', 'FIN-8', %s, %s)", move, db.finance, db.admin) is None
+    assert late not in [r["psp_reference"] for r in db.rows("SELECT psp_reference FROM v_recon_psp")]
 
 
 if __name__ == "__main__":

@@ -4,9 +4,8 @@ Kazanılan itirazda bloke ve borç ters kayıtla geri alınır; PSP ücretleri a
 
 Kullanım:  python tests/gereksinim/test_fr_55.py
 """
-import re
 
-from ortak import gap, main, source, test
+from ortak import main, test
 
 
 def disputed(db):
@@ -49,9 +48,21 @@ def _(db):
                       "VALUES (%s, current_date, 'WRITE_OFF', 'Tahsil edilemiyor', 'FIN-1', %s, %s)", db.entity, db.finance, db.finance)
 
 
-@gap("topluluk sahibinin mahsup edilemeyen borcunu silecek akış yok")
-def _():
-    assert re.search(r"INSERT INTO journal_entry[^;]*'WRITE_OFF'", source("app/**/*.py", "db/migrations/*.sql")), "WRITE_OFF türünde kayıt yazan yol yok"
+@test("mahsup edilemeyen borç iki kişinin onayıyla yeni kayıtla silinir")
+def _(db):
+    _adv, o, _cb = disputed(db)
+    w = db.val("SELECT wallet_id FROM wallet WHERE crm_account_id = %s AND receivable_balance > 0", o)
+    off = "SELECT fn_debt_write_off(%s, %s, 'Tahsil edilemiyor', 'FIN-1', %s, %s)"
+    db.fails("42501", off, w, None, o, db.admin)
+    db.fails("MG027", off, w, None, db.finance, db.finance)
+    db.fails("MG088", off, w, 51, db.finance, db.admin)
+    e = db.val(off, w, None, db.finance, db.admin)
+    assert db.balance(o)[2] == 0
+    je = db.row("SELECT * FROM journal_entry WHERE journal_entry_id = %s", e)
+    assert (je["entry_type"], je["created_by"], je["approved_by"]) == ("WRITE_OFF", db.finance, db.admin), je
+    assert db.val("SELECT l.debit FROM ledger_line l JOIN account a USING (account_id) WHERE l.journal_entry_id = %s AND a.account_type = 'WRITE_OFF'", e) == 50
+    db.fails("MG088", off, w, None, db.finance, db.admin)
+    db.reconciled()
 
 
 if __name__ == "__main__":

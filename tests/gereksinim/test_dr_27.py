@@ -4,7 +4,7 @@ withholding_certificate ve residency_certificate; belge dosyaları veri ikamet b
 
 Kullanım:  python tests/gereksinim/test_dr_27.py
 """
-from ortak import gap, main, test
+from ortak import main, test
 
 
 @test("stopaj belgesi: ilgili vergi satırı, durum ve bekleme süresi; tarihsiz ve numarasız RECEIVED yazılamaz")
@@ -26,10 +26,32 @@ def _(db):
     db.fails("MG051", sql, o, db.country("RO"), o)
 
 
-@gap("belgelerin dosyası yüklenemiyor; yalnız numarası saklanıyor")
+@test("belge dosyaları şifreli saklanır, veri bölgesi kuralına girer; yalnız sahibi ve görevli açar")
 def _(db):
-    for t in ("withholding_certificate", "residency_certificate"):
-        assert any("content" in c or "file" in c for c in db.columns(t)), t
+    assert db.val("SELECT count(*) FROM pii_column WHERE table_name = 'document_file' AND column_name = 'content_enc'") == 1
+    o = db.owner(status="B2C")
+    add = "SELECT fn_document_file_add(%s, %s, 'belge.pdf', %s, %s, %s)"
+    db.fails("MG038", add, o, "RESIDENCY", "application/octet-stream", b"MZ", o)
+    db.fails("MG018", add, o, "RESIDENCY", "application/pdf", b"%PDF-1.4 gizli", db.advertiser())
+    f = db.val(add, o, "RESIDENCY", "application/pdf", b"%PDF-1.4 gizli", o)
+    assert b"gizli" not in bytes(db.val("SELECT content_enc FROM document_file WHERE document_file_id = %s", f))
+    read = "SELECT content FROM fn_document_file_get(%s, %s)"
+    assert bytes(db.val(read, f, o)) == bytes(db.val(read, f, db.finance)) == b"%PDF-1.4 gizli"
+    assert db.row(read, f, db.advertiser()) is None and db.row(read, f, db.staff("AUDITOR")) is None
+    c = db.val("SELECT fn_residency_save(%s, NULL, %s, '2026-01-01', '2026-12-31', '2026-01-05', 'RO-1', %s)", o, db.country("RO"), o)
+    db.run("SELECT fn_residency_file_set(%s, %s, %s)", c, f, o)
+    assert db.val("SELECT document_file_id FROM residency_certificate WHERE residency_certificate_id = %s", c) == f
+
+
+@test("stopaj belgesinin dosyası finansın işlediği satırlara bağlanır")
+def _(db):
+    db.obligation("TR", is_withholding_agent=True)
+    o = db.owner(status="B2C")
+    db.pay(db.campaign(db.advertiser(), 100), db.community(o), 100)
+    g = db.row("SELECT period_month, currency_code FROM withholding_certificate WHERE community_owner_id = %s", o)
+    db.run("SELECT fn_wht_record_certificate(%s, %s, %s, 'THK-1', current_date, %s)", o, g["period_month"], g["currency_code"], db.finance)
+    f = db.val("SELECT fn_document_file_add(%s, 'WITHHOLDING', 'thk.pdf', 'application/pdf', %s, %s)", o, b"%PDF-1.4 thk", db.finance)
+    assert db.val("SELECT fn_wht_file_set(%s, %s, %s, 'THK-1', %s, %s)", o, g["period_month"], g["currency_code"], f, db.finance) == 1
 
 
 if __name__ == "__main__":

@@ -32,6 +32,17 @@
   </div>
   {% else %}<div class="text-muted small">İnceleme bekleyen belge yok.</div>{% endfor %}
 </div></div>
+<div class="card mb-4" id="residency"><div class="card-body">
+  <h5 class="card-title">Mukimlik belgeleri <span class="card-sub">{{ residency|length }}</span></h5>
+  {% for r in residency %}<div class="border rounded p-3 mb-2 residency-pending">
+    <div class="d-flex justify-content-between flex-wrap gap-2"><div><b><bdi dir="auto">{{ r.display_name }}</bdi></b> · {{ r.iso_country_code }}<div class="small text-muted">{{ r.valid_from|d }} – {{ r.valid_to|d }} · <bdi dir="auto">{{ r.document_ref }}</bdi></div></div>
+      {% if r.document_file_id %}<a class="btn btn-sm btn-outline-primary" href="/yonetim/kimlik/dosya/{{ r.document_file_id }}" target="_blank" rel="noopener"><i class="bi bi-file-earmark"></i> Dosya</a>{% else %}<span class="small text-danger">Dosya yok</span>{% endif %}</div>
+    {% if can_write %}<div class="d-flex flex-wrap gap-2 align-items-center mt-3">
+      <form method="post" action="/yonetim/kimlik/mukimlik/{{ r.residency_certificate_id }}/karar"><input type="hidden" name="approve" value="1"><button class="btn btn-sm btn-success">Belge uygun, onayla</button></form>
+      <form method="post" action="/yonetim/kimlik/mukimlik/{{ r.residency_certificate_id }}/karar" class="d-flex gap-2 flex-grow-1"><input type="hidden" name="approve" value="0">
+        <input name="note" class="form-control form-control-sm" placeholder="Ret gerekçesi" aria-label="Ret gerekçesi" maxlength="300" required><button class="btn btn-sm btn-outline-danger">Reddet</button></form></div>{% endif %}
+  </div>{% else %}<div class="text-muted small">İnceleme bekleyen mukimlik belgesi yok.</div>{% endfor %}
+</div></div>
 <div class="card"><div class="card-body">
   <h5 class="card-title">Son kararlar</h5>
   <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Hesap</th><th>Durum</th><th>Karar veren</th><th>Gerekçe</th></tr></thead><tbody>

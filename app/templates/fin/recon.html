@@ -2,21 +2,30 @@
 {% block title %}Mutabakat{% endblock %}
 {% block heading %}Mutabakat{% endblock %}
 {% block content %}
-{% set checks = [('wallet','Cüzdan bakiyeleri = defter toplamı'),('escrow','Kampanya emanetleri = defter'),('journal','Her kayıtta borç = alacak'),('outbox','e-Fatura kuyruğu (24 saatten eski / reddedilen)'),('psp','PSP ekstresi ile eşleşmeyen satırlar')] %}
+{% set checks = [('wallet','Cüzdan bakiyeleri = defter toplamı'),('escrow','Kampanya emanetleri = defter'),('journal','Her kayıtta borç = alacak'),('outbox','e-Fatura kuyruğu (24 saatten eski / reddedilen)'),('psp','PSP / banka ekstresi farkları')] %}
 <div class="row g-3 mb-4">
 {% for k, label in checks %}<div class="col-md"><div class="card stat {{ 'border-success' if not data[k] else 'border-danger' }}"><div class="card-body">
   <div class="stat-label">{{ label }}</div><div class="stat-value">{% if not data[k] %}<span class="text-success"><i class="bi bi-check-circle"></i> 0</span>{% else %}<span class="text-danger">{{ data[k]|length }}</span>{% endif %}</div></div></div></div>{% endfor %}
 </div>
-{% if data.psp %}<div class="card mb-4"><div class="card-body"><h5 class="card-title">Eşleşmeyen ekstre satırları</h5>
-<table class="table table-sm"><thead><tr><th>Ekstre</th><th>Satır</th><th>PSP referansı</th><th class="text-end">Tutar</th><th>Sonuç</th></tr></thead><tbody>
-{% for r in data.psp %}<tr><td>{{ r.psp_code }} · {{ r.statement_date|d }}</td><td>{{ r.line_no }}</td><td><code>{{ r.psp_reference }}</code></td><td class="text-end">{{ r.amount|money(r.currency_code) }}</td><td>{{ badge(r.match_status)|safe }}</td></tr>{% endfor %}
-</tbody></table></div></div>{% endif %}
+{% if data.psp %}<div class="card mb-4" id="psp-differences"><div class="card-body"><h5 class="card-title">Ekstre farkları</h5>
+<p class="small text-muted">Fark, ikinci bir finans kullanıcısının onayıyla düzeltme kaydına dönüşür. Yinelenen satır ya da sonraki ekstrede gelecek hareket kayıt atılmadan kapatılabilir.</p>
+<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Ekstre</th><th>Satır</th><th>Referans</th><th class="text-end">Ekstrede</th><th class="text-end">Defterde</th><th>Sonuç</th><th></th></tr></thead><tbody>
+{% for r in data.psp[:200] %}<tr class="psp-difference"><td class="text-nowrap">{{ r.psp_code or '–' }} · {{ r.statement_date|d }}</td><td>{{ r.line_no or '–' }}</td><td><code>{{ r.psp_reference }}</code></td><td class="text-end text-nowrap">{{ r.amount|money(r.currency_code) if r.amount is not none else '–' }}</td><td class="text-end text-nowrap">{{ r.ledger_amount|money(r.currency_code) if r.ledger_amount is not none else '–' }}</td><td>{{ badge(r.match_status)|safe }}</td>
+  <td>{% if can_write %}<details><summary class="small">Kapat</summary><form method="post" action="/finans/mutabakat/fark" class="d-flex flex-wrap gap-1 mt-1">
+        <input type="hidden" name="statement_line" value="{{ r.psp_statement_line_id or '' }}"><input type="hidden" name="ledger_line" value="{{ r.ledger_line_id or '' }}">
+        <select name="account" class="form-select form-select-sm" style="max-width:13rem" aria-label="Farkın yazılacağı hesap">{% for k, v in accounts.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+        <input name="reason" class="form-control form-control-sm" style="max-width:12rem" placeholder="Gerekçe" aria-label="Gerekçe" maxlength="300" required>
+        <input name="ticket" class="form-control form-control-sm" style="max-width:7rem" placeholder="Bilet no" aria-label="Bilet no" maxlength="100" required>
+        <input name="checker" class="form-control form-control-sm" style="max-width:9rem" placeholder="Onaylayan kullanıcı" aria-label="Onaylayan kullanıcı" autocomplete="off" required>
+        <input name="checker_password" type="password" class="form-control form-control-sm" style="max-width:9rem" placeholder="Onaylayanın şifresi" aria-label="Onaylayanın şifresi" autocomplete="off" required>
+        <button class="btn btn-sm btn-primary">Onayla ve kapat</button></form></details>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div></div></div>{% endif %}
 <div class="card"><div class="card-body">
   <div class="d-flex justify-content-between align-items-center mb-3"><h5 class="card-title mb-0">PSP / banka ekstresi yükle <span class="card-sub">xlsx veya csv</span></h5>
     <a href="/finans/mutabakat/ornek-ekstre.xlsx" class="btn btn-sm btn-outline-success"><i class="bi bi-file-earmark-excel"></i> Örnek ekstre indir</a></div>
   {% if can_write %}<form method="post" action="/finans/mutabakat/ekstre" enctype="multipart/form-data" class="input-group mb-3">
     <input type="file" name="file" accept=".xlsx,.csv" class="form-control" required><button class="btn btn-primary">Yükle ve karşılaştır</button></form>{% endif %}
-  <p class="small text-muted">Sütunlar: <code>psp_reference, amount, currency, value_date</code>. Her satır defterdeki yüklemeyle karşılaştırılır: eşleşti, tutar farkı, defterde yok, mükerrer.</p>
+  <p class="small text-muted">Sütunlar: <code>psp_reference, amount, currency, value_date</code>. Çıkan para eksi tutarla yazılır; çekimde referans <code>CEK-numara</code> ya da banka referansıdır. Satırlar yükleme, çekim, iade, ters ibraz ve ücretlerle karşılaştırılır: eşleşti, tutar farkı, defterde yok, ekstrede yok, mükerrer.</p>
   {% include "fin/_jobs.html" %}
 </div></div>
 {% endblock %}

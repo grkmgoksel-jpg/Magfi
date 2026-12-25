@@ -51,7 +51,7 @@ STATUS_TR = {
     "OPEN": ("Açık", "success"), "CLOSED": ("Kapalı", "secondary"), "QUEUED": ("Kuyrukta", "warning"),
     "SENT": ("Gönderildi", "success"), "ACCEPTED": ("Kabul edildi", "success"), "MANUAL_REVIEW": ("Manuel inceleme", "danger"),
     "REJECTED": ("Reddedildi", "danger"), "ISSUED": ("Düzenlendi", "success"), "MATCHED": ("Eşleşti", "success"),
-    "AMOUNT_MISMATCH": ("Tutar farkı", "danger"), "MISSING_IN_LEDGER": ("Defterde yok", "danger"),
+    "AMOUNT_MISMATCH": ("Tutar farkı", "danger"), "MISSING_IN_STATEMENT": ("Ekstrede yok", "warning"), "MISSING_IN_LEDGER": ("Defterde yok", "danger"),
     "DUPLICATE": ("Mükerrer", "warning"), "COMPLETED_WITH_ERRORS": ("Hatalı satırlarla tamamlandı", "warning"),
     "RUNNING": ("Çalışıyor", "info"), "REFUNDED_FULL": ("İade edildi", "secondary"), "POSTED": ("Kaydedildi", "success"),
     "REFUNDED_PARTIAL": ("Kısmen iade edildi", "info"), "CHARGEBACK": ("Ters ibraz", "danger"),

@@ -4,9 +4,8 @@ Belgeyi düzenleyen ve alan taraf kayıtlıdır: Magfi faturası, sahibin fatura
 
 Kullanım:  python tests/gereksinim/test_fr_48.py
 """
-import re
 
-from ortak import gap, main, source, test
+from ortak import main, test
 
 
 def documents(db, status, kind):
@@ -32,10 +31,23 @@ def _(db):
     db.fails("42501", "SELECT fn_payout_document_rule_set(%s, 'B2B', 'NONE', %s, %s)", db.country("TR"), today, db.advertiser())
 
 
-@gap("topluluk sahibinin Magfi'ye kestiği fatura (ISSUED_BY_COUNTERPARTY) kaydedilemiyor")
-def _():
-    code = source("app/**/*.py", "db/migrations/[1-9]*.sql")
-    assert re.search(r"INSERT INTO invoice\b[^;]*ISSUED_BY_COUNTERPARTY", code), "bu yönde belge yazan akış yok"
+@test("belge düzenlenmeyen ödemede sahibin faturası (ISSUED_BY_COUNTERPARTY) kaydedilir")
+def _(db):
+    o, docs = documents(db, "B2B", "NONE")
+    assert set(docs) == {"INVOICE"}, docs
+    d = db.row("SELECT * FROM v_owner_invoice_due WHERE crm_account_id = %s", o)
+    assert d["amount"] == 80, d
+    save = "SELECT fn_owner_invoice_record(%s, %s, fn_entity_today(%s), 16, %s, NULL, %s)"
+    db.fails("42501", save, o, "AYS2026001", db.entity, [d["transaction_id"]], db.advertiser())
+    db.fails("MG086", save, o, "", db.entity, [d["transaction_id"]], o)
+    i = db.val(save, o, "AYS2026001", db.entity, [d["transaction_id"]], o)
+    inv = db.row("SELECT * FROM invoice WHERE invoice_id = %s", i)
+    assert (inv["direction"], inv["counterparty_id"], inv["net_amount"], inv["gross_amount"], inv["invoice_series_id"]) == ("ISSUED_BY_COUNTERPARTY", o, 80, 96, None), inv
+    db.fails("MG086", save, o, "AYS2026002", db.entity, [d["transaction_id"]], o)
+    t = db.pay(db.campaign(db.advertiser(), 100), db.community(o), 100)
+    db.fails("MG087", save, o, "ays2026001", db.entity, [t], o)
+    db.run("SELECT fn_owner_invoice_cancel(%s, 'Yanlış tutar', %s)", i, db.finance)
+    assert db.val("SELECT count(*) FROM v_owner_invoice_due WHERE crm_account_id = %s", o) == 2
 
 
 if __name__ == "__main__":

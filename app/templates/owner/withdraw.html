@@ -7,7 +7,7 @@
   <div class="alert alert-light border small kyc-note"><i class="bi bi-person-vcard"></i>
     Son 30 günde {% for l in kyc.limits %}{{ l.threshold|money(l.currency_code) }}{{ ', ' if not loop.last }}{% endfor %} üzerindeki çekimler
     için kimlik ve ikametgah belgesi gerekir; belgeler onaylanana kadar çekim bekler ve tutar bloke kalır.
-    {% if kyc.status == 'PENDING' %}Belgeleriniz inceleniyor.{% else %}<a href="/topluluk/kimlik">Belgelerinizi yükleyin</a>.{% endif %}</div>
+    {% if kyc.status == 'PENDING' %}<span>Belgeleriniz inceleniyor.</span>{% else %}<a href="/topluluk/kimlik">Belgelerinizi yükleyin</a>.{% endif %}</div>
   {% endif %}
   <form method="post">
     <input type="hidden" name="idem" value="{{ idem }}">

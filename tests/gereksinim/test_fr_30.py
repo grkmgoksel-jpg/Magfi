@@ -10,7 +10,7 @@ from ortak import main, test
 def setup(db):
     db.obligation("TR", is_withholding_agent=True)
     o = db.owner(status="B2C", rate="0.00")
-    return o, db.campaign(db.advertiser(), 3000, "TRY"), db.community(o, "TRY"), db.val("SELECT fn_entity_today(%s)", db.entity)
+    return o, db.campaign(db.advertiser(), 4000, "TRY"), db.community(o, "TRY"), db.val("SELECT fn_entity_today(%s)", db.entity)
 
 
 def wht(db, txn):
@@ -21,11 +21,14 @@ def wht(db, txn):
 SAVE = "SELECT fn_residency_save(%s, %s, %s, %s::date - 100, %s::date + %s, %s::date - 100, 'RO-1', %s)"
 
 
-@test("S18: belgesiz 150, geçerli belgeyle 100 (DTT), süresi geçince yine 150")
+@test("S18: belgesiz 150, onaylı ve geçerli belgeyle 100 (DTT), süresi geçince yine 150")
 def _(db):
     o, c, m, today = setup(db)
     assert wht(db, db.pay(c, m, 1000)) == (150, "STANDARD")
     cert = db.val(SAVE, o, None, db.country("RO"), today, today, 100, today, o)
+    assert wht(db, db.pay(c, m, 1000)) == (150, "STANDARD"), "onaylanmamış belge"
+    db.fails("42501", "SELECT fn_residency_review(%s, TRUE, '', %s)", cert, o)
+    db.run("SELECT fn_residency_review(%s, TRUE, '', %s)", cert, db.staff("COMPLIANCE"))
     assert wht(db, db.pay(c, m, 1000)) == (100, "DTT_REDUCED")
     db.run(SAVE, o, cert, db.country("RO"), today, today, -1, today, o)
     assert wht(db, db.pay(c, m, 1000)) == (150, "STANDARD")

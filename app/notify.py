@@ -38,6 +38,8 @@ TEMPLATES = {
     "AML_MULTI_ACCOUNT_ALERT": "Şüpheli işlem uyarısı #{case}: hesap #{account} kısa sürede {count} farklı banka hesabına çekim istedi.",
     "WHT_CERT_OVERDUE": "Eksik stopaj belgesi: {period} dönemindeki {amount} {currency} stopajın belgesi {expected_by} tarihine kadar düzenlenmedi. Finans ekibi takip ediyor.",
     "RESIDENCY_EXPIRING": "Mukimlik belgenizin ({country}) süresi {valid_until} tarihinde doluyor. Yenisini kaydetmezseniz sonraki ödemelerde iç mevzuat stopaj oranı uygulanır.",
+    "RESIDENCY_APPROVED": "Mukimlik belgeniz ({country}) onaylandı; sonraki ödemelerde anlaşma oranı uygulanır.",
+    "RESIDENCY_REJECTED": "Mukimlik belgeniz ({country}) onaylanmadı: {note}. Düzeltip yeniden gönderebilirsiniz.",
     "WHT_CERT_READY": "Stopaj belgeniz hazır: {period} dönemi {amount} {currency} stopaj, belge no {document}.",
     "WHT_CERT_MISSING": "Kestiğiniz stopajın belgesi bize ulaşmadı: {period} dönemi {amount} {currency}, son tarih {expected_by}. Belgeyi finans ekibine iletin.",
     "WHT_CERT_RECEIVED": "Kestiğiniz stopajın belgesi alındı: {period} dönemi {amount} {currency}, belge no {document}.",
@@ -63,6 +65,7 @@ TEMPLATES = {
     "CAMPAIGN_FUNDED": "\"{title}\" kampanyasına {amount} {currency} bütçe ayrıldı.",
     "PAYOUT_RECEIVED": "{community} topluluğundaki yayın için cüzdanınıza {amount} {currency} eklendi.",
     "PAYOUT_CORRECTED": "{community} topluluğundaki yayın ödemenizden {amount} {currency} geri alındı: {note}. Faturanız için düzeltme belgesi düzenlendi.",
+    "DEBT_WRITTEN_OFF": "{amount} {currency} tutarındaki borcunuz silindi.",
     "DEBT_OFFSET": "Yeni hakedişinizden {amount} {currency} Magfi'ye olan borcunuza sayıldı.",
     "WITHDRAWAL_STATUS": "Çekim talebiniz tamamlandı: {amount} {currency} banka hesabınıza gönderildi.",
     "WITHDRAWAL_FAILED": "Banka çekiminizi geri çevirdi: {amount} {currency} kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edip yeniden deneyin.",
@@ -164,10 +167,9 @@ def _send_code(row, text):
     try:
         provider = send(row["channel"], row["address"], localize(text, row["lang"]),
                         localize("Magfi doğrulama kodu", row["lang"]), account=row["crm_account_id"])
-        db.query("UPDATE notification SET status='SENT', sent_at=now(), provider=%s, attempts=attempts+1 WHERE notification_id=%s",
-                 (provider, notification_id))
+        db.query("SELECT fn_notification_sent(%s::bigint, %s::text)", (notification_id, provider))
     except Exception as e:  # noqa: BLE001
-        db.query("UPDATE notification SET attempts=attempts+1 WHERE notification_id=%s", (notification_id,))
+        db.query("SELECT fn_notification_sent(%s::bigint, NULL)", (notification_id,))
         db.log_error("MGN01", "send_direct", str(e), handling="ALERT")
 
 
@@ -223,7 +225,7 @@ def process_outbox():
             doc = edoc.job(r["queue_id"])
             if adapter.waits_previous and doc.get("previous_status") == "PENDING":
                 # önceki belgenin dış numarası gerekir; deneme hakkı harcanmadan bir dakika sonra yeniden bakılır
-                db.query("UPDATE external_compliance_queue SET next_attempt_at = now() + INTERVAL '1 minute' WHERE queue_id = %s", (r["queue_id"],))
+                db.query("SELECT fn_outbox_defer(%s::bigint, 60)", (r["queue_id"],))
                 continue
             payload, problems = edoc.build(r["document_format"], doc)
         except Exception as e:  # noqa: BLE001
@@ -236,8 +238,7 @@ def process_outbox():
             db.log_error("MGI01", "edocument_outbox", "; ".join(problems), request_ref=str(r["queue_id"]))
             continue
         if settings.live_mode:   # otomatik gönderim yok: dosya hazır, sonucu finans girer (fn_edocument_manual_result)
-            db.query("UPDATE external_compliance_queue SET document_hash = %s, prepared_at = now() WHERE queue_id = %s",
-                     (edoc.digest(payload), r["queue_id"]))
+            db.query("SELECT fn_outbox_document(%s::bigint, %s::text, TRUE)", (r["queue_id"], edoc.digest(payload)))
             continue
         try:
             ref = edoc.transmit(adapter, doc, payload)
@@ -248,7 +249,7 @@ def process_outbox():
             closed[service] = not breaker.allow(service)
             db.log_error("MGX01", "edocument_outbox", str(e), request_ref=str(r["queue_id"]), handling="RETRIED")
             continue
-        db.query("UPDATE external_compliance_queue SET document_hash = %s WHERE queue_id = %s", (edoc.digest(payload), r["queue_id"]))
+        db.query("SELECT fn_outbox_document(%s::bigint, %s::text, FALSE)", (r["queue_id"], edoc.digest(payload)))
         db.query("SELECT fn_outbox_result(%s, TRUE, %s)", (r["queue_id"], ref))
         breaker.record(service, True)
 

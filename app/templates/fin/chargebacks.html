@@ -51,6 +51,23 @@
   </tbody></table></div>
 </div></div>
 
+<div class="card mt-4" id="debts"><div class="card-body">
+  <h5 class="card-title">Açık borçlar <span class="card-sub">yeni kazançtan kendiliğinden mahsup edilir</span></h5>
+  <p class="small text-muted">Mahsup edilemeyen borç iki kişinin onayıyla silinir: ayrı bir yevmiye kaydı yazılır, önceki kayıtlar değişmez.</p>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Hesap</th><th class="text-end">Borç</th><th class="text-end">Kullanılabilir</th><th></th></tr></thead><tbody>
+  {% for w in debts %}<tr class="debt-row"><td><bdi dir="auto">{{ w.display_name }}</bdi></td><td class="text-end text-nowrap">{{ w.receivable_balance|money(w.currency_code) }}</td><td class="text-end text-nowrap">{{ w.available_balance|money(w.currency_code) }}</td>
+    <td>{% if can_write and not w.available_balance %}<details><summary class="small">Borcu sil</summary>
+      <form method="post" action="/finans/ters-ibraz/borc-sil" class="d-flex flex-wrap gap-1 mt-1"><input type="hidden" name="wallet_id" value="{{ w.wallet_id }}">
+        <input name="amount" class="form-control form-control-sm" style="max-width:7rem" inputmode="decimal" placeholder="tamamı" aria-label="Tutar">
+        <input name="reason" class="form-control form-control-sm" style="max-width:12rem" placeholder="Gerekçe" aria-label="Gerekçe" maxlength="300" required>
+        <input name="ticket" class="form-control form-control-sm" style="max-width:7rem" placeholder="Bilet no" aria-label="Bilet no" maxlength="100" required>
+        <input name="checker" class="form-control form-control-sm" style="max-width:9rem" placeholder="Onaylayan kullanıcı" aria-label="Onaylayan kullanıcı" autocomplete="off" required>
+        <input name="checker_password" type="password" class="form-control form-control-sm" style="max-width:9rem" placeholder="Onaylayanın şifresi" aria-label="Onaylayanın şifresi" autocomplete="off" required>
+        <button class="btn btn-sm btn-outline-danger">Onayla ve sil</button></form></details>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="4" class="small text-muted">Açık borç yok.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div></div>
+
 <div class="card mt-4" id="psp-fee-totals"><div class="card-body">
   <h5 class="card-title">PSP ücret gideri <span class="card-sub">aylık; ayrı gider kalemi olarak deftere yazılır</span></h5>
   <table class="table table-sm mb-0"><thead><tr><th>Ay</th><th>Ücret</th><th class="text-end">Adet</th><th class="text-end">Toplam</th></tr></thead><tbody>

@@ -48,14 +48,16 @@ def fetch_tcmb(attempts: int = 3, timeout: float = 15, pause: float = 2, deadlin
     raise last or httpx.TimeoutException("TCMB için ayrılan süre doldu")
 
 
+def start_job(cur, direction, kind, fmt, name, digest, actor) -> int:
+    cur.execute("SELECT fn_exchange_start(%s::text, %s::text, %s::text, %s::text, %s::text, %s::bigint) AS id", (direction, kind, fmt, name, digest, actor))
+    return cur.fetchone()["id"]
+
+
 def import_tcmb(xml_bytes: bytes, file_name: str, actor: int) -> int:
     digest = hashlib.sha256(xml_bytes).hexdigest()
 
     def work(cur):
-        cur.execute("INSERT INTO data_exchange_job (direction, job_type, file_format, file_name, file_hash, requested_by) "
-                    "VALUES ('IMPORT','FX_RATES_TCMB','XML',%s,%s,%s) RETURNING data_exchange_job_id",
-                    (file_name, digest, actor))
-        job = cur.fetchone()["data_exchange_job_id"]
+        job = start_job(cur, "IMPORT", "FX_RATES_TCMB", "XML", file_name, digest, actor)
         cur.execute("SELECT fn_import_tcmb_xml(%s, %s::xml)", (job, xml_bytes.decode("utf-8", errors="replace")))
         return job
     return db.run("tcmb_import", work, actor, file_name)
@@ -89,31 +91,26 @@ def import_psp_statement(content: bytes, name: str, actor: int) -> int:
 
     def work(cur):
         fmt = "CSV" if name.lower().endswith(".csv") else "XLSX"
-        cur.execute("INSERT INTO data_exchange_job (direction, job_type, file_format, file_name, file_hash, requested_by, status, started_at) "
-                    "VALUES ('IMPORT','PSP_STATEMENT',%s,%s,%s,%s,'RUNNING',now()) RETURNING data_exchange_job_id",
-                    (fmt, name, digest, actor))
-        job = cur.fetchone()["data_exchange_job_id"]
-        cur.execute("INSERT INTO psp_statement (psp_code, file_name, file_hash, statement_date, currency_code, data_exchange_job_id) "
-                    "VALUES (%s, %s, %s, current_date, COALESCE((SELECT currency_code FROM currency WHERE currency_code = %s), 'USD'), %s) "
-                    "RETURNING psp_statement_id", ("BANKA" if settings.live_mode else "TEST-PSP", name, digest,
-                                                   str(rows[0]["currency"] or "").strip().upper() if rows else "", job))
-        st = cur.fetchone()["psp_statement_id"]
+        job = start_job(cur, "IMPORT", "PSP_STATEMENT", fmt, name, digest, actor)
+        cur.execute("SELECT fn_psp_statement_open(%s::text, %s::text, %s::text, %s::text, %s::bigint) AS id",
+                    ("BANKA" if settings.live_mode else "TEST-PSP", name, digest, str(rows[0]["currency"] or "").strip().upper() if rows else "", job))
+        st = cur.fetchone()["id"]
+
+        def error(row, field, value, code, message):
+            cur.execute("SELECT fn_exchange_error(%s::bigint, %s::int, %s::text, %s::text, %s::text, %s::text)", (job, row, field, value, code, message))
         ok = err = 0
-        seen = set()
         for i, r in enumerate(rows, start=2):
             ref = str(r["psp_reference"] or "").strip()
             try:
                 amount = Decimal(str(r["amount"]).replace(",", "."))
             except (InvalidOperation, TypeError):
-                cur.execute("INSERT INTO data_exchange_error (data_exchange_job_id,row_no,field_name,raw_value,sqlstate,message) "
-                            "VALUES (%s,%s,'amount',%s,'MGI01','Tutar okunamadı')", (job, i, str(r["amount"])))
+                error(i, "amount", str(r["amount"]), "MGI01", "Tutar okunamadı")
                 err += 1
                 continue
             cur_code = str(r["currency"] or "").strip().upper()
             cur.execute("SELECT 1 FROM currency WHERE currency_code=%s AND is_active", (cur_code,))
             if not cur.fetchone():
-                cur.execute("INSERT INTO data_exchange_error (data_exchange_job_id,row_no,field_name,raw_value,sqlstate,message) "
-                            "VALUES (%s,%s,'currency',%s,'MGI02','Para birimi tanımlı değil')", (job, i, cur_code))
+                error(i, "currency", cur_code, "MGI02", "Para birimi tanımlı değil")
                 err += 1
                 continue
             vd = r["value_date"]
@@ -127,31 +124,10 @@ def import_psp_statement(content: bytes, name: str, actor: int) -> int:
                         vd = datetime.strptime(str(vd).strip()[:10], "%d.%m.%Y").date()
                     except ValueError:
                         vd = date.today()
-            # eşleştirme: aynı PSP referanslı onaylı yükleme ve onun PSP takas satırı
-            cur.execute("""SELECT t.amount, l.ledger_line_id, l.posted_at FROM topup t
-                             JOIN financial_transaction f ON f.topup_id = t.topup_id AND f.transaction_type = 'TOPUP'
-                             JOIN journal_entry je ON je.source_transaction_id = f.transaction_id AND je.source_transaction_at = f.occurred_at
-                                                      AND je.entry_type = 'TOPUP'
-                             JOIN ledger_line l ON l.journal_entry_id = je.journal_entry_id AND l.debit > 0
-                            WHERE t.psp_reference = %s AND t.currency_code = %s LIMIT 1""", (ref, cur_code))
-            m = cur.fetchone()
-            if ref in seen:
-                status, m = "DUPLICATE", None
-            elif not m:
-                status = "MISSING_IN_LEDGER"
-            elif m["amount"] != amount:
-                status = "AMOUNT_MISMATCH"
-            else:
-                status = "MATCHED"
-            seen.add(ref)
-            cur.execute("""INSERT INTO psp_statement_line (psp_statement_id, line_no, psp_reference, amount, currency_code, value_date,
-                               matched_ledger_line_id, matched_posted_at, match_status) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
-                        (st, i - 1, ref, amount, cur_code, vd, m["ledger_line_id"] if m else None,
-                         m["posted_at"] if m else None, status))
+            # FR-56: yükleme, çekim, iade, ters ibraz ve ücret hareketiyle eşleştirme veritabanındadır
+            cur.execute("SELECT fn_psp_statement_line_add(%s::bigint, %s::int, %s::text, %s::numeric, %s::char(3), %s::date)", (st, i - 1, ref, amount, cur_code, vd))
             ok += 1
-        cur.execute("UPDATE data_exchange_job SET total_rows=%s, ok_rows=%s, error_rows=%s, finished_at=now(), "
-                    "status=CASE WHEN %s=0 THEN 'COMPLETED' ELSE 'COMPLETED_WITH_ERRORS' END WHERE data_exchange_job_id=%s",
-                    (ok + err, ok, err, err, job))
+        cur.execute("SELECT fn_exchange_finish(%s::bigint, %s::int, %s::int)", (job, ok, err))
         return job
     return db.run("psp_import", work, actor, name)
 
@@ -198,6 +174,6 @@ def to_xlsx(title: str, columns: list, rows: list) -> bytes:
 
 
 def log_export(job_type: str, name: str, rows: int, actor: int):
-    db.query("INSERT INTO data_exchange_job (direction, job_type, file_format, file_name, requested_by, status, total_rows, "
-             "ok_rows, started_at, finished_at) VALUES ('EXPORT', %s, %s, %s, %s, 'COMPLETED', %s, %s, now(), now())",
-             (job_type, "XML" if name.endswith(".xml") else "XLSX", name, actor, rows, rows), actor)
+    with db.tx(actor) as cur:
+        job = start_job(cur, "EXPORT", job_type, "XML" if name.endswith(".xml") else "XLSX", name, None, actor)
+        cur.execute("SELECT fn_exchange_finish(%s::bigint, %s::int, 0)", (job, rows))

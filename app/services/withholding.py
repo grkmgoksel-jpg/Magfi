@@ -9,6 +9,7 @@ SELECT w.community_owner_id, c.display_name AS owner, c.role = 'ADVERTISER' AS b
        sum(w.tax_amount) FILTER (WHERE w.status IN ('EXPECTED','OVERDUE')) AS open_amount,
        min(w.expected_by) AS expected_by, max(w.received_on) AS received_on,
        string_agg(DISTINCT w.document_ref, ', ') AS documents,
+       max(w.document_file_id) AS document_file_id,
        CASE WHEN bool_and(w.status IN ('RECEIVED','CANCELLED')) THEN 'RECEIVED'
             WHEN bool_or(w.status = 'OVERDUE') THEN 'OVERDUE' ELSE 'EXPECTED' END AS status
   FROM withholding_certificate w JOIN crm_account c ON c.crm_account_id = w.community_owner_id

@@ -25,4 +25,16 @@
   <button name="result" value="ok" class="btn btn-success">Kabul</button><button name="result" value="fail" class="btn btn-outline-danger">Ret</button></form>{% endif %}</td></tr>
 {% else %}<tr><td colspan="10" class="text-muted">Kuyruk boş.</td></tr>{% endfor %}
 </tbody></table></div></div></div>
+<div class="card mt-4" id="owner-invoices"><div class="card-body">
+  <h5 class="card-title">Topluluk sahiplerinin kestiği faturalar</h5>
+  <p class="small text-muted">Belge kuralı "belge düzenlenmez" olan ülke ve statüde faturayı topluluk sahibi keser ve Faturalar sayfasından yükler.</p>
+  {% if invoice_due %}<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Fatura beklenen</th><th class="text-end">Ödeme</th><th class="text-end">Tutar</th><th>İlk ödeme</th></tr></thead><tbody>
+  {% for d in invoice_due %}<tr class="owner-invoice-due"><td><bdi dir="auto">{{ d.owner }}</bdi></td><td class="text-end">{{ d.n }}</td><td class="text-end text-nowrap">{{ d.amount|money(d.currency_code) }}</td><td>{{ d.since|d }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Fatura no</th><th>Düzenleyen</th><th>Tarih</th><th class="text-end">Matrah</th><th class="text-end">Vergi</th><th></th></tr></thead><tbody>
+  {% for i in owner_invoices %}<tr class="owner-invoice"><td><bdi dir="auto">{{ i.invoice_number }}</bdi>{% if i.status == 'CANCELLED' %} <span class="badge text-bg-secondary">İptal</span>{% endif %}</td><td><bdi dir="auto">{{ i.display_name }}</bdi></td><td>{{ i.issue_date|d }}</td>
+    <td class="text-end text-nowrap">{{ i.net_amount|money(i.currency_code) }}</td><td class="text-end text-nowrap">{{ i.tax_amount|money(i.currency_code) }}</td>
+    <td>{% if i.document_file_id %}<a class="btn btn-sm btn-outline-secondary" href="/finans/e-belge/sahip-faturasi/{{ i.document_file_id }}" target="_blank" rel="noopener"><i class="bi bi-file-earmark"></i> Dosya</a>{% endif %}
+    {% if can_write and i.status == 'ISSUED' %}<form method="post" action="/finans/e-belge/sahip-faturasi/{{ i.invoice_id }}/iptal" class="d-inline-flex gap-1"><input name="reason" class="form-control form-control-sm" placeholder="İptal gerekçesi" aria-label="İptal gerekçesi" minlength="5" maxlength="300" required><button class="btn btn-sm btn-outline-danger">İptal et</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="small text-muted">Kaydedilmiş fatura yok.</td></tr>{% endfor %}</tbody></table></div>
+</div></div>
 {% endblock %}
