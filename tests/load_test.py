@@ -32,7 +32,13 @@ PAGES = {
 
 async def login(base, user):
     async with httpx.AsyncClient(base_url=base, follow_redirects=False) as c:
-        r = await c.post("/giris", data={"username": user, "password": "demo1234"})
+        data = {"username": user, "password": "demo1234"}
+        r = await c.post("/giris", data=data)
+        if r.status_code == 429:   # az önce koşan başka test IP başına giriş sınırını doldurmuş olabilir; sunucunun istediği kadar beklenir
+            wait = int(r.headers.get("retry-after", 60)) + 1
+            print(f"giriş sınırı dolu, {wait} sn bekleniyor")
+            await asyncio.sleep(wait)
+            r = await c.post("/giris", data=data)
         if r.status_code != 303 or "magfi_session" not in "".join(r.headers.get_list("set-cookie")):
             sys.exit(f"{user} giriş yapamadı: {r.status_code}")
         return dict(c.cookies)
