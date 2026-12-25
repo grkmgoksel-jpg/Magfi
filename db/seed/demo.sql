@@ -28,6 +28,23 @@ SELECT 'TR-DHV', v.version, jurisdiction_id, 'DST', 'PERIODIC', 'ANY', v.rate, '
                              (2, 0.05,  daterange('2026-01-01', '2027-01-01')),
                              (3, 0.025, daterange('2027-01-01', NULL))) AS v(version, rate, period)
  WHERE iso_country_code = 'TR';
+-- Kurumlar vergisi (FR-25): işlem satırına yansımaz, tüzel kişiliğin yılbaşından biriken kazancından hesaplanır
+INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate, base_method, liable_party, valid_period, place_of_supply_basis)
+SELECT 'TR-KV', 1, jurisdiction_id, 'CIT', 'PERIODIC', 'ANY', 0.25, 'PERIOD_PROFIT', 'MAGFI', daterange('2024-01-01', NULL), 'ENTITY_COUNTRY'
+  FROM jurisdiction WHERE iso_country_code = 'TR' AND level = 'COUNTRY';
+-- Reklamveren faturası (S2, S3, S5, AS-6 varsayımı): bu ülkelerin reklamverenine harcamanın tamamı faturalanır. Türkiye'ye kural
+-- eklenmedi; Türkiye'deki reklamverende Magfi aracıdır ve yalnız komisyon için topluluk sahibine fatura kesilir.
+INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate, base_method, liable_party, reason_code, valid_period, place_of_supply_basis)
+SELECT v.code, 1, j.jurisdiction_id, v.type, v.class, v.status, v.rate, v.base, v.liable, v.reason, daterange('2025-01-01', NULL), 'ADVERTISER_COUNTRY'
+  FROM (VALUES ('BR-SATIS-ISS',    'BR', 'ISS',    'LINE',     'ANY', 0.03,   'INCLUDING_ISS', 'MAGFI',    'STANDARD'),
+               ('BR-SATIS-PIS',    'BR', 'PIS',    'EMBEDDED', 'ANY', 0.0165, 'INCLUDING_ISS', 'MAGFI',    'STANDARD'),
+               ('BR-SATIS-COFINS', 'BR', 'COFINS', 'EMBEDDED', 'ANY', 0.076,  'INCLUDING_ISS', 'MAGFI',    'STANDARD'),
+               ('RO-SATIS-TVA',    'RO', 'VAT',    'LINE',     'ANY', 0.21,   'NET',           'MAGFI',    'STANDARD'),
+               ('RO-SATIS-TVA-RC', 'RO', 'VAT',    'LINE',     'B2B', 0,      'NET',           'CUSTOMER', 'REVERSE_CHARGE'),
+               ('SA-SATIS-WHT',    'SA', 'WHT',    'LINE',     'B2B', 0.05,   'NET',           'CUSTOMER', 'STANDARD'),
+               ('SA-SATIS-VAT-RC', 'SA', 'VAT',    'LINE',     'B2B', 0,      'NET',           'CUSTOMER', 'REVERSE_CHARGE'))
+       AS v(code, iso, type, class, status, rate, base, liable, reason)
+  JOIN jurisdiction j ON j.iso_country_code = v.iso AND j.level = 'COUNTRY';
 INSERT INTO commission_rule (segment, applies_to, rate, valid_period) VALUES
  ('STANDARD', 'COMMUNITY_OWNER', 0.15, daterange('2025-01-01', NULL)),
  ('PREMIUM',  'COMMUNITY_OWNER', 0.10, daterange('2025-01-01', NULL));

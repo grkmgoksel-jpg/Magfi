@@ -266,7 +266,7 @@ Sunum ya da video için, yaklaşık 6 dakika.
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 471 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 482 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
 python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpları, sağdan sola CSS (sunucu gerekmez)
 python tests/test_perf.py           # performans: statik önbellek ve gzip, sorgu planı ve ısıtma, TCMB süre bütçesi (sunucu gerekmez)
 python tests/test_telegram_offers.py  # bot: Kabul/Reddet ve giriş onayı düğmeleri, takip bağlantılı gönderi, tıklama sayımında bot ayrımı
@@ -343,6 +343,9 @@ psql -U postgres -d magfi_test -f tests/db/99_9_edocuments.sql  # FR-41, FR-33 e
 psql -U postgres -d magfi_test -f tests/db/99_9_rounding_commission.sql  # NFR-02 yuvarlama, FR-06 komisyon (S12)
 psql -U postgres -d magfi_test -f tests/db/99_9_tax_connection_points.sql  # FR-21, FR-24, FR-31 (S27)
 psql -U postgres -d magfi_test -f tests/db/99_9_fx_quote.sql  # FR-53 kur teklifi (S24)
+psql -U postgres -d magfi_test -f tests/db/99_9_fx_sources.sql  # FR-15, FR-16, FR-17 kur kaynağı ataması ve çapraz kur
+psql -U postgres -d magfi_test -f tests/db/99_9_tax_rule_scope.sql  # FR-22, FR-24, FR-25 rejim, vergi tarihi, dönemsel vergi
+psql -U postgres -d magfi_test -f tests/db/99_9_vat_id_recheck.sql  # FR-29, FR-49 VIES kesintisi ve KDV düzeltmesi (S3)
 psql -U postgres -d magfi_test -f tests/db/99_9_place_of_supply.sql  # FR-59 hizmetin yeri (S27)
 psql -U postgres -d magfi_test -f tests/db/99_9_wht_gross_up.sql  # FR-27 brüte iblağ
 psql -U postgres -d magfi_test -f tests/db/99_9_advertiser_invoice.sql  # FR-22, FR-27 reklamveren faturası (S2, S3, S5, S27)
@@ -361,7 +364,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_withdrawal_failed.sql   # FR-09 
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
 Windows ve Linux'ta Python 3.11 ve 3.13 ile (macOS'ta otomatik test koşmaz); `tests/db/` altındaki SQL testleri Linux'ta demo verisi olmayan
-boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); uçtan uca test (şema + demo verisi + 471 kontrol) Linux ve
+boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); uçtan uca test (şema + demo verisi + 482 kontrol) Linux ve
 Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görünür.
 
 > Duman testi Telegram botunu da sınar: kanal gönderisi botun kendi koduyla (`telegram_bot.handle_post`) gerçek
@@ -645,6 +648,9 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 595 Magfi'nin üstlendiği stopajda brüte iblağ (FR-27)
 600 Reklamveren faturası: ISS'li matrah, gömülü PIS/COFINS, müşterinin kestiği stopaj (FR-22, FR-27)
 605 aynı alış belgesi ikinci kez kaydedilemez (FR-58)
+610 kur kaynağı ülke, amaç, öncelik ve yaş sınırına göre atamadan seçilir; çapraz kurun ara para birimi ve iki bacağı (FR-15, FR-16, FR-17)
+615 vergi rejimi, vergi doğum tarihi (ödeme, ifa, fatura), tüzel kişilik bazında dönemsel vergi, kurumlar vergisi (FR-22, FR-24, FR-25, DR-05)
+620 KDV numarası doğrulama kuyruğu; numara sonradan doğrulanınca KDV düzeltmesi ve yeni fatura; bütçe eksiği uyarısı (FR-29, FR-49, S3)
 ```
 
 </details>
@@ -710,10 +716,11 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
 | FR-23, FR-24 S1 DHV oranı işlem tarihine göre (%7,5 → %5 → %2,5) | Vergi ve komisyon, `tax_rule`, `tests/db/15_regions_platforms.sql` |
 | FR-21, FR-22, FR-27, FR-28, FR-33, S2–S5 ülkeye göre vergi, ters yükümlülük, stopaj ve brüte iblağ | Vergi ve komisyon, `fn_applicable_taxes`, `fn_payout_quote`, `fn_sale_quote`, `tests/db/30_country_taxes.sql`, `tests/db/99_9_advertiser_invoice.sql` |
 | FR-32 vergi kaydı eşiği: eşik aşılınca son tarihli uyarı; kayıtla devreye giren kural kayıt tarihinden uygulanır, geçmişe dönük fark düzeltme vergi satırıyla yazılır | Finans → Kurallar (Ülkeye göre vergi), `fn_registration_record`, `tests/db/99_9_registration_threshold.sql` |
-| FR-29 KDV numarası doğrulaması (AB VIES) | Profil (Romanya, B2B topluluk sahibi), `services/vies.py` |
+| FR-29, S3 KDV numarası doğrulaması (AB VIES): servis yanıt vermezse standart KDV kesilir, numara kuyrukta yeniden sorulur; doğrulanınca kesilen KDV geri verilir, düzeltme belgesi ve ters yükümlülüklü yeni fatura kesilir | Profil (AB'deki kurumsal hesap), `services/vies.py`, `fn_tax_id_record`, `fn_reverse_charge_correct`, `tests/db/99_9_vat_id_recheck.sql` |
+| FR-15, FR-16 kur kaynağı ataması (ülke, amaç, öncelik, azami yaş) ve çapraz kurun bacakları | Kurlar → Kur kaynağı atamaları, `fn_fx_source_set`, `fn_fx_pick`, `tests/db/99_9_fx_sources.sql` |
 | FR-30, FR-51 mukimlik belgesi: geçerli belge ve anlaşma oranı varsa stopaj anlaşma oranından, süresi dolunca iç mevzuat oranından; bitişe 30 gün kala uyarı; değişiklik tarihçesi; belge kişisel veri dökümünde | Topluluk → Mukimlik belgesi, Finans → Vergi ve komisyon (anlaşma oranı), `fn_residency_save`, `fn_dtt_apply`, `fn_dtt_rate_set`, `tests/db/99_6_1_residency_dtt.sql`, `tests/db/99_6_4_dtt_rate_admin.sql`, `tests/db/99_6_5_residency_export.sql` |
 | FR-58 indirilecek KDV: alınan hizmette ödenen ya da sorumlu sıfatıyla beyan edilen KDV ayrı girdi vergi satırı; indirilebilirlik, gerekçe, alış belgesi, şifreli tedarikçi vergi no; raporda satış vergisinden ayrı | Finans → Alış KDV'si, `fn_input_vat_record`, `v_input_vat`, `tests/db/99_6_2_input_vat.sql`, `tests/db/99_6_3_input_vat_report.sql`, `tests/db/99_6_6_input_vat_duplicate.sql` |
-| FR-25 DHV: aylık hasılat, 20 milyon TL eşiği | Raporlar → DHV hesabı, `v_periodic_tax` |
+| FR-25 dönemsel vergiler, faturayı kesen tüzel kişilik bazında: DHV (aylık hasılat, 20 milyon TL eşiği) ve kurumlar vergisi (yılbaşından biriken kazanç) | Raporlar → Dönemsel vergiler, `v_periodic_tax`, `v_entity_profit`, `tests/db/99_9_tax_rule_scope.sql` |
 | FR-31 / S8 yeni ülke kod değişmeden, yalnız veriyle eklenir | migration 170, `tests/db/15_regions_platforms.sql` |
 | WhatsApp kanalı: kod + yönetici onayıyla sahiplik doğrulama | Yönetim → Topluluk doğrulama, `fn_community_add`, `fn_community_review` |
 | Ülkeye göre banka hesabı (IBAN, denetim haneli CLABE) | Para çek, `bank_account_format`, `fn_bank_account_ok` |
@@ -748,7 +755,8 @@ Prototipin neyi yapmadığını açıkça yazıyoruz; konu başlığına tıklay
 - Magfi'nin aracı mı asıl satıcı mı olduğu açık sorudur (AS-6), bu yüzden veriyle seçilir. Kurulumda aracıdır: fatura, komisyon için topluluk
   sahibine kesilir. Finans → Kurallar'da hizmetin yeri "reklamverenin ülkesi" olan bir KDV, ISS, PIS, COFINS ya da stopaj kuralı eklenince o
   ülkenin reklamverenlerine harcamanın tamamı faturalanır, komisyon faturası kesilmez. Raporun S2, S3, S5 ve S27 tutarları bu biçimde birebir
-  çıkar (600). Bu kurallar hazır gelmez; oranları ve biçimi mali müşavir belirlemelidir.
+  çıkar (600). Demo verisinde BR, RO ve SA için bu kurallar örnek olarak yüklüdür; demosuz kurulumda ve önceden kurulmuş veritabanında
+  yoktur. Oranları ve biçimi mali müşavir belirlemelidir.
 - Reklamveren faturası her yayın ödemesinde kesilir. PIS ve COFINS Magfi'nin gideridir, faturaya yazılmaz. Vergi kaydı geriye dönük girilirse
   geçmiş faturaların vergisi müşteriden istenmez, düzeltme satırıyla Magfi'nin gideri olur.
 - Gösterimlerin ülke dağılımını topluluğun sahibi (ya da veritabanından finans) girer; platformdan otomatik alınmaz ve doğrulanmaz. Girilmemişse DHV
@@ -786,7 +794,7 @@ Prototipin neyi yapmadığını açıkça yazıyoruz; konu başlığına tıklay
   (505, `vat_direction`); üçünü tek toplamda birleştiren bir ekran yoktur, netleştirmeyi mali müşavir yapar.
   Tedarikçi vergi numarası şifrelidir ve bölge düğümüne yargı çevresi üzerinden yönlendirilir (515); `tax_line`
   yalnız eklemeye açık olduğu için düğüm bağlanmadan **önce** yazılmış satırların şifreli metni merkezde kalır.
-- DHV raporu hesap gösterir, beyan veya defter kaydı oluşturmaz; eşik yalnız Türkiye'deki hasılata göre denetlenir (dünya geneli eşiği yoktur). Meksika CFDI e-faturası ve Meksika stopajı yoktur.
+- Dönemsel vergi raporu (DHV, kurumlar vergisi) hesap gösterir, beyan veya defter kaydı oluşturmaz. Kurumlar vergisi defterdeki kazançtan hesaplanan bir tahmindir; istisna, kanunen kabul edilmeyen gider ve geçmiş yıl zararı hesaba katılmaz. DHV'de eşik yalnız Türkiye'deki hasılata göre denetlenir (dünya geneli eşiği yoktur). Meksika CFDI e-faturası ve Meksika stopajı yoktur.
 - Stopaj belgesi bu sürümde muhtasar tahakkuk numarasıyla elle işlenir; GİB'den otomatik alınmaz.
 
 </details>
@@ -839,7 +847,7 @@ Prototipin neyi yapmadığını açıkça yazıyoruz; konu başlığına tıklay
 
 - WhatsApp'ta yalnız **kanallar** desteklenir; sahiplik botla değil, kanal açıklamasındaki kodu yöneticinin görmesiyle doğrulanır. WhatsApp üzerinden bildirim ve giriş yoktur. Gönderi bağlantısı biçimi gerçek bir kanalla doğrulanmalıdır.
 - Telegram ile giriş taklit edilen bir Telegram sunucusuyla, iki sunucu sürecinde denendi (`tests/test_telegram_workers.py`);
-  gerçek botla ayrıca denenmelidir.
+  gerçek botla hesap bağlama, girişte Onayla ve Reddet tek süreçte denendi, iki süreçle denenmedi.
 - Gönderinin botla doğrulanması yalnız Telegram'da vardır (WhatsApp kanalları bot API'si sunmaz). Bot kanala yönetici
   olarak eklenmemişse gönderiyi göremez; topluluk sahibi bağlantıyı elle girer. Tıklama sayımı tarayıcı bilgisine
   bakarak önizleme botlarını ayırır; bilerek sahte tıklama üreten birini engellemez.

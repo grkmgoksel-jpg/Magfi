@@ -93,7 +93,7 @@ def percent(v) -> str:
 
 templates.env.filters["percent"] = percent
 # Vergi türü → ekranda görünen ad; listede olmayan tür (ISS, PIS, COFINS …) kendi koduyla görünür
-TAX_TR = {"VAT": "KDV", "WHT": "Stopaj", "DST": "DHV"}
+TAX_TR = {"VAT": "KDV", "WHT": "Stopaj", "DST": "DHV", "CIT": "Kurumlar vergisi"}
 templates.env.globals["TAX_TR"] = TAX_TR
 templates.env.globals.update(menu=access.menu, menu_active=access.active)
 templates.env.globals.update(static=static, badge=badge, ROLE_TR=auth.ROLE_TR, TXN_TR=TXN_TR, settings=settings,

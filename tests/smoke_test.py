@@ -914,10 +914,10 @@ check("veri: alana uymayan düzeltme değeri reddedilir (MG067)", "Düzeltme tal
 r = ds.post("/profil/duzeltme-talebi", data={"field": "NAME", "value": f"Düzeltilmiş {dname}", "note": "adım yanlış yazılmış"})
 check("veri: düzeltme talebi alınır", "Başvurunuz alındı" in flash(r), flash(r))
 row = dsr_row()
-cid = re.search(r'id="basvuru-(\d+)"', row)[1]
+rect_id = re.search(r'id="basvuru-(\d+)"', row)[1]
 check("veri: yönetici düzeltilecek alanı ve istenen değeri görür", "Ad veya unvan" in row and f"Düzeltilmiş {dname}" in row, row[:300])
 check("veri: denetçi istenen değeri görmez", f"Düzeltilmiş {dname}" not in aud.get("/yonetim/veri-koruma").text)
-r = adm.post(f"/yonetim/veri-koruma/basvuru/{cid}/karar", data={"decision": "1", "note": "Kimlik belgesiyle doğrulandı"})
+r = adm.post(f"/yonetim/veri-koruma/basvuru/{rect_id}/karar", data={"decision": "1", "note": "Kimlik belgesiyle doğrulandı"})
 check("veri: onaylanan düzeltme bildirilir", "Düzeltme talebi onaylandı" in flash(r), flash(r))
 check("veri: düzeltilen ad hesaba işlenir", f"Düzeltilmiş {dname}" in ds.get("/profil").text)
 r = ds.post("/profil/veri-talebi", data={"request_type": "ERASURE", "note": ""})
@@ -1284,7 +1284,7 @@ check("vergi kuralı: üstlenilen stopaj kuralı eklenir ve listede görünür",
 check("denetçi teklif süresini değiştiremez (403)", aud.post("/finans/kurallar/teklif-suresi", data={"seconds": "120"}).status_code == 403)
 
 # --- Reklamveren faturası, matrah yöntemi (FR-22, FR-27) ---
-SALE = {**RULE, "rule_code": "ZZ-RO-SATIS", "jurisdiction_id": COUNTRY["RO"], "tax_type": "VAT", "tax_class": "LINE", "rate": "21",
+SALE = {**RULE, "rule_code": "ZZ-KZ-SATIS", "jurisdiction_id": COUNTRY["KZ"], "tax_type": "VAT", "tax_class": "LINE", "rate": "21",
         "valid_from": (datetime.date.today() - datetime.timedelta(days=1)).isoformat(),
         "valid_to": (datetime.date.today() + datetime.timedelta(days=2)).isoformat()}
 r = fin.post("/finans/kurallar/vergi", data={**SALE, "tax_class": "EMBEDDED"})
@@ -1292,7 +1292,7 @@ check("vergi kuralı: gömülü vergi yalnız reklamveren faturasında (FR-22)",
 r = fin.post("/finans/kurallar/vergi", data={**SALE, "tax_type": "WHT", "place_of_supply_basis": "ADVERTISER_COUNTRY", "borne_by_payer": "true"})
 check("vergi kuralı: müşterinin kestiği stopaj üstlenilemez (FR-27)", "stopajı müşteri keser" in flash(r), flash(r))
 r = fin.post("/finans/kurallar/vergi", data={**SALE, "place_of_supply_basis": "ADVERTISER_COUNTRY"})
-check("vergi kuralı: reklamveren faturası kuralı eklenir ve listede görünür", "ZZ-RO-SATIS" in flash(r) and "reklamveren faturası</div>" in fin.get("/finans/kurallar").text, flash(r))
+check("vergi kuralı: reklamveren faturası kuralı eklenir ve listede görünür", "ZZ-KZ-SATIS" in flash(r) and "reklamveren faturası</div>" in fin.get("/finans/kurallar").text, flash(r))
 rname = f"rosatis{random.randint(10**6, 10**7)}"
 
 
@@ -1323,6 +1323,52 @@ r = ro.post(f"/reklamveren/kampanyalar/{rcid}/yayin", data={"community_id": comm
 check("kalan bütçe vergiyi karşılamıyorsa ödeme yapılmaz (179 USD bütçe, 179 + KDV)", "yeterli" in flash(r), flash(r))
 check("önizleme İngilizce", "Taken from the budget" in ro.post(f"/reklamveren/kampanyalar/{rcid}/onizleme", data={"community_id": community, "amount": "10"},
                                                                 cookies={"lang": "en"}).text)
+
+
+# --- FR-29, S3: VIES yanıt vermezken KDV kesilir; numara doğrulanınca işçi KDV'yi geri verir ve faturayı yeniler ---
+from app.services import vies  # noqa: E402
+
+
+def vat_id(result):
+    appdb.run("smoke", lambda cur: cur.execute("SELECT fn_tax_id_record((SELECT advertiser_id FROM campaign WHERE campaign_id = %s), 'RO14399840', 'VIES', %s, NULL)", (rcid, result)))
+
+
+vat_id("UNAVAILABLE")
+r = ro.post(f"/reklamveren/kampanyalar/{rcid}/yayin", data={"community_id": community, "amount": "50", "idem": uuid.uuid4().hex})
+check("VIES yanıt vermezken harcama durmaz, standart KDV kesilir (S3)", "ödeme yapıldı" in flash(r) and "60,50" in ro.get(f"/reklamveren/kampanyalar/{rcid}").text, flash(r))
+appdb.query("UPDATE tax_id_check_queue SET next_attempt_at = now() - INTERVAL '1 second' WHERE crm_account_id = (SELECT advertiser_id FROM campaign WHERE campaign_id = %s)", (rcid,))
+real_ask, vies.ask = vies.ask, lambda country, number: ("VALID", "SMOKE-REF")
+try:
+    done = vies.recheck_due()
+finally:
+    vies.ask = real_ask
+ref = appdb.one("SELECT response_ref FROM tax_id_validation_history WHERE crm_account_id = (SELECT advertiser_id FROM campaign WHERE campaign_id = %s) "
+                "ORDER BY tax_id_validation_id DESC LIMIT 1", (rcid,))
+check("doğrulama kuyruğu numarayı yeniden sorar ve yanıt referansını saklar (FR-29)", done.get("VALID", 0) >= 1 and ref["response_ref"] == "SMOKE-REF", (done, ref))
+rows_ = appdb.query("SELECT i.tax_amount, i.replaces_invoice_id FROM invoice i JOIN invoice_line l USING (invoice_id) JOIN financial_transaction f USING (transaction_id) "
+                    "WHERE f.campaign_id = %s AND f.amount = 50 AND i.document_type = 'INVOICE' ORDER BY i.invoice_id", (rcid,))
+check("KDV düzeltilir: yeni fatura KDV'siz ve eskisinin yerine geçer (S3)", len(rows_) == 2 and rows_[1]["tax_amount"] == 0 and rows_[1]["replaces_invoice_id"], rows_)
+
+# --- FR-16: kur kaynağı atamaları; FR-25: dönemsel vergi alanları ---
+t = fin.get("/finans/kurlar").text
+ecb = appdb.one("SELECT fx_provider_id AS id FROM fx_provider WHERE provider_code = 'ECB'")["id"]
+SRC = {"jurisdiction_id": COUNTRY["KZ"], "purpose": "TAX_REPORTING", "priority": "3", "provider_id": str(ecb), "max_hours": "48", "valid_from": "2099-01-01"}
+check("kur kaynağı atamaları listelenir (FR-16)", 'id="fx-sources"' in t and 'class="fx-source"' in t)
+r = fin.post("/finans/kurlar/kaynak", data=SRC)
+check("finans kur kaynağı atar (FR-16)", "Kur kaynağı ataması kaydedildi" in flash(r) and "01.01.2099" in fin.get("/finans/kurlar").text, flash(r))
+r = fin.post("/finans/kurlar/kaynak", data={**SRC, "valid_from": "2020-01-01"})
+check("geçmiş tarihli kur kaynağı ataması reddedilir", "geçersiz" in flash(r), flash(r))
+check("denetçi kur kaynağı atayamaz (403)", aud.post("/finans/kurlar/kaynak", data=SRC).status_code == 403)
+r = fin.post("/finans/kurallar/vergi", data={**RULE, "rule_code": "ZZ-DONEM", "tax_type": "DST", "tax_class": "PERIODIC"})
+check("dönemsel vergi kuralı eşiksiz eklenirse uyarılır (FR-25)", "eşiksiz" in flash(r), flash(r))
+r = fin.post("/finans/kurallar/vergi", data={**RULE, "rule_code": "ZZ-DONEM", "tax_type": "DST", "tax_class": "PERIODIC", "valid_from": "2099-02-01", "valid_to": "2099-03-01", "threshold_amount": "1000"})
+r = fin.post("/finans/kurallar/vergi", data={**RULE, "rule_code": "ZZ-DONEM", "tax_type": "DST", "tax_class": "PERIODIC", "valid_from": "2099-03-01", "valid_to": "2099-04-01"})
+last = appdb.one("SELECT threshold_amount, place_of_supply_basis FROM tax_rule WHERE rule_code = 'ZZ-DONEM' ORDER BY version DESC LIMIT 1")
+check("yeni sürüm eşiği ve hizmetin yerini önceki sürümden alır", last["threshold_amount"] == 1000 and last["place_of_supply_basis"] == "IMPRESSION_COUNTRY", last)
+r = fin.post("/finans/kurallar/vergi", data={**RULE, "tax_type": "VAT", "tax_class": "LINE", "threshold_amount": "5"})
+check("eşik yalnız dönemsel vergide girilir", "Eşik yalnız" in flash(r), flash(r))
+t = fin.get("/finans/raporlar?r=dhv").text
+check("kurumlar vergisi dönemsel vergi raporunda, tüzel kişiliğiyle (FR-25)", "TR-KV" in t and "Tüzel kişilik" in t, t[-600:])
 
 appdb.pool.close()
 ok = sum(1 for _, v in results if v)

@@ -82,21 +82,36 @@
       <li><i class="bi bi-globe2"></i> <span>Piyasa kuru ücretsiz Frankfurter API'sinden gelir; TCMB kurunun süresi dolarsa yedek olarak kullanılır.</span></li>
       <li><i class="bi bi-files"></i> <span>Aynı bülten iki kez yüklenmez.</span></li>
       <li><i class="bi bi-exclamation-diamond"></i> <span>Bir önceki kurdan %5'ten fazla sapan kur <b>manuel incelemeye</b> düşer ve kullanılmaz.</span></li>
-      <li><i class="bi bi-hourglass-split"></i> <span>72 saatten eski TCMB kuru, 24 saatten eski yedek kur kullanılmaz.</span></li>
+      <li><i class="bi bi-hourglass-split"></i> <span>Atamadaki azami yaşı (varsayılan 72 saat) geçen kur ve 24 saatten eski yedek kur kullanılmaz.</span></li>
       <li><i class="bi bi-list-check"></i> <span>Tanımsız para birimleri işi durdurmaz; aktarım geçmişinde satır numarasıyla raporlanır.</span></li>
     </ul>
   </div></div>
   {% if cross %}
   <div class="card"><div class="card-body">
-    <h5 class="card-title">Çapraz kurlar <span class="card-sub">TRY üzerinden hesaplanan</span></h5>
+    <h5 class="card-title">Çapraz kurlar <span class="card-sub">ara para birimi üzerinden hesaplanan</span></h5>
     <table class="table table-sm align-middle mb-0"><tbody>
-    {% for r in cross %}<tr><td><span class="cur-code">{{ r.base_currency }}</span><span class="text-muted">/{{ r.quote_currency }}</span></td>
+    {% for r in cross %}<tr><td><span class="cur-code">{{ r.base_currency }}</span><span class="text-muted">/{{ r.quote_currency }}</span>{% if r.pivot_currency %}<div class="small text-muted num">{{ r.base_leg|money(None, 4) }} ÷ {{ r.quote_leg|money(None, 4) }} {{ r.pivot_currency }}</div>{% endif %}</td>
       <td class="text-end num">{{ r.rate|money(None, 4) }}</td><td class="text-end small text-muted">{{ r.valid_from|dm }}</td></tr>{% endfor %}
     </tbody></table>
   </div></div>
   {% endif %}
 </div>
 
+<div class="col-12"><div class="card" id="fx-sources"><div class="card-body"><h5 class="card-title">Kur kaynağı atamaları</h5>
+  <p class="small text-muted">Dönüşümde ülkenin ve kullanım amacının ilk sıradaki kaynağından kur alınır; o kaynakta güncel kur yoksa sıradakine, sonra varsayılan tüzel kişiliğin ülkesindeki kaynaklara geçilir.</p>
+  {% set purposes = {'TRANSACTION': 'İşlem', 'PERIOD_END': 'Dönem sonu değerlemesi', 'TAX_REPORTING': 'Vergi beyanı'} %}
+  <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Ülke</th><th>Kullanım amacı</th><th class="text-end">Öncelik</th><th>Kaynak</th><th class="text-end">Azami yaş (saat)</th><th>Geçerlilik</th></tr></thead><tbody>
+  {% for s in sources %}<tr class="fx-source"><td>{{ s.country }}</td><td>{{ purposes[s.purpose] }}</td><td class="text-end num">{{ s.priority }}</td><td><span class="badge bg-body-secondary text-body">{{ s.provider_code }}</span></td><td class="text-end num">{{ s.hours }}</td><td class="small">{{ s.valid_period.lower|d }} → {{ s.valid_period.upper|d if s.valid_period.upper else 'süresiz' }}</td></tr>
+  {% else %}<tr><td colspan="6" class="small text-muted">Atama yok; yalnız 24 saatten yeni piyasa kuru kullanılır.</td></tr>{% endfor %}</tbody></table></div>
+  {% if can_write %}<form method="post" action="/finans/kurlar/kaynak" class="row g-2">
+    <div class="col-md"><select name="jurisdiction_id" class="form-select form-select-sm" aria-label="Ülke">{% for c in countries %}<option value="{{ c.jurisdiction_id }}">{{ c.name }}</option>{% endfor %}</select></div>
+    <div class="col-md"><select name="purpose" class="form-select form-select-sm" aria-label="Kullanım amacı">{% for k, v in purposes.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+    <div class="col-md-1"><input name="priority" type="number" min="1" max="9" value="1" class="form-control form-control-sm" aria-label="Öncelik" required></div>
+    <div class="col-md"><select name="provider_id" class="form-select form-select-sm" aria-label="Kaynak">{% for p in providers %}<option value="{{ p.fx_provider_id }}">{{ p.provider_code }}</option>{% endfor %}<option value="">Kaynak yok (sırayı kapat)</option></select></div>
+    <div class="col-md-1"><input name="max_hours" type="number" min="1" max="240" value="72" class="form-control form-control-sm" aria-label="Azami yaş (saat)" required></div>
+    <div class="col-md"><input name="valid_from" type="date" class="form-control form-control-sm" aria-label="Başlangıç" required></div>
+    <div class="col-md-auto"><button class="btn btn-primary btn-sm">Kaydet</button></div></form>{% endif %}
+</div></div></div>
 <div class="col-12"><div class="card"><div class="card-body"><h5 class="card-title">Aktarım geçmişi</h5><div class="table-responsive">{% include "fin/_jobs.html" %}</div></div></div></div>
 </div>
 {% endblock %}

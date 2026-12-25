@@ -93,8 +93,9 @@ def rates(request: Request):
                          WHERE n <= 2
                          GROUP BY r.base_currency, r.quote_currency, c.name
                          ORDER BY r.base_currency, r.quote_currency""")
-    cross = db.query("""SELECT DISTINCT ON (r.base_currency, r.quote_currency) r.*, p.provider_code
+    cross = db.query("""SELECT DISTINCT ON (r.base_currency, r.quote_currency) r.*, p.provider_code, a.rate AS base_leg, b.rate AS quote_leg
                           FROM fx_rate r JOIN fx_provider p USING (fx_provider_id)
+                          LEFT JOIN fx_rate a ON a.fx_rate_id = r.base_leg_rate_id LEFT JOIN fx_rate b ON b.fx_rate_id = r.quote_leg_rate_id
                          WHERE p.provider_code = 'INTERNAL'
                          ORDER BY r.base_currency, r.quote_currency, r.valid_from DESC""")
     jobs = db.query("""SELECT j.*, (SELECT json_agg(json_build_object('row', e.row_no, 'field', e.field_name, 'value', e.raw_value,
@@ -114,7 +115,24 @@ def rates(request: Request):
         r["market"] = m["rate"] if m else None
         r["market_diff"] = (m["rate"] / ((r["buy"] + r["sell"]) / 2) - 1) * 100 if m and r["buy"] and r["sell"] else None
         r["name_tr"] = CURRENCY_TR.get(r["base_currency"])
-    return render(request, "fin/rates.html", pairs=pairs, cross=cross, jobs=jobs, fx=fx, summary=summary)
+    sources = db.query("""SELECT a.purpose, a.priority, a.valid_period, extract(epoch FROM a.max_rate_age)::int / 3600 AS hours, j.name AS country, p.provider_code
+                            FROM fx_source_assignment a JOIN jurisdiction j USING (jurisdiction_id) JOIN fx_provider p USING (fx_provider_id)
+                           WHERE COALESCE(upper(a.valid_period) > current_date, TRUE)
+                           ORDER BY j.name, a.purpose DESC, a.priority, lower(a.valid_period)""")
+    countries = db.query("SELECT jurisdiction_id, name FROM jurisdiction WHERE level='COUNTRY' AND is_active ORDER BY name")
+    providers = db.query("SELECT fx_provider_id, provider_code FROM fx_provider WHERE provider_code <> 'INTERNAL' ORDER BY provider_code")
+    return render(request, "fin/rates.html", pairs=pairs, cross=cross, jobs=jobs, fx=fx, summary=summary, sources=sources, countries=countries, providers=providers)
+
+
+@router.post("/kurlar/kaynak")
+def set_fx_source(request: Request, jurisdiction_id: int = Form(...), purpose: str = Form(...), priority: int = Form(...),
+                  provider_id: str = Form(""), max_hours: int = Form(72), valid_from: dt.date = Form(...)):
+    """FR-16: ülke ve kullanım amacı için kur kaynağı ve öncelik sırası; eski atama silinmez, seçilen günde kapanır."""
+    u = require_page(request, "/finans/kurlar", write=True)
+    db.run("fx_source_set", lambda cur: cur.execute(
+        "SELECT fn_fx_source_set(%s::bigint, %s::text, %s::int, %s::bigint, %s::int, %s::date, %s::bigint)",
+        (jurisdiction_id, purpose, priority, int(provider_id) if provider_id.isdigit() else None, max_hours, valid_from, u["id"])), u["id"])
+    return redirect("/finans/kurlar", "success", "Kur kaynağı ataması kaydedildi; seçilen tarihten sonraki dönüşümleri etkiler.")
 
 
 @router.post("/kurlar/tcmb")
@@ -169,7 +187,7 @@ def rules(request: Request):
     dtt_rates = db.query("""SELECT * FROM v_dtt_rates ORDER BY source_iso, residence_iso, lower(valid_period)""")
     formats = db.query("SELECT format_code, country_code, description FROM edocument_format WHERE kind = 'INVOICE' ORDER BY format_code")
     duties = db.query("""SELECT o.obligation_id, o.legal_entity_id, o.jurisdiction_id, o.is_tax_agent, o.needs_local_representative, o.einvoice_required,
-                                o.einvoice_format, o.filing_method, o.interest_policy, o.valid_period,
+                                o.einvoice_format, o.filing_method, o.interest_policy, o.tax_regime, o.valid_period,
                                 (SELECT le.legal_name FROM legal_entity le WHERE le.legal_entity_id = o.legal_entity_id) AS entity, o.is_withholding_agent, j.name, j.iso_country_code,
                                 o.registration_trigger, o.registration_status, o.registered_on, o.registration_due_on,
                                 o.registration_threshold, COALESCE(o.threshold_currency, j.reporting_currency) AS threshold_currency,
@@ -196,13 +214,14 @@ def toggle_withholding(request: Request, oid: int, agent: str = Form(...)):
 @router.post("/kurallar/yukumluluk")
 def set_obligation(request: Request, legal_entity_id: int = Form(...), jurisdiction_id: int = Form(...), tax_agent: str = Form(""),
                    withholding_agent: str = Form(""), local_rep: str = Form(""), einvoice: str = Form(""), einvoice_format: str = Form(""),
-                   filing_method: str = Form("RETURN"), interest_policy: str = Form("NO_INTEREST"), valid_from: dt.date = Form(...)):
+                   filing_method: str = Form("RETURN"), interest_policy: str = Form("NO_INTEREST"), valid_from: dt.date = Form(...),
+                   tax_regime: str = Form("")):
     """FR-33: tüzel kişiliğin bir ülkedeki yükümlülükleri; seçilen tarihten geçerli yeni sürüm yazılır."""
     u = require_page(request, "/finans/kurallar", write=True)
     db.run("obligation_set", lambda cur: cur.execute(
-        "SELECT fn_obligation_set(%s::bigint, %s::bigint, %s, %s, %s, %s, %s::text, %s::text, %s::text, %s::date, %s::bigint)",
+        "SELECT fn_obligation_set(%s::bigint, %s::bigint, %s, %s, %s, %s, %s::text, %s::text, %s::text, %s::date, %s::bigint, %s::text)",
         (legal_entity_id, jurisdiction_id, tax_agent == "1", withholding_agent == "1", local_rep == "1", einvoice == "1", einvoice_format,
-         filing_method, interest_policy, valid_from, u["id"])), u["id"])
+         filing_method, interest_policy, valid_from, u["id"], {"": None, "-": ""}.get(tax_regime.strip(), tax_regime))), u["id"])   # boş: değişmez, "-": kaldırılır
     return redirect("/finans/kurallar", "success", "Yükümlülük kaydedildi; seçilen tarihten sonraki işlemleri etkiler.")
 
 
@@ -230,14 +249,30 @@ def record_registration(request: Request, oid: int, registered_on: dt.date = For
 def add_tax_rule(request: Request, rule_code: str = Form(...), jurisdiction_id: int = Form(...), tax_type: str = Form(...),
                  tax_class: str = Form(...), customer_status: str = Form("ANY"), rate: Decimal = Form(...),
                  valid_from: dt.date = Form(...), valid_to: str = Form(""), reason_code: str = Form("STANDARD"),
-                 rounding_level: str = Form("LINE"), place_of_supply_basis: str = Form("COMMUNITY_COUNTRY"),
-                 borne_by_payer: bool = Form(False), base_method: str = Form("NET")):
+                 rounding_level: str = Form("LINE"), place_of_supply_basis: str = Form(""),
+                 borne_by_payer: bool = Form(False), base_method: str = Form("NET"), threshold_amount: str = Form(""),
+                 tax_point_basis: str = Form("PAYMENT"), entity_tax_regime: str = Form("")):
     u = require_page(request, "/finans/kurallar", write=True)
+    threshold, profit = None, base_method == "PERIOD_PROFIT"
+    if threshold_amount.strip():
+        threshold = parse_amount(threshold_amount)
+        if threshold is None or threshold < 0 or tax_class != "PERIODIC":
+            return redirect("/finans/kurallar", "warning", "Eşik yalnız dönemsel (PERIODIC) vergide girilir ve eksi olamaz.")
+    if profit and tax_class != "PERIODIC":
+        return redirect("/finans/kurallar", "warning", "Dönem kazancı matrahı yalnız dönemsel (PERIODIC) vergide kullanılır.")
+    if tax_class == "PERIODIC":
+        # Yeni sürüm, girilmeyen eşiği ve hizmetin yerini önceki sürümden alır: aynı vergi iki ayrı hasılattan hesaplanmasın
+        prev = db.one("""SELECT threshold_amount, place_of_supply_basis FROM tax_rule WHERE tax_class = 'PERIODIC' AND jurisdiction_id = %s AND tax_type = %s
+                          AND entity_tax_regime = %s ORDER BY lower(valid_period) DESC LIMIT 1""",
+                      (jurisdiction_id, tax_type.strip().upper(), entity_tax_regime.strip().upper() or "ANY"))
+        threshold = threshold if threshold is not None else (prev or {}).get("threshold_amount")
+        place_of_supply_basis = "ENTITY_COUNTRY" if profit else place_of_supply_basis or (prev or {}).get("place_of_supply_basis") or "IMPRESSION_COUNTRY"
+    place_of_supply_basis = place_of_supply_basis or "COMMUNITY_COUNTRY"
     kind, sale = tax_type.strip().upper(), place_of_supply_basis == "ADVERTISER_COUNTRY" and tax_class != "PERIODIC"
     # İşlem vergisi topluluğun (komisyon faturası) ya da reklamverenin ülkesine (reklamveren faturası, FR-22) bağlıdır
     if place_of_supply_basis in ("IMPRESSION_COUNTRY", "ENTITY_COUNTRY") and tax_class != "PERIODIC":
         return redirect("/finans/kurallar", "warning", "Hizmetin yeri yalnız dönemsel (PERIODIC) vergilerde gösterim ya da tüzel kişilik ülkesi olabilir.")
-    if not sale and (tax_class == "EMBEDDED" or base_method != "NET"):
+    if not sale and not profit and (tax_class == "EMBEDDED" or base_method != "NET"):
         return redirect("/finans/kurallar", "warning", "Gömülü vergi ve ISS'li matrah yalnız reklamveren faturasında kullanılır: hizmetin yerini reklamverenin ülkesi seçin.")
     if sale and kind == "WHT" and (borne_by_payer or tax_class != "LINE"):
         return redirect("/finans/kurallar", "warning", "Reklamveren faturasında stopajı müşteri keser; Magfi üstlenemez, sınıfı LINE olmalıdır.")
@@ -248,14 +283,17 @@ def add_tax_rule(request: Request, rule_code: str = Form(...), jurisdiction_id: 
         cur.execute("SELECT COALESCE(max(version),0)+1 AS v FROM tax_rule WHERE rule_code=%s", (rule_code.strip().upper(),))
         v = cur.fetchone()["v"]
         cur.execute("""INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate,
-                         liable_party, reason_code, rounding_level, place_of_supply_basis, borne_by_payer, base_method, valid_period)
-                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s, daterange(%s, %s))""",
+                         liable_party, reason_code, rounding_level, place_of_supply_basis, borne_by_payer, base_method,
+                         threshold_amount, tax_point_basis, entity_tax_regime, valid_period)
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s, daterange(%s, %s))""",
                     (rule_code.strip().upper(), v, jurisdiction_id, kind, tax_class, customer_status,
                      rate / 100, 'CUSTOMER' if reason_code == 'REVERSE_CHARGE' or (sale and kind == 'WHT') else 'MAGFI', reason_code, rounding_level,
-                     place_of_supply_basis, borne_by_payer, base_method,
-                     valid_from, valid_to or None))
+                     place_of_supply_basis, borne_by_payer, "PERIOD_REVENUE" if tax_class == "PERIODIC" and not profit else base_method,
+                     threshold, tax_point_basis, entity_tax_regime.strip().upper() or "ANY", valid_from, valid_to or None))
         return v
     v = db.run("tax_rule_add", work, u["id"], rule_code)
+    if tax_class == "PERIODIC" and not profit and not threshold:
+        return redirect("/finans/kurallar", "warning", f"{rule_code.upper()} kuralının {v}. sürümü eşiksiz eklendi; vergi ilk tutardan hesaplanır.")
     return redirect("/finans/kurallar", "success", f"{rule_code.upper()} kuralının {v}. sürümü eklendi; değişiklik denetim izine yazıldı.")
 
 
@@ -688,9 +726,9 @@ REPORTS = {
                ("tax_class", "Sınıf"), ("currency_code", "Para birimi"), ("tax_amount", "Vergi tutarı"),
                ("tax_amount_local", "Yerel tutar"), ("local_currency_code", "Yerel para"), ("liable_party", "Sorumlu"),
                ("line_count", "Satır")]),
-    "dhv": ("DHV hesabı", "SELECT *, CASE WHEN is_due THEN 'Evet' ELSE 'Hayır' END AS due FROM v_periodic_tax ORDER BY period_month DESC",
-            [("period_month", "Dönem"), ("iso_country_code", "Ülke"), ("rule_code", "Kural kodu"), ("version", "Sürüm"),
-             ("revenue", "Aylık hasılat"), ("year_to_date", "Yıl toplamı"), ("threshold_amount", "Eşik"), ("due", "Eşik aşıldı mı"),
+    "dhv": ("Dönemsel vergiler", "SELECT *, CASE WHEN is_due THEN 'Evet' ELSE 'Hayır' END AS due FROM v_periodic_tax ORDER BY period_month DESC, legal_entity_id, tax_type",
+            [("period_month", "Dönem"), ("legal_entity", "Tüzel kişilik"), ("iso_country_code", "Ülke"), ("tax_type", "Vergi"), ("rule_code", "Kural kodu"), ("version", "Sürüm"),
+             ("revenue", "Dönem matrahı"), ("year_to_date", "Yıl toplamı"), ("threshold_amount", "Eşik"), ("due", "Eşik aşıldı mı"),
              ("tax_amount", "Vergi tutarı"), ("currency_code", "Para birimi")]),
     "komisyon": ("Segment bazında komisyon", "SELECT * FROM mv_commission_by_segment ORDER BY period_month DESC, segment",
                  [("period_month", "Dönem"), ("segment", "Segment"), ("currency_code", "Para birimi"),
