@@ -84,9 +84,11 @@
       <table class="table table-sm align-middle"><tbody>
       {% for w in withdrawals %}<tr><td>{{ w.created_at|dm }}</td><td class="text-end">{{ w.amount|money(w.currency_code) }}{% if w.fee_amount %}<div class="small text-muted"><span>Hizmet bedeli</span> <span>{{ w.fee_amount|money(w.currency_code) }}</span></div>{% endif %}{% if w.target_amount %}<div class="small text-muted">→ {{ w.target_amount|money(w.target_currency) }}</div>{% if w.spread_amount %}<div class="small text-muted"><span>kur makası</span> <span>{{ w.spread_amount|money(w.target_currency) }}</span></div>{% endif %}{% endif %}</td><td class="text-end">{{ badge(w.status)|safe }}</td>
         <td>{% if w.status == 'REQUESTED' %}<a href="/topluluk/cekim/{{ w.withdrawal_id }}/dogrula" class="small">Kodu gir</a>
-          {% elif w.status == 'PENDING_APPROVAL' and w.sanctions_block %}<span class="small text-muted">Uyum incelemesinde</span>
+          {% elif w.status == 'PENDING_APPROVAL' and w.block == 'KYC' %}<a href="/topluluk/kimlik" class="small">Kimlik belgesi bekleniyor</a>
+          {% elif w.status == 'PENDING_APPROVAL' and w.block %}<span class="small text-muted">Uyum incelemesinde</span>
           {% elif w.status == 'PENDING_APPROVAL' %}<form method="post" action="/topluluk/cekim/{{ w.withdrawal_id }}/devam">
-            <button class="btn btn-link btn-sm p-0">Devam et</button></form>{% endif %}</td></tr>
+            <button class="btn btn-link btn-sm p-0">Devam et</button></form>{% endif %}
+          {% if w.status in ('REQUESTED', 'PENDING_APPROVAL') %}<form method="post" action="/topluluk/cekim/{{ w.withdrawal_id }}/iptal"><button class="btn btn-link btn-sm p-0 text-danger">İptal et</button></form>{% endif %}</td></tr>
       {% else %}{% with cols=4, icon='bi-bank', text='Henüz çekim yok', hint='Kazancınızı "Para çek" ile banka hesabınıza aktarabilirsiniz.', href='', action='' %}{% include "_empty.html" %}{% endwith %}{% endfor %}
       </tbody></table>
     </div></div>

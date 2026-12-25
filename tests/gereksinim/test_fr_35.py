@@ -4,7 +4,7 @@
 
 Kullanım:  python tests/gereksinim/test_fr_35.py
 """
-from ortak import gap, IBAN, key, main, test
+from ortak import IBAN, key, main, test
 
 
 def setup(db):
@@ -14,11 +14,13 @@ def setup(db):
     return o
 
 
-@test("eşik veridir: altındaki çekim geçer, üstündeki belge ister (MG037)")
+@test("eşik veridir: altındaki çekim geçer, üstündeki belge bekler")
 def _(db):
     o = setup(db)
     db.withdraw(o, 100)
-    db.fails("MG037", "SELECT fn_withdrawal_request('TEST', %s, %s, 1500, %s, %s)", key(), db.wallet(o), IBAN, o)
+    w = db.withdraw(o, 1500)
+    assert db.val("SELECT status FROM withdrawal WHERE withdrawal_id = %s", w) == "PENDING_APPROVAL"
+    db.run("SELECT fn_withdrawal_cancel(%s, %s)", w, o)
     db.run("UPDATE kyc_withdrawal_threshold SET amount = 4000 WHERE currency_code = 'USD'")
     db.withdraw(o, 1500)
 
@@ -46,15 +48,23 @@ def _(db):
     assert b"gizli" not in bytes(db.val("SELECT content_enc FROM kyc_document WHERE kyc_document_id = %s", d))
 
 
-@gap("eşik üstü çekim Onay Bekliyor durumunda kalmıyor, talep baştan reddediliyor")
+@test("eşik üstü çekim bloke edilip Onay Bekliyor'da kalır; KYC onaylanınca bildirilir ve ödenir")
 def _(db):
-    o = setup(db)
-    try:
-        with db.conn.transaction():
-            db.withdraw(o, 3000)
-    except Exception:  # noqa: BLE001
-        pass
-    assert db.val("SELECT count(*) FROM withdrawal WHERE wallet_id = %s AND status = 'PENDING_APPROVAL'", db.wallet(o)) == 1, "bekleyen çekim yok"
+    o = db.owner(email=True)
+    db.run("UPDATE crm_account SET kyc_status = 'NONE' WHERE crm_account_id = %s", o)
+    db.credit(o, 5000)
+    w = db.val("SELECT fn_withdrawal_request('TEST', %s, %s, 3000, %s, %s)", key(), db.wallet(o), IBAN, o)
+    assert db.val("SELECT status FROM withdrawal WHERE withdrawal_id = %s", w) == "PENDING_APPROVAL"
+    assert db.val("SELECT held_balance FROM wallet WHERE wallet_id = %s", db.wallet(o)) == 3000
+    db.run("UPDATE withdrawal SET two_factor_verified_at = now() WHERE withdrawal_id = %s", w)
+    db.fails("MG037", "SELECT fn_withdrawal_process(%s, %s)", w, o)
+    db.fails("MG037", "SELECT fn_withdrawal_complete(%s, %s)", w, db.finance)
+    for d in ("IDENTITY", "ADDRESS"):
+        db.run("SELECT fn_kyc_upload(%s, %s, 'k.pdf', 'application/pdf', '%%PDF-1.4 a'::bytea)", o, d)
+    db.run("SELECT fn_kyc_review(%s, TRUE, '', %s)", o, db.admin)
+    assert db.val("SELECT count(*) FROM notification WHERE crm_account_id = %s AND template_code = 'WITHDRAWAL_RELEASED'", o) >= 1
+    db.run("SELECT fn_withdrawal_complete(%s, %s)", w, o)
+    assert db.val("SELECT held_balance FROM wallet WHERE wallet_id = %s", db.wallet(o)) == 0
 
 
 if __name__ == "__main__":

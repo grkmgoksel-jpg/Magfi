@@ -6,7 +6,7 @@ SET magfi.data_key = 'dev-only-data-key';
 \set ON_ERROR_STOP 1
 
 BEGIN;
-DO $$ DECLARE v_doc BIGINT; v_iban TEXT := 'TR330006100519786457841326'; v_room NUMERIC; BEGIN
+DO $$ DECLARE v_doc BIGINT; v_iban TEXT := 'TR330006100519786457841326'; v_room NUMERIC; v_wd BIGINT; BEGIN
   -- Önceki testlerden kalan çekimler varsa eşikten düşülür
   SELECT 1500 - COALESCE(sum(amount), 0) INTO v_room FROM withdrawal
    WHERE wallet_id = 2 AND status NOT IN ('CANCELLED','FAILED') AND created_at > now() - interval '30 days';
@@ -21,11 +21,15 @@ DO $$ DECLARE v_doc BIGINT; v_iban TEXT := 'TR330006100519786457841326'; v_room 
   ASSERT NOT fn_kyc_required(2, v_room - 1000) AND fn_kyc_required(2, v_room - 1000 + 0.01), '30 günlük toplam: 1000 + talep';
   RAISE NOTICE 'PASS 280-a eşik son 30 günün çekimleriyle hesaplanır (iptal ve eski çekim sayılmaz)';
 
-  UPDATE wallet SET available_balance = 0 WHERE wallet_id = 2;
+  UPDATE wallet SET available_balance = v_room WHERE wallet_id = 2;
+  v_wd := fn_withdrawal_request('T', 'w1', 2, v_room - 999, v_iban, 4);
+  ASSERT (SELECT status FROM withdrawal WHERE withdrawal_id = v_wd) = 'PENDING_APPROVAL' AND fn_withdrawal_block(v_wd) = 'KYC', 'KYC beklemeli';
+  ASSERT (SELECT available_balance FROM wallet WHERE wallet_id = 2) = 999, 'tutar bloke edilmeli';
+  UPDATE withdrawal SET two_factor_verified_at = now() WHERE withdrawal_id = v_wd;
   BEGIN
-    PERFORM fn_withdrawal_request('T', 'w1', 2, v_room - 999, v_iban, 4);
+    PERFORM fn_withdrawal_process(v_wd, 4);
     RAISE EXCEPTION 'beklenen MG037 gelmedi';
-  EXCEPTION WHEN SQLSTATE 'MG037' THEN RAISE NOTICE 'PASS 280-b eşik üstü çekim belge onaylanmadan → MG037 (bakiye denetiminden önce)';
+  EXCEPTION WHEN SQLSTATE 'MG037' THEN RAISE NOTICE 'PASS 280-b eşik üstü çekim bloke edilip Onay Bekliyor''da kalır, belge onaylanmadan işlenmez (MG037)';
   END;
 
   BEGIN
@@ -61,8 +65,11 @@ DO $$ DECLARE v_doc BIGINT; v_iban TEXT := 'TR330006100519786457841326'; v_room 
   ASSERT (SELECT count(*) FROM kyc_document WHERE crm_account_id = 4 AND status = 'ACCEPTED') = 2, 'iki belge ACCEPTED';
   ASSERT EXISTS (SELECT 1 FROM notification WHERE crm_account_id = 4 AND template_code = 'KYC_APPROVED'), 'onay bildirimi';
   ASSERT NOT fn_kyc_required(2, 100000), 'onaylı hesaba eşik uygulanmamalı';
+  ASSERT EXISTS (SELECT 1 FROM notification WHERE crm_account_id = 4 AND template_code = 'WITHDRAWAL_RELEASED'), 'bekleyen çekim için bildirim';
+  PERFORM fn_withdrawal_process(v_wd, 4);
+  ASSERT (SELECT status FROM withdrawal WHERE withdrawal_id = v_wd) = 'PROCESSING', 'onaydan sonra çekim sürer';
   BEGIN
-    PERFORM fn_withdrawal_request('T', 'w2', 2, 600, v_iban, 4);
+    PERFORM fn_withdrawal_request('T', 'w2', 2, 1600, v_iban, 4);
     RAISE EXCEPTION 'beklenen MG001 gelmedi';
   EXCEPTION WHEN SQLSTATE 'MG001' THEN NULL;
   END;

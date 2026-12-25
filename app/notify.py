@@ -49,6 +49,7 @@ TEMPLATES = {
     "DSR_REJECTED": "Kişisel veri başvurunuz reddedildi: {note}.",
     "SANCTIONS_MATCH": "Yaptırım listesi eşleşmesi: uyum vakası #{case} açıldı ({list}). Hesabın çekimleri inceleme bitene kadar bekletiliyor.",
     "WITHDRAWAL_HELD": "{amount} {currency} tutarındaki çekiminiz (#{withdrawal}) uyum incelemesine alındı. İnceleme bitince size haber vereceğiz.",
+    "WITHDRAWAL_KYC": "{amount} {currency} tutarındaki çekiminiz (#{withdrawal}) kimlik ve ikametgah belgelerinizin onayını bekliyor. Belgeleri Kimlik doğrulama sayfasından yükleyin.",
     "WITHDRAWAL_RELEASED": "Uyum incelemesi tamamlandı: {amount} {currency} tutarındaki çekiminize (#{withdrawal}) panelinizden devam edebilirsiniz.",
     "PAYOUT_RELEASED": "{community} topluluğundaki yayın için bekleyen {amount} {currency} hakedişiniz kullanılabilir bakiyenize geçti; artık çekebilirsiniz.",
     "PAYOUT_DISPUTED": "{community} topluluğundaki yayın için bekleyen hakedişinizden {amount} {currency} reklamverenin itirazıyla geri alındı.",

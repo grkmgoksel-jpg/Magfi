@@ -39,7 +39,7 @@ def dashboard(request: Request):
                            "AND f.transaction_type='PAYOUT' AND f.status='POSTED') AS posts FROM community cm WHERE owner_id=%s "
                            "AND (verification_status <> 'REJECTED' OR reviewed_at > now() - INTERVAL '30 days') ORDER BY title", (u["id"],))
     platforms = db.query("SELECT * FROM platform WHERE is_active ORDER BY platform_code")
-    withdrawals = db.query("SELECT w.*, fn_sanctions_blocked(w.withdrawal_id) AS sanctions_block "
+    withdrawals = db.query("SELECT w.*, fn_withdrawal_block(w.withdrawal_id) AS block "
                            "FROM withdrawal w JOIN wallet USING (wallet_id) WHERE wallet.crm_account_id=%s "
                            "ORDER BY w.created_at DESC LIMIT 10", (u["id"],))
     cur = wallets[0]["currency_code"] if wallets else "TRY"
@@ -284,9 +284,14 @@ def withdraw_request(request: Request, wallet_id: int = Form(...), amount: Decim
             cur.execute("SELECT fn_withdrawal_apply_quote(%s::bigint, %s::bigint, %s::bigint)", (wid, quote_id, u["id"]))
         # FR-36: çekim anında yaptırım taraması; eşleşme ya da taranamama çekimi Onay Bekliyor'a alır
         if sanctions.screen(cur, u["id"], "WITHDRAWAL", wid, u["id"]) != "CLEAR":
-            return wid, None, None, True
-        return (wid, *_issue_2fa(cur, u["id"], wid), False)
+            return wid, None, None, "SANCTIONS"
+        cur.execute("SELECT fn_withdrawal_block(%s::bigint) AS b", (wid,))
+        if cur.fetchone()["b"]:   # FR-35: tutar bloke, çekim kimlik belgelerinin onayını bekler
+            return wid, None, None, "KYC"
+        return (wid, *_issue_2fa(cur, u["id"], wid), None)
     wid, code, notif, held = db.run("withdrawal_request", work, u["id"], idem)
+    if held == "KYC":
+        return redirect("/topluluk/kimlik", "warning", "Çekim talebiniz alındı ve tutar bloke edildi (Onay bekliyor). Kimlik ve ikametgah belgeniz onaylanınca devam edebilirsiniz.")
     if held:
         return redirect("/topluluk", "warning", "Çekim talebiniz uyum incelemesine alındı (Onay bekliyor). İnceleme bitince size haber vereceğiz.")
     return _after_2fa_issue(u, wid, code, notif)
@@ -332,12 +337,14 @@ def _after_2fa_issue(u, wid, code, notif):
 
 @router.post("/cekim/{wid}/devam")
 def withdraw_resume(request: Request, wid: int):
-    """Uyum incelemesi biten (Onay bekliyor) çekime devam: gerekirse doğrulama kodu istenir."""
+    """Uyum incelemesi ya da kimlik onayı biten (Onay bekliyor) çekime devam: gerekirse doğrulama kodu istenir."""
     u = require(request, *ROLE)
-    w = db.one("SELECT w.status FROM withdrawal w JOIN wallet USING (wallet_id) WHERE w.withdrawal_id=%s AND wallet.crm_account_id=%s",
+    w = db.one("SELECT w.status, fn_withdrawal_block(w.withdrawal_id) AS block FROM withdrawal w JOIN wallet USING (wallet_id) WHERE w.withdrawal_id=%s AND wallet.crm_account_id=%s",
                (wid, u["id"]))
     if not w or w["status"] != "PENDING_APPROVAL":
         return redirect("/topluluk", "danger", "Çekim bulunamadı.")
+    if w["block"] == "KYC":
+        return redirect("/topluluk/kimlik", "warning", db.user_message("MG037"))
     code, notif = db.run("withdrawal_resume", lambda cur: _issue_2fa(cur, u["id"], wid), u["id"], str(wid))
     return _after_2fa_issue(u, wid, code, notif)
 

@@ -267,8 +267,17 @@ r = kyc_upload("IDENTITY", "kimlik.pdf", PDF)
 check("KYC: tek belge yüklenince inceleme başlamaz", "diğer belgeyi" in flash(r), flash(r))
 r = kyc_upload("ADDRESS", "ikametgah.png", PNG)
 check("KYC: iki belge yüklenince hesap incelemeye alınır", "incelemeye gönderildi" in flash(r), flash(r))
-r = own.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "999999", "account_no": hesap, "idem": uuid.uuid4().hex})
-check("KYC: belge onaylanmadan eşik üstü çekim → MG037", "ikametgah belgeniz onaylanmış olmalı" in flash(r), flash(r))
+# Eşik düşürülür ki demo bakiyesiyle aşılabilsin; test sonunda eski değerine döner
+def kyc_limit(amount):
+    return appdb.run("kyc_limit", lambda cur: cur.execute("""UPDATE kyc_withdrawal_threshold t SET amount = %s FROM (SELECT * FROM kyc_withdrawal_threshold
+        WHERE currency_code = 'TRY') o WHERE t.currency_code = 'TRY' RETURNING o.amount AS a""", (amount,)).fetchone()["a"], reason="Duman testi")
+old_limit = kyc_limit(1)
+r = own.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "25", "account_no": hesap, "idem": uuid.uuid4().hex})
+check("KYC: eşik üstü çekim alınır, belge onayını bekler (FR-35)", "Çekim talebiniz alındı" in flash(r) and "Kimlik belgesi bekleniyor" in own.get("/topluluk").text, flash(r))
+held = appdb.one("SELECT max(withdrawal_id) AS w FROM withdrawal WHERE status = 'PENDING_APPROVAL' AND kyc_required")["w"]
+r = own.post(f"/topluluk/cekim/{held}/devam")
+check("KYC: belge onaylanmadan çekime devam edilemez (MG037)", "ikametgah belgeniz onaylanmış olmalı" in flash(r), flash(r))
+kyc_limit(old_limit)
 admin = login("admin")
 me = re.search(r'text-truncate" dir="auto">([^<]+)</div>', own.get("/topluluk").text)[1]
 
@@ -296,6 +305,8 @@ check("KYC: karar verilmiş hesap yeniden onaylanamaz (MG039)", "incelenecek bel
 kyc_upload("IDENTITY", "kimlik.pdf", PDF)
 kyc_upload("ADDRESS", "ikametgah.pdf", PDF)
 r = admin.post(f"/yonetim/kimlik/{acct[1]}/karar", data={"approve": "1"})
+r2 = own.post(f"/topluluk/cekim/{held}/devam")
+check("KYC: onaydan sonra bekleyen çekim ödenir", "gönderildi" in flash(r2), flash(r2))
 check("KYC: yeniden yüklenen belgeler onaylanır", "onaylandı" in flash(r) and "Doğrulandı" in own.get("/topluluk/kimlik").text, flash(r))
 r = own.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "999999", "account_no": hesap, "idem": uuid.uuid4().hex})
 check("KYC onaylı: eşik kalkar, bakiyeden fazla çekim → MG001", "yetersiz" in flash(r).lower(), flash(r))
