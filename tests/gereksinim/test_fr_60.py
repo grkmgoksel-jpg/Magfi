@@ -4,7 +4,9 @@ Parametrik AML kuralları (yükleme–çekim döngüsü, çok hesaba çekim) iş
 
 Kullanım:  python tests/gereksinim/test_fr_60.py
 """
-from ortak import gap, IBAN, main, test
+from lxml import etree
+
+from ortak import IBAN, main, test
 from app.services import edoc  # noqa: E402
 
 
@@ -51,12 +53,20 @@ def _(db):
     assert q["status"] == "PENDING" and q["payload_enc"] and "MULTI_ACCOUNT" in db.val("SELECT fn_outbox_payload(%s)", q["queue_id"]), q
 
 
-@gap("şüpheli işlem bildirimi (STR) ve DAC7 yükünü dosyaya çeviren eklenti yok; kayıt kuyrukta bekler")
+@test("bildirim dosyası kişi, işlem ve gerekçeyle üretilir; sonucu finans göremez ve giremez")
 def _(db):
     _o, case = multi(db)
     db.run("SELECT fn_aml_case_review(%s, 'REPORT', 'Örüntü açıklanamadı, bildirildi', %s)", case["aml_case_id"], db.admin)
-    fmt = db.val("SELECT document_format FROM external_compliance_queue JOIN aml_case ON str_queue_id = queue_id WHERE aml_case_id = %s", case["aml_case_id"])
-    assert fmt in edoc.ADAPTERS, f"biçim: {fmt}"
+    q = db.row("SELECT q.* FROM external_compliance_queue q JOIN aml_case ON str_queue_id = queue_id WHERE aml_case_id = %s", case["aml_case_id"])
+    a = edoc.ADAPTERS[q["document_format"]]
+    doc = edoc.loads(db.val("SELECT fn_edocument_job(%s)::text", q["queue_id"]))
+    out = a.render(doc)
+    x = etree.fromstring(out)
+    assert not a.missing(doc) and not a.validate(out, doc), a.validate(out, doc)
+    assert len(x.findall(".//Transaction")) == 3 and x.findtext("Grounds") == "Örüntü açıklanamadı, bildirildi" and x.find(".//BankAccount") is not None, out
+    result = "SELECT fn_edocument_manual_result(%s, TRUE, 'MASAK-1', NULL, %s)"
+    db.fails("42501", result, q["queue_id"], db.finance)
+    assert db.val(result, q["queue_id"], db.staff("COMPLIANCE")) == "ACCEPTED"
 
 
 if __name__ == "__main__":

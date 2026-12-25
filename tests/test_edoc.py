@@ -69,7 +69,7 @@ DOCS = {"UBL-TR": invoice("TR", "TRY", [("VAT", "0.20", "200", "STANDARD")], "TR
 
 # ---------- Eklentiler ----------
 check("bütün ülke biçimlerinin eklentisi kendiliğinden bulunur (S8)",
-      set(edoc.ADAPTERS) == {"UBL-TR", "TR-MUHTASAR", "NFS-E", "RO-CIUS", "RO-SAFT", "ESF", "FATOORA"}, list(edoc.ADAPTERS))
+      set(edoc.ADAPTERS) == {"UBL-TR", "TR-MUHTASAR", "NFS-E", "RO-CIUS", "RO-SAFT", "ESF", "FATOORA", "STR-XML", "DAC7-XML"}, list(edoc.ADAPTERS))
 for code, d in DOCS.items():
     out, problems = edoc.build(code, copy.deepcopy(d))
     check(f"{code}: fatura üretilir ve denetimden geçer", out and not problems and b"MGF2026000000007" in out or code == "NFS-E" and out and not problems, problems)
@@ -110,9 +110,9 @@ def fake_query(sql, params=None, actor=None):
     if "unnest" in sql:
         return [{"queue_id": i, "target_system": q["service"], "document_format": q["format"]} for i, q in sorted(QUEUE.items())
                 if q["status"] == "PENDING" and q["format"] in params[0] and q["due"]]
-    if "document_hash" in sql:
-        QUEUE[params[1]]["hash"] = params[0]
-    elif "1 minute" in sql:
+    if "fn_outbox_document" in sql:
+        QUEUE[params[0]]["hash"] = params[1]
+    elif "fn_outbox_defer" in sql:
         QUEUE[params[0]]["due"] = False
     elif "fn_outbox_result" in sql:
         q = QUEUE[params[0]]

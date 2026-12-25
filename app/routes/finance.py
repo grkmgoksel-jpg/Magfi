@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from .. import db
 from ..access import can
-from ..services import edoc, fx_auto, fx_central, reminders, transfer, withholding
+from ..services import documents, edoc, fx_auto, fx_central, reminders, transfer, withholding
 from ..web import TXN_TR, monthly_chart, parse_amount, redirect, render, require_page
 
 log = logging.getLogger("magfi.finance")
@@ -256,7 +256,7 @@ def toggle_withholding(request: Request, oid: int, agent: str = Form(...), reaso
     """FR-33: Magfi o ülkede stopaj sorumlusu mu? Değişiklik denetim izine yazılır, yalnız sonraki ödemeleri etkiler."""
     u = require_page(request, "/finans/kurallar", write=True)
     db.run("withholding_agent", lambda cur: cur.execute(
-        "UPDATE entity_jurisdiction_obligation SET is_withholding_agent=%s WHERE obligation_id=%s", (agent == "1", oid)), u["id"], reason=reason)
+        "SELECT fn_withholding_agent_set(%s::bigint, %s::boolean, %s::bigint)", (oid, agent == "1", u["id"])), u["id"], reason=reason)
     return redirect("/finans/kurallar", "success", "Stopaj sorumluluğu güncellendi; yalnız sonraki ödemeleri etkiler.")
 
 
@@ -335,18 +335,16 @@ def add_tax_rule(request: Request, rule_code: str = Form(...), jurisdiction_id: 
     if borne_by_payer and kind != "WHT":   # FR-27
         return redirect("/finans/kurallar", "warning", "Yalnız stopaj (WHT) üstlenilebilir.")
 
+    fields = {"jurisdiction_id": jurisdiction_id, "tax_type": kind, "tax_class": tax_class, "customer_status": customer_status, "rate": rate / 100,
+              "liable_party": "CUSTOMER" if reason_code == "REVERSE_CHARGE" or (sale and kind == "WHT") else "MAGFI", "reason_code": reason_code,
+              "rounding_level": rounding_level, "place_of_supply_basis": place_of_supply_basis, "borne_by_payer": borne_by_payer,
+              "base_method": "PERIOD_REVENUE" if tax_class == "PERIODIC" and not profit else base_method, "threshold_amount": threshold,
+              "global_threshold_amount": world, "global_threshold_currency": global_currency.strip().upper()[:3] if world is not None else None,
+              "tax_point_basis": tax_point_basis, "entity_tax_regime": entity_tax_regime.strip().upper() or "ANY"}
+
     def work(cur):
-        cur.execute("SELECT COALESCE(max(version),0)+1 AS v FROM tax_rule WHERE rule_code=%s", (rule_code.strip().upper(),))
-        v = cur.fetchone()["v"]
-        cur.execute("""INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate,
-                         liable_party, reason_code, rounding_level, place_of_supply_basis, borne_by_payer, base_method,
-                         threshold_amount, global_threshold_amount, global_threshold_currency, tax_point_basis, entity_tax_regime, valid_period)
-                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s, daterange(%s, %s))""",
-                    (rule_code.strip().upper(), v, jurisdiction_id, kind, tax_class, customer_status,
-                     rate / 100, 'CUSTOMER' if reason_code == 'REVERSE_CHARGE' or (sale and kind == 'WHT') else 'MAGFI', reason_code, rounding_level,
-                     place_of_supply_basis, borne_by_payer, "PERIOD_REVENUE" if tax_class == "PERIODIC" and not profit else base_method,
-                     threshold, world, global_currency.strip().upper()[:3] if world is not None else None, tax_point_basis, entity_tax_regime.strip().upper() or "ANY", valid_from, valid_to or None))
-        return v
+        return cur.execute("SELECT fn_tax_rule_add(%s::text, %s::jsonb, %s::date, %s::date, %s::bigint) AS v",
+                           (rule_code.strip().upper(), json.dumps(fields, default=str), valid_from, valid_to or None, u["id"])).fetchone()["v"]
     v = db.run("tax_rule_add", work, u["id"], rule_code, reason=reason)
     if tax_class == "PERIODIC" and not profit and not threshold:
         return redirect("/finans/kurallar", "warning", f"{rule_code.upper()} kuralının {v}. sürümü eşiksiz eklendi; vergi ilk tutardan hesaplanır.")
@@ -366,7 +364,7 @@ def set_group_revenue(request: Request, year: int = Form(...), amount: str = For
 def end_tax_rule(request: Request, rid: int, end_date: dt.date = Form(...), reason: str = Form("")):
     u = require_page(request, "/finans/kurallar", write=True)
     db.run("tax_rule_end", lambda cur: cur.execute(
-        "UPDATE tax_rule SET valid_period = daterange(lower(valid_period), %s) WHERE tax_rule_id=%s", (end_date, rid)), u["id"], reason=reason)
+        "SELECT fn_tax_rule_end(%s::bigint, %s::date, %s::bigint)", (rid, end_date, u["id"])), u["id"], reason=reason)
     return redirect("/finans/kurallar", "success", "Kuralın geçerlilik sonu güncellendi.")
 
 
@@ -387,7 +385,7 @@ def add_commission(request: Request, segment: str = Form(...), rate: Decimal = F
 def end_commission(request: Request, rid: int, end_date: dt.date = Form(...), reason: str = Form("")):
     u = require_page(request, "/finans/kurallar", write=True)
     db.run("commission_end", lambda cur: cur.execute(
-        "UPDATE commission_rule SET valid_period = daterange(lower(valid_period), %s) WHERE commission_rule_id=%s", (end_date, rid)), u["id"], reason=reason)
+        "SELECT fn_commission_rule_end(%s::bigint, %s::date, %s::bigint)", (rid, end_date, u["id"])), u["id"], reason=reason)
     return redirect("/finans/kurallar", "success", "Kuralın geçerlilik sonu güncellendi.")
 
 
@@ -590,18 +588,30 @@ def wht_certificates(request: Request):
 
 
 @router.post("/stopaj")
-def wht_record(request: Request, owner: int = Form(...), month: str = Form(...), currency: str = Form(...),
-               document_ref: str = Form(""), received_on: str = Form("")):
+async def wht_record(request: Request, owner: int = Form(...), month: str = Form(...), currency: str = Form(...),
+               document_ref: str = Form(""), received_on: str = Form(""), file: UploadFile = File(None)):
     u = require_page(request, "/finans/stopaj", write=True)
+    doc = await documents.read(file)
     try:
         day = dt.date.fromisoformat(received_on) if received_on else dt.date.today()
         period = dt.date.fromisoformat(month)
     except ValueError:
         return redirect("/finans/stopaj", "warning", "Tarih geçersiz.")
-    n = db.run("wht_record", lambda cur: cur.execute("SELECT fn_wht_record_certificate(%s,%s,%s,%s,%s,%s) AS n",
-                                                      (owner, period, currency, document_ref[:100], day, u["id"])).fetchone()["n"],
-               u["id"], f"{owner}:{month}")
+
+    def work(cur):
+        n = cur.execute("SELECT fn_wht_record_certificate(%s,%s,%s,%s,%s,%s) AS n", (owner, period, currency, document_ref[:100], day, u["id"])).fetchone()["n"]
+        if doc:   # DR-27: belgenin dosyası şifreli saklanır, hesap sahibi indirebilir
+            cur.execute("SELECT fn_wht_file_set(%s::bigint, %s::date, %s::char(3), %s::text, %s::bigint, %s::bigint)",
+                        (owner, period, currency, document_ref[:100], documents.add(cur, owner, "WITHHOLDING", doc, u["id"]), u["id"]))
+        return n
+    n = db.run("wht_record", work, u["id"], f"{owner}:{month}")
     return redirect("/finans/stopaj", "success", f"Stopaj belgesi işlendi: {n} stopaj satırı belgelendi, sahibine bildirildi.")
+
+
+@router.get("/stopaj/dosya/{fid}")
+def wht_file(request: Request, fid: int):
+    u = require_page(request, "/finans/stopaj")
+    return documents.open_file(fid, u["id"]) or redirect("/finans/stopaj", "warning", "Belge bulunamadı.")
 
 
 @router.post("/stopaj/denetle")
@@ -635,7 +645,9 @@ def chargebacks(request: Request):
                           ORDER BY t.topup_id DESC LIMIT 40""")
     payout_holds = db.query("SELECT * FROM v_payout_hold WHERE status = 'HELD' ORDER BY release_at LIMIT 50")
     psp_fees = db.query("SELECT * FROM v_psp_fees ORDER BY month DESC, fee_type, currency_code LIMIT 24")
-    return render(request, "fin/chargebacks.html", rows=rows, holds=holds, topups=topups, payout_holds=payout_holds, psp_fees=psp_fees,
+    debts = db.query("""SELECT w.wallet_id, w.currency_code, w.receivable_balance, w.available_balance, c.display_name FROM wallet w JOIN crm_account c USING (crm_account_id)
+                         WHERE w.receivable_balance > 0 ORDER BY w.receivable_balance DESC LIMIT 100""")
+    return render(request, "fin/chargebacks.html", debts=debts, rows=rows, holds=holds, topups=topups, payout_holds=payout_holds, psp_fees=psp_fees,
                   dispute_reasons=DISPUTE_TR)
 
 
@@ -670,6 +682,19 @@ def payout_dispute(request: Request, hid: int, amount: str = Form(...), reason_c
     db.run("payout_dispute", lambda cur: cur.execute("SELECT fn_payout_dispute(%s, %s, %s, %s, %s)",
                                                       (hid, value, reason_code, reason[:300], u["id"])), u["id"], str(hid))
     return redirect("/finans/ters-ibraz", "warning", "İtiraz işlendi: tutar ters kayıtla kampanya emanetine döndü.")
+
+
+@router.post("/ters-ibraz/borc-sil")
+def debt_write_off(request: Request, wallet_id: int = Form(...), amount: str = Form(""), reason: str = Form(""), ticket: str = Form(""),
+                   checker: str = Form(""), checker_password: str = Form("")):
+    """FR-55: mahsup edilemeyen borç, ikinci kişinin onayıyla yeni bir kayıtla silinir."""
+    u = require_page(request, "/finans/ters-ibraz", write=True)
+    value = parse_amount(amount) if amount.strip() else None
+    approver = _checker(checker, checker_password)
+    entry = db.run("debt_write_off", lambda cur: cur.execute(
+        "SELECT fn_debt_write_off(%s::bigint, %s::numeric, %s::text, %s::text, %s::bigint, %s::bigint) AS id",
+        (wallet_id, value, reason[:300], ticket[:100], u["id"], approver)).fetchone()["id"], u["id"], str(wallet_id))
+    return redirect("/finans/ters-ibraz#debts", "success", f"Borç silindi; yevmiye kaydı #{entry}.")
 
 
 # ---------- Yevmiye (NFR-04 ters kayıt, FR-12, FR-55) ----------
@@ -720,15 +745,20 @@ def journal(request: Request, no: str = "", sayfa: str = "1"):
                   ENTRY_TR=ENTRY_TR)
 
 
+def _checker(login: str, password: str) -> int:
+    """Maker-checker onayı: ikinci kullanıcı kendi şifresiyle onaylar. "login" adı bilerek girişle aynıdır:
+    hatalı onay şifresi, girişteki 5 deneme kilidine (fn_login) sayılır."""
+    return db.run("login", lambda cur: cur.execute("SELECT crm_account_id FROM fn_login(%s, %s)", (login, password)).fetchone()["crm_account_id"],
+                  request_ref=login.strip().lower(), serializable=False)
+
+
 @router.post("/yevmiye/duzeltme")
 def journal_adjust(request: Request, debit_account: int = Form(...), credit_account: int = Form(...), amount: Decimal = Form(...),
                    reason: str = Form(""), ticket: str = Form(""), checker: str = Form(""), checker_password: str = Form(""),
                    idem: str = Form(...)):
     """Maker-checker: oturumdaki kullanıcı hazırlar, ikinci kullanıcı kendi şifresiyle onaylar."""
     u = require_page(request, "/finans/yevmiye", write=True)
-    # "login" adı bilerek aynı: hatalı onay şifresi, girişteki 5 deneme kilidine (fn_login) sayılır.
-    approver = db.run("login", lambda cur: cur.execute("SELECT crm_account_id FROM fn_login(%s, %s)", (checker, checker_password))
-                      .fetchone()["crm_account_id"], request_ref=checker.strip().lower(), serializable=False)
+    approver = _checker(checker, checker_password)
     entry = db.run("journal_adjustment", lambda cur: cur.execute(
         "CALL sp_create_manual_adjustment(%s::text, %s::bigint, %s::bigint, %s::numeric, %s::text, %s::text, %s::bigint, %s::bigint, NULL)",
         (idem, debit_account, credit_account, amount, reason, ticket, u["id"], approver)).fetchone()["p_entry_id"], u["id"], idem)
@@ -758,6 +788,10 @@ def journal_correct(request: Request, eid: int, amount: str = Form(""), reason: 
 
 
 # ---------- Mutabakat (DR-09) ve PSP ekstresi (FR-56, FR-66) ----------
+RECON_ACCOUNTS = {"FEE_EXPENSE": "Ücret gideri", "FEE_INCOME": "Ücret geliri", "ROUNDING": "Yuvarlama farkı", "WRITE_OFF": "Silinen alacak", "CASH": "Kasa / banka",
+                  "": "Kayıt atma (yinelenen ya da sonraki ekstrede gelecek)"}
+
+
 @router.get("/mutabakat", response_class=HTMLResponse)
 def recon(request: Request):
     require_page(request, "/finans/mutabakat")
@@ -772,7 +806,7 @@ def recon(request: Request):
                                 WHERE l.psp_statement_id = s.psp_statement_id GROUP BY 1) x) AS summary
                          FROM data_exchange_job j LEFT JOIN psp_statement s USING (data_exchange_job_id)
                         WHERE j.job_type='PSP_STATEMENT' ORDER BY j.data_exchange_job_id DESC LIMIT 5""")
-    return render(request, "fin/recon.html", data=data, jobs=jobs)
+    return render(request, "fin/recon.html", data=data, jobs=jobs, accounts=RECON_ACCOUNTS)
 
 
 @router.post("/mutabakat/ekstre")
@@ -784,6 +818,19 @@ async def upload_statement(request: Request, file: UploadFile = File(...)):
     j = db.one("SELECT ok_rows, error_rows FROM data_exchange_job WHERE data_exchange_job_id=%s", (job,))
     return redirect("/finans/mutabakat", "success" if j["error_rows"] == 0 else "warning",
                     f"Ekstre işlendi: {j['ok_rows']} satır karşılaştırıldı, {j['error_rows']} hatalı satır raporlandı.")
+
+
+@router.post("/mutabakat/fark")
+def recon_resolve(request: Request, statement_line: str = Form(""), ledger_line: str = Form(""), account: str = Form(""), reason: str = Form(""),
+                  ticket: str = Form(""), checker: str = Form(""), checker_password: str = Form("")):
+    """FR-56: fark, finans onayıyla düzeltme kaydına dönüşür ya da kayıt atılmadan kapatılır."""
+    u = require_page(request, "/finans/mutabakat", write=True)
+    ids = [int(x) if x.isdecimal() else None for x in (statement_line, ledger_line)]
+    approver = _checker(checker, checker_password)
+    entry = db.run("recon_resolve", lambda cur: cur.execute(
+        "SELECT fn_recon_resolve(%s::bigint, %s::bigint, %s::text, %s::text, %s::text, %s::bigint, %s::bigint) AS id",
+        (*ids, account or None, reason[:300], ticket[:100], u["id"], approver)).fetchone()["id"], u["id"], statement_line or ledger_line)
+    return redirect("/finans/mutabakat", "success", f"Fark düzeltme kaydı #{entry} ile kapatıldı." if entry else "Fark kayıt atılmadan kapatıldı.")
 
 
 @router.get("/mutabakat/ornek-ekstre.xlsx")
@@ -927,7 +974,36 @@ def reports(request: Request, r: str = "vergi", yil: str = None):
     return render(request, "fin/reports.html", reports=REPORTS, current=r, title=title, cols=cols,
                   rows=rows[:SCREEN_ROWS], truncated=len(rows) > SCREEN_ROWS, screen_rows=SCREEN_ROWS,
                   exports=exports, refreshed=refreshed, year=year,
+                  entities=db.query("SELECT legal_entity_id, legal_name FROM legal_entity WHERE is_active ORDER BY legal_entity_id") if r in ("sirketlerarasi", "tpkurallar") else [],
+                  currencies=db.query("SELECT currency_code FROM currency WHERE is_active ORDER BY 1") if r == "sirketlerarasi" else [],
+                  ic_services=IC_SERVICES, ic_methods=IC_METHODS, today=dt.date.today(),
                   yearly=r in YEAR_REPORTS, years=list(range(dt.date.today().year, 2022, -1)), dac7=dac7)
+
+
+IC_SERVICES = {"GROUP_SERVICE": "Grup içi hizmet", "FX_CONVERSION": "Kur dönüşümü", "CASH_TRANSFER": "Nakit transferi"}
+IC_METHODS = {"COST_PLUS": "Maliyet artı", "CUP": "Karşılaştırılabilir fiyat", "RESALE_PRICE": "Yeniden satış fiyatı", "TNMM": "İşleme dayalı net kâr marjı", "PROFIT_SPLIT": "Kâr bölüşümü"}
+
+
+@router.post("/raporlar/sirketlerarasi")
+def intercompany_post(request: Request, provider: int = Form(...), recipient: int = Form(...), service: str = Form(...), base: str = Form(...),
+                      currency: str = Form(...), date: dt.date = Form(...), description: str = Form(""), idem: str = Form(...)):
+    """FR-62: işlem iki tüzel kişiliğin defterine birlikte, geçerli transfer fiyat kuralıyla yazılır."""
+    u = require_page(request, "/finans/raporlar", write=True)
+    txn = db.run("intercompany_post", lambda cur: cur.execute(
+        "SELECT fn_intercompany_post(%s::text, %s::bigint, %s::bigint, %s::text, %s::numeric, %s::char(3), %s::date, %s::text, %s::bigint) AS t",
+        (idem[:100], provider, recipient, service, parse_amount(base), currency.strip().upper()[:3], date, description[:300], u["id"])).fetchone()["t"], u["id"], idem[:100])
+    return redirect("/finans/raporlar?r=sirketlerarasi", "success", f"Şirketler arası işlem #{txn} iki tüzel kişiliğin defterine yazıldı.")
+
+
+@router.post("/raporlar/tpkurallar")
+def tp_rule_add(request: Request, rule_code: str = Form(...), provider: int = Form(...), recipient: int = Form(...), service: str = Form(...), method: str = Form(...),
+                rate: Decimal = Form(...), valid_from: dt.date = Form(...), documentation: str = Form(...), reason: str = Form("")):
+    """FR-62: transfer fiyat kuralının yeni sürümü; eski işlemler kendi sürümüyle kalır."""
+    u = require_page(request, "/finans/raporlar", write=True)
+    db.run("tp_rule_add", lambda cur: cur.execute(
+        "SELECT fn_tp_rule_add(%s::text, %s::bigint, %s::bigint, %s::text, %s::text, %s::numeric, %s::date, %s::text, %s::bigint)",
+        (rule_code.strip().upper()[:40], provider, recipient, service, method, rate / 100, valid_from, documentation[:300], u["id"])), u["id"], reason=reason or documentation)
+    return redirect("/finans/raporlar?r=tpkurallar", "success", "Transfer fiyatlandırma kuralı eklendi; sonraki işlemleri etkiler.")
 
 
 @router.post("/raporlar/dac7/kapsam")
@@ -966,15 +1042,14 @@ def _build_export(export_id: int, account: int, r: str, year: int = None):
                 for row in _report_rows(r, year)]
         data = transfer.to_xlsx(title, cols, rows)
         with db.tx(account) as cur:
-            cur.execute("UPDATE report_export SET status='READY', content=%s, row_count=%s, ready_at=now() WHERE report_export_id=%s",
-                        (data, len(rows), export_id))
+            cur.execute("SELECT fn_report_export_finish(%s::bigint, %s::bytea, %s::int, NULL)", (export_id, data, len(rows)))
             cur.execute("SELECT fn_notify(%s, 'EXPORT_READY', %s::jsonb, 'REPORT_EXPORT', %s)",
                         (account, json.dumps({"title": title, "rows": len(rows)}), export_id))
         transfer.log_export("REPORT_XLSX", f"{r}.xlsx", len(rows), account)
     except Exception as e:  # noqa: BLE001 — hata kayda geçer, kullanıcı listede görür
         log.exception("rapor hazırlanamadı")
         with db.tx(account) as cur:
-            cur.execute("UPDATE report_export SET status='FAILED', error=%s WHERE report_export_id=%s", (str(e)[:300], export_id))
+            cur.execute("SELECT fn_report_export_finish(%s::bigint, NULL, NULL, %s::text)", (export_id, str(e)[:300] or "?"))
 
 
 @router.post("/raporlar/{r}/hazirla")
@@ -983,7 +1058,7 @@ def report_prepare(request: Request, r: str, yil: str = Form(None)):
     if r not in REPORTS:
         return redirect("/finans/raporlar", "warning", "Rapor bulunamadı.")
     year = _report_year(yil)
-    export_id = db.one("INSERT INTO report_export (crm_account_id, report_code, title) VALUES (%s,%s,%s) RETURNING report_export_id",
+    export_id = db.one("SELECT fn_report_export_start(%s::bigint, %s::text, %s::text) AS report_export_id",
                        (u["id"], r, _report_title(r, year)), actor=u["id"])["report_export_id"]
     threading.Thread(target=_build_export, args=(export_id, u["id"], r, year), daemon=True, name=f"export-{export_id}").start()
     back = f"/finans/raporlar?r={r}" + (f"&yil={year}" if r in YEAR_REPORTS else "")
@@ -1029,13 +1104,32 @@ def outbox(request: Request):
                          LEFT JOIN invoice i ON i.invoice_id = CASE q.reference_type WHEN 'INVOICE' THEN q.reference_id
                                                                                      WHEN 'CREDIT_NOTE' THEN cn.original_invoice_id END
                          LEFT JOIN tax_declaration d ON q.reference_type = 'TAX_DECLARATION' AND d.tax_declaration_id = q.reference_id
-                         LEFT JOIN crm_account c ON c.crm_account_id = i.counterparty_id ORDER BY q.queue_id DESC LIMIT 100""")
+                         LEFT JOIN crm_account c ON c.crm_account_id = i.counterparty_id
+                        WHERE q.target_system <> 'STR' ORDER BY q.queue_id DESC LIMIT 100""")
     formats = db.query("SELECT f.*, j.name AS country FROM edocument_format f JOIN jurisdiction j ON j.iso_country_code = f.country_code "
-                       "AND j.level = 'COUNTRY' ORDER BY j.name, f.kind, f.format_code")
+                       "AND j.level = 'COUNTRY' WHERE f.kind IN ('INVOICE','WITHHOLDING','LEDGER') ORDER BY j.name, f.kind, f.format_code")
     entities = db.query("SELECT legal_entity_id, legal_name FROM legal_entity WHERE is_active ORDER BY legal_entity_id")
     last_month = dt.date.today().replace(day=1) - dt.timedelta(days=1)
-    return render(request, "fin/outbox.html", rows=rows, formats=formats, entities=entities, month=last_month.strftime("%Y-%m"),
+    owner_invoices = db.query("""SELECT i.*, c.display_name FROM invoice i JOIN crm_account c ON c.crm_account_id = i.counterparty_id
+                                  WHERE i.direction = 'ISSUED_BY_COUNTERPARTY' ORDER BY i.invoice_id DESC LIMIT 50""")
+    invoice_due = db.query("""SELECT owner, currency_code, count(*) AS n, sum(amount) AS amount, min(due_date) AS since FROM v_owner_invoice_due
+                               GROUP BY 1, 2 ORDER BY min(due_date) LIMIT 50""")
+    return render(request, "fin/outbox.html", owner_invoices=owner_invoices, invoice_due=invoice_due, rows=rows, formats=formats, entities=entities, month=last_month.strftime("%Y-%m"),
                   adapters=edoc.ADAPTERS)
+
+
+@router.get("/e-belge/sahip-faturasi/{fid}")
+def owner_invoice_file(request: Request, fid: int):
+    u = require_page(request, "/finans/e-belge")
+    return documents.open_file(fid, u["id"]) or redirect("/finans/e-belge", "warning", "Belge bulunamadı.")
+
+
+@router.post("/e-belge/sahip-faturasi/{iid}/iptal")
+def owner_invoice_cancel(request: Request, iid: int, reason: str = Form("")):
+    """FR-48: hatalı girilen sahip faturası gerekçeyle iptal edilir; ödemeler yeniden fatura bekler."""
+    u = require_page(request, "/finans/e-belge", write=True)
+    db.run("owner_invoice_cancel", lambda cur: cur.execute("SELECT fn_owner_invoice_cancel(%s::bigint, %s::text, %s::bigint)", (iid, reason[:300], u["id"])), u["id"], str(iid))
+    return redirect("/finans/e-belge#owner-invoices", "info", "Fatura kaydı iptal edildi; ödemeler yeniden fatura bekliyor.")
 
 
 def _month(text: str) -> dt.date:
@@ -1056,7 +1150,7 @@ def edocument_download(request: Request, bicim: str, kisilik: int, ay: str):
     """Beyana hazır veri (FR-41): yükümlülük olmasa da indirilir. Beyan tek dosyadır; belge biçimleri ZIP içinde ayrı dosyalardır."""
     u = require_page(request, "/finans/e-belge")
     adapter, month = edoc.ADAPTERS.get(bicim), _month(ay)
-    if not adapter:
+    if not adapter or adapter.kind in ("STR", "DAC7"):
         return redirect("/finans/e-belge", "warning", "Bu biçimin eklentisi yok; belgeler kuyrukta bekler.")
     if adapter.kind != "INVOICE":
         out, problems = edoc.build(bicim, edoc.declaration(bicim, kisilik, month))
@@ -1100,7 +1194,7 @@ def declaration_enqueue(request: Request, bicim: str = Form(...), kisilik: int =
 def queue_file(request: Request, qid: int):
     """Kuyruktaki kaydın dosyası, kayıttaki yükten yeniden üretilir."""
     u = require_page(request, "/finans/e-belge")
-    q = db.one("SELECT document_format FROM external_compliance_queue WHERE queue_id = %s", (qid,))
+    q = db.one("SELECT document_format FROM external_compliance_queue WHERE queue_id = %s AND target_system <> 'STR'", (qid,))
     if not q or q["document_format"] not in edoc.ADAPTERS:
         return redirect("/finans/e-belge", "warning", "Bu biçimin eklentisi yok; belgeler kuyrukta bekler.")
     out, problems = edoc.build(q["document_format"], edoc.job(qid))

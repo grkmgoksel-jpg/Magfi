@@ -6,6 +6,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from .. import db
 from ..config import settings
+from ..services import documents, edoc, transfer
 from ..web import parse_amount, redirect, render, require_page
 
 router = APIRouter(prefix="/yonetim")
@@ -54,9 +55,11 @@ def aml_cases(request: Request):
                               jsonb_array_length(COALESCE(a.details -> 'held_withdrawals', '[]')) AS held,
                               (a.details ->> 'withdrawn')::numeric AS withdrawn, (a.details ->> 'inflow')::numeric AS inflow,
                               a.details ->> 'currency' AS cycle_currency, a.details ->> 'accounts' AS bank_accounts,
-                              (SELECT count(*) FROM topup t WHERE t.hold_case_id = a.aml_case_id AND t.status = 'ON_HOLD') AS held_topups
+                              (SELECT count(*) FROM topup t WHERE t.hold_case_id = a.aml_case_id AND t.status = 'ON_HOLD') AS held_topups,
+                              q.status AS str_status, q.external_ref AS str_ref, q.prepared_at IS NOT NULL AS str_ready
                          FROM aml_case a JOIN crm_account c USING (crm_account_id)
                          LEFT JOIN crm_account r ON r.crm_account_id = a.reviewed_by
+                         LEFT JOIN external_compliance_queue q ON q.queue_id = a.str_queue_id
                         ORDER BY (a.status IN ('OPEN','UNDER_REVIEW')) DESC, a.opened_at DESC LIMIT 100""")
     lists = db.query("""SELECT provider, version, published_at, seen_at, rescreened_at, rescreened_count
                           FROM sanctions_list_version ORDER BY seen_at DESC LIMIT 3""")
@@ -89,6 +92,31 @@ def aml_case_review(request: Request, cid: int, action: str = Form(...), note: s
     return redirect("/yonetim/supheli", "danger" if action == "REPORT" else "success", msg)
 
 
+@router.get("/supheli/{cid}/bildirim.xml")
+def aml_report_file(request: Request, cid: int):
+    """FR-60: mali istihbarat birimine verilecek dosya. Kişisel veri içerir ve gizlidir; yalnız uyum ekibi ve yönetici indirir."""
+    u = require_page(request, "/yonetim/supheli", write=True)
+    r = db.one("SELECT str_queue_id AS q FROM aml_case WHERE aml_case_id = %s", (cid,))
+    if not r or not r["q"]:
+        return redirect("/yonetim/supheli", "warning", "Bu vaka için bildirim yok.")
+    out, problems = edoc.build("STR-XML", edoc.job(r["q"]))
+    if not out or problems:
+        return redirect("/yonetim/supheli", "warning", problems[0])
+    transfer.log_export("EDOCUMENT", f"STR_{cid}.xml", 1, u["id"])
+    return Response(out, media_type="application/xml", headers={"Content-Disposition": f"attachment; filename=STR_{cid}.xml", "Cache-Control": "no-store"})
+
+
+@router.post("/supheli/{cid}/bildirim")
+def aml_report_result(request: Request, cid: int, result: str = Form(...), value: str = Form(...)):
+    """Kuruma elle verilen bildirimin sonucu (canlı kullanım)."""
+    u = require_page(request, "/yonetim/supheli", write=True)
+    ok = result == "ok"
+    db.run("edocument_result", lambda cur: cur.execute(
+        "SELECT fn_edocument_manual_result((SELECT str_queue_id FROM aml_case WHERE aml_case_id = %s), %s::boolean, %s::text, %s::text, %s::bigint)",
+        (cid, ok, value if ok else None, None if ok else value, u["id"])), u["id"], str(cid))
+    return redirect("/yonetim/supheli", "success" if ok else "warning", "Bildirimin sonucu kaydedildi.")
+
+
 # ---------- Kimlik onayı (FR-35) ----------
 @router.get("/kimlik", response_class=HTMLResponse)
 def kyc_queue(request: Request):
@@ -104,7 +132,11 @@ def kyc_queue(request: Request):
                            JOIN crm_account c ON c.crm_account_id = h.crm_account_id
                            LEFT JOIN crm_account r ON r.crm_account_id = h.changed_by
                           WHERE h.new_status IN ('VERIFIED','REJECTED') ORDER BY h.changed_at DESC LIMIT 15""")
-    return render(request, "admin/kyc.html", pending=pending, docs=docs, recent=recent)
+    residency = db.query("""SELECT r.residency_certificate_id, r.document_ref, r.document_file_id, lower(r.valid_period) AS valid_from, upper(r.valid_period) - 1 AS valid_to,
+                                   j.iso_country_code, c.display_name, c.crm_account_id FROM residency_certificate r
+                              JOIN jurisdiction j ON j.jurisdiction_id = r.country_id JOIN crm_account c USING (crm_account_id)
+                             WHERE r.review_status = 'PENDING' ORDER BY r.residency_certificate_id LIMIT 50""")
+    return render(request, "admin/kyc.html", residency=residency, pending=pending, docs=docs, recent=recent)
 
 
 @router.get("/kimlik/belge/{did}")
@@ -114,10 +146,23 @@ def kyc_document(request: Request, did: int):
                     FROM kyc_document WHERE kyc_document_id=%s""", (did,), actor=u["id"])
     if d is None:
         return redirect("/yonetim/kimlik", "warning", "Belge bulunamadı.")
-    ext = {"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png"}[d["mime_type"]]
-    return Response(bytes(d["content"]), media_type=d["mime_type"],
-                    headers={"Content-Disposition": f'inline; filename="kyc-{did}.{ext}"', "Cache-Control": "no-store",
-                             "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; img-src 'self'"})
+    return documents.response(f"kyc-{did}", d["mime_type"], bytes(d["content"]))
+
+
+@router.get("/kimlik/dosya/{fid}")
+def document_file(request: Request, fid: int):
+    u = require_page(request, "/yonetim/kimlik")
+    return documents.open_file(fid, u["id"]) or redirect("/yonetim/kimlik", "warning", "Belge bulunamadı.")
+
+
+@router.post("/kimlik/mukimlik/{cid}/karar")
+def residency_review(request: Request, cid: int, approve: str = Form(...), note: str = Form("")):
+    """FR-30: mukimlik belgesi onaylanınca anlaşma (DTT) oranı uygulanır."""
+    u = require_page(request, "/yonetim/kimlik", write=True)
+    ok = approve == "1"
+    db.run("residency_review", lambda cur: cur.execute("SELECT fn_residency_review(%s::bigint, %s::boolean, %s::text, %s::bigint)", (cid, ok, note[:300], u["id"])), u["id"], str(cid))
+    return redirect("/yonetim/kimlik#residency", "success" if ok else "info",
+                    "Mukimlik belgesi onaylandı; sonraki ödemelerde anlaşma oranı uygulanır." if ok else "Belge reddedildi; kullanıcıya gerekçe bildirildi.")
 
 
 @router.post("/kimlik/{acct}/karar")
@@ -310,13 +355,16 @@ def errors(request: Request):
     history = db.query("SELECT * FROM alarm ORDER BY alarm_id DESC LIMIT 20")
     breakers = db.query("SELECT * FROM v_breaker_status ORDER BY (state = 'CLOSED'), service_code")
     return render(request, "admin/errors.html", rows=rows, summary=summary, codes=codes, alarms=alarms, history=history,
-                  metric_tr=METRIC_TR, breakers=breakers)
+                  metric_tr=METRIC_TR, breakers=breakers, operation_tr=OPERATION_TR,
+                  latency=db.query("SELECT * FROM v_operation_latency ORDER BY operation"))
 
 
 # NFR-13: ölçüt adları ve birimleri
 METRIC_TR = {"OUTBOX_PENDING": ("Outbox birikimi", "kayıt"), "NOTIFY_LAG": ("Bildirim gecikmesi", "dakika"),
              "ERROR_RATE": ("Sistem hatası", "adet"), "FX_RATE_AGE": ("Son kur çekimi", "dakika"),
-             "RECON_ROWS": ("Mutabakat sapması", "satır"), "BREAKER_OPEN": ("Açık devre kesici", "servis")}
+             "RECON_ROWS": ("Mutabakat sapması", "satır"), "BREAKER_OPEN": ("Açık devre kesici", "servis"),
+             "LATENCY_P95": ("Kritik işlem süresi (p95)", "ms")}
+OPERATION_TR = {"TOPUP": "Yükleme", "SPEND": "Harcama", "WITHDRAWAL": "Çekim"}
 
 
 @router.post("/hatalar/devre/{service}")
@@ -333,8 +381,8 @@ def alarm_threshold(request: Request, metric: str, threshold: Decimal = Form(...
     """NFR-13: eşik veridir; değişiklik denetim izine yazılır."""
     u = require_page(request, "/yonetim/hatalar", write=True)
     db.run("alarm_threshold", lambda cur: cur.execute(
-        "UPDATE alarm_threshold SET threshold=%s, window_minutes=%s, is_active=%s WHERE metric_code=%s",
-        (threshold, window, active == "1", metric)), u["id"], reason=reason)
+        "SELECT fn_alarm_threshold_set(%s::text, %s::numeric, %s::int, %s::boolean, %s::bigint)",
+        (metric, threshold, window, active == "1", u["id"])), u["id"], reason=reason)
     return redirect("/yonetim/hatalar", "success", "Eşik güncellendi; değişiklik denetim izine yazıldı.")
 
 

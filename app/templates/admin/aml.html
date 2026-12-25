@@ -49,7 +49,11 @@
           {% if a.status == 'OPEN' %}<button name="action" value="REVIEW" class="btn btn-sm btn-outline-secondary" formnovalidate>İncelemeye al</button>{% endif %}
           <input name="note" class="form-control form-control-sm" style="max-width:12rem" placeholder="Karar gerekçesi" aria-label="Karar gerekçesi" maxlength="500">
           <button name="action" value="CLOSE" class="btn btn-sm btn-success">Sorun yok, kapat</button>
-          <button name="action" value="REPORT" class="btn btn-sm btn-danger">Bildir (STR)</button></form>{% endif %}</td></tr>
+          <button name="action" value="REPORT" class="btn btn-sm btn-danger">Bildir (STR)</button></form>{% elif a.str_queue_id %}<div class="small text-nowrap">{{ badge(a.str_status)|safe }} <bdi dir="auto">{{ a.str_ref or '' }}</bdi>
+        {% if can_write %}<a class="btn btn-sm btn-outline-secondary" href="/yonetim/supheli/{{ a.aml_case_id }}/bildirim.xml"><i class="bi bi-filetype-xml"></i> Bildirim dosyası</a>{% endif %}</div>
+        {% if can_write and settings.live_mode and a.str_status == 'PENDING' and a.str_ready %}<form method="post" action="/yonetim/supheli/{{ a.aml_case_id }}/bildirim" class="input-group input-group-sm mt-1">
+          <input name="value" class="form-control" maxlength="200" placeholder="Kabul no ya da ret gerekçesi" aria-label="Kabul no ya da ret gerekçesi" required>
+          <button name="result" value="ok" class="btn btn-success">Kabul</button><button name="result" value="fail" class="btn btn-outline-danger">Ret</button></form>{% endif %}{% endif %}</td></tr>
     {% else %}{% with cols=7, icon='bi-shield-check', text='Şüpheli işlem yok', hint='Kural tetiklenince vakalar burada görünür.', href='', action='' %}{% include "_empty.html" %}{% endwith %}{% endfor %}
   </tbody></table></div>
 </div></div>

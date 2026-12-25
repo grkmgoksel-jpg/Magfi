@@ -4,7 +4,7 @@ Reklamveren bütçesini, sahip kazanç/kesinti/çekimini, yönetici ve finans ge
 
 Kullanım:  python tests/gereksinim/test_fr_39.py
 """
-from ortak import gap, main, test
+from ortak import main, test
 from app import access  # noqa: E402
 
 
@@ -28,9 +28,9 @@ def _(db):
     assert db.val("SELECT count(*) FROM v_tax_totals WHERE iso_country_code = 'TR' AND tax_type = 'WHT'") == 1
 
 
-@gap("reklamverenin 'Faturalar' ekranı yok (v3.0 Tablo 4.1)")
+@test("reklamverenin faturalar ekranı var; topluluk sahibine kapalıdır")
 def _():
-    assert any(p.path.startswith("/reklamveren") and "fatura" in p.path for p in access.PAGES), "menüde faturalar sayfası yok"
+    assert access.can("ADVERTISER", "/reklamveren/faturalar") and not access.can("COMMUNITY_OWNER", "/reklamveren/faturalar")
 
 
 if __name__ == "__main__":

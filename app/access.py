@@ -24,6 +24,7 @@ PAGES = (
     Page("/reklamveren/bakiye-yukle", "Bakiye yükle", "wallet2", (ADV,), (ADV,), ("/reklamveren/odeme",)),
     Page("/reklamveren/kampanyalar", "Kampanyalar", "megaphone", (ADV,), (ADV,)),
     Page("/reklamveren/islemler", "İşlemler", "receipt", (ADV,), (ADV,)),
+    Page("/reklamveren/faturalar", "Faturalar", "file-earmark-text", (ADV,)),   # FR-39
 
     Page("/topluluk", "Özet", "grid", (OWN,), (OWN,)),
     Page("/topluluk/cekim", "Para çek", "bank", (OWN,), (OWN,)),

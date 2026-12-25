@@ -23,6 +23,12 @@
   </tbody></table></details>{% endif %}
   <p class="small text-muted mb-0 mt-2">Bu günlük denetim izinden ayrı tutulur; iletilerdeki IBAN, kart, e-posta, telefon ve kimlik numaraları yazılırken maskelenir.</p>
 </div></div>
+{% if latency %}<div class="card mb-4" id="latency"><div class="card-body">
+  <h5 class="card-title">Kritik işlem süreleri <span class="card-sub">son 24 saat</span></h5>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>İşlem</th><th class="text-end">Adet</th><th class="text-end">Ortanca</th><th class="text-end">p95</th><th class="text-end">En uzun</th><th class="text-end">Hatalı</th></tr></thead><tbody>
+  {% for l in latency %}<tr class="latency-row"><td>{{ operation_tr[l.operation] }}</td><td class="text-end num">{{ l.samples }}</td><td class="text-end num">{{ l.p50_ms }} ms</td><td class="text-end num">{{ l.p95_ms }} ms</td><td class="text-end num">{{ l.max_ms }} ms</td><td class="text-end num">{{ l.failed }}</td></tr>{% endfor %}
+  </tbody></table></div>
+</div></div>{% endif %}
 <div class="card mb-4" id="breakers"><div class="card-body">
   <h5 class="card-title">Dış servisler <span class="card-sub">ardışık hatalarda devre açılır, servis bekleme süresince çağrılmaz; harcamalar beklemeden sürer, bekleyen gönderimler üstel aralıklarla yeniden denenir</span></h5>
   <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Servis</th><th>Durum</th><th class="text-end">Ardışık hata</th><th class="text-end">Bekleyen</th><th>Son başarılı</th><th>Son hata</th><th></th></tr></thead><tbody>

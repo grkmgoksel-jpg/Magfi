@@ -4,7 +4,8 @@ Gecikme, hata oranı, outbox birikmesi, kur kesintisi ve mutabakat sapması öl�
 
 Kullanım:  python tests/gereksinim/test_nfr_13.py
 """
-from ortak import gap, IBAN, main, test
+from ortak import IBAN, main, test
+from app import db as app_db  # noqa: E402
 
 
 def metric(db, code, window=0):
@@ -40,17 +41,39 @@ def _(db):
     assert db.val("SELECT count(*) FROM audit_log") == before
 
 
-@gap("kritik işlemlerin (yükleme, harcama, çekim) süresi ölçülmüyor, gecikme alarmı yok")
+@test("kritik işlemlerin süresi ölçülür; p95 3 saniyeyi aşınca alarm açılır")
 def _(db):
-    codes = [r["metric_code"] for r in db.rows("SELECT metric_code FROM alarm_threshold")]
-    assert any(w in c for c in codes for w in ("LATENCY", "DURATION", "P95")), codes
+    assert db.val("SELECT threshold FROM alarm_threshold WHERE metric_code = 'LATENCY_P95'") == 3000
+    record = "SELECT fn_operation_record(%s::text[], %s::int[], %s::boolean[])"
+    db.run("DELETE FROM operation_sample")
+    db.run(record, ["TOPUP"] * 20 + ["WITHDRAWAL"], [100] * 20 + [900], [True] * 21)
+    assert metric(db, "LATENCY_P95", 60) == 900
+    db.run("UPDATE alarm_threshold SET is_active = (metric_code = 'LATENCY_P95') WHERE metric_code IS NOT NULL")
+    assert db.val("SELECT fn_alarm_check()") == 0
+    db.run(record, ["SPEND"] * 5, [5000] * 5, [True] * 5)
+    assert db.val("SELECT fn_alarm_check()") == 1
 
 
-@gap("mutabakat alarmı outbox ve PSP farklarını saymıyor")
+@test("uygulama yükleme, harcama ve çekimin süresini kendisi ölçer")
+def _():
+    seen, original = [], (app_db._run, app_db._sample)
+    app_db._run, app_db._sample = (lambda *a: "ok"), (lambda op, s, ok: seen.append((op, ok)))
+    try:
+        for name in ("topup_create", "campaign_payout", "withdrawal_request", "wht_record"):
+            assert app_db.run(name, None) == "ok"
+    finally:
+        app_db._run, app_db._sample = original
+    assert seen == [("TOPUP", True), ("SPEND", True), ("WITHDRAWAL", True)], seen
+
+
+@test("mutabakat ölçütü outbox ve ekstre farklarını da sayar")
 def _(db):
+    before = metric(db, "RECON_ROWS")
     db.run("INSERT INTO external_compliance_queue (target_system, reference_type, reference_id, payload_hash, residency_region, status) "
            "VALUES ('NFSE', 'TEST', 1, repeat('a', 64), 'BR', 'MANUAL_REVIEW')")
-    assert db.val("SELECT count(*) FROM v_recon_outbox") >= 1 and metric(db, "RECON_ROWS") >= 1, "v_recon_outbox dolu, ölçüt 0"
+    s = db.val("INSERT INTO psp_statement (psp_code, file_name, file_hash, statement_date, currency_code) VALUES ('T', 'a.csv', repeat('d', 64), current_date, 'JPY') RETURNING psp_statement_id")
+    assert db.val("SELECT fn_psp_statement_line_add(%s, 1, 'PSP-YOK', 10, 'JPY', current_date)", s) == "MISSING_IN_LEDGER"
+    assert metric(db, "RECON_ROWS") == before + 2
 
 
 if __name__ == "__main__":

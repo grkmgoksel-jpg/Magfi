@@ -26,6 +26,33 @@
       <button class="btn btn-sm btn-primary"><i class="bi bi-send"></i> DAC7'ye gönder</button></form>{% endif %}
   </div>{% endif %}
 </div></div>{% endif %}
+{% if can_write and current == 'sirketlerarasi' %}<div class="card mb-3" id="intercompany-form"><div class="card-body">
+  <h5 class="card-title">Şirketler arası işlem gir</h5>
+  {% if entities|length < 2 %}<p class="small text-muted mb-0">Şirketler arası işlem için en az iki aktif tüzel kişilik gerekir.</p>{% else %}
+  <form method="post" action="/finans/raporlar/sirketlerarasi" class="row g-2 align-items-end"><input type="hidden" name="idem" value="{{ new_key() }}">
+    <div class="col-md-3"><label class="form-label small" for="ic-provider">Veren tüzel kişilik</label><select id="ic-provider" name="provider" class="form-select form-select-sm">{% for e in entities %}<option value="{{ e.legal_entity_id }}">{{ e.legal_name }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label small" for="ic-recipient">Alan tüzel kişilik</label><select id="ic-recipient" name="recipient" class="form-select form-select-sm">{% for e in entities|reverse %}<option value="{{ e.legal_entity_id }}">{{ e.legal_name }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label small" for="ic-service">Hizmet türü</label><select id="ic-service" name="service" class="form-select form-select-sm">{% for k, v in ic_services.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label small" for="ic-base">Matrah</label><input id="ic-base" name="base" class="form-control form-control-sm" inputmode="decimal" required></div>
+    <div class="col-md-2"><label class="form-label small" for="ic-cur">Para birimi</label><select id="ic-cur" name="currency" class="form-select form-select-sm">{% for c in currencies %}<option {{ 'selected' if c.currency_code == 'EUR' }}>{{ c.currency_code }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label small" for="ic-date">Tarih</label><input id="ic-date" name="date" type="date" class="form-control form-control-sm" value="{{ today }}" max="{{ today }}" required></div>
+    <div class="col-md-5"><label class="form-label small" for="ic-desc">Açıklama</label><input id="ic-desc" name="description" class="form-control form-control-sm" maxlength="300"></div>
+    <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">Kaydet</button></div></form>
+  <p class="small text-muted mt-2 mb-0">Tutar, tarihte geçerli transfer fiyat kuralının oranıyla hesaplanır ve iki tarafın defterine birlikte yazılır.</p>{% endif %}
+</div></div>{% endif %}
+{% if can_write and current == 'tpkurallar' and entities|length > 1 %}<div class="card mb-3" id="tp-rule-form"><div class="card-body">
+  <h5 class="card-title">Kural ya da yeni sürüm ekle</h5>
+  <form method="post" action="/finans/raporlar/tpkurallar" class="row g-2 align-items-end">
+    <div class="col-md-2"><label class="form-label small" for="tp-code">Kural kodu</label><input id="tp-code" name="rule_code" class="form-control form-control-sm" maxlength="40" placeholder="TP-HIZMET" required></div>
+    <div class="col-md-3"><label class="form-label small" for="ic-provider">Veren tüzel kişilik</label><select id="ic-provider" name="provider" class="form-select form-select-sm">{% for e in entities %}<option value="{{ e.legal_entity_id }}">{{ e.legal_name }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label small" for="ic-recipient">Alan tüzel kişilik</label><select id="ic-recipient" name="recipient" class="form-select form-select-sm">{% for e in entities|reverse %}<option value="{{ e.legal_entity_id }}">{{ e.legal_name }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label small" for="ic-service">Hizmet türü</label><select id="ic-service" name="service" class="form-select form-select-sm">{% for k, v in ic_services.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label small" for="tp-method">Yöntem</label><select id="tp-method" name="method" class="form-select form-select-sm">{% for k, v in ic_methods.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label small" for="tp-rate">Oran (%)</label><input id="tp-rate" name="rate" type="number" step="0.01" min="-100" max="100" class="form-control form-control-sm" required></div>
+    <div class="col-md-2"><label class="form-label small" for="tp-from">Başlangıç</label><input id="tp-from" name="valid_from" type="date" class="form-control form-control-sm" value="{{ today }}" required></div>
+    <div class="col-md-4"><label class="form-label small" for="tp-doc">Belge</label><input id="tp-doc" name="documentation" class="form-control form-control-sm" maxlength="300" placeholder="Transfer fiyatlandırma raporu" required></div>
+    <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">Ekle</button></div></form>
+</div></div>{% endif %}
 <div class="card"><div class="card-body">
 {% if refreshed %}<div class="d-flex flex-wrap align-items-center gap-2 small text-muted mb-2 report-asof">
   <i class="bi bi-clock-history"></i><span>Özet verisi saatte bir yenilenir. Son yenileme:</span><span class="num">{{ refreshed.refreshed_at|dt }}</span>

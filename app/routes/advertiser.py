@@ -344,8 +344,7 @@ def campaign_content(request: Request, cid: int, ad_text: str = Form(...), ad_ur
     if ad_url and not ad_url.startswith(("http://", "https://")):
         return redirect(f"/reklamveren/kampanyalar/{cid}", "warning", "Bağlantı http:// ya da https:// ile başlamalı.")
     db.run("campaign_content", lambda cur: cur.execute(
-        "UPDATE campaign SET ad_text=%s, ad_url=%s WHERE campaign_id=%s AND advertiser_id=%s",
-        (ad_text, ad_url or None, cid, u["id"])), u["id"], serializable=False)
+        "SELECT fn_campaign_content_set(%s::bigint, %s::text, %s::text, %s::bigint)", (cid, ad_text, ad_url or None, u["id"])), u["id"], serializable=False)
     return redirect(f"/reklamveren/kampanyalar/{cid}", "success", "Reklam içeriği kaydedildi.")
 
 
@@ -406,8 +405,7 @@ def campaign_status(request: Request, cid: int, status: str = Form(...)):
     if status not in ("ACTIVE", "PAUSED"):
         return redirect(f"/reklamveren/kampanyalar/{cid}", "danger", "Geçersiz durum.")
     db.run("campaign_status", lambda cur: cur.execute(
-        "UPDATE campaign SET status=%s WHERE campaign_id=%s AND advertiser_id=%s AND status IN ('ACTIVE','PAUSED')",
-        (status, cid, u["id"])), u["id"])
+        "SELECT fn_campaign_status_set(%s::bigint, %s::text, %s::bigint)", (cid, status, u["id"])), u["id"])
     return redirect(f"/reklamveren/kampanyalar/{cid}", "info", "Kampanya durumu güncellendi.")
 
 
@@ -436,6 +434,23 @@ def transactions_xlsx(request: Request):
     transfer.log_export("REPORT_XLSX", "islemler.xlsx", len(rows), u["id"])
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": "attachment; filename=magfi_islemler.xlsx"})
+
+
+@router.get("/faturalar", response_class=HTMLResponse)
+def invoices(request: Request):
+    """FR-39: reklamverene kesilen faturalar, düzeltme belgeleri ve yükleme makbuzları."""
+    u = require(request, *ROLE)
+    rows = db.query("""SELECT i.*, q.status AS efatura_status, c.title AS campaign, t.psp_reference,
+                              (SELECT json_agg(json_build_object('no', cn.credit_note_number, 'date', to_char(cn.issue_date, 'DD.MM.YYYY'),
+                                                                 'amount', cn.net_amount + cn.tax_amount) ORDER BY cn.credit_note_id)
+                                 FROM credit_note cn WHERE cn.original_invoice_id = i.invoice_id AND cn.status = 'ISSUED') AS credit_notes
+                         FROM invoice i LEFT JOIN topup t ON t.topup_id = i.topup_id
+                         LEFT JOIN LATERAL (SELECT cp.title FROM invoice_line il JOIN financial_transaction f ON f.transaction_id = il.transaction_id AND f.occurred_at = il.transaction_occurred_at
+                                              JOIN campaign cp ON cp.campaign_id = f.campaign_id WHERE il.invoice_id = i.invoice_id ORDER BY il.line_no LIMIT 1) c ON TRUE
+                         LEFT JOIN LATERAL (SELECT x.status FROM external_compliance_queue x WHERE x.reference_type = 'INVOICE' AND x.reference_id = i.invoice_id AND x.status <> 'REJECTED'
+                                             ORDER BY (x.document_format = 'UBL-TR') DESC, x.queue_id DESC LIMIT 1) q ON TRUE
+                        WHERE i.counterparty_id = %s ORDER BY i.invoice_id DESC LIMIT 200""", (u["id"],))
+    return render(request, "adv/invoices.html", rows=rows)
 
 
 @router.get("/faturalar/{iid}.xml")

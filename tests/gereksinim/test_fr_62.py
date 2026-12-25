@@ -4,7 +4,10 @@ Tüzel kişilikler arası işlem işaretlenir; karşı kişilik ve geçerlilik t
 
 Kullanım:  python tests/gereksinim/test_fr_62.py
 """
-from ortak import gap, key, main, source, test
+import datetime as dt
+
+from ortak import key, main, test
+from app.routes import finance  # noqa: E402
 
 
 def pair(db):
@@ -40,9 +43,18 @@ def _(db):
     db.fails("42501", "SELECT fn_tp_rule_add('TP-X', %s, %s, 'GROUP_SERVICE', 'COST_PLUS', 0.05, '2026-01-01', 'belge', %s)", db.entity, e2, db.advertiser())
 
 
-@gap("şirketler arası işlemi girecek ekran yok (yalnız rapor var)")
+@test("ekran: işlem ve fiyat kuralı finansın formundan veritabanı fonksiyonuna gider")
 def _():
-    assert "fn_intercompany_post" in source("app/**/*.py"), "uygulama fonksiyonu çağırmıyor"
+    calls, original = [], finance.db.run
+    finance.db.run = lambda name, work, *a, **k: calls.append(name)
+    page, finance.require_page = finance.require_page, lambda *_a, **_k: {"id": 1}
+    try:
+        day = dt.date(2026, 12, 1)
+        finance.intercompany_post(None, 1, 2, "GROUP_SERVICE", "10000", "EUR", day, "Yönetim hizmeti", "k1")
+        finance.tp_rule_add(None, "TP-1", 1, 2, "GROUP_SERVICE", "COST_PLUS", 5, day, "Rapor", "")
+    finally:
+        finance.db.run, finance.require_page = original, page
+    assert calls == ["intercompany_post", "tp_rule_add"], calls
 
 
 if __name__ == "__main__":

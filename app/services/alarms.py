@@ -1,4 +1,5 @@
-"""Eşik alarmları (NFR-13): outbox birikimi, bildirim gecikmesi, hata oranı, kur sağlayıcı kesintisi, mutabakat sapması.
+"""Eşik alarmları (NFR-13): outbox birikimi, bildirim gecikmesi, hata oranı, kur sağlayıcı kesintisi, mutabakat
+sapması ve kritik işlemlerin p95 süresi.
 
 Bildirim işçisi (yalnız lider süreç) her turda çağırır; ölçüm beş dakikada bir yapılır. Ölçütler, eşikler ve alarmın
 açılıp kapanması veritabanındadır (fn_alarm_check); burada yalnız çağrı ve sunucu günlüğüne uyarı vardır.
@@ -30,4 +31,5 @@ def maybe_check():
     if _last_run and time.monotonic() - _last_run < EVERY_SECONDS:
         return
     _last_run = time.monotonic()
+    db.flush_samples()
     check_now()

@@ -37,6 +37,8 @@ def run_now() -> dict:
         out["partitions"] = cur.execute("SELECT fn_create_partitions() AS n").fetchone()["n"]
     with db.tx() as cur:   # FR-34: müşteri risk puanları kurallardan yeniden hesaplanır
         out["risk_changed"] = cur.execute("SELECT fn_risk_refresh() AS n").fetchone()["n"]
+    with db.tx() as cur:   # NFR-13: 30 günden eski süre ölçümleri silinir
+        cur.execute("SELECT fn_operation_prune()")
     with db.tx() as cur:   # DR-18: rapor özetleri saatte bir, okuyanı bekletmeden yenilenir
         cur.execute("SELECT fn_refresh_report_views() AS n")
         cur.fetchone()
