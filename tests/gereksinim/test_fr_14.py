@@ -4,7 +4,7 @@ Para birimleri ISO 4217 kodu ve ondalık basamakla tutulur; yeni ekleme ya da pa
 
 Kullanım:  python tests/gereksinim/test_fr_14.py
 """
-from ortak import gap, main, source, test
+from ortak import main, source, test
 
 
 @test("ISO 4217 harf ve sayı kodu, ondalık basamak: JPY 0, USD 2, KWD 3")
@@ -32,11 +32,20 @@ def _(db):
     db.reconciled()
 
 
-@gap("para birimi ekleme ve pasife alma için ekran ya da yetkili fonksiyon yok")
-def _():
-    code = source("app/**/*.py", "db/migrations/[1-9]*.sql")
-    assert "INSERT INTO currency (" in code.replace("INSERT INTO magfi.currency", "INSERT INTO currency") and "UPDATE currency" in code \
-        and "fn_currency" in code, "para birimi yönetimi yok"
+@test("para birimi veriyle eklenir ve pasife alınır; kuralları veritabanı denetler (MG082)")
+def _(db):
+    sql = "SELECT fn_currency_set(%s::text, %s::text, %s::text, %s::int, %s::boolean, %s::bigint)"
+    db.run(sql, "xts", "963", "Deneme parası", 3, True, db.finance)
+    r = db.row("SELECT * FROM currency WHERE currency_code = 'XTS'")
+    assert (r["numeric_code"].strip(), r["minor_unit"], r["is_active"]) == ("963", 3, True), r
+    db.run(sql, "XTS", "963", "Deneme parası", 3, False, db.finance)
+    assert db.val("SELECT is_active FROM currency WHERE currency_code = 'XTS'") is False
+    db.wallet(db.advertiser(), "USD")
+    db.fails("MG082", sql, "USD", "840", "US Dollar", 3, True, db.finance)       # kullanılmış para biriminin basamağı
+    db.fails("MG082", sql, "TRY", "949", "Turkish Lira", 2, False, db.finance)   # beyan para birimi kapatılamaz
+    db.fails("MG082", sql, "XT", "963", "Deneme", 2, True, db.finance)
+    db.fails("42501", sql, "XTS", "963", "Deneme", 3, True, db.advertiser())
+    assert "fn_currency_set" in source("app/routes/*.py"), "ekran yok"
 
 
 if __name__ == "__main__":

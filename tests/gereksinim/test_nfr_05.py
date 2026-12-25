@@ -4,7 +4,7 @@ Oran, komisyon, kural, yetki ve düzeltme gibi kritik değişikliklerde kim, ne 
 
 Kullanım:  python tests/gereksinim/test_nfr_05.py
 """
-from ortak import gap, key, main, test
+from ortak import key, main, test
 
 
 @test("oran değişikliği eski ve yeni değeri, kişiyi, zamanı ve gerekçeyi taşır; değerler şifreli")
@@ -35,11 +35,14 @@ def _(db):
         db.fails("MG005", sql)
 
 
-@gap("ekrandan yapılan kural ve oran değişikliklerinde gerekçe istenmiyor, denetim izine boş yazılıyor")
+@test("uygulama kuralı gerekçesiz değiştiremez (MG084); gerekçe denetim izine yazılır")
 def _(db):
-    db.run("SELECT set_config('magfi.actor_id', %s, true)", str(db.finance))
-    r = db.val("SELECT fn_commission_rule_set('COMMUNITY_OWNER', %s, NULL, 0, NULL, 0.15, fn_entity_today(%s), %s)", f"G{key()}".upper(), db.entity, db.finance)
-    assert db.val("SELECT reason FROM audit_log WHERE table_name = 'commission_rule' AND record_id = %s::text", r), "gerekçe boş"
+    sql = "SELECT fn_commission_rule_set('COMMUNITY_OWNER', %s, NULL, 0, NULL, 0.15, fn_entity_today(%s), %s)"
+    db.run("SELECT set_config('magfi.require_reason', 'on', true)")   # uygulama kullanıcısında her zaman böyledir
+    db.fails("MG084", sql, f"G{key()}".upper(), db.entity, db.finance)
+    db.run("SELECT set_config('magfi.reason', 'Yeni sözleşme 2026/14', true)")
+    r = db.val(sql, f"G{key()}".upper(), db.entity, db.finance)
+    assert db.val("SELECT reason FROM audit_log WHERE table_name = 'commission_rule' AND record_id = %s::text", r) == "Yeni sözleşme 2026/14"
 
 
 if __name__ == "__main__":

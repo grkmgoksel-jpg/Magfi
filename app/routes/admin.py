@@ -252,12 +252,13 @@ def breaker_reset(request: Request, service: str):
 
 
 @router.post("/hatalar/esik/{metric}")
-def alarm_threshold(request: Request, metric: str, threshold: Decimal = Form(...), window: int = Form(0), active: str = Form("")):
+def alarm_threshold(request: Request, metric: str, threshold: Decimal = Form(...), window: int = Form(0), active: str = Form(""),
+                    reason: str = Form("")):
     """NFR-13: eşik veridir; değişiklik denetim izine yazılır."""
     u = require_page(request, "/yonetim/hatalar", write=True)
     db.run("alarm_threshold", lambda cur: cur.execute(
         "UPDATE alarm_threshold SET threshold=%s, window_minutes=%s, is_active=%s WHERE metric_code=%s",
-        (threshold, window, active == "1", metric)), u["id"])
+        (threshold, window, active == "1", metric)), u["id"], reason=reason)
     return redirect("/yonetim/hatalar", "success", "Eşik güncellendi; değişiklik denetim izine yazıldı.")
 
 

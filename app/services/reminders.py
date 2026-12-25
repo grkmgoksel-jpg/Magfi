@@ -1,5 +1,5 @@
 """Takvime bağlı hatırlatmalar (FR-64): eksik stopaj belgesi, dönem kapanışı, mukimlik belgesi bitişi; saklama süresi
-dolan kişisel verilerin kapatılması (FR-46).
+dolan kişisel verilerin kapatılması (FR-46); yeni dönemlerin (FR-47) ve aylık bölümlerin (DR-17) açılması.
 
 Bildirim işçisi (yalnız lider süreç) her turda çağırır; işin kendisi saatte bir çalışır. Asıl kararlar
 veritabanı fonksiyonlarındadır; her bildirim bir kez gönderilir (tekrar çalıştırmak güvenlidir).
@@ -31,6 +31,10 @@ def run_now() -> dict:
     with db.tx() as cur:   # FR-46: saklama süresi dolan kişisel veriler kapatılır
         cur.execute("SELECT fn_retention_expire() AS n")
         out["retention_expired"] = cur.fetchone()["n"]
+    with db.tx() as cur:   # FR-47: bu ayın ve gelecek ayın muhasebe ve vergi dönemleri
+        out["period_opened"] = cur.execute("SELECT fn_periods_ensure() AS n").fetchone()["n"]
+    with db.tx() as cur:   # DR-17: aylık bölümler bir yıl ileriye kadar hazır tutulur
+        out["partitions"] = cur.execute("SELECT fn_create_partitions() AS n").fetchone()["n"]
     with db.tx() as cur:   # DR-18: rapor özetleri saatte bir, okuyanı bekletmeden yenilenir
         cur.execute("SELECT fn_refresh_report_views() AS n")
         cur.fetchone()

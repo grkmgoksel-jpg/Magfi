@@ -63,15 +63,17 @@ class AppError(Exception):
         return f"{self.message}" + (f" (Hata ref: #{self.ref})" if self.ref else "")
 
 
-def _set_session(cur, actor):
+def _set_session(cur, actor, reason=None):
     """İşlemi yapan kullanıcıyı yalnız bu transaction için yazar (denetim izi). Kullanıcısız okumalarda sorgu atılmaz:
     transaction'a özel ayar bittiğinde kendiliğinden boşalır, denetim tetikleyicisi boş değeri NULL sayar."""
     if actor:
         cur.execute("SELECT set_config('magfi.actor_id', %s, true)", (str(actor),))
+    if reason and reason.strip():   # NFR-05: kural ve oran değişikliğinin gerekçesi
+        cur.execute("SELECT set_config('magfi.reason', %s, true)", (reason.strip()[:500],))
 
 
 @contextmanager
-def tx(actor=None, serializable=False):
+def tx(actor=None, serializable=False, reason=None):
     """Tek transaction. Hata olursa her şey geri alınır."""
     with pool.connection() as conn:
         if serializable:
@@ -79,7 +81,7 @@ def tx(actor=None, serializable=False):
         try:
             with conn.transaction():
                 cur = conn.cursor()
-                _set_session(cur, actor)
+                _set_session(cur, actor, reason)
                 yield cur
         finally:
             conn.isolation_level = None
@@ -138,11 +140,13 @@ def log_error(sqlstate, routine, message, detail=None, account=None, request_ref
         return None
 
 
-def run(routine, fn, actor=None, request_ref=None, serializable=True, retries=3):
-    """İş fonksiyonunu tek transaction içinde çalıştırır; hata yönetimi burada (NFR-14)."""
+def run(routine, fn, actor=None, request_ref=None, serializable=True, retries=3, reason=None):
+    """İş fonksiyonunu tek transaction içinde çalıştırır; hata yönetimi burada (NFR-14).
+
+    `reason`: değişikliğin gerekçesi. Kural tablolarında zorunludur (veritabanı MG084 ile reddeder) ve denetim izine yazılır."""
     for attempt in range(1, retries + 1):
         try:
-            with tx(actor, serializable) as cur:
+            with tx(actor, serializable, reason) as cur:
                 return fn(cur)
         except psycopg.Error as e:
             state = e.sqlstate or "XX000"

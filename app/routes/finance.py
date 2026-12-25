@@ -131,18 +131,33 @@ def rates(request: Request):
                            ORDER BY j.name, a.purpose DESC, a.priority, lower(a.valid_period)""")
     countries = db.query("SELECT jurisdiction_id, name FROM jurisdiction WHERE level='COUNTRY' AND is_active ORDER BY name")
     providers = db.query("SELECT fx_provider_id, provider_code FROM fx_provider WHERE provider_code <> 'INTERNAL' ORDER BY provider_code")
-    return render(request, "fin/rates.html", pairs=pairs, cross=cross, central=central, jobs=jobs, fx=fx, summary=summary, sources=sources, countries=countries, providers=providers)
+    currencies = db.query("""SELECT c.*, (SELECT count(*) FROM wallet w WHERE w.currency_code = c.currency_code) AS wallets
+                               FROM currency c ORDER BY c.is_active DESC, c.currency_code""")
+    for c in currencies:
+        c["name_tr"] = CURRENCY_TR.get(c["currency_code"])
+    return render(request, "fin/rates.html", currencies=currencies, pairs=pairs, cross=cross, central=central, jobs=jobs, fx=fx, summary=summary, sources=sources, countries=countries, providers=providers)
 
 
 @router.post("/kurlar/kaynak")
 def set_fx_source(request: Request, jurisdiction_id: int = Form(...), purpose: str = Form(...), priority: int = Form(...),
-                  provider_id: str = Form(""), max_hours: int = Form(72), valid_from: dt.date = Form(...)):
+                  provider_id: str = Form(""), max_hours: int = Form(72), valid_from: dt.date = Form(...), reason: str = Form("")):
     """FR-16: ülke ve kullanım amacı için kur kaynağı ve öncelik sırası; eski atama silinmez, seçilen günde kapanır."""
     u = require_page(request, "/finans/kurlar", write=True)
     db.run("fx_source_set", lambda cur: cur.execute(
         "SELECT fn_fx_source_set(%s::bigint, %s::text, %s::int, %s::bigint, %s::int, %s::date, %s::bigint)",
-        (jurisdiction_id, purpose, priority, int(provider_id) if provider_id.isdigit() else None, max_hours, valid_from, u["id"])), u["id"])
+        (jurisdiction_id, purpose, priority, int(provider_id) if provider_id.isdigit() else None, max_hours, valid_from, u["id"])), u["id"], reason=reason)
     return redirect("/finans/kurlar", "success", "Kur kaynağı ataması kaydedildi; seçilen tarihten sonraki dönüşümleri etkiler.")
+
+
+@router.post("/kurlar/para-birimi")
+def set_currency(request: Request, code: str = Form(...), numeric: str = Form(...), name: str = Form(...), minor_unit: int = Form(...),
+                 active: str = Form(""), reason: str = Form("")):
+    """FR-01, FR-14: para birimi ekler, günceller, pasife alır ya da yeniden açar; kuralları veritabanı denetler."""
+    u = require_page(request, "/finans/kurlar", write=True)
+    db.run("currency_set", lambda cur: cur.execute(
+        "SELECT fn_currency_set(%s::text, %s::text, %s::text, %s::int, %s::boolean, %s::bigint)",
+        (code, numeric, name[:100], minor_unit, active == "1", u["id"])), u["id"], code.upper()[:3], reason=reason)
+    return redirect("/finans/kurlar#currencies", "success", "Para birimi kaydedildi; değişiklik denetim izine yazıldı.")
 
 
 @router.post("/kurlar/merkez-bankalari")
@@ -224,11 +239,11 @@ def rules(request: Request):
 
 
 @router.post("/kurallar/stopaj/{oid}")
-def toggle_withholding(request: Request, oid: int, agent: str = Form(...)):
+def toggle_withholding(request: Request, oid: int, agent: str = Form(...), reason: str = Form("")):
     """FR-33: Magfi o ülkede stopaj sorumlusu mu? Değişiklik denetim izine yazılır, yalnız sonraki ödemeleri etkiler."""
     u = require_page(request, "/finans/kurallar", write=True)
     db.run("withholding_agent", lambda cur: cur.execute(
-        "UPDATE entity_jurisdiction_obligation SET is_withholding_agent=%s WHERE obligation_id=%s", (agent == "1", oid)), u["id"])
+        "UPDATE entity_jurisdiction_obligation SET is_withholding_agent=%s WHERE obligation_id=%s", (agent == "1", oid)), u["id"], reason=reason)
     return redirect("/finans/kurallar", "success", "Stopaj sorumluluğu güncellendi; yalnız sonraki ödemeleri etkiler.")
 
 
@@ -236,33 +251,33 @@ def toggle_withholding(request: Request, oid: int, agent: str = Form(...)):
 def set_obligation(request: Request, legal_entity_id: int = Form(...), jurisdiction_id: int = Form(...), tax_agent: str = Form(""),
                    withholding_agent: str = Form(""), local_rep: str = Form(""), einvoice: str = Form(""), einvoice_format: str = Form(""),
                    filing_method: str = Form("RETURN"), interest_policy: str = Form("NO_INTEREST"), valid_from: dt.date = Form(...),
-                   tax_regime: str = Form("")):
+                   tax_regime: str = Form(""), reason: str = Form("")):
     """FR-33: tüzel kişiliğin bir ülkedeki yükümlülükleri; seçilen tarihten geçerli yeni sürüm yazılır."""
     u = require_page(request, "/finans/kurallar", write=True)
     db.run("obligation_set", lambda cur: cur.execute(
         "SELECT fn_obligation_set(%s::bigint, %s::bigint, %s, %s, %s, %s, %s::text, %s::text, %s::text, %s::date, %s::bigint, %s::text)",
         (legal_entity_id, jurisdiction_id, tax_agent == "1", withholding_agent == "1", local_rep == "1", einvoice == "1", einvoice_format,
-         filing_method, interest_policy, valid_from, u["id"], {"": None, "-": ""}.get(tax_regime.strip(), tax_regime))), u["id"])   # boş: değişmez, "-": kaldırılır
+         filing_method, interest_policy, valid_from, u["id"], {"": None, "-": ""}.get(tax_regime.strip(), tax_regime))), u["id"], reason=reason)   # boş: değişmez, "-": kaldırılır
     return redirect("/finans/kurallar", "success", "Yükümlülük kaydedildi; seçilen tarihten sonraki işlemleri etkiler.")
 
 
 @router.post("/kurallar/adres")
 def set_entity_address(request: Request, legal_entity_id: int = Form(...), street: str = Form(""), city: str = Form(""),
-                       region: str = Form(""), postal_code: str = Form("")):
+                       region: str = Form(""), postal_code: str = Form(""), reason: str = Form("")):
     u = require_page(request, "/finans/kurallar", write=True)
     db.run("entity_address", lambda cur: cur.execute(
         "SELECT fn_legal_entity_address_set(%s::bigint, %s::text, %s::text, %s::text, %s::text, %s::bigint)",
-        (legal_entity_id, street, city, region, postal_code, u["id"])), u["id"])
+        (legal_entity_id, street, city, region, postal_code, u["id"])), u["id"], reason=reason)
     return redirect("/finans/kurallar", "success", "Tüzel kişiliğin adresi kaydedildi; e-belgelerde kullanılır.")
 
 
 @router.post("/kurallar/kayit/{oid}")
-def record_registration(request: Request, oid: int, registered_on: dt.date = Form(...)):
+def record_registration(request: Request, oid: int, registered_on: dt.date = Form(...), reason: str = Form("")):
     """FR-32: vergi kaydı geçerlilik tarihiyle girilir; kayıtla devreye giren kurallar o tarihten uygulanır,
     geçmişe dönük farklar düzeltme vergi satırı olarak yazılır."""
     u = require_page(request, "/finans/kurallar", write=True)
     n = db.run("registration_record", lambda cur: cur.execute("SELECT fn_registration_record(%s, %s, %s) AS n",
-               (oid, registered_on, u["id"])).fetchone()["n"], u["id"])
+               (oid, registered_on, u["id"])).fetchone()["n"], u["id"], reason=reason)
     return redirect("/finans/kurallar", "success", f"Vergi kaydı girildi; {n} ödeme için düzeltme vergi satırı yazıldı.")
 
 
@@ -272,7 +287,7 @@ def add_tax_rule(request: Request, rule_code: str = Form(...), jurisdiction_id: 
                  valid_from: dt.date = Form(...), valid_to: str = Form(""), reason_code: str = Form("STANDARD"),
                  rounding_level: str = Form("LINE"), place_of_supply_basis: str = Form(""),
                  borne_by_payer: bool = Form(False), base_method: str = Form("NET"), threshold_amount: str = Form(""),
-                 tax_point_basis: str = Form("PAYMENT"), entity_tax_regime: str = Form("")):
+                 tax_point_basis: str = Form("PAYMENT"), entity_tax_regime: str = Form(""), reason: str = Form("")):
     u = require_page(request, "/finans/kurallar", write=True)
     threshold, profit = None, base_method == "PERIOD_PROFIT"
     if threshold_amount.strip():
@@ -312,65 +327,65 @@ def add_tax_rule(request: Request, rule_code: str = Form(...), jurisdiction_id: 
                      place_of_supply_basis, borne_by_payer, "PERIOD_REVENUE" if tax_class == "PERIODIC" and not profit else base_method,
                      threshold, tax_point_basis, entity_tax_regime.strip().upper() or "ANY", valid_from, valid_to or None))
         return v
-    v = db.run("tax_rule_add", work, u["id"], rule_code)
+    v = db.run("tax_rule_add", work, u["id"], rule_code, reason=reason)
     if tax_class == "PERIODIC" and not profit and not threshold:
         return redirect("/finans/kurallar", "warning", f"{rule_code.upper()} kuralının {v}. sürümü eşiksiz eklendi; vergi ilk tutardan hesaplanır.")
     return redirect("/finans/kurallar", "success", f"{rule_code.upper()} kuralının {v}. sürümü eklendi; değişiklik denetim izine yazıldı.")
 
 
 @router.post("/kurallar/vergi/{rid}/bitir")
-def end_tax_rule(request: Request, rid: int, end_date: dt.date = Form(...)):
+def end_tax_rule(request: Request, rid: int, end_date: dt.date = Form(...), reason: str = Form("")):
     u = require_page(request, "/finans/kurallar", write=True)
     db.run("tax_rule_end", lambda cur: cur.execute(
-        "UPDATE tax_rule SET valid_period = daterange(lower(valid_period), %s) WHERE tax_rule_id=%s", (end_date, rid)), u["id"])
+        "UPDATE tax_rule SET valid_period = daterange(lower(valid_period), %s) WHERE tax_rule_id=%s", (end_date, rid)), u["id"], reason=reason)
     return redirect("/finans/kurallar", "success", "Kuralın geçerlilik sonu güncellendi.")
 
 
 @router.post("/kurallar/komisyon")
 def add_commission(request: Request, segment: str = Form(...), rate: Decimal = Form(...), valid_from: dt.date = Form(...),
                    applies_to: str = Form("COMMUNITY_OWNER"), jurisdiction_id: str = Form(""), volume_from: str = Form(""),
-                   volume_to: str = Form("")):
+                   volume_to: str = Form(""), reason: str = Form("")):
     """FR-06: segmentin hangi tarafa ait olduğu (AS-10), ülke ve işlem hacmi kuraldadır. Aynı kapsamdaki süresiz kural kapanır."""
     u = require_page(request, "/finans/kurallar", write=True)
     db.run("commission_add", lambda cur: cur.execute(
         "SELECT fn_commission_rule_set(%s::text, %s::text, %s::bigint, %s::numeric, %s::numeric, %s::numeric, %s::date, %s::bigint)",
         (applies_to, segment, int(jurisdiction_id) if jurisdiction_id else None, parse_amount(volume_from) if volume_from.strip() else None,
-         parse_amount(volume_to) if volume_to.strip() else None, rate / 100, valid_from, u["id"])), u["id"])
+         parse_amount(volume_to) if volume_to.strip() else None, rate / 100, valid_from, u["id"])), u["id"], reason=reason)
     return redirect("/finans/kurallar", "success", "Komisyon kuralı eklendi; yalnız sonraki ödemeleri etkiler.")
 
 
 @router.post("/kurallar/komisyon/{rid}/bitir")
-def end_commission(request: Request, rid: int, end_date: dt.date = Form(...)):
+def end_commission(request: Request, rid: int, end_date: dt.date = Form(...), reason: str = Form("")):
     u = require_page(request, "/finans/kurallar", write=True)
     db.run("commission_end", lambda cur: cur.execute(
-        "UPDATE commission_rule SET valid_period = daterange(lower(valid_period), %s) WHERE commission_rule_id=%s", (end_date, rid)), u["id"])
+        "UPDATE commission_rule SET valid_period = daterange(lower(valid_period), %s) WHERE commission_rule_id=%s", (end_date, rid)), u["id"], reason=reason)
     return redirect("/finans/kurallar", "success", "Kuralın geçerlilik sonu güncellendi.")
 
 
 @router.post("/kurallar/yuvarlama")
-def set_rounding(request: Request, jurisdiction_id: int = Form(...), mode: str = Form("")):
+def set_rounding(request: Request, jurisdiction_id: int = Form(...), mode: str = Form(""), reason: str = Form("")):
     """NFR-02: ülkenin yuvarlama modu; boşsa varsayılan yarım yukarı. Düzey vergi kuralındadır."""
     u = require_page(request, "/finans/kurallar", write=True)
     db.run("rounding_mode_set", lambda cur: cur.execute("SELECT fn_rounding_mode_set(%s::bigint, %s::text, %s::bigint)",
-                                                        (jurisdiction_id, mode or None, u["id"])), u["id"])
+                                                        (jurisdiction_id, mode or None, u["id"])), u["id"], reason=reason)
     return redirect("/finans/kurallar", "success", "Yuvarlama kuralı kaydedildi; yalnız sonraki işlemleri etkiler.")
 
 
 @router.post("/kurallar/makas")
 def add_spread(request: Request, jurisdiction_id: str = Form(""), segment: str = Form(""), rate: Decimal = Form(...),
-               valid_from: dt.date = Form(...)):
+               valid_from: dt.date = Form(...), reason: str = Form("")):
     """FR-19: kur makası. Aynı kapsamdaki süresiz kural başlangıç gününde kapanır; kuralları veritabanı denetler."""
     u = require_page(request, "/finans/kurallar", write=True)
     db.run("fx_spread_set", lambda cur: cur.execute("SELECT fn_fx_spread_rule_set(%s, %s, %s, %s, %s)",
-           (int(jurisdiction_id) if jurisdiction_id else None, segment, rate / 100, valid_from, u["id"])), u["id"])
+           (int(jurisdiction_id) if jurisdiction_id else None, segment, rate / 100, valid_from, u["id"])), u["id"], reason=reason)
     return redirect("/finans/kurallar", "success", "Makas kuralı eklendi; yalnız sonraki dönüşümleri etkiler.")
 
 
 @router.post("/kurallar/teklif-suresi")
-def set_quote_policy(request: Request, seconds: int = Form(...)):
+def set_quote_policy(request: Request, seconds: int = Form(...), reason: str = Form("")):
     """FR-53: kur teklifinin geçerlilik süresi (parametre)."""
     u = require_page(request, "/finans/kurallar", write=True)
-    db.run("fx_quote_policy", lambda cur: cur.execute("SELECT fn_fx_quote_policy_set(%s::int, %s::bigint)", (seconds, u["id"])), u["id"])
+    db.run("fx_quote_policy", lambda cur: cur.execute("SELECT fn_fx_quote_policy_set(%s::int, %s::bigint)", (seconds, u["id"])), u["id"], reason=reason)
     return redirect("/finans/kurallar", "success", "Teklif süresi güncellendi; yalnız yeni teklifleri etkiler.")
 
 
@@ -378,7 +393,7 @@ def set_quote_policy(request: Request, seconds: int = Form(...)):
 def add_limit_rule(request: Request, operation_type: str = Form(...), currency_code: str = Form(...), jurisdiction_id: str = Form(""),
                    segment: str = Form(""), min_amount: Decimal = Form(Decimal(0)), max_amount: str = Form(""), daily_limit: str = Form(""),
                    monthly_limit: str = Form(""), fee_rate: Decimal = Form(Decimal(0)), fee_min: Decimal = Form(Decimal(0)),
-                   valid_from: dt.date = Form(...)):
+                   valid_from: dt.date = Form(...), reason: str = Form("")):
     """FR-57: limit ve işlem ücreti. İşlem kaydı uygulanan kuralın sürümünü taşır; yalnız sonraki işlemleri etkiler."""
     u = require_page(request, "/finans/kurallar", write=True)
     try:
@@ -390,70 +405,70 @@ def add_limit_rule(request: Request, operation_type: str = Form(...), currency_c
         raise db.AppError("MG069", db.user_message("MG069"))
     db.run("limit_rule_set", lambda cur: cur.execute("SELECT fn_limit_rule_set(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
            (operation_type, int(jurisdiction_id) if jurisdiction_id else None, segment, currency_code.strip().upper()[:3], min_amount, top,
-            daily, monthly, fee_rate / 100, fee_min, valid_from, u["id"])), u["id"])
+            daily, monthly, fee_rate / 100, fee_min, valid_from, u["id"])), u["id"], reason=reason)
     return redirect("/finans/kurallar#limits", "success", "Limit kuralı eklendi; yalnız sonraki işlemleri etkiler.")
 
 
 @router.post("/kurallar/bekleme")
 def add_hold_rule(request: Request, jurisdiction_id: str = Form(""), segment: str = Form(""), days: int = Form(...),
-                  valid_from: dt.date = Form(...)):
+                  valid_from: dt.date = Form(...), reason: str = Form("")):
     """FR-54: hakediş bekleme süresi. Bekleyen hakedişlerin serbest kalma tarihi değişmez."""
     u = require_page(request, "/finans/kurallar", write=True)
     db.run("payout_hold_rule_set", lambda cur: cur.execute("SELECT fn_payout_hold_rule_set(%s, %s, %s, %s, %s)",
-           (int(jurisdiction_id) if jurisdiction_id else None, segment, days, valid_from, u["id"])), u["id"])
+           (int(jurisdiction_id) if jurisdiction_id else None, segment, days, valid_from, u["id"])), u["id"], reason=reason)
     return redirect("/finans/kurallar", "success", "Bekleme süresi eklendi; yalnız sonraki hakedişleri etkiler.")
 
 
 @router.post("/kurallar/tuzel-kisilik")
 def add_entity_rule(request: Request, role: str = Form(...), legal_entity_id: int = Form(...), advertiser_country_id: str = Form(""),
                     owner_country_id: str = Form(""), party_status: str = Form(""), currency_code: str = Form(""),
-                    valid_from: dt.date = Form(...), note: str = Form("")):
+                    valid_from: dt.date = Form(...), note: str = Form(""), reason: str = Form("")):
     """FR-52: işlemi yapan tüzel kişilik. Kayıtlı işlemler kendi kural sürümünü taşır, değişmez."""
     u = require_page(request, "/finans/kurallar", write=True)
     db.run("entity_rule_set", lambda cur: cur.execute(
         "SELECT fn_entity_rule_set(%s, %s, %s, %s, %s, NULL, %s, %s, %s, %s)",
         (role, int(advertiser_country_id) if advertiser_country_id else None, int(owner_country_id) if owner_country_id else None,
-         party_status, currency_code, legal_entity_id, valid_from, u["id"], note[:200])), u["id"])
+         party_status, currency_code, legal_entity_id, valid_from, u["id"], note[:200])), u["id"], reason=reason)
     return redirect("/finans/kurallar", "success", "Tüzel kişilik kuralı eklendi; yalnız sonraki işlemleri etkiler.")
 
 
 @router.post("/kurallar/psp-ucret")
 def add_psp_fee_rule(request: Request, fee_type: str = Form(...), currency: str = Form(...), rate_pct: Decimal = Form(Decimal(0)),
-                     fixed: Decimal = Form(Decimal(0)), valid_from: dt.date = Form(...)):
+                     fixed: Decimal = Form(Decimal(0)), valid_from: dt.date = Form(...), reason: str = Form("")):
     """FR-55: ödeme sağlayıcısının ücret tarifesi. Ücret olayla aynı işlemde ayrı gider kaydı olarak yazılır."""
     u = require_page(request, "/finans/kurallar", write=True)
     db.run("psp_fee_rule_set", lambda cur: cur.execute("SELECT fn_psp_fee_rule_set(%s, %s, %s, %s, %s, %s)",
-           (fee_type, currency.upper()[:3], rate_pct / 100, fixed, valid_from, u["id"])), u["id"])
+           (fee_type, currency.upper()[:3], rate_pct / 100, fixed, valid_from, u["id"])), u["id"], reason=reason)
     return redirect("/finans/kurallar", "success", "PSP ücret kuralı eklendi; yalnız sonraki işlemleri etkiler.")
 
 
 @router.post("/kurallar/belge")
 def add_document_rule(request: Request, jurisdiction_id: str = Form(""), party_status: str = Form(""), document_type: str = Form(...),
-                      valid_from: dt.date = Form(...)):
+                      valid_from: dt.date = Form(...), reason: str = Form("")):
     """FR-48: topluluk sahibine ödemede hangi belgenin düzenleneceği. Kayıtlı ödemeler kendi kuralını taşır."""
     u = require_page(request, "/finans/kurallar", write=True)
     db.run("payout_document_rule_set", lambda cur: cur.execute("SELECT fn_payout_document_rule_set(%s, %s, %s, %s, %s)",
-           (int(jurisdiction_id) if jurisdiction_id else None, party_status, document_type, valid_from, u["id"])), u["id"])
+           (int(jurisdiction_id) if jurisdiction_id else None, party_status, document_type, valid_from, u["id"])), u["id"], reason=reason)
     return redirect("/finans/kurallar", "success", "Belge kuralı eklendi; yalnız sonraki ödemeleri etkiler.")
 
 
 @router.post("/kurallar/anlasma")
 def add_dtt_rate(request: Request, source_country_id: int = Form(...), residence_country_id: int = Form(...),
-                 rate: Decimal = Form(...), valid_from: dt.date = Form(...)):
+                 rate: Decimal = Form(...), valid_from: dt.date = Form(...), reason: str = Form("")):
     """FR-30: çifte vergilendirmeyi önleme anlaşmasının stopaj oranı. Geçerli mukimlik belgesi olan topluluk sahibine
     iç mevzuat oranı yerine bu oran uygulanır (420 fn_dtt_apply), yalnız anlaşma oranı daha düşükse."""
     u = require_page(request, "/finans/kurallar", write=True)
     db.run("dtt_rate_set", lambda cur: cur.execute("SELECT fn_dtt_rate_set(%s, %s, %s, %s, %s)",
-           (source_country_id, residence_country_id, rate / 100, valid_from, u["id"])), u["id"])
+           (source_country_id, residence_country_id, rate / 100, valid_from, u["id"])), u["id"], reason=reason)
     return redirect("/finans/kurallar#dtt-rates", "success",
                     "Anlaşma oranı eklendi; yalnız sonraki hakedişleri etkiler.")
 
 
 @router.post("/kurallar/anlasma/{rid}/bitir")
-def end_dtt_rate(request: Request, rid: int, end_date: dt.date = Form(...)):
+def end_dtt_rate(request: Request, rid: int, end_date: dt.date = Form(...), reason: str = Form("")):
     """Anlaşma feshi ya da yeni protokol: oranın geçerlilik sonu yazılır, kayıt silinmez."""
     u = require_page(request, "/finans/kurallar", write=True)
-    db.run("dtt_rate_end", lambda cur: cur.execute("SELECT fn_dtt_rate_end(%s, %s, %s)", (rid, end_date, u["id"])), u["id"])
+    db.run("dtt_rate_end", lambda cur: cur.execute("SELECT fn_dtt_rate_end(%s, %s, %s)", (rid, end_date, u["id"])), u["id"], reason=reason)
     return redirect("/finans/kurallar#dtt-rates", "success", "Anlaşma oranının geçerlilik sonu güncellendi.")
 
 
@@ -500,14 +515,25 @@ def input_vat_record(request: Request, base: Decimal = Form(...), currency: str 
 @router.get("/donemler", response_class=HTMLResponse)
 def periods(request: Request):
     require_page(request, "/finans/donemler")
-    rows = db.query("""SELECT p.*, c.display_name AS closer, fn_period_close_deadline(p.period) AS deadline,
-                              (SELECT count(*) FROM journal_entry je WHERE je.legal_entity_id=p.legal_entity_id
-                                AND p.period @> je.entry_date) AS entries,
+    rows = db.query("""SELECT p.*, c.display_name AS closer, e.legal_name, fn_period_close_deadline(p.period) AS deadline,
+                              CASE p.period_type WHEN 'TAX' THEN (SELECT count(*) FROM tax_line t WHERE t.legal_entity_id=p.legal_entity_id
+                                AND p.period @> t.tax_point_date) ELSE (SELECT count(*) FROM journal_entry je WHERE je.legal_entity_id=p.legal_entity_id
+                                AND p.period @> je.entry_date) END AS entries,
                               v.gain, v.loss, v.functional_currency
-                         FROM accounting_period p LEFT JOIN crm_account c ON c.crm_account_id = p.closed_by
+                         FROM accounting_period p JOIN legal_entity e USING (legal_entity_id) LEFT JOIN crm_account c ON c.crm_account_id = p.closed_by
                          LEFT JOIN v_fx_revaluation v ON v.accounting_period_id = p.accounting_period_id
-                        ORDER BY lower(p.period) DESC""")
-    return render(request, "fin/periods.html", rows=rows, today=dt.date.today())
+                        ORDER BY lower(p.period) DESC, p.period_type, p.legal_entity_id""")
+    entities = db.query("SELECT legal_entity_id, legal_name FROM legal_entity WHERE is_active ORDER BY legal_entity_id")
+    return render(request, "fin/periods.html", rows=rows, entities=entities, today=dt.date.today(), one_day=dt.timedelta(days=1))
+
+
+@router.post("/donemler")
+def open_period(request: Request, legal_entity_id: int = Form(...), period_type: str = Form(...), start: dt.date = Form(...), end: dt.date = Form(...)):
+    """FR-47: muhasebe ya da vergi dönemi açar (ör. üç aylık vergi dönemi). Aylık dönemler zaten kendiliğinden açılır."""
+    u = require_page(request, "/finans/donemler", write=True)
+    db.run("period_open", lambda cur: cur.execute("SELECT fn_period_open(%s::bigint, %s::text, %s::date, %s::date, %s::bigint)",
+                                                  (legal_entity_id, period_type, start, end, u["id"])), u["id"])
+    return redirect("/finans/donemler", "success", "Dönem açıldı.")
 
 
 @router.post("/donemler/{pid}/kapat")

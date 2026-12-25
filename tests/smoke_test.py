@@ -49,9 +49,18 @@ def flash(r):
         return urllib.parse.unquote(raw)
 
 
+class Client(httpx.Client):
+    """Kural, oran ve eşik formlarında gerekçe zorunludur (NFR-05); testler ayrıca yazmadıkça burada eklenir."""
+
+    def post(self, url, data=None, **kw):
+        if re.search(r"/finans/kurallar/|/kurlar/(kaynak|para-birimi)|/hatalar/esik/", url):
+            data = {"reason": "Duman testi", **(data or {})}
+        return super().post(url, data=data, **kw)
+
+
 def login(user):
     # Denetimler Türkçe metin arar; çerez olmazsa arayüz kullanıcının ülkesinin diliyle açılır.
-    c = httpx.Client(base_url=BASE, follow_redirects=False, timeout=20, limits=LIMITS, cookies={"lang": "tr"})
+    c = Client(base_url=BASE, follow_redirects=False, timeout=20, limits=LIMITS, cookies={"lang": "tr"})
     r = c.post("/giris", data={"username": user, "password": "demo1234"})
     check(f"{user} giriş", r.status_code == 303 and "magfi_session" in r.headers.get("set-cookie", ""), r.text[:200])
     return c
@@ -464,6 +473,26 @@ r = fin.post("/finans/mutabakat/ekstre", files={"file": ("ekstre.xlsx", statemen
 check("aynı ekstre ikinci kez reddedilir (23505)", "zaten" in flash(r), flash(r))
 r = fin.get("/finans/raporlar/vergi.xlsx")
 check("vergi raporu xlsx", r.content[:2] == b"PK")
+# --- NFR-05 gerekçe, FR-01/FR-14 para birimi, FR-25 grup hasılatı, FR-47 dönem açma ---
+r = fin.post("/finans/kurallar/teklif-suresi", data={"seconds": "90", "reason": " "})
+check("kural gerekçesiz değişmez (MG084)", "gerekçesini yazın" in flash(r) and appdb.one("SELECT valid_seconds AS s FROM fx_quote_policy")["s"] == 60, flash(r))
+cur = {"code": "xts", "numeric": "963", "name": "Deneme parası", "minor_unit": "2", "active": "1"}
+r = fin.post("/finans/kurlar/para-birimi", data=cur)
+check("para birimi eklenir ve listede görünür", "Para birimi kaydedildi" in flash(r) and "Deneme parası" in fin.get("/finans/kurlar").text, flash(r))
+r = fin.post("/finans/kurlar/para-birimi", data={**cur, "active": ""})
+check("para birimi pasife alınır", appdb.one("SELECT is_active FROM currency WHERE currency_code='XTS'")["is_active"] is False, flash(r))
+r = fin.post("/finans/kurlar/para-birimi", data={"code": "TRY", "numeric": "949", "name": "Turkish Lira", "minor_unit": "2", "active": ""})
+check("beyan para birimi kapatılamaz (MG082)", "Para birimi geçersiz" in flash(r), flash(r))
+check("para birimini reklamveren değiştiremez (403)", adv.post("/finans/kurlar/para-birimi", data=cur).status_code == 403)
+year = datetime.date.today().year
+r = fin.post("/finans/kurallar/grup-hasilati", data={"year": year - 1, "amount": "120000000", "currency": "EUR", "source": "Konsolide mali tablo"})
+check("grup hasılatı girilir", "Grup hasılatı kaydedildi" in flash(r) and 'class="group-revenue"' in fin.get("/finans/kurallar").text, flash(r))
+ent1 = appdb.one("SELECT fn_default_entity() AS e")["e"]
+quarter = {"legal_entity_id": ent1, "period_type": "TAX", "start": "2049-01-01", "end": "2049-03-31"}
+r = fin.post("/finans/donemler", data=quarter)
+check("üç aylık vergi dönemi açılır", "Dönem açıldı" in flash(r) and "31.03.2049" in fin.get("/finans/donemler").text, flash(r))
+r = fin.post("/finans/donemler", data={**quarter, "start": "2049-02-01"})
+check("çakışan dönem açılmaz (MG083)", "Dönem geçersiz" in flash(r), flash(r))
 page = fin.get("/finans/donemler").text
 closed = re.search(r'/finans/donemler/(\d+)/ac', page).group(1)
 r = fin.post(f"/finans/donemler/{closed}/ac", data={"reason": ""})

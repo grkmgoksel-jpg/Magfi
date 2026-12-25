@@ -4,7 +4,9 @@ Defter, işlem ve vergi satırı aylık range bölümlüdür; bölüm anahtarı 
 
 Kullanım:  python tests/gereksinim/test_dr_17.py
 """
-from ortak import gap, main, source, test
+import inspect
+
+from ortak import main, test
 
 
 KEYS = {"ledger_line": "posted_at", "financial_transaction": "occurred_at", "tax_line": "transaction_occurred_at"}
@@ -33,10 +35,15 @@ def _(db):
     assert r["t"].endswith(r["m"]), r
 
 
-@gap("Ocak 2028'den sonrası için bölüm açan iş ya da fonksiyon yok; kayıtlar varsayılan bölüme düşer")
-def _():
-    code = source("app/**/*.py") + source("db/migrations/*.sql")
-    assert "fn_create_partitions" in code or "PARTITION OF" in source("app/**/*.py", "scripts/*.py"), "bölümler yalnız kurulumda sabit aralık için açılıyor"
+@test("sonraki ayların bölümleri kendiliğinden açılır; varsayılan bölümde kaydı olan ay atlanır")
+def _(db):
+    from app.services import reminders
+    db.run("SELECT fn_create_partitions(60)")
+    m = db.val("SELECT to_char(date_trunc('month', current_date) + interval '60 months', 'YYYYMM')")
+    for t in ("financial_transaction", "ledger_line", "tax_line"):
+        assert db.val("SELECT count(*) FROM pg_inherits WHERE inhrelid = to_regclass(%s) AND inhparent = %s::regclass", f"{t}_{m}", t) == 1, (t, m)
+    assert db.val("SELECT fn_create_partitions(60)") == 0
+    assert "fn_create_partitions" in inspect.getsource(reminders.run_now), "zamanlanmış iş yok"
 
 
 if __name__ == "__main__":

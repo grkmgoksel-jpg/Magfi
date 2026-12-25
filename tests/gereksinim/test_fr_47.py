@@ -4,7 +4,9 @@ Tüzel kişilik başına muhasebe ve vergi dönemi açık/kapalıdır; kapalı d
 
 Kullanım:  python tests/gereksinim/test_fr_47.py
 """
-from ortak import gap, main, source, test
+import inspect
+
+from ortak import main, test
 from app import access, auth  # noqa: E402
 
 
@@ -50,9 +52,22 @@ def _():
     assert writers == {"FINANCE"}, writers
 
 
-@gap("yeni dönemi açan ekran, fonksiyon ya da zamanlanmış iş yok; dönem tanımlanmazsa kilit de çalışmaz")
-def _():
-    assert "INSERT INTO accounting_period" in source("app/**/*.py", "db/migrations/*.sql"), "dönem yalnız demo verisinde açılıyor"
+@test("dönemi finans açar; içinde bulunulan ve izleyen ayın dönemleri kendiliğinden açılır")
+def _(db):
+    from app.services import reminders
+    db.run("DELETE FROM accounting_period WHERE legal_entity_id = %s", db.entity)
+    sql = "SELECT fn_period_open(%s::bigint, %s::text, %s::date, %s::date, %s::bigint)"
+    q = db.val(sql, db.entity, "TAX", "2031-01-01", "2031-03-31", db.finance)
+    assert str(db.val("SELECT upper(period) FROM accounting_period WHERE accounting_period_id = %s", q)) == "2031-04-01"
+    db.fails("MG083", sql, db.entity, "TAX", "2031-02-01", "2031-02-28", db.finance)
+    db.fails("42501", sql, db.entity, "TAX", "2032-01-01", "2032-01-31", db.advertiser())
+    db.fails("42501", "SELECT fn_close_period(%s, %s)", q, db.advertiser())
+    db.run("SELECT fn_periods_ensure()")
+    got = {(r["period_type"], r["d"]) for r in db.rows("SELECT period_type, lower(period) - date_trunc('month', fn_entity_today(%s))::date AS d "
+           "FROM accounting_period WHERE legal_entity_id = %s AND accounting_period_id <> %s", db.entity, db.entity, q)}
+    assert len(got) == 4 and {("ACCOUNTING", 0), ("TAX", 0)} <= got, got
+    assert db.val("SELECT fn_periods_ensure()") == 0, "aynı dönem iki kez açıldı"
+    assert "fn_periods_ensure" in inspect.getsource(reminders.run_now), "zamanlanmış iş yok"
 
 
 if __name__ == "__main__":

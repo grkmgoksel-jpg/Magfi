@@ -121,7 +121,23 @@
     <div class="col-md"><select name="provider_id" class="form-select form-select-sm" aria-label="Kaynak">{% for p in providers %}<option value="{{ p.fx_provider_id }}">{{ p.provider_code }}</option>{% endfor %}<option value="">Kaynak yok (sırayı kapat)</option></select></div>
     <div class="col-md-1"><input name="max_hours" type="number" min="1" max="240" value="72" class="form-control form-control-sm" aria-label="Azami yaş (saat)" required></div>
     <div class="col-md"><input name="valid_from" type="date" class="form-control form-control-sm" aria-label="Başlangıç" required></div>
+    <div class="col-md-2"><input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm"></div>
     <div class="col-md-auto"><button class="btn btn-primary btn-sm">Kaydet</button></div></form>{% endif %}
+</div></div></div>
+<div class="col-12"><div class="card" id="currencies"><div class="card-body"><h5 class="card-title">Para birimleri</h5>
+  <p class="small text-muted">Pasif para biriminde yeni yükleme, kampanya ve topluluk açılmaz; var olan bakiye çekilebilir ve açık ödemeler tamamlanır.</p>
+  <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Kod</th><th>Sayısal kod</th><th>Ad</th><th class="text-end">Ondalık basamak</th><th class="text-end">Cüzdan</th><th>Durum</th>{% if can_write %}<th></th>{% endif %}</tr></thead><tbody>
+  {% for c in currencies %}<tr class="currency-row"><td><span class="cur-code">{{ c.currency_code }}</span></td><td class="num">{{ c.numeric_code }}</td><td>{{ (c.name_tr if lang == 'tr' and c.name_tr else c.name) }}</td><td class="text-end num">{{ c.minor_unit }}</td><td class="text-end num">{{ c.wallets }}</td>
+    <td>{% if c.is_active %}<span class="badge text-bg-success">Etkin</span>{% else %}<span class="badge text-bg-secondary">Kapalı</span>{% endif %}</td>
+    {% if can_write %}<td><form method="post" action="/finans/kurlar/para-birimi" class="d-flex gap-1 justify-content-end"><input type="hidden" name="code" value="{{ c.currency_code }}"><input type="hidden" name="numeric" value="{{ c.numeric_code }}"><input type="hidden" name="name" value="{{ c.name }}"><input type="hidden" name="minor_unit" value="{{ c.minor_unit }}"><input type="hidden" name="active" value="{{ '' if c.is_active else '1' }}">
+      <input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm px-1" style="width:9rem"><button class="btn btn-sm btn-outline-secondary">{{ 'Pasife al' if c.is_active else 'Etkinleştir' }}</button></form></td>{% endif %}</tr>{% endfor %}</tbody></table></div>
+  {% if can_write %}<form method="post" action="/finans/kurlar/para-birimi" class="row g-2"><input type="hidden" name="active" value="1">
+    <div class="col-md-2"><input name="code" class="form-control form-control-sm" placeholder="Kod (ISO 4217)" aria-label="Kod" maxlength="3" pattern="[A-Za-z]{3}" required></div>
+    <div class="col-md-2"><input name="numeric" class="form-control form-control-sm" placeholder="Sayısal kod" aria-label="Sayısal kod" maxlength="3" pattern="[0-9]{3}" required></div>
+    <div class="col-md"><input name="name" class="form-control form-control-sm" placeholder="Ad" aria-label="Ad" maxlength="60" required></div>
+    <div class="col-md-2"><input name="minor_unit" type="number" min="0" max="4" value="2" class="form-control form-control-sm" aria-label="Ondalık basamak" title="Ondalık basamak" required></div>
+    <div class="col-md-2"><input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm"></div>
+    <div class="col-md-auto"><button class="btn btn-primary btn-sm">Para birimi ekle</button></div></form>{% endif %}
 </div></div></div>
 <div class="col-12"><div class="card"><div class="card-body"><h5 class="card-title">Aktarım geçmişi</h5><div class="table-responsive">{% include "fin/_jobs.html" %}</div></div></div></div>
 </div>

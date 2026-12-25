@@ -13,7 +13,7 @@
       <input name="threshold" type="number" step="1" min="0" value="{{ a.threshold|int }}" class="form-control form-control-sm" style="max-width:6rem" aria-label="Eşik">
       <input name="window" type="number" step="1" min="0" max="10080" value="{{ a.window_minutes }}" class="form-control form-control-sm" style="max-width:5rem" aria-label="Pencere (dk)">
       <select name="active" class="form-select form-select-sm" style="max-width:7rem" aria-label="Durum"><option value="1"{% if a.is_active %} selected{% endif %}>Etkin</option><option value=""{% if not a.is_active %} selected{% endif %}>Kapalı</option></select>
-      <button class="btn btn-sm btn-outline-secondary">Kaydet</button></form></td>
+      <input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm px-1" style="width:7rem"><button class="btn btn-sm btn-outline-secondary">Kaydet</button></form></td>
     {% else %}<td class="text-end">{{ a.threshold|int }}</td><td class="text-end">{{ a.window_minutes }}</td><td>{{ 'Etkin' if a.is_active else 'Kapalı' }}</td>{% endif %}
     <td class="text-end text-nowrap">{% if a.alarm_id %}<span class="badge text-bg-danger"><i class="bi bi-bell-fill"></i> Alarm</span><div class="small text-muted">{{ a.raised_at|dms }}</div>{% else %}<span class="badge text-bg-success">Normal</span>{% endif %}</td></tr>{% endfor %}
   </tbody></table></div>

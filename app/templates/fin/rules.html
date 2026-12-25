@@ -9,19 +9,19 @@
   <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Kod</th><th>Sürüm</th><th>Ülke</th><th>Vergi</th><th>Müşteri</th><th class="text-end">Oran</th><th>Geçerlilik</th><th></th></tr></thead><tbody>
   {% for t in tax %}<tr><td class="fw-semibold small">{{ t.rule_code }}</td><td>v{{ t.version }}</td><td>{{ t.iso_country_code }}</td><td>{{ TAX_TR.get(t.tax_type, t.tax_type) }} <span class="small text-muted">{{ t.tax_class }}</span>{% if t.reason_code == "REVERSE_CHARGE" %}<div class="small text-muted">ters yükümlülük</div>{% endif %}{% if t.threshold_amount %}<div class="small text-muted">eşik {{ t.threshold_amount|money(None, 0) }}</div>{% endif %}{% if t.tax_class == 'PERIODIC' and t.place_of_supply_basis != 'COMMUNITY_COUNTRY' %}<div class="small text-muted">hizmetin yeri: <span>{{ {'IMPRESSION_COUNTRY': 'gösterim ülkesi', 'ADVERTISER_COUNTRY': 'reklamverenin ülkesi', 'ENTITY_COUNTRY': 'tüzel kişiliğin ülkesi'}[t.place_of_supply_basis] }}</span></div>{% endif %}{% if t.entity_tax_regime != 'ANY' %}<div class="small text-muted"><span>Vergi rejimi</span>: <span>{{ t.entity_tax_regime }}</span></div>{% endif %}{% if t.tax_point_basis != 'PAYMENT' %}<div class="small text-muted"><span>Vergi doğum tarihi</span>: <span>{{ 'Yayın günü (hizmetin ifası)' if t.tax_point_basis == 'SERVICE' else 'Fatura günü' }}</span></div>{% endif %}{% if t.base_method == 'PERIOD_PROFIT' %}<div class="small text-muted">Dönem kazancı (kurumlar vergisi)</div>{% endif %}{% if t.borne_by_payer %}<div class="small text-muted">Magfi üstlenir (brüte iblağ)</div>{% endif %}{% if t.tax_class != 'PERIODIC' and t.place_of_supply_basis == 'ADVERTISER_COUNTRY' %}<div class="small text-muted">reklamveren faturası</div>{% if t.tax_type == 'WHT' %}<div class="small text-muted">müşteri keser</div>{% elif t.base_method == 'INCLUDING_ISS' %}<div class="small text-muted">matraha ISS dahil</div>{% elif t.base_method == 'EXCLUDING_ISS' %}<div class="small text-muted">matrahtan ISS hariç</div>{% endif %}{% endif %}{% if t.rounding_level == 'INVOICE' %}<div class="small text-muted">fatura toplamında yuvarlanır</div>{% endif %}</td><td>{{ t.customer_status }}</td>
     <td class="text-end">%{{ t.rate|percent }}</td><td class="small">{{ t.valid_period.lower|d }} → {{ t.valid_period.upper|d if t.valid_period.upper else 'süresiz' }}</td>
-    <td>{% if not t.valid_period.upper and can_write %}<form method="post" action="/finans/kurallar/vergi/{{ t.tax_rule_id }}/bitir" class="d-flex gap-1"><input type="date" name="end_date" class="form-control form-control-sm px-1" style="width:6.8rem" required><button class="btn btn-sm btn-outline-secondary">Bitir</button></form>{% endif %}</td></tr>{% endfor %}
+    <td>{% if not t.valid_period.upper and can_write %}<form method="post" action="/finans/kurallar/vergi/{{ t.tax_rule_id }}/bitir" class="d-flex gap-1"><input type="date" name="end_date" class="form-control form-control-sm px-1" style="width:6.8rem" required><input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm px-1" style="width:7rem"><button class="btn btn-sm btn-outline-secondary">Bitir</button></form>{% endif %}</td></tr>{% endfor %}
   </tbody></table></div>
   <h5 class="card-title mt-4">Komisyon kuralları <span class="card-sub">topluluk sahibine ödemeden kesilir; reklamverenin segmentine tanımlı kural önce gelir</span></h5>
   <table class="table table-sm align-middle"><thead><tr><th>Segment</th><th>Taraf</th><th>Ülke</th><th>İşlem hacmi</th><th class="text-end">Oran</th><th>Geçerlilik</th><th></th></tr></thead><tbody>
   {% for c in comm %}<tr class="commission-rule"><td>{{ c.segment }}</td><td>{{ 'Reklamveren' if c.applies_to == 'ADVERTISER' else 'Topluluk sahibi' }}</td><td>{{ c.iso_country_code or 'Tümü' }}</td><td class="small num">{% if c.volume_range.lower or c.volume_range.upper %}{{ (c.volume_range.lower or 0)|money }} – {{ c.volume_range.upper|money if c.volume_range.upper else '∞' }}{% else %}–{% endif %}</td><td class="text-end">%{{ (c.rate*100)|round(2) }}</td><td class="small">{{ c.valid_period.lower|d }} → {{ c.valid_period.upper|d if c.valid_period.upper else 'süresiz' }}</td>
-    <td>{% if not c.valid_period.upper and can_write %}<form method="post" action="/finans/kurallar/komisyon/{{ c.commission_rule_id }}/bitir" class="d-flex gap-1"><input type="date" name="end_date" class="form-control form-control-sm px-1" style="width:6.8rem" required aria-label="Geçerlilik sonu"><button class="btn btn-sm btn-outline-secondary">Bitir</button></form>{% endif %}</td></tr>{% endfor %}
+    <td>{% if not c.valid_period.upper and can_write %}<form method="post" action="/finans/kurallar/komisyon/{{ c.commission_rule_id }}/bitir" class="d-flex gap-1"><input type="date" name="end_date" class="form-control form-control-sm px-1" style="width:6.8rem" required aria-label="Geçerlilik sonu"><input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm px-1" style="width:7rem"><button class="btn btn-sm btn-outline-secondary">Bitir</button></form>{% endif %}</td></tr>{% endfor %}
   </tbody></table>
   <h5 class="card-title mt-4">Kur makası <span class="card-sub">referans kurun üzerine; fark kambiyo geliri</span></h5>
   <table class="table table-sm"><thead><tr><th>Ülke</th><th>Segment</th><th class="text-end">Makas</th><th>Geçerlilik</th></tr></thead><tbody>
   {% for s in spread %}<tr><td>{{ s.iso_country_code or 'Tümü' }}</td><td>{{ s.segment or 'Tümü' }}</td><td class="text-end">%{{ s.rate|percent }}</td><td class="small">{{ s.valid_period.lower|d }} → {{ s.valid_period.upper|d if s.valid_period.upper else 'süresiz' }}</td></tr>
   {% else %}<tr><td colspan="4" class="small text-muted">Makas tanımlı değil; dönüşümler referans kurdan yapılır.</td></tr>{% endfor %}
   </tbody></table>
-  <div class="small text-muted" id="quote-policy">{% if can_write %}<form method="post" action="/finans/kurallar/teklif-suresi" class="d-flex gap-2 align-items-center"><label for="quote-seconds">Kur teklifinin geçerlilik süresi (saniye)</label><input id="quote-seconds" name="seconds" type="number" min="10" max="3600" value="{{ quote_seconds }}" class="form-control form-control-sm" style="width:6rem" required><button class="btn btn-sm btn-outline-secondary">Kaydet</button></form>{% else %}Kur teklifinin geçerlilik süresi (saniye) <b>{{ quote_seconds }}</b>{% endif %}</div>
+  <div class="small text-muted" id="quote-policy">{% if can_write %}<form method="post" action="/finans/kurallar/teklif-suresi" class="d-flex gap-2 align-items-center"><label for="quote-seconds">Kur teklifinin geçerlilik süresi (saniye)</label><input id="quote-seconds" name="seconds" type="number" min="10" max="3600" value="{{ quote_seconds }}" class="form-control form-control-sm" style="width:6rem" required><input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm px-1" style="width:7rem"><button class="btn btn-sm btn-outline-secondary">Kaydet</button></form>{% else %}Kur teklifinin geçerlilik süresi (saniye) <b>{{ quote_seconds }}</b>{% endif %}</div>
   <h5 class="card-title mt-4">Hakediş bekleme süresi <span class="card-sub">süre dolana kadar hakediş bloke, itiraz edilebilir</span></h5>
   <table class="table table-sm"><thead><tr><th>Ülke</th><th>Segment</th><th class="text-end">Gün</th><th>Geçerlilik</th></tr></thead><tbody>
   {% for r in hold_rules %}<tr><td>{{ r.iso_country_code or 'Tümü' }}</td><td>{{ r.segment or 'Tümü' }}</td><td class="text-end">{{ r.hold_days }}</td><td class="small">{{ r.valid_period.lower|d }} → {{ r.valid_period.upper|d if r.valid_period.upper else 'süresiz' }}</td></tr>
@@ -45,7 +45,7 @@
     <td class="text-end num">%{{ r.rate|percent }}</td>
     <td class="text-end"><span class="small {{ 'text-muted' if not r.certificate_count }}">{{ r.certificate_count }}</span></td>
     <td class="small">{{ r.valid_period.lower|d }} → {{ r.valid_period.upper|d if r.valid_period.upper else 'süresiz' }}</td>
-    <td>{% if not r.valid_period.upper and can_write %}<form method="post" action="/finans/kurallar/anlasma/{{ r.dtt_rate_id }}/bitir" class="d-flex gap-1"><input type="date" name="end_date" class="form-control form-control-sm px-1" style="width:6.8rem" required aria-label="Geçerlilik sonu"><button class="btn btn-sm btn-outline-secondary">Bitir</button></form>{% endif %}</td></tr>
+    <td>{% if not r.valid_period.upper and can_write %}<form method="post" action="/finans/kurallar/anlasma/{{ r.dtt_rate_id }}/bitir" class="d-flex gap-1"><input type="date" name="end_date" class="form-control form-control-sm px-1" style="width:6.8rem" required aria-label="Geçerlilik sonu"><input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm px-1" style="width:7rem"><button class="btn btn-sm btn-outline-secondary">Bitir</button></form>{% endif %}</td></tr>
   {% else %}<tr><td colspan="6" class="small text-muted">Anlaşma oranı tanımlı değil; stopaj iç mevzuat oranından kesilir.</td></tr>{% endfor %}
   </tbody></table>
   <h5 class="card-title mt-4" id="psp-fees">PSP ücretleri <span class="card-sub">ödeme sağlayıcısının kestiği ücret; Magfi'nin gideri, reklamverene yansımaz</span></h5>
@@ -70,9 +70,10 @@
         {% if can_write and d.registration_status != 'REGISTERED' %}
         <form method="post" action="/finans/kurallar/kayit/{{ d.obligation_id }}" class="input-group input-group-sm mt-1">
           <input type="date" name="registered_on" class="form-control" aria-label="Kayıt tarihi" required>
+          <input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control">
           <button class="btn btn-outline-primary">Kaydı gir</button></form>{% endif %}</div>{% endif %}</td><td class="small">{% for x in (d.tax_types or '').split(',') if x %}<span>{{ TAX_TR.get(x, x) }}</span>{{ ', ' if not loop.last }}{% endfor %}</td>
       <td class="text-nowrap"><span>{{ 'Evet' if d.is_withholding_agent else 'Hayır' }}</span>{% if can_write %}
-        <form method="post" action="/finans/kurallar/stopaj/{{ d.obligation_id }}" class="d-inline"><input type="hidden" name="agent" value="{{ 0 if d.is_withholding_agent else 1 }}"><button class="btn btn-sm btn-link p-0 ms-1">Değiştir</button></form>{% endif %}</td></tr>{% endfor %}
+        <form method="post" action="/finans/kurallar/stopaj/{{ d.obligation_id }}" class="d-inline"><input type="hidden" name="agent" value="{{ 0 if d.is_withholding_agent else 1 }}"><input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm px-1 d-inline-block" style="width:7rem"><button class="btn btn-sm btn-link p-0 ms-1">Değiştir</button></form>{% endif %}</td></tr>{% endfor %}
     </tbody></table>
   </div></div>
   <div class="card mb-4" id="obligations"><div class="card-body">
@@ -94,6 +95,7 @@
       <div class="row g-2 mb-2 mt-0"><div class="col"><select name="interest_policy" class="form-select form-select-sm" aria-label="Gecikme bedeli"><option value="NO_INTEREST">Gecikme bedeli yok</option><option value="STANDARD">Gecikme bedeli</option></select></div>
         <div class="col"><input name="valid_from" type="date" class="form-control form-control-sm" aria-label="Başlangıç" required></div></div>
       <input name="tax_regime" maxlength="30" class="form-control form-control-sm mb-2" placeholder="Vergi rejimi (boş: değişmez, -: kaldır)" aria-label="Vergi rejimi">
+      <input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm mb-2">
       <button class="btn btn-primary btn-sm w-100">Yükümlülüğü kaydet</button>
     </form>
     <h6 class="mt-4">Tüzel kişiliğin adresi</h6>
@@ -105,6 +107,7 @@
       <div class="row g-2 mb-2"><div class="col"><input name="city" class="form-control form-control-sm" placeholder="Şehir" aria-label="Şehir" value="{{ ad.city or '' }}" maxlength="35" required></div>
         <div class="col"><input name="region" class="form-control form-control-sm" placeholder="Bölge" aria-label="Bölge" value="{{ ad.region or '' }}" maxlength="35"></div>
         <div class="col"><input name="postal_code" class="form-control form-control-sm" placeholder="Posta kodu" aria-label="Posta kodu" value="{{ ad.postal_code or '' }}" maxlength="18"></div></div>
+      <input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm mb-2">
       <button class="btn btn-outline-primary btn-sm w-100">Adresi kaydet</button>
     </form>{% endif %}
   </div></div>
@@ -129,6 +132,7 @@
       <div class="mb-2"><label class="form-label small" for="tax-point">Vergi doğum tarihi</label><select id="tax-point" name="tax_point_basis" class="form-select form-select-sm"><option value="PAYMENT">Ödeme günü</option><option value="SERVICE">Yayın günü (hizmetin ifası)</option><option value="INVOICE">Fatura günü</option></select></div>
       <div class="row g-2 mb-3"><div class="col"><label class="form-label small">Başlangıç</label><input name="valid_from" type="date" class="form-control form-control-sm" required></div>
         <div class="col"><label class="form-label small">Bitiş (boş = süresiz)</label><input name="valid_to" type="date" class="form-control form-control-sm"></div></div>
+      <input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm mb-2">
       <button class="btn btn-primary btn-sm w-100">Ekle</button>
     </form>
   </div></div>
@@ -140,6 +144,7 @@
         <div class="col"><select name="jurisdiction_id" class="form-select form-select-sm" aria-label="Ülke"><option value="">Tüm ülkeler</option>{% for c in countries %}<option value="{{ c.jurisdiction_id }}">{{ c.name }}</option>{% endfor %}</select></div></div>
       <div class="row g-2 mb-2"><div class="col"><input name="volume_from" inputmode="decimal" class="form-control form-control-sm" placeholder="Tutar alt sınırı" aria-label="Tutar alt sınırı"></div><div class="col"><input name="volume_to" inputmode="decimal" class="form-control form-control-sm" placeholder="Tutar üst sınırı" aria-label="Tutar üst sınırı"></div></div>
       <input name="valid_from" type="date" class="form-control form-control-sm mb-2" aria-label="Başlangıç" required>
+      <input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm mb-2">
       <button class="btn btn-outline-primary btn-sm w-100">Ekle</button>
     </form>
   </div></div>
@@ -150,6 +155,7 @@
     <form method="post" action="/finans/kurallar/yuvarlama">
       <div class="row g-2 mb-2"><div class="col"><select name="jurisdiction_id" class="form-select form-select-sm" aria-label="Ülke">{% for r in rounding %}<option value="{{ r.jurisdiction_id }}">{{ r.name }}</option>{% endfor %}</select></div>
         <div class="col"><select name="mode" class="form-select form-select-sm" aria-label="Yuvarlama"><option value="">Yarım yukarı</option><option value="HALF_EVEN">Yarım çifte</option><option value="UP">Yukarı</option><option value="DOWN">Aşağı</option></select></div></div>
+      <input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm mb-2">
       <button class="btn btn-outline-primary btn-sm w-100">Kaydet</button>
     </form>
   </div></div>
@@ -168,6 +174,7 @@
       <div class="row g-2 mb-2"><div class="col"><input name="fee_rate" type="number" step="0.01" min="0" max="100" class="form-control form-control-sm" placeholder="Bedel %" required></div>
         <div class="col"><input name="fee_min" type="number" step="0.01" min="0" value="0" class="form-control form-control-sm" aria-label="En az bedel" title="En az bedel" required></div>
         <div class="col"><input name="valid_from" type="date" class="form-control form-control-sm" required aria-label="Geçerlilik başlangıcı"></div></div>
+      <input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm mb-2">
       <button class="btn btn-outline-primary btn-sm w-100">Ekle</button>
     </form>
   </div></div>
@@ -179,6 +186,7 @@
         <div class="col"><input name="segment" class="form-control form-control-sm" placeholder="Segment (boş = tümü)"></div></div>
       <div class="row g-2 mb-2"><div class="col"><input name="rate" type="number" step="0.01" min="0" max="9.99" class="form-control form-control-sm" placeholder="Makas %" required></div>
         <div class="col"><input name="valid_from" type="date" class="form-control form-control-sm" required></div></div>
+      <input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm mb-2">
       <button class="btn btn-outline-primary btn-sm w-100">Ekle</button>
     </form>
   </div></div>
@@ -194,6 +202,7 @@
         <div class="col"><input name="currency_code" maxlength="3" class="form-control form-control-sm" placeholder="Para (boş = tümü)"></div>
         <div class="col"><input name="valid_from" type="date" class="form-control form-control-sm" required aria-label="Geçerlilik başlangıcı"></div></div>
       <input name="note" maxlength="200" class="form-control form-control-sm mb-2" placeholder="Not (ör. AS-2 kararı)">
+      <input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm mb-2">
       <button class="btn btn-outline-primary btn-sm w-100">Ekle</button>
     </form>
   </div></div>
@@ -205,6 +214,7 @@
         <div class="col"><select name="party_status" class="form-select form-select-sm" aria-label="Statü"><option value="">Statü: tümü</option><option value="B2B">B2B</option><option value="B2C">B2C</option></select></div></div>
       <div class="row g-2 mb-2"><div class="col"><select name="document_type" class="form-select form-select-sm" aria-label="Belge"><option value="EXPENSE_VOUCHER">Gider pusulası</option><option value="SELF_BILLED">Alıcı adına fatura</option><option value="NONE">Belge yok (sahip kendi faturasını keser)</option></select></div>
         <div class="col"><input name="valid_from" type="date" class="form-control form-control-sm" required aria-label="Geçerlilik başlangıcı"></div></div>
+      <input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm mb-2">
       <button class="btn btn-outline-primary btn-sm w-100">Ekle</button>
     </form>
   </div></div>
@@ -216,6 +226,7 @@
       <div class="mb-2"><label class="form-label small">Mukimlik ülkesi (sahibin)</label><select name="residence_country_id" class="form-select form-select-sm">{% for c in countries %}<option value="{{ c.jurisdiction_id }}">{{ c.name }}</option>{% endfor %}</select></div>
       <div class="row g-2 mb-2"><div class="col"><label class="form-label small">Oran (%)</label><input name="rate" type="number" step="0.01" min="0" max="100" class="form-control form-control-sm" required></div>
         <div class="col"><label class="form-label small">Başlangıç</label><input name="valid_from" type="date" class="form-control form-control-sm" required></div></div>
+      <input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm mb-2">
       <button class="btn btn-outline-primary btn-sm w-100">Ekle</button>
     </form>
   </div></div>
@@ -227,6 +238,7 @@
       <div class="row g-2 mb-2"><div class="col"><input name="rate_pct" type="number" step="0.01" min="0" max="20" class="form-control form-control-sm" placeholder="Oran %" aria-label="Oran %"></div>
         <div class="col"><input name="fixed" type="number" step="0.01" min="0" class="form-control form-control-sm" placeholder="Sabit tutar" aria-label="Sabit tutar"></div>
         <div class="col"><input name="valid_from" type="date" class="form-control form-control-sm" required aria-label="Geçerlilik başlangıcı"></div></div>
+      <input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm mb-2">
       <button class="btn btn-outline-primary btn-sm w-100">Ekle</button>
     </form>
   </div></div>
@@ -237,6 +249,7 @@
         <div class="col"><input name="segment" class="form-control form-control-sm" placeholder="Segment (boş = tümü)"></div></div>
       <div class="row g-2 mb-2"><div class="col"><input name="days" type="number" min="0" max="180" class="form-control form-control-sm" placeholder="Gün" required></div>
         <div class="col"><input name="valid_from" type="date" class="form-control form-control-sm" required></div></div>
+      <input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm mb-2">
       <button class="btn btn-outline-primary btn-sm w-100">Ekle</button>
     </form>
   </div></div>
