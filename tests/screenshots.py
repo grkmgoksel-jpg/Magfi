@@ -20,7 +20,7 @@ SHOTS = {
     None: [("01_giris", "/giris"), ("02_kayit", "/kayit")],
     "reklamveren": [("10_reklamveren_ozet", "/reklamveren"), ("11_bakiye_yukle", "/reklamveren/bakiye-yukle"),
                     ("12_kampanyalar", "/reklamveren/kampanyalar"), ("13_kampanya_detay", "/reklamveren/kampanyalar/1"),
-                    ("14_islemler", "/reklamveren/islemler")],
+                    ("14_islemler", "/reklamveren/islemler"), ("15_faturalar", "/reklamveren/faturalar")],
     "topluluk": [("20_topluluk_ozet", "/topluluk"), ("21_para_cek", "/topluluk/cekim"), ("22_faturalar", "/topluluk/faturalar"),
                  ("23_profil_telegram", "/profil"), ("24_bildirimler", "/bildirimler")],
     "finans": [("30_finans_ozet", "/finans"), ("31_kurlar", "/finans/kurlar"), ("32_kurallar", "/finans/kurallar"),
@@ -28,6 +28,7 @@ SHOTS = {
                ("34_donemler", "/finans/donemler"), ("35_raporlar", "/finans/raporlar"),
                ("36_efatura", "/finans/e-belge"), ("37b_banka", "/finans/banka")],
     "admin": [("37_hatalar", "/yonetim/hatalar"), ("38_denetim", "/yonetim/denetim"), ("39_yonetim_ozet", "/yonetim")],
+    "uyum": [("40_musteriler", "/yonetim/musteriler"), ("41_kimlik_onayi", "/yonetim/kimlik"), ("42_supheli", "/yonetim/supheli")],
 }
 
 with sync_playwright() as p:

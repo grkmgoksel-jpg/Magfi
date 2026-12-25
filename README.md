@@ -38,12 +38,12 @@ flowchart LR
 | Özellik | Ne sağlar |
 |---|---|
 | 💱 **Çok para birimi** | TCMB, ECB, BCB, BNR ve NBK kurları otomatik gelir, süresi dolarsa yedek kaynak devreye girer; kur farkı ve makas ayrı kalemde izlenir |
-| 📒 **Çift taraflı defter** | Kayıt silinmez, ters kayıtla düzeltilir; mutabakat, dönem kapanışı ve şifreli denetim izi vardır |
+| 📒 **Çift taraflı defter** | Kayıt silinmez, ters kayıtla düzeltilir; ekstre mutabakatı ve farkın iki kişinin onayıyla kapatılması, dönem kapanışı ve şifreli, gerekçeli denetim izi vardır |
 | 🧾 **Ülkeye göre vergi** | KDV, stopaj, dijital hizmet vergisi ve ters yükümlülük; kurallar geçerlilik tarihli veridir; beş ülkenin e-belgesi, stopaj beyanı ve SAF-T verisi üretilir |
 | 📣 **Reklam teklifi ve takip** | Vitrinden topluluk seçme, teklif, kabul, yayın ve tıklama sayımı; ödeme onayla emanetten yapılır |
 | 🤖 **Telegram botu** | Bildirim, teklife düğmeyle karar, yayın doğrulama ve onaylı şifresiz giriş |
 | 🏦 **Banka işlemleri** | Havale koduyla yükleme, ekstreyle eşleştirme, çekimler için toplu ödeme dosyası (ISO 20022 pain.001 ve Excel) |
-| 🛡️ **Güvenlik ve uyum** | Çekimde doğrulama kodu, kimlik belgesi eşiği, BM / OFAC / AB yaptırım listeleri, şüpheli işlem kontrolü, kişisel veri başvuruları |
+| 🛡️ **Güvenlik ve uyum** | Çekimde doğrulama kodu, kimlik belgesi eşiği, müşteri risk puanı, BM / OFAC / AB yaptırım listeleri, şüpheli işlem kontrolü ve bildirim dosyası, sürümlü aydınlatma metni, kişisel veri başvuruları |
 | 🌍 **Yedi dil** | Türkçe, İngilizce, İspanyolca, Portekizce, Rumence, Kazakça ve sağdan sola Arapça |
 | 📱 **Arayüz** | Telefona uyumlu, aydınlık / karanlık tema, grafikler ve süzgeçler; dış CDN yok, internetsiz ağda da çalışır |
 
@@ -200,11 +200,11 @@ Hepsinin şifresi `demo1234`.
 
 | Kullanıcı | Rol | Ne görür |
 |---|---|---|
-| `reklamveren` | Reklamveren (Kuzey Kahve A.Ş., TR) | Cüzdanlar, bakiye yükleme, kampanyalar, topluluk vitrini ve teklifler, tıklama sayıları, yayın onayı |
+| `reklamveren` | Reklamveren (Kuzey Kahve A.Ş., TR) | Cüzdanlar, bakiye yükleme, kampanyalar, topluluk vitrini ve teklifler, tıklama sayıları, yayın onayı, faturalar |
 | `topluluk` | Topluluk sahibi (TR, TRY) | Kazançlar, reklam teklifleri (kabul / red / yayın), para çekme (2FA), faturalar |
 | `bucharest` | Topluluk sahibi (Romanya, RON) | Kur dönüşümüyle gelen kazanç |
 | `mexico` | Topluluk sahibi (Meksika, MXN) | WhatsApp kanalı, kodla doğrulama, CLABE ile çekim |
-| `finans` | Finans | Kurlar, vergi ve komisyon, banka, yevmiye, mutabakat, dönemler, raporlar, e-Belge |
+| `finans` | Finans | Kurlar ve para birimleri, vergi ve komisyon, banka, yevmiye, mutabakat, dönemler, raporlar, e-Belge, müşteriler |
 | `uyum` | Uyum ekibi | Kimlik onayı, müşteri profili ve risk puanı, şüpheli işlemler, veri koruma |
 | `admin` | Platform yöneticisi | Yönetim özeti, topluluk doğrulama, hata günlüğü, denetim izi ve tüm finans ekranları (yevmiye düzeltmesi dışında salt okunur) |
 | `denetci` | Denetçi (salt okunur) | Finans ekranları ve denetim izi; hiçbir kaydı değiştiremez (403) |
@@ -309,7 +309,7 @@ Sunum ya da video için, yaklaşık 6 dakika.
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 484 uçtan uca kontrol (sunucu SANCTIONS_SOURCE=test ile çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 512 uçtan uca kontrol (sunucu SANCTIONS_SOURCE=test ile çalışırken, demo verisiyle)
 python tests/gereksinim/calistir.py # 115 gereksinimin her biri için ayrı dosya; raporda olup uygulamada olmayanları sonda listeler (demo verisi olmadan, sunucu gerekmez)
 python tests/gereksinim/test_fr_01.py  # tek gereksinim: test_fr_01…67, test_nfr_01…14, test_dr_01…34
 python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpları, sağdan sola CSS (sunucu gerekmez)
@@ -412,7 +412,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_withdrawal_failed.sql   # FR-09 
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
 Windows ve Linux'ta Python 3.11 ve 3.13 ile (macOS'ta otomatik test koşmaz); `tests/db/` altındaki SQL testleri Linux'ta demo verisi olmayan
-boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); uçtan uca test (şema + demo verisi + 484 kontrol) Linux ve
+boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); uçtan uca test (şema + demo verisi + 512 kontrol) Linux ve
 Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görünür.
 
 > Duman testi Telegram botunu da sınar: kanal gönderisi botun kendi koduyla (`telegram_bot.handle_post`) gerçek
@@ -702,6 +702,17 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 615 vergi rejimi, vergi doğum tarihi (ödeme, ifa, fatura), tüzel kişilik bazında dönemsel vergi, kurumlar vergisi (FR-22, FR-24, FR-25, DR-05)
 620 KDV numarası doğrulama kuyruğu; numara sonradan doğrulanınca KDV düzeltmesi ve yeni fatura; bütçe eksiği uyarısı (FR-29, FR-49, S3)
 625 canlı kullanım: şirket hesapları, havale onayı, banka ödeme emirleri, resmî yaptırım listeleri, e-belgede elle sonuç (FR-01, FR-09, FR-10, FR-36, FR-41)
+630 para birimi ekleme ve kapatma, dönem açma, ileri ay bölümleri, zorunlu değişiklik gerekçesi (FR-01, FR-14, FR-47, NFR-05, DR-17)
+635 verginin beyan para birimindeki tutarı, defterin yerel karşılığı, dünya geneli hasılat eşiği (FR-25, FR-26, DR-10, DR-11)
+640 eşik üstü çekim reddedilmez, belge onayını bekler (FR-35)
+645 önemli olaylarda Telegram'a ek olarak e-posta (FR-64)
+650 müşteri risk puanı ve uyum rolünün yetkileri (FR-34, NFR-07)
+655 sapan kurun incelenmesi, yayın ödemesinde kilitli kur teklifi (FR-53)
+660 sürümlü aydınlatma metni (FR-61)
+665 mukimlik ve stopaj belgelerinin dosyası, mukimlik belgesinin onayı (DR-27, FR-30, FR-51)
+670 topluluk sahibinin faturası, borç silme, bütün hareketlerle ekstre mutabakatı ve farkın kapatılması (FR-48, FR-55, FR-56, DR-28)
+675 STR ve DAC7 dosya biçimleri, kritik işlem süresi ve p95 alarmı (FR-60, FR-42, NFR-13)
+680 uygulamanın kalan tablo yazmaları fonksiyonlara taşındı (NFR-04, v3.0 §3.2)
 ```
 
 </details>
@@ -783,7 +794,15 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
 | DR-05 çakışmayan kural sürümleri | Vergi ve komisyon |
 | DR-08 commit anında denge, DR-09 mutabakat | Mutabakat, Finans özeti |
 | NFR-07 kısıtlı DB kullanıcısı ve rol tabanlı sayfa izinleri | `magfi_web` (magfi_app rolünün finansal tablolarda UPDATE/DELETE yetkisi yok, `095_roles.sql`), `app/access.py` |
-| NFR-05 şifreli denetim izi | Denetim izi |
+| NFR-05 şifreli denetim izi; kural, oran ve eşik gerekçe yazılmadan değiştirilemez (MG084) | Denetim izi, `fn_reason_guard` |
+| NFR-04 uygulama tablolara doğrudan yazmaz, yalnız `fn_*` / `api_*` fonksiyonlarını çağırır | `680_write_functions.sql`, `tests/gereksinim/test_nfr_04.py` |
+| FR-01, FR-14 para birimi ekleme ve kapatma; FR-47 dönem açma | Finans → Kurlar, Finans → Dönemler |
+| FR-34 müşteri profili: segment, risk puanı ve etkenleri, vergi profili, tarihçe | Yönetim → Müşteriler, `risk_rule` |
+| FR-48 topluluk sahibinin kestiği fatura (dosyasıyla) | Topluluk → Faturalar, Finans → e-Belge, `fn_owner_invoice_record` |
+| FR-53 sapan kurun kabulü ya da reddi; yayın ödemesinde süreyle kilitli kur | Finans → Kurlar, yayın önizlemesi, `payout_fx_quote` |
+| FR-55 mahsup edilemeyen borcun, FR-56 ekstre farkının iki kişinin onayıyla kapatılması | Finans → Ters ibraz, Finans → Mutabakat, `fn_debt_write_off`, `fn_recon_resolve` |
+| FR-60 şüpheli işlem bildirimi dosyası (XML) ve sonucu; FR-42 DAC7 dosyası | Yönetim → Şüpheli işlemler, Finans → e-Belge, `app/services/edoc/reporting.py` |
+| FR-61 sürümlü aydınlatma metni ve kullanıcının onayı | `/aydinlatma`, Profil |
 | NFR-06 / NFR-07 kişisel ve hassas veri şifreleme | pgcrypto: ad, vergi no, iletişim adresi, IBAN, KYC belgesi, Telegram chat id, denetim izi değerleri (`*_enc`) |
 | NFR-06 veri ikameti: bölge düğümü | Bölüm 6, `scripts/region_node.py`, migration 500, `tests/test_region_node.py`, `tests/db/99_9_region_nodes.sql` |
 | NFR-11 sabit tohumlu sentetik veriyle tekrarlanabilir test | `db/seed/demo.sql`, `tests/db/00_fixture.sql`, duman testi |
@@ -830,8 +849,8 @@ Prototipin neyi yapmadığını açıkça yazıyoruz; konu başlığına tıklay
   bekleme süresi tanımlı değildir; Finans → Kurallar'dan eklenir.
 - Alıcı adına belge (FR-48): gider pusulası ve alıcı adına fatura kampanya para biriminde, sahibin brüt payı üzerinden
   düzenlenir; stopaj satır açıklamasında yazar, KDV hesaplanmaz. Bu belgeler e-Fatura/e-SMM kuyruğuna gönderilmez ve
-  XML'i üretilmez. "Belge yok" kuralında sahibin kestiği faturanın sisteme yüklenmesi yoktur. Demo verisinde kural tanımlı
-  değildir; Finans → Kurallar'dan eklenir.
+  XML'i üretilmez. "Belge yok" kuralında faturayı sahip keser ve dosyasıyla Topluluk → Faturalar'dan yükler (670); faturanın
+  içeriği otomatik okunmaz. Demo verisinde kural tanımlı değildir; Finans → Kurallar'dan eklenir.
 
 </details>
 
@@ -840,8 +859,8 @@ Prototipin neyi yapmadığını açıkça yazıyoruz; konu başlığına tıklay
 
 - Prototipte tek tüzel kişilik (Magfi Teknoloji A.Ş., TR) vardır. Vergi, topluluğun ülkesine göre seçilir; oranlar gereksinim raporundan (Meksika hariç, raporda yok) alınmış **örnek** değerlerdir ve canlı kullanımdan önce mali müşavirle doğrulanmalıdır.
 - Stopajı Magfi yalnız Türkiye ve Suudi Arabistan'da keser (varsayım; *Vergi ve komisyon* sayfasından ülke bazında değiştirilir). Türkiye'de B2B hesap tam mükellef kurum sayılır (%0); şahıs şirketi ayrımı yoktur. Kazakistan stopajı için %10–15 aralığının üst sınırı tanımlıdır.
-- Mukimlik belgesi (FR-51) topluluk sahibinin **beyanıdır**: belge dosyası yüklenmez ve onay adımı yoktur, kayıtlı ve
-  geçerli her belge anlaşma oranını uygular. Canlı kullanımdan önce yönetici/uyum onayı eklenmelidir. Anlaşma oranları
+- Mukimlik belgesi (FR-51) dosyasıyla yüklenir ve anlaşma oranı ancak uyum ekibi onaylayınca uygulanır (665); belgenin gerçekliği
+  veren kurumdan otomatik sorgulanmaz. Anlaşma oranları
   (TR → RO, KZ, SA %10) **örnek** değerlerdir ve anlaşma metninden doğrulanmalıdır; oran Finans → Vergi ve komisyon
   sayfasından geçerlilik tarihiyle girilir (520, `dtt_rate`), eski sürüm kapanır ve değişiklik denetim izine yazılır.
 - İndirilecek KDV (FR-58) Finans → Alış KDV'si sayfasından girilir. Yalnız KDV tutarı deftere yazılır, hizmet
@@ -850,7 +869,7 @@ Prototipin neyi yapmadığını açıkça yazıyoruz; konu başlığına tıklay
   (505, `vat_direction`); üçünü tek toplamda birleştiren bir ekran yoktur, netleştirmeyi mali müşavir yapar.
   Tedarikçi vergi numarası şifrelidir ve bölge düğümüne yargı çevresi üzerinden yönlendirilir (515); `tax_line`
   yalnız eklemeye açık olduğu için düğüm bağlanmadan **önce** yazılmış satırların şifreli metni merkezde kalır.
-- Dönemsel vergi raporu (DHV, kurumlar vergisi) hesap gösterir, beyan veya defter kaydı oluşturmaz. Kurumlar vergisi defterdeki kazançtan hesaplanan bir tahmindir; istisna, kanunen kabul edilmeyen gider ve geçmiş yıl zararı hesaba katılmaz. DHV'de eşik yalnız Türkiye'deki hasılata göre denetlenir (dünya geneli eşiği yoktur). Meksika CFDI e-faturası ve Meksika stopajı yoktur.
+- Dönemsel vergi raporu (DHV, kurumlar vergisi) hesap gösterir, beyan veya defter kaydı oluşturmaz. Kurumlar vergisi defterdeki kazançtan hesaplanan bir tahmindir; istisna, kanunen kabul edilmeyen gider ve geçmiş yıl zararı hesaba katılmaz. DHV'nin dünya geneli eşiği (750 milyon avro) için grup hasılatını finans elle girer; girilmemişse eşik aşılmamış sayılır (635). Meksika CFDI e-faturası ve Meksika stopajı yoktur.
 - Stopaj belgesi bu sürümde muhtasar tahakkuk numarasıyla elle işlenir; GİB'den otomatik alınmaz.
 
 </details>
@@ -873,15 +892,14 @@ Prototipin neyi yapmadığını açıkça yazıyoruz; konu başlığına tıklay
   anonimleştirmede silinir). IBAN ayrı tutulmaz, son tamamlanan çekimin banka hesabından alınır; çekimi olmayan satıcının
   satırı "Eksik" görünür ve yine raporlanır. Kazanç işlemin para birimindedir; EUR karşılığı yalnız alt sınır için yıl sonu TCMB kurlarıyla
   hesaplanır, kur bulunamazsa satıcı ihtiyatla raporlanır. Ters çevrilmiş yayın ödemeleri kazanca girmez; gönderilmiş
-  beyanın düzeltilmesi yoktur. `DAC7` kuyruğundaki kayıtlar dış sisteme iletilmez (eklentisi yoktur; kayıt beklemede kalır).
+  beyanın düzeltilmesi yoktur. `DAC7` dosyası OECD DPI öğe adlarıyla üretilir (675) ama resmî şemayla doğrulanmadı ve otomatik gönderilmez.
   AB B2B raporu müşterinin AB ülkesinde olmasına bakar; Magfi'nin tüzel kişiliği Türkiye'de olduğundan iki tarafın da
   AB'de olduğu "AB içi" ayrımı yapılmaz.
 - Şirketler arası işlem (FR-62) tek para biriminde kaydedilir; iki tüzel kişiliğin fonksiyonel para birimi farklıysa
   kur dönüşümü ve kambiyo farkı (FR-18) bu işlemde hesaplanmaz. Bedel = matrah × (1 + oran); yöntem (CUP, maliyet artı,
   TNMM…) kayıt ve rapor içindir, hesabı değiştirmez. Şirketler arası KDV, stopaj ve fatura yoktur; transfer
-  fiyatlandırma belgesi (OECD) yalnız kuraldaki belge referansıyla izlenir. Kural ekleme ve işlem girişi için arayüz
-  formu yoktur (`fn_tp_rule_add`, `fn_intercompany_post`); demo verisinde ikinci tüzel kişilik olmadığından bu raporlar
-  demoda boş açılır.
+  fiyatlandırma belgesi (OECD) yalnız kuraldaki belge referansıyla izlenir. Kural ve işlem Finans → Raporlar'dan girilir; tek
+  tüzel kişilikle kurulumda bu raporlar boş açılır.
 
 </details>
 
@@ -898,7 +916,8 @@ Prototipin neyi yapmadığını açıkça yazıyoruz; konu başlığına tıklay
   tek topluluğa harcayan olağan bir reklamveren de vaka açtırabilir, bu yüzden kurallar çekimi durdurmaz. Hakediş bekleme
   süresi 72 saatten uzunsa sahip üzerinden dönen döngü pencere dışında kalır; pencere en çok 7 gün olabilir. Eşikleri
   değiştirmek için arayüz yoktur (`fraud_rule` tablosu). İki kişiden uzun zincirler ve ayrı hesapların aynı banka hesabını
-  kullanması aranmaz. STR yükü (`MAGFI-STR-1`) kendi biçimimizdir, resmî bir otorite şeması değildir; dış sisteme gönderilmez.
+  kullanması aranmaz. STR dosyası kendi XML biçimimizdir, resmî bir otorite şeması değildir: uyum ekibi dosyayı indirip kurumun
+  portalından bildirir ve sonucu girer.
 - Anonimleştirme (FR-46): dış bildirim yükleri (DAC7, STR, e-belge) satır başına anahtarla şifrelenir ve süre dolunca **anahtarı silinir** (crypto-shredding); yedeklerdeki kopya için de geçerlidir, ancak anahtar tablosunun kendisi o tarihten eski yedeklerde yedek saklama süresi boyunca kalır. Diğer kişisel alanların **şifreli metni silinir** (hesap başına anahtar yoktur; `data_key_ref` imha tarihini tutar); bunların eski şifreli metni de yedek saklama süresi boyunca yedeklerde kalır. Süresi dolan hesapta bakiye, açık borç veya bekleyen çekim varsa hesap anonimleştirilmez; açık şüpheli işlem vakasının verisi vaka kapanana kadar korunur. Saklama kuralının başlangıcından (2025) önceki kayıtlar kural eklenene kadar silinmez. Finansal kayıtlar, defter ve denetim izi DR-22 gereği yalnız `crm_account_id` ile bağlı olduğu için bozulmaz. İhlalin otoriteye ve kişilere gerçek bildirimi yapılmaz; sistem yalnız süreyi ve referansı izler.
 - Saklama süreleri ve yasal dayanakları örnektir; canlı kullanımdan önce hukuken doğrulanmalıdır.
 
@@ -922,7 +941,7 @@ Prototipin neyi yapmadığını açıkça yazıyoruz; konu başlığına tıklay
 - Eşik alarmı (NFR-13) Yönetim → Hata günlüğünde ve sunucu günlüğünde (uyarı) görünür; alarm açılınca bütün yöneticilere
   Telegram/e-posta bildirimi gider (460, `ALARM_RAISED`; sorun sürerken tekrarlanmaz, kapanınca ayrıca bildirim gitmez).
   Dışarıya (Prometheus, PagerDuty vb.) aktarım yoktur.
-  "Kritik işlem gecikmesi" en eski bekleyen bildirimin yaşıyla ölçülür; istek başına yanıt süresi tutulmaz. Hata günlüğü
+  Kritik işlem gecikmesi yükleme, harcama ve çekim işlemlerinin süresidir (675); sayfa açılış süreleri ölçülmez. Hata günlüğü
   maskesi kalıp tabanlıdır (IBAN, 11+ haneli sayı, e-posta, uluslararası telefon); serbest metindeki ad soyad maskelenmez.
 - Yedekleme (NFR-12): mantıksal yedek (`pg_dump`) elle ya da zamanlayıcıyla çalıştırılır; depoda zamanlanmış görev yoktur.
   WAL arşivi ve zamana dönük kurtarma geçici bir kümede denenir (`tests/test_pitr.py`); üretim sunucusunda arşivin ayrı bir
