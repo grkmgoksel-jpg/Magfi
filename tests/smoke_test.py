@@ -424,6 +424,8 @@ check("alış KDV'si listede: belge, %20 oran ve 200,00 KDV",
 r = fin.post("/finans/alis-kdv", data=vat)
 check("aynı form iki kez gönderilse tek kayıt olur (FR-13)",
       fin.get("/finans/alis-kdv").text.count(doc_no) == page.count(doc_no), flash(r))
+r = fin.post("/finans/alis-kdv", data={**vat, "idem": uuid.uuid4().hex})
+check("aynı alış belgesi yeniden girilemez (MG076)", "zaten kayıtlı" in flash(r), flash(r))
 r = fin.post("/finans/alis-kdv", data={**vat, "idem": uuid.uuid4().hex, "reason_code": "NON_BUSINESS",
                                        "doc_no": doc_no + "-B"})
 check("işle ilgisiz KDV indirilemez olarak yazılır", "Alış KDV'si kaydedildi" in flash(r), flash(r))

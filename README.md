@@ -266,7 +266,7 @@ Sunum ya da video için, yaklaşık 6 dakika.
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 470 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 471 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
 python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpları, sağdan sola CSS (sunucu gerekmez)
 python tests/test_perf.py           # performans: statik önbellek ve gzip, sorgu planı ve ısıtma, TCMB süre bütçesi (sunucu gerekmez)
 python tests/test_telegram_offers.py  # bot: Kabul/Reddet ve giriş onayı düğmeleri, takip bağlantılı gönderi, tıklama sayımında bot ayrımı
@@ -327,6 +327,7 @@ psql -U postgres -d magfi_test -f tests/db/99_6_2_input_vat.sql           # FR-5
 psql -U postgres -d magfi_test -f tests/db/99_6_3_input_vat_report.sql    # FR-40, FR-58 raporda girdi KDV ayrımı (S18)
 psql -U postgres -d magfi_test -f tests/db/99_6_4_dtt_rate_admin.sql      # FR-30 anlaşma oranının yönetimi (S18)
 psql -U postgres -d magfi_test -f tests/db/99_6_5_residency_export.sql    # FR-45, FR-51 belge kişisel veri dökümünde (S23)
+psql -U postgres -d magfi_test -f tests/db/99_6_6_input_vat_duplicate.sql # FR-58 mükerrer alış belgesi (S18)
 psql -U postgres -d magfi_test -f tests/db/99_7_1_dac7_eu_b2b.sql         # FR-42 DAC7 ve AB B2B raporu (S3)
 psql -U postgres -d magfi_test -f tests/db/99_7_2_intercompany.sql        # FR-62 şirketler arası işlemler (S22)
 psql -U postgres -d magfi_test -f tests/db/99_8_0_notification_templates.sql  # FR-64 bildirim şablonları
@@ -360,7 +361,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_withdrawal_failed.sql   # FR-09 
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
 Windows ve Linux'ta Python 3.11 ve 3.13 ile (macOS'ta otomatik test koşmaz); `tests/db/` altındaki SQL testleri Linux'ta demo verisi olmayan
-boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); uçtan uca test (şema + demo verisi + 470 kontrol) Linux ve
+boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); uçtan uca test (şema + demo verisi + 471 kontrol) Linux ve
 Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görünür.
 
 > Duman testi Telegram botunu da sınar: kanal gönderisi botun kendi koduyla (`telegram_bot.handle_post`) gerçek
@@ -643,6 +644,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 590 hedef ülkeler, gösterimlerin ülke dağılımı, DHV'de hizmetin yeri (FR-59)
 595 Magfi'nin üstlendiği stopajda brüte iblağ (FR-27)
 600 Reklamveren faturası: ISS'li matrah, gömülü PIS/COFINS, müşterinin kestiği stopaj (FR-22, FR-27)
+605 aynı alış belgesi ikinci kez kaydedilemez (FR-58)
 ```
 
 </details>
@@ -710,7 +712,7 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
 | FR-32 vergi kaydı eşiği: eşik aşılınca son tarihli uyarı; kayıtla devreye giren kural kayıt tarihinden uygulanır, geçmişe dönük fark düzeltme vergi satırıyla yazılır | Finans → Kurallar (Ülkeye göre vergi), `fn_registration_record`, `tests/db/99_9_registration_threshold.sql` |
 | FR-29 KDV numarası doğrulaması (AB VIES) | Profil (Romanya, B2B topluluk sahibi), `services/vies.py` |
 | FR-30, FR-51 mukimlik belgesi: geçerli belge ve anlaşma oranı varsa stopaj anlaşma oranından, süresi dolunca iç mevzuat oranından; bitişe 30 gün kala uyarı; değişiklik tarihçesi; belge kişisel veri dökümünde | Topluluk → Mukimlik belgesi, Finans → Vergi ve komisyon (anlaşma oranı), `fn_residency_save`, `fn_dtt_apply`, `fn_dtt_rate_set`, `tests/db/99_6_1_residency_dtt.sql`, `tests/db/99_6_4_dtt_rate_admin.sql`, `tests/db/99_6_5_residency_export.sql` |
-| FR-58 indirilecek KDV: alınan hizmette ödenen ya da sorumlu sıfatıyla beyan edilen KDV ayrı girdi vergi satırı; indirilebilirlik, gerekçe, alış belgesi, şifreli tedarikçi vergi no; raporda satış vergisinden ayrı | Finans → Alış KDV'si, `fn_input_vat_record`, `v_input_vat`, `tests/db/99_6_2_input_vat.sql`, `tests/db/99_6_3_input_vat_report.sql` |
+| FR-58 indirilecek KDV: alınan hizmette ödenen ya da sorumlu sıfatıyla beyan edilen KDV ayrı girdi vergi satırı; indirilebilirlik, gerekçe, alış belgesi, şifreli tedarikçi vergi no; raporda satış vergisinden ayrı | Finans → Alış KDV'si, `fn_input_vat_record`, `v_input_vat`, `tests/db/99_6_2_input_vat.sql`, `tests/db/99_6_3_input_vat_report.sql`, `tests/db/99_6_6_input_vat_duplicate.sql` |
 | FR-25 DHV: aylık hasılat, 20 milyon TL eşiği | Raporlar → DHV hesabı, `v_periodic_tax` |
 | FR-31 / S8 yeni ülke kod değişmeden, yalnız veriyle eklenir | migration 170, `tests/db/15_regions_platforms.sql` |
 | WhatsApp kanalı: kod + yönetici onayıyla sahiplik doğrulama | Yönetim → Topluluk doğrulama, `fn_community_add`, `fn_community_review` |
