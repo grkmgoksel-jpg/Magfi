@@ -150,7 +150,9 @@ def refused(**kw):
 
 
 check("doğru üretim ayarı kabul edilir", refused() == "", refused())
-for kw, word in (({"live_mode": False}, "LIVE_MODE"), ({"sanctions_source": "test"}, "SANCTIONS_SOURCE"), ({"smtp_host": ""}, "SMTP_HOST"), ({"smtp_tls": ""}, "SMTP_TLS")):
+for kw, word in (({"live_mode": False}, "LIVE_MODE"), ({"sanctions_source": "test"}, "SANCTIONS_SOURCE"), ({"smtp_host": ""}, "SMTP_HOST"), ({"smtp_tls": ""}, "SMTP_TLS"),
+                 ({"db_host": "db.ornek.com", "db_sslmode": "prefer"}, "DB_SSLMODE"), ({"public_url": "http://magfi.ornek.com"}, "PUBLIC_URL"),
+                 ({"public_url": "https://magfi.ornek.com", "cookie_secure": False}, "COOKIE_SECURE")):
     check(f"üretimde reddedilir: {word}", word in refused(**kw))
 
 print(f"\n{sum(results)}/{len(results)} kontrol geçti")

@@ -4,8 +4,8 @@ Rol tabanlı erişim (altı rol, denetçi salt okunur) ve en az yetki; hassas al
 
 Kullanım:  python tests/gereksinim/test_nfr_07.py
 """
-from ortak import gap, IBAN, main, settings, source, test
-from app import access, auth  # noqa: E402
+from ortak import IBAN, main, settings, test
+from app import access, auth, config  # noqa: E402
 
 
 @test("denetçi hiçbir sayfada yazamaz; reklamveren ve sahip finans sayfası açamaz")
@@ -51,14 +51,26 @@ def _(db):
     assert db.val("SELECT token_hash FROM auth_session WHERE crm_account_id = %s", a) not in ("", token)
 
 
-@gap("uyum (COMPLIANCE) rolünün giriş sayfası ve ekran yetkisi yok")
+@test("uyum (COMPLIANCE) rolü kimlik, şüpheli işlem ve veri koruma ekranlarını kullanır; finans kurallarını değiştiremez")
 def _():
-    assert "COMPLIANCE" in auth.ROLE_HOME and any("COMPLIANCE" in p.read for p in access.PAGES), "rol yalnız veritabanında tanımlı"
+    home = auth.ROLE_HOME["COMPLIANCE"]
+    assert access.can("COMPLIANCE", home) and "COMPLIANCE" in auth.ROLE_TR
+    for path in ("/yonetim/kimlik", "/yonetim/supheli", "/yonetim/veri-koruma", "/yonetim/musteriler"):
+        assert access.can("COMPLIANCE", path, write=True), path
+    assert not any(access.can("COMPLIANCE", p.path, write=True) for p in access.PAGES if p.path.startswith("/finans"))
 
 
-@gap("veritabanı bağlantısında iletim şifrelemesi (sslmode) zorunlu tutulmuyor")
+@test("iletimde şifreleme: uzak veritabanında TLS'siz bağlantı ve HTTPS'siz adresle üretim açılmaz")
 def _():
-    assert "sslmode" in settings.app_dsn or "sslmode" in source("app/config.py"), "bağlantı adresinde sslmode yok"
+    assert f"sslmode={settings.db_sslmode}" in settings.app_dsn and "sslmode=" in settings.admin_dsn
+    assert (config.db_sslmode("", "db.ornek.com", False), config.db_sslmode("", "localhost", False)) == ("require", "prefer")
+    s = config.Settings()
+    s.dev_mode, s.db_host, s.db_sslmode, s.public_url = False, "db.ornek.com", "prefer", "http://magfi.ornek.com"
+    try:
+        s.check_production()
+        raise AssertionError("şifresiz bağlantı kabul edildi")
+    except RuntimeError as e:
+        assert "DB_SSLMODE" in str(e) and "PUBLIC_URL" in str(e), e
 
 
 if __name__ == "__main__":

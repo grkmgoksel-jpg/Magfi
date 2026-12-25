@@ -100,6 +100,14 @@
   </div>
   {% endif %}
   <div class="col-12">
+    <div class="card" id="privacy"><div class="card-body">
+      <h5 class="card-title">Aydınlatma metni {% if notice.text_version == notice.current %}<span class="badge text-bg-success">Güncel</span>{% else %}<span class="badge text-bg-warning">Yeni sürüm var</span>{% endif %}</h5>
+      <p class="small text-muted mb-2">{% if notice.text_version %}<span>Okuduğunuz sürüm: {{ notice.text_version }}</span> · {{ notice.accepted_at|dt }}{% else %}Henüz okuduğunuzu bildirmediniz.{% endif %}</p>
+      <div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" href="/aydinlatma">Metni oku</a>
+      {% if notice.text_version != notice.current %}<form method="post" action="/profil/aydinlatma"><button class="btn btn-sm btn-primary">Güncel metni okudum</button></form>{% endif %}</div>
+    </div></div>
+  </div>
+  <div class="col-12">
     <div class="card"><div class="card-body">
       <h5 class="card-title">Açık oturumlar</h5>
       <table class="table table-sm mb-0"><thead><tr><th>Başlangıç</th><th class="d-none d-md-table-cell">Bitiş</th><th>IP</th><th></th></tr></thead><tbody>

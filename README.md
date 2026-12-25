@@ -177,6 +177,8 @@ DEV_MODE=0
 MAGFI_AUDIT_KEY=…            # her biri en az 16 karakter, birbirinden farklı
 MAGFI_DATA_KEY=…
 APP_DB_PASSWORD=…
+DB_SSLMODE=verify-full       # uzak veritabanı; en az require
+DB_SSLROOTCERT=/yol/kok.crt
 PUBLIC_URL=https://…
 SMTP_HOST=smtp.saglayici.com
 SMTP_PORT=587
@@ -186,7 +188,7 @@ SMTP_PASSWORD=…
 ```
 
 İlk iş olarak `finans` rolüyle **Finans → Banka** sayfasından her para birimi için şirket hesabını girin. Uygulama eksik ya da
-güvensiz ayarla açılmaz ve nedenini yazar.
+güvensiz ayarla açılmaz ve nedenini yazar: uzak veritabanına şifresiz bağlantı ve `http://` ile başlayan `PUBLIC_URL` kabul edilmez.
 
 Yaptırım listeleri (BM, OFAC, AB) her iki modda da açılışta ve günde bir kez kendiliğinden indirilir (yaklaşık 45 MB, bir dakikadan
 kısa). İlk indirme bitene kadar yapılan çekim *Onay bekliyor*'da kalır. İnternetsiz geliştirmede ve testlerde `SANCTIONS_SOURCE=test`
@@ -203,6 +205,7 @@ Hepsinin şifresi `demo1234`.
 | `bucharest` | Topluluk sahibi (Romanya, RON) | Kur dönüşümüyle gelen kazanç |
 | `mexico` | Topluluk sahibi (Meksika, MXN) | WhatsApp kanalı, kodla doğrulama, CLABE ile çekim |
 | `finans` | Finans | Kurlar, vergi ve komisyon, banka, yevmiye, mutabakat, dönemler, raporlar, e-Belge |
+| `uyum` | Uyum ekibi | Kimlik onayı, müşteri profili ve risk puanı, şüpheli işlemler, veri koruma |
 | `admin` | Platform yöneticisi | Yönetim özeti, topluluk doğrulama, hata günlüğü, denetim izi ve tüm finans ekranları (yevmiye düzeltmesi dışında salt okunur) |
 | `denetci` | Denetçi (salt okunur) | Finans ekranları ve denetim izi; hiçbir kaydı değiştiremez (403) |
 

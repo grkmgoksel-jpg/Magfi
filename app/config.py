@@ -1,6 +1,7 @@
 """Ayarlar: ortam değişkenlerinden (.env dosyası da okunur)."""
 import os
 import pathlib
+import urllib.parse
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -26,6 +27,22 @@ def cookie_secure(value: str, public_url: str) -> bool:
     return value == "1" if value else public_url.strip().lower().startswith("https://")
 
 
+LOOPBACK = ("localhost", "127.0.0.1", "::1")
+
+
+def is_local(host: str) -> bool:
+    """Aynı makine: ağdan geçmeyen bağlantı (Unix soketi de)."""
+    return host.strip().lower() in LOOPBACK or host.startswith("/")
+
+
+def db_sslmode(value: str, host: str, dev_mode: bool) -> str:
+    """NFR-07: veritabanı bağlantısının TLS düzeyi (libpq sslmode). Boşsa: üretimde uzak sunucuda require, diğerlerinde prefer."""
+    value = value.strip().lower()
+    if value and value not in ("disable", "allow", "prefer", "require", "verify-ca", "verify-full"):
+        raise ValueError("DB_SSLMODE geçersiz: disable, allow, prefer, require, verify-ca ya da verify-full olmalı")
+    return value or ("prefer" if dev_mode or is_local(host) else "require")
+
+
 class Settings:
     db_host = os.getenv("DB_HOST", "localhost")
     db_port = os.getenv("DB_PORT", "5432")
@@ -39,6 +56,9 @@ class Settings:
     data_key = os.getenv("MAGFI_DATA_KEY", "dev-data-key-degistirin")
     session_hours = int(os.getenv("SESSION_HOURS", "12"))
     dev_mode = os.getenv("DEV_MODE", "1") == "1"
+    # NFR-07: DB_SSLROOTCERT verify-ca / verify-full için kök sertifika dosyası
+    db_sslmode = db_sslmode(os.getenv("DB_SSLMODE", ""), db_host, dev_mode)
+    db_sslrootcert = os.getenv("DB_SSLROOTCERT", "").strip()
     # Canlı kullanım: para yalnız bankada gerçekleşince deftere yazılır, e-belge otoriteye elle verilir. 0: test sağlayıcıları.
     live_mode = (os.getenv("LIVE_MODE", "").strip() or ("0" if dev_mode else "1")) == "1"
     # Telegram (isteğe bağlı): bot bağlama, bildirim, giriş
@@ -89,12 +109,16 @@ class Settings:
     @property
     def admin_dsn(self):
         return (f"host={self.db_host} port={self.db_port} dbname={self.db_name} "
-                f"user={self.db_admin_user} password={self.db_admin_password}")
+                f"user={self.db_admin_user} password={self.db_admin_password} {self._ssl}")
 
     @property
     def app_dsn(self):
         return (f"host={self.db_host} port={self.db_port} dbname={self.db_name} "
-                f"user={self.app_db_user} password={self.app_db_password}")
+                f"user={self.app_db_user} password={self.app_db_password} {self._ssl}")
+
+    @property
+    def _ssl(self):
+        return f"sslmode={self.db_sslmode}" + (f" sslrootcert='{self.db_sslrootcert}'" if self.db_sslrootcert else "")
 
 
     def check_production(self):
@@ -115,6 +139,14 @@ class Settings:
                 problems.append(f"{name} en az 16 karakter olmalı")
         if self.audit_key == self.data_key:
             problems.append("MAGFI_AUDIT_KEY ile MAGFI_DATA_KEY aynı olmamalı")
+        # NFR-07: iletimde şifreleme. Aynı makinedeki veritabanı ve adres (deneme kurulumu) ağdan geçmez.
+        if not is_local(self.db_host) and self.db_sslmode not in ("require", "verify-ca", "verify-full"):
+            problems.append("DB_SSLMODE uzak veritabanında require, verify-ca ya da verify-full olmalı")
+        url = urllib.parse.urlsplit(self.public_url)
+        if url.scheme != "https" and not is_local(url.hostname or ""):
+            problems.append("PUBLIC_URL https:// ile başlamalı")
+        elif url.scheme == "https" and not self.cookie_secure:
+            problems.append("COOKIE_SECURE=0 HTTPS adresinde kullanılmaz")
         if not self.live_mode:   # test sağlayıcısında kullanıcı kendi ödemesini onaylar
             problems.append("LIVE_MODE=0 yalnız geliştirmede kullanılır")
         if self.sanctions_source != "public" and not self.sanctions_url:
@@ -129,3 +161,7 @@ class Settings:
 
 
 settings = Settings()
+# pg_dump, pg_restore ve betiklerin doğrudan bağlantıları da aynı düzeyi kullanır
+os.environ.setdefault("PGSSLMODE", settings.db_sslmode)
+if settings.db_sslrootcert:
+    os.environ.setdefault("PGSSLROOTCERT", settings.db_sslrootcert)

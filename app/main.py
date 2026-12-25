@@ -87,7 +87,10 @@ async def load_user(request: Request, call_next):
             return _busy()
         except Exception:  # noqa: BLE001
             logging.exception("oturum okunamadı")
-    return await call_next(request)
+    resp = await call_next(request)
+    if settings.public_url.startswith("https://"):   # NFR-07: tarayıcı siteye yalnız HTTPS ile bağlansın
+        resp.headers["Strict-Transport-Security"] = "max-age=31536000"
+    return resp
 
 
 def _busy():
@@ -285,6 +288,21 @@ def telegram_bot_login_status(request: Request, tok: str):
     return resp
 
 
+@app.get("/aydinlatma", response_class=HTMLResponse)
+def privacy_notice(request: Request, surum: str = ""):
+    """FR-61: yürürlükteki (ya da istenen eski sürümdeki) aydınlatma metni; giriş gerekmez."""
+    versions = db.query("SELECT version, effective_from FROM legal_text WHERE text_type = 'PRIVACY_NOTICE' AND effective_from <= current_date ORDER BY effective_from DESC")
+    text = next((v for v in versions if v["version"] == surum), versions[0])
+    return render(request, "aydinlatma.html", t=text, versions=versions)
+
+
+@app.post("/profil/aydinlatma")
+def privacy_accept(request: Request):
+    user = require(request)
+    db.run("consent_accept", lambda cur: cur.execute("SELECT fn_consent_accept(%s::bigint, 'PRIVACY_NOTICE', 'WEB')", (user["id"],)), user["id"])
+    return redirect("/profil", "success", "Aydınlatma metninin güncel sürümünü okuduğunuz kaydedildi.")
+
+
 @app.get("/kayit", response_class=HTMLResponse)
 def register_page(request: Request):
     countries = db.query("SELECT iso_country_code, name, reporting_currency FROM jurisdiction WHERE level='COUNTRY' AND is_active ORDER BY name")
@@ -331,7 +349,10 @@ def profile(request: Request):
     dsr = db.query("""SELECT data_subject_request_id, request_type, legal_basis, received_at, due_at, status, review_note,
                              retention_reason, has_export, rectify_field FROM v_dsr_queue WHERE crm_account_id=%s ORDER BY received_at DESC""",
                    (user["id"],)) if user["role"] in ("ADVERTISER", "COMMUNITY_OWNER") else None
-    return render(request, "profile.html", contacts=contacts, sessions=sessions, tg=tg, vat=_vat_id(user), dsr=dsr,
+    notice = db.one("""SELECT fn_legal_text_current('PRIVACY_NOTICE') AS current, c.text_version, c.accepted_at FROM (SELECT 1) x
+                         LEFT JOIN LATERAL (SELECT * FROM consent_record WHERE crm_account_id = %s AND consent_type = 'PRIVACY_NOTICE' AND withdrawn_at IS NULL
+                                             ORDER BY accepted_at DESC, consent_record_id DESC LIMIT 1) c ON TRUE""", (user["id"],))
+    return render(request, "profile.html", notice=notice, contacts=contacts, sessions=sessions, tg=tg, vat=_vat_id(user), dsr=dsr,
                   seller=_seller_details(user))
 
 

@@ -4,7 +4,7 @@ Rıza ve aydınlatma sürümü tarihle saklanır; erişim, düzeltme, taşınabi
 
 Kullanım:  python tests/gereksinim/test_fr_61.py
 """
-from ortak import gap, key, main, ROOT, test
+from ortak import key, main, ROOT, test
 
 
 CREATE = "SELECT fn_dsr_create(%s, %s, %s, %s, %s)"
@@ -49,10 +49,18 @@ def _(db):
     assert db.val("SELECT notified_in_time FROM v_breach_status WHERE data_breach_incident_id = %s", b)
 
 
-@gap("kayıt sayfasında kabul edilen aydınlatma metninin kendisi yok")
-def _():
-    names = [p.name.lower() for p in ROOT.glob("app/templates/*.html")]
-    assert any(w in n for n in names for w in ("aydinlatma", "gizlilik", "privacy", "kvkk")), "metin sayfası yok"
+@test("aydınlatma metni sürümlüdür: her sürümün metni var, kayıt yürürlükteki sürümü yazar, yeni sürüm bir kez onaylanır")
+def _(db):
+    for r in db.rows("SELECT version FROM legal_text"):
+        assert (ROOT / f"app/templates/legal/privacy_{r['version']}.html").stat().st_size > 100, r
+    now = db.val("SELECT fn_legal_text_current('PRIVACY_NOTICE')")
+    a = db.val("SELECT fn_register_user('ADVERTISER', %s, 'demo1234', 'Rıza testi', 'TR', 'B2B', NULL)", key())
+    seen = "SELECT string_agg(text_version, ',' ORDER BY consent_record_id) FROM consent_record WHERE crm_account_id = %s"
+    assert db.val(seen, a) == now
+    db.run("INSERT INTO legal_text VALUES ('PRIVACY_NOTICE', 'v9.0', current_date, 'Test sürümü')")
+    for _i in range(2):
+        assert db.val("SELECT fn_consent_accept(%s, 'PRIVACY_NOTICE', 'WEB')", a) == "v9.0"
+    assert db.val(seen, a) == f"{now},v9.0"
 
 
 if __name__ == "__main__":
