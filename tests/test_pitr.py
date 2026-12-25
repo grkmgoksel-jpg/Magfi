@@ -85,7 +85,7 @@ tmp = pathlib.Path(tempfile.mkdtemp(prefix="magfi_pitr_"))
 data, base, restored, archive = (tmp / x for x in ("data", "base", "restored", "wal"))
 started = []
 try:
-    sh(tool("initdb"), "-D", data, "-U", "postgres", "--auth=trust", "-E", "UTF8", "--no-instructions")
+    sh(tool("initdb"), "-D", data, "-U", "postgres", "--auth=trust", "-E", "UTF8", "--locale=C", "--no-instructions")
     py = q(sys.executable)
     helper = q(ROOT / "scripts" / "wal_archive.py")
     with open(data / "postgresql.conf", "a", encoding="utf-8") as f:
