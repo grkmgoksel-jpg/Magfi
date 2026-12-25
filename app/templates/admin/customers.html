@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Müşteriler{% endblock %}
+{% block heading %}Müşteriler{% endblock %}
+{% block content %}
+<div class="card mb-4"><div class="card-body">
+  <form method="get" class="row g-2 mb-3">
+    <div class="col-md"><input name="ara" value="{{ f.ara }}" type="search" class="form-control form-control-sm" placeholder="Ad ya da hesap no" aria-label="Ad ya da hesap no"></div>
+    <div class="col-md-2"><select name="rol" class="form-select form-select-sm" aria-label="Rol"><option value="">Bütün roller</option>{% for r in ('ADVERTISER', 'COMMUNITY_OWNER') %}<option value="{{ r }}"{{ ' selected' if f.rol == r }}>{{ ROLE_TR[r] }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><select name="segment" class="form-select form-select-sm" aria-label="Segment"><option value="">Bütün segmentler</option>{% for s in segments %}<option{{ ' selected' if f.segment == s }}>{{ s }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><select name="kyc" class="form-select form-select-sm" aria-label="Kimlik durumu"><option value="">Kimlik durumu: tümü</option>{% for v, l in (('NONE', 'Belge yok'), ('PENDING', 'Bekliyor'), ('VERIFIED', 'Doğrulandı'), ('REJECTED', 'Reddedildi')) %}<option value="{{ v }}"{{ ' selected' if f.kyc == v }}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-md-auto"><button class="btn btn-primary btn-sm">Süz</button></div>
+  </form>
+  <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0"><thead><tr><th>Müşteri</th><th>Rol</th><th>Ülke</th><th>Statü</th><th>Segment</th><th>Kimlik</th><th class="text-end">Risk puanı</th></tr></thead><tbody>
+  {% for r in rows %}<tr class="customer"><td><a href="/yonetim/musteriler/{{ r.crm_account_id }}"><bdi dir="auto">{{ r.display_name }}</bdi></a> <span class="small text-muted">#{{ r.crm_account_id }}</span></td>
+    <td class="small">{{ ROLE_TR[r.role] }}</td><td class="small">{{ r.country }}</td><td class="small">{{ 'Şirket' if r.b2b_status == 'B2B' else 'Birey' }}</td><td><span class="badge bg-body-secondary text-body">{{ r.segment }}</span></td>
+    <td>{{ badge(r.kyc_status)|safe }}</td><td class="text-end num">{% if r.risk_score is not none %}<span class="{{ 'text-danger fw-semibold' if r.risk_score >= 50 }}">{{ r.risk_score|num(0) }}</span>{% else %}–{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="text-muted small">Süzgece uyan müşteri yok.</td></tr>{% endfor %}</tbody></table></div>
+  {% if total > rows|length %}<p class="small text-muted mt-2 mb-0">İlk 100 müşteri gösteriliyor; aramayı daraltın.</p>{% endif %}
+</div></div>
+<div class="card" id="risk-rules"><div class="card-body"><h5 class="card-title">Risk puanı kuralları</h5>
+  <p class="small text-muted">Puan, müşteride görülen etkenlerin puanlarının toplamıdır ve en çok 100 olur. Saatte bir yeniden hesaplanır.</p>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Etken</th><th class="text-end">Puan</th><th class="text-end">En çok</th>{% if user.role in ('PLATFORM_ADMIN', 'COMPLIANCE') %}<th></th>{% endif %}</tr></thead><tbody>
+  {% for r in rules %}<tr class="risk-rule"><td>{{ factors[r.factor] }}</td><td class="text-end num">{{ r.points|num(0) }}</td><td class="text-end num">{{ r.max_points|num(0) }}</td>
+    {% if user.role in ('PLATFORM_ADMIN', 'COMPLIANCE') %}<td><form method="post" action="/yonetim/risk-kurali/{{ r.factor }}" class="d-flex gap-1 justify-content-end">
+      <input name="points" value="{{ r.points|int }}" inputmode="numeric" aria-label="Puan" class="form-control form-control-sm px-1" style="width:4rem" required>
+      <input name="max_points" value="{{ r.max_points|int }}" inputmode="numeric" aria-label="En çok" class="form-control form-control-sm px-1" style="width:4rem" required>
+      <input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm px-1" style="width:9rem">
+      <button class="btn btn-sm btn-outline-primary">Kaydet</button></form></td>{% endif %}</tr>{% endfor %}</tbody></table></div>
+</div></div>
+{% endblock %}

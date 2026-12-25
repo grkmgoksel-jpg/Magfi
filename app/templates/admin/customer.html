@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Müşteri{% endblock %}
+{% block heading %}<bdi dir="auto">{{ c.display_name }}</bdi>{% endblock %}
+{% block actions %}<a href="/yonetim/musteriler" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> Müşteriler</a>{% endblock %}
+{% block content %}
+{% set kinds = {'SEGMENT': 'Segment', 'KYC': 'Kimlik', 'TAX_ID': 'Vergi numarası', 'RESIDENCY': 'Mukimlik belgesi'} %}
+<div class="row g-4">
+<div class="col-lg-6"><div class="card h-100"><div class="card-body"><h5 class="card-title">Vergi profili</h5>
+  <table class="table table-sm mb-0"><tbody>
+    <tr><td>Hesap no</td><td class="text-end num">{{ c.crm_account_id }}</td></tr>
+    <tr><td>Rol</td><td class="text-end">{{ ROLE_TR[c.role] }}</td></tr>
+    <tr><td>Ülke</td><td class="text-end">{{ c.country }}</td></tr>
+    <tr><td>Vergi mukimliği</td><td class="text-end">{{ c.tax_residence or '–' }}</td></tr>
+    <tr><td>Statü</td><td class="text-end">{{ 'Şirket' if c.b2b_status == 'B2B' else 'Birey' }}</td></tr>
+    <tr><td>Vergi numarası</td><td class="text-end">{% if c.has_tax_no %}{{ {'VALID': 'Doğrulandı', 'INVALID': 'Geçersiz', 'UNAVAILABLE': 'Doğrulama bekliyor'}.get(c.tax_check, 'Kayıtlı') }}{% else %}Yok{% endif %}</td></tr>
+    <tr><td>Kimlik durumu</td><td class="text-end">{{ badge(c.kyc_status)|safe }}</td></tr>
+    <tr><td>Veri bölgesi</td><td class="text-end">{{ c.residency_region }}</td></tr>
+    <tr><td>Kayıt tarihi</td><td class="text-end">{{ c.created_at|d }}</td></tr>
+  </tbody></table></div></div></div>
+<div class="col-lg-6 d-flex flex-column gap-4">
+  <div class="card"><div class="card-body"><h5 class="card-title">Segment <span class="badge bg-body-secondary text-body" id="segment">{{ c.segment }}</span></h5>
+    <p class="small text-muted">Komisyon ve bekleme süresi kuralları segmente göre seçilir. Yalnız geçerli komisyon kuralı olan segment atanabilir.</p>
+    {% if can_segment %}<form method="post" action="/yonetim/musteriler/{{ c.crm_account_id }}/segment" class="row g-2">
+      <div class="col-md-4"><select name="segment" class="form-select form-select-sm" aria-label="Segment">{% for s in segments %}<option{{ ' selected' if s == c.segment }}>{{ s }}</option>{% endfor %}</select></div>
+      <div class="col-md"><input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm"></div>
+      <div class="col-md-auto"><button class="btn btn-primary btn-sm">Kaydet</button></div></form>{% endif %}</div></div>
+  <div class="card"><div class="card-body"><h5 class="card-title">Risk puanı <span id="risk" class="{{ 'text-danger' if c.risk_score and c.risk_score >= 50 }}">{{ c.risk_score|num(0) if c.risk_score is not none else '–' }}</span></h5>
+    <table class="table table-sm"><tbody>{% for f in factors %}<tr class="risk-factor"><td>{{ labels[f.factor] }}{% if f.occurrences > 1 %} <span class="text-muted">×{{ f.occurrences }}</span>{% endif %}</td><td class="text-end num">{{ f.points|num(0) }}</td></tr>
+    {% else %}<tr><td class="text-muted small">Risk etkeni yok.</td></tr>{% endfor %}</tbody></table>
+    {% if can_write %}<form method="post" action="/yonetim/musteriler/{{ c.crm_account_id }}/risk"><button class="btn btn-sm btn-outline-primary">Yeniden hesapla</button></form>{% endif %}</div></div>
+</div>
+<div class="col-lg-5"><div class="card h-100"><div class="card-body"><h5 class="card-title">Cüzdanlar</h5>
+  <table class="table table-sm mb-0"><thead><tr><th>Para birimi</th><th class="text-end">Kullanılabilir</th><th class="text-end">Bloke</th><th class="text-end">Borç</th></tr></thead><tbody>
+  {% for w in wallets %}<tr><td>{{ w.currency_code }}</td><td class="text-end num">{{ w.available_balance|money }}</td><td class="text-end num">{{ w.held_balance|money }}</td><td class="text-end num">{{ w.receivable_balance|money }}</td></tr>
+  {% else %}<tr><td colspan="4" class="text-muted small">Cüzdan yok.</td></tr>{% endfor %}</tbody></table></div></div></div>
+<div class="col-lg-7"><div class="card h-100"><div class="card-body"><h5 class="card-title">Değişiklik tarihçesi</h5>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Tarih</th><th>Alan</th><th>Değer</th><th>Değiştiren</th></tr></thead><tbody>
+  {% for h in history %}<tr class="profile-change"><td class="small">{{ h.changed_at|dt }}</td><td>{{ kinds[h.kind] }}</td><td class="small">{% if h.kind == 'KYC' %}{{ badge(h.new_value)|safe }}{% else %}{% if h.old_value %}{{ h.old_value }}: {% endif %}{{ h.new_value }}{% endif %}{% if h.reason %}<div class="text-muted"><bdi dir="auto">{{ h.reason }}</bdi></div>{% endif %}</td><td class="small">{{ h.actor or 'Sistem' }}</td></tr>
+  {% else %}<tr><td colspan="4" class="text-muted small">Henüz değişiklik yok.</td></tr>{% endfor %}</tbody></table></div></div></div></div>
+</div>
+{% endblock %}

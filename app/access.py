@@ -2,11 +2,12 @@
 
 Bir sayfanın menüde görünüp açılmaması ya da menüde gizliyken adresinden açılabilmesi mümkün değildir.
 read: sayfayı açabilen roller; write: sayfadaki işlemleri (POST) yapabilen roller. Denetçi hiçbir yerde write değildir;
+uyum ekibi kimlik, şüpheli işlem ve veri koruma sayfalarını kullanır, müşteri profilini görür;
 yönetici her finans sayfasını görür ama kur, kural, dönem ve ekstre işlemlerini yalnız finans yapar (görevler ayrılığı).
 """
 from typing import NamedTuple
 
-ADV, OWN, FIN, ADM, AUD = "ADVERTISER", "COMMUNITY_OWNER", "FINANCE", "PLATFORM_ADMIN", "AUDITOR"
+ADV, OWN, FIN, ADM, AUD, CMP = "ADVERTISER", "COMMUNITY_OWNER", "FINANCE", "PLATFORM_ADMIN", "AUDITOR", "COMPLIANCE"
 
 
 class Page(NamedTuple):
@@ -33,9 +34,10 @@ PAGES = (
 
     Page("/yonetim", "Özet", "speedometer2", (ADM,)),
     Page("/yonetim/topluluklar", "Topluluk doğrulama", "patch-check", (ADM,), (ADM,)),
-    Page("/yonetim/kimlik", "Kimlik onayı", "person-check", (ADM,), (ADM,)),   # FR-35
-    Page("/yonetim/veri-koruma", "Veri koruma", "shield-lock", (ADM, AUD), (ADM,)),   # FR-61, FR-46
-    Page("/yonetim/supheli", "Şüpheli işlemler", "shield-exclamation", (ADM, AUD), (ADM,)),   # FR-38
+    Page("/yonetim/kimlik", "Kimlik onayı", "person-check", (ADM, CMP), (ADM, CMP)),   # FR-35
+    Page("/yonetim/musteriler", "Müşteriler", "people", (ADM, CMP, FIN, AUD), (ADM, CMP, FIN)),   # FR-34
+    Page("/yonetim/veri-koruma", "Veri koruma", "shield-lock", (ADM, CMP, AUD), (ADM, CMP)),   # FR-61, FR-46
+    Page("/yonetim/supheli", "Şüpheli işlemler", "shield-exclamation", (ADM, CMP, AUD), (ADM, CMP)),   # FR-38
 
     Page("/finans", "Finans özeti", "speedometer2", (FIN, ADM, AUD)),
     Page("/finans/kurlar", "Kurlar", "currency-exchange", (FIN, ADM, AUD), (FIN,)),

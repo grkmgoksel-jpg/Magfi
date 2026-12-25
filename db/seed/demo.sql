@@ -73,6 +73,7 @@ INSERT INTO psp_fee_rule (fee_type, currency_code, rate, fixed_amount, valid_per
 -- Kullanıcılar (şifre: demo1234)
 SELECT fn_register_user('PLATFORM_ADMIN', 'admin', 'demo1234', 'Platform Yöneticisi', 'TR', 'B2C', 'admin@magfi.local');
 SELECT fn_register_user('FINANCE', 'finans', 'demo1234', 'Finans Ekibi', 'TR', 'B2C', 'finans@magfi.local');
+SELECT fn_register_user('COMPLIANCE', 'uyum', 'demo1234', 'Uyum Ekibi', 'TR', 'B2C', 'uyum@magfi.local');
 SELECT fn_register_user('AUDITOR', 'denetci', 'demo1234', 'Bağımsız Denetçi', 'TR', 'B2C', 'denetci@magfi.local');
 SELECT fn_register_user('ADVERTISER', 'reklamveren', 'demo1234', 'Kuzey Kahve A.Ş.', 'TR', 'B2B', 'pazarlama@kuzeykahve.local');
 SELECT fn_register_user('COMMUNITY_OWNER', 'topluluk', 'demo1234', 'Teknoloji Haberleri TR', 'TR', 'B2C', 'editor@teknohaber.local');

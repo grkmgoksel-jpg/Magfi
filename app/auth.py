@@ -15,9 +15,9 @@ from .config import settings
 
 COOKIE = "magfi_session"
 ROLE_HOME = {"ADVERTISER": "/reklamveren", "COMMUNITY_OWNER": "/topluluk",
-             "FINANCE": "/finans", "PLATFORM_ADMIN": "/yonetim", "AUDITOR": "/finans"}
+             "FINANCE": "/finans", "PLATFORM_ADMIN": "/yonetim", "AUDITOR": "/finans", "COMPLIANCE": "/yonetim/supheli"}
 ROLE_TR = {"ADVERTISER": "Reklamveren", "COMMUNITY_OWNER": "Topluluk sahibi", "FINANCE": "Finans",
-           "PLATFORM_ADMIN": "Yönetici", "AUDITOR": "Denetçi"}
+           "PLATFORM_ADMIN": "Yönetici", "AUDITOR": "Denetçi", "COMPLIANCE": "Uyum"}
 
 
 def set_cookie(resp, name, value, max_age):

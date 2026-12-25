@@ -6,7 +6,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from .. import db
 from ..config import settings
-from ..web import redirect, render, require_page
+from ..web import parse_amount, redirect, render, require_page
 
 router = APIRouter(prefix="/yonetim")
 
@@ -127,6 +127,82 @@ def kyc_review(request: Request, acct: int, approve: str = Form(...), note: str 
     db.run("kyc_review", lambda cur: cur.execute("SELECT fn_kyc_review(%s,%s,%s,%s)", (acct, ok, note[:300], u["id"])), u["id"])
     return redirect("/yonetim/kimlik", "success" if ok else "info",
                     "Kimlik belgeleri onaylandı; hesap eşik üzerinde çekim yapabilir." if ok else "Belgeler reddedildi; kullanıcıya gerekçe bildirildi.")
+
+
+# ---------- Müşteriler (FR-34, FR-06): segment, vergi profili, risk puanı ve değişiklik tarihçesi ----------
+KYC_FILTER = ("NONE", "PENDING", "VERIFIED", "REJECTED")
+
+
+@router.get("/musteriler", response_class=HTMLResponse)
+def customers(request: Request):
+    require_page(request, "/yonetim/musteriler")
+    q = request.query_params
+    f = {"ara": q.get("ara", "").strip()[:80], "segment": q.get("segment", "")[:40],
+         "kyc": q.get("kyc") if q.get("kyc") in KYC_FILTER else "", "rol": q.get("rol") if q.get("rol") in ("ADVERTISER", "COMMUNITY_OWNER") else ""}
+    rows = db.query("""SELECT c.crm_account_id, c.display_name, c.role, c.b2b_status, c.segment, c.kyc_status, c.risk_score, j.name AS country,
+                              count(*) OVER () AS total
+                         FROM crm_account c JOIN jurisdiction j ON j.jurisdiction_id = c.country_id
+                        WHERE c.role IN ('ADVERTISER','COMMUNITY_OWNER') AND c.anonymized_at IS NULL
+                          AND (%(ara)s = '' OR c.display_name ILIKE '%%' || %(ara)s || '%%' OR c.crm_account_id::text = %(ara)s)
+                          AND (%(segment)s = '' OR c.segment = %(segment)s) AND (%(kyc)s = '' OR c.kyc_status = %(kyc)s)
+                          AND (%(rol)s = '' OR c.role = %(rol)s)
+                        ORDER BY c.risk_score DESC NULLS LAST, c.crm_account_id DESC LIMIT 100""", f)
+    segments = [r["segment"] for r in db.query("SELECT DISTINCT segment FROM crm_account WHERE role IN ('ADVERTISER','COMMUNITY_OWNER') ORDER BY 1")]
+    return render(request, "admin/customers.html", rows=rows, f=f, segments=segments, rules=db.query("SELECT * FROM risk_rule ORDER BY points DESC, factor"),
+                  factors=RISK_TR, total=rows[0]["total"] if rows else 0)
+
+
+RISK_TR = {"KYC_NONE": "Kimliği doğrulanmamış topluluk sahibi", "KYC_REJECTED": "Kimlik belgesi reddedilmiş", "NEW_ACCOUNT": "Hesap 30 günden yeni",
+           "AML_OPEN": "Açık şüpheli işlem vakası", "AML_REPORTED": "Bildirilmiş şüpheli işlem", "SANCTIONS": "Yaptırım listesi eşleşmesi",
+           "CHARGEBACK": "Son bir yılda ters ibraz", "DEBT": "Magfi'ye borç"}
+
+
+@router.get("/musteriler/{acct}", response_class=HTMLResponse)
+def customer(request: Request, acct: int):
+    u = require_page(request, "/yonetim/musteriler")
+    c = db.one("""SELECT c.crm_account_id, c.display_name, c.role, c.party_type, c.b2b_status, c.segment, c.kyc_status, c.risk_score, c.residency_region,
+                         c.created_at, j.name AS country, t.name AS tax_residence, c.tax_number_hash IS NOT NULL AS has_tax_no,
+                         (SELECT h.result FROM tax_id_validation_history h WHERE h.crm_account_id = c.crm_account_id ORDER BY h.checked_at DESC LIMIT 1) AS tax_check
+                    FROM crm_account c JOIN jurisdiction j ON j.jurisdiction_id = c.country_id
+                    LEFT JOIN jurisdiction t ON t.jurisdiction_id = c.tax_residence_country_id
+                   WHERE c.crm_account_id = %s AND c.role IN ('ADVERTISER','COMMUNITY_OWNER')""", (acct,))
+    if not c:
+        return redirect("/yonetim/musteriler", "warning", "Müşteri bulunamadı.")
+    wallets = db.query("SELECT currency_code, available_balance, held_balance, receivable_balance FROM wallet WHERE crm_account_id = %s ORDER BY 1", (acct,))
+    history = db.query("""SELECT h.*, r.display_name AS actor FROM v_customer_history h LEFT JOIN crm_account r ON r.crm_account_id = h.changed_by
+                           WHERE h.crm_account_id = %s ORDER BY h.changed_at DESC LIMIT 50""", (acct,))
+    segments = [r["segment"] for r in db.query("SELECT DISTINCT segment FROM commission_rule WHERE valid_period @> current_date ORDER BY 1")]
+    return render(request, "admin/customer.html", c=c, wallets=wallets, history=history, segments=segments, labels=RISK_TR,
+                  factors=db.query("SELECT * FROM fn_risk_factors(%s)", (acct,)), can_segment=u["role"] in ("PLATFORM_ADMIN", "FINANCE"))
+
+
+@router.post("/musteriler/{acct}/segment")
+def customer_segment(request: Request, acct: int, segment: str = Form(...), reason: str = Form("")):
+    u = require_page(request, "/yonetim/musteriler", write=True)
+    back = f"/yonetim/musteriler/{acct}"
+    if len(reason.strip()) < 3:
+        return redirect(back, "warning", db.user_message("MG084"))
+    db.run("customer_segment", lambda cur: cur.execute("SELECT fn_account_set_segment(%s::bigint, %s::text, %s::bigint)", (acct, segment, u["id"])),
+           u["id"], str(acct), reason=reason)
+    return redirect(back, "success", "Segment değişti; sonraki işlemlerde bu segmentin komisyon kuralı uygulanır.")
+
+
+@router.post("/musteriler/{acct}/risk")
+def customer_risk(request: Request, acct: int):
+    u = require_page(request, "/yonetim/musteriler", write=True)
+    db.run("customer_risk", lambda cur: cur.execute("SELECT fn_risk_refresh(%s::bigint)", (acct,)), u["id"], str(acct))
+    return redirect(f"/yonetim/musteriler/{acct}", "success", "Risk puanı yeniden hesaplandı.")
+
+
+@router.post("/risk-kurali/{factor}")
+def risk_rule(request: Request, factor: str, points: str = Form(...), max_points: str = Form(...), reason: str = Form("")):
+    u = require_page(request, "/yonetim/musteriler", write=True)
+
+    def work(cur):
+        cur.execute("SELECT fn_risk_rule_set(%s::text, %s::numeric, %s::numeric, %s::bigint)", (factor, parse_amount(points), parse_amount(max_points), u["id"]))
+        cur.execute("SELECT fn_risk_refresh()")
+    db.run("risk_rule_set", work, u["id"], factor, reason=reason)
+    return redirect("/yonetim/musteriler#risk-rules", "success", "Risk kuralı kaydedildi ve puanlar yeniden hesaplandı.")
 
 
 @router.post("/topluluklar/{cmid}/karar")
