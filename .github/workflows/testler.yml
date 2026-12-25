@@ -99,6 +99,29 @@ jobs:
         if: failure()
         run: grep -E "ERROR|FAIL|CONTEXT" db_test.log | head -10 | cut -c1-300 | sed 's/^/::error::/' || true
 
+  gereksinim:
+    name: Gereksinim testleri (tests/gereksinim, 115 dosya)
+    runs-on: ubuntu-latest
+    env:
+      DB_NAME: magfi_test
+      DB_ADMIN_PASSWORD: postgres
+      BACKUP_DOCKER: pg   # NFR-12: pg_dump ve pg_restore kapsayıcının içinde çalışır
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: PostgreSQL
+        run: |
+          docker run -d --name pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=magfi_test -p 5432:5432 postgres:16
+          for i in $(seq 1 30); do docker exec pg pg_isready -U postgres && break; sleep 1; done
+      - name: Şemayı kur (demo verisi olmadan)
+        run: python scripts/setup_db.py
+      - name: Her gereksinimin testini çalıştır (EKSİK satırları işi kırmaz, HATA kırar)
+        run: python tests/gereksinim/calistir.py
+
   uctan-uca:
     name: Uçtan uca (${{ matrix.os }}, gerçek PostgreSQL)
     runs-on: ${{ matrix.os }}

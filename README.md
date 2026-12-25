@@ -307,6 +307,8 @@ Sunum ya da video için, yaklaşık 6 dakika.
 
 ```bash
 python tests/smoke_test.py          # 484 uçtan uca kontrol (sunucu SANCTIONS_SOURCE=test ile çalışırken, demo verisiyle)
+python tests/gereksinim/calistir.py # 115 gereksinimin her biri için ayrı dosya; raporda olup uygulamada olmayanları sonda listeler (demo verisi olmadan, sunucu gerekmez)
+python tests/gereksinim/test_fr_01.py  # tek gereksinim: test_fr_01…67, test_nfr_01…14, test_dr_01…34
 python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpları, sağdan sola CSS (sunucu gerekmez)
 python tests/test_perf.py           # performans: statik önbellek ve gzip, sorgu planı ve ısıtma, TCMB süre bütçesi (sunucu gerekmez)
 python tests/test_telegram_offers.py  # bot: Kabul/Reddet ve giriş onayı düğmeleri, takip bağlantılı gönderi, tıklama sayımında bot ayrımı
@@ -621,7 +623,7 @@ scripts/setup_db.py  migration çalıştırıcı + kısıtlı uygulama kullanıc
 scripts/backup_db.py · restore_db.py  yedek alma ve geri yükleme (ortak kısım: pg_backup.py) · wal_archive.py  WAL arşivi
 scripts/region_node.py  veri ikameti için bölge düğümü kurulumu (NFR-06)
 scripts/make_rtl_css.py  Arapça için Bootstrap'in sağdan sola sürümünü üretir (bootstrap.rtl.min.css)
-tests/               duman testi, birim testleri, tests/db (VTYS testleri), screenshots.py
+tests/               duman testi, birim testleri, tests/db (VTYS testleri), tests/gereksinim (gereksinim başına bir test), screenshots.py
 .github/workflows/   testler.yml: Windows ve Linux üzerinde otomatik testler
 docs/ekran/          ekran görüntüleri
 docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
