@@ -68,17 +68,28 @@
     </tbody>
   </table>
   </div>
-</div></div></div>
+</div></div>
+{% if central %}<div class="card mt-4"><div class="card-body">
+  <h5 class="card-title">Diğer merkez bankaları <span class="card-sub">kendi para birimiyle</span></h5>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Kaynak</th><th>Para birimi</th><th class="text-end">Alış</th><th class="text-end">Satış</th><th class="text-end">Tarih</th></tr></thead><tbody>
+  {% for r in central %}<tr class="central-rate"><td><span class="badge bg-body-secondary text-body">{{ r.provider_code }}</span>{% if r.review_status != 'ACCEPTED' %} {{ badge(r.review_status)|safe }}{% endif %}</td><td><span class="cur-code">{{ r.base_currency }}</span><span class="text-muted">/{{ r.quote_currency }}</span></td>
+    <td class="text-end num">{{ r.buy|money(None, 4) }}</td><td class="text-end num">{{ r.sell|money(None, 4) }}</td><td class="text-end small text-muted">{{ r.valid_from|d }}</td></tr>{% endfor %}</tbody></table></div>
+</div></div>{% endif %}
+</div>
 
 <div class="col-xl-4 d-flex flex-column gap-4">
   <div class="card"><div class="card-body">
     <h5 class="card-title">Kur kaynakları</h5>
     {% if can_write %}<form method="post" action="/finans/kurlar/tcmb" class="d-grid">
       <button name="source" value="online" class="btn btn-primary"><i class="bi bi-cloud-download"></i> Kurları şimdi güncelle</button>
+    </form>
+    <form method="post" action="/finans/kurlar/merkez-bankalari" class="d-grid mt-2">
+      <button class="btn btn-outline-primary btn-sm"><i class="bi bi-bank2"></i> Diğer merkez bankalarından çek</button>
     </form>{% endif %}
     <p class="small mt-3 mb-2">{% if settings.fx_auto_fetch %}<i class="bi bi-clock-history text-success"></i> <b>Otomatik çekim açık:</b> TCMB bülteni iş günleri 15:45'ten sonra, piyasa kuru her saat çekilir.{% else %}<i class="bi bi-pause-circle text-muted"></i> Otomatik çekim kapalı (<code>FX_AUTO_FETCH=0</code>).{% endif %}</p>
     <ul class="rules-list small text-muted mb-0">
       <li><i class="bi bi-bank"></i> <span>Ödemelerde TCMB kuru kullanılır; TCMB'nin yayımlamadığı para birimleri ECB kurundan hesaplanır.</span></li>
+      <li><i class="bi bi-bank2"></i> <span>Brezilya (BCB), Romanya (BNR) ve Kazakistan (NBK) merkez bankalarının kurları kendi ülkelerindeki işlemler için saatte bir çekilir.</span></li>
       <li><i class="bi bi-globe2"></i> <span>Piyasa kuru ücretsiz Frankfurter API'sinden gelir; TCMB kurunun süresi dolarsa yedek olarak kullanılır.</span></li>
       <li><i class="bi bi-files"></i> <span>Aynı bülten iki kez yüklenmez.</span></li>
       <li><i class="bi bi-exclamation-diamond"></i> <span>Bir önceki kurdan %5'ten fazla sapan kur <b>manuel incelemeye</b> düşer ve kullanılmaz.</span></li>

@@ -14,6 +14,6 @@
 </tbody></table>
 <p class="small text-muted mb-1">Ülkenize ve statünüze göre Magfi ödemeniz için sizin adınıza gider pusulası ya da alıcı adına fatura düzenleyebilir; bu belgeler kendi serisinden numaralanır.</p>
 <p class="small text-muted mb-1">Yayın ödemesinin tamamı ya da bir kısmı geri alınırsa o tutar için düzeltme belgesi kendiliğinden düzenlenir; özgün fatura değişmez.</p>
-<p class="small text-muted mb-0">Fatura numaraları boşluksuz verilir. e-Fatura XML'i UBL-TR yapısında temel alanlarla üretilir (test modu; GİB'e gerçek gönderim yapılmaz).</p>
+<p class="small text-muted mb-0">Fatura numaraları boşluksuz verilir. e-Fatura XML'i UBL-TR yapısında temel alanlarla üretilir{% if settings.live_mode %}; GİB'e finans ekibi iletir.{% else %} (test modu; GİB'e gerçek gönderim yapılmaz).{% endif %}</p>
 </div></div>
 {% endblock %}

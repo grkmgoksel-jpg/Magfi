@@ -34,6 +34,7 @@
       <button type="button" class="btn-close btn-close-white ms-auto mb-3 d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Kapat"></button>
     </div>
     <div class="role-chip">{{ ROLE_TR[user.role] }}</div>
+    {% if not settings.live_mode %}<div class="mode-chip" title="Ödeme, banka ve e-belge gönderimi taklittir"><i class="bi bi-cone-striped"></i> <span>Test modu</span></div>{% endif %}
     <nav>
       {% set p = request.url.path %}
       {% set here = menu_active(p) %}

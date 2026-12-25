@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Havale bilgileri{% endblock %}
+{% block heading %}Havale bilgileri{% endblock %}
+{% block content %}
+<div class="card mx-auto" style="max-width:560px"><div class="card-body p-4">
+  <div class="text-center mb-3"><div class="display-6 fw-bold">{{ t.amount|money(t.currency_code) }}</div>
+    <p class="text-muted mb-1">Hizmet bedeli {{ t.fee_amount|money(t.currency_code) }} · cüzdana geçecek {{ (t.amount - t.fee_amount)|money(t.currency_code) }}</p>
+    {{ badge(t.status)|safe }}</div>
+  {% if t.status == 'PENDING' and account %}
+  <p class="small">Bu tutarı bankanızdan aşağıdaki hesaba gönderin. <b>Açıklamaya kodu aynen yazın</b>; havaleniz bu kodla bulunur.</p>
+  {% macro row(label, value, id) %}<div class="border-top py-2"><div class="small text-muted">{{ label }}</div><div class="d-flex align-items-center gap-2">
+    <bdi dir="auto" class="fw-semibold text-break me-auto" id="{{ id }}">{{ value }}</bdi><button type="button" class="btn btn-sm btn-outline-secondary" data-copy="#{{ id }}" aria-label="Kopyala" title="Kopyala"><i class="bi bi-clipboard"></i></button></div></div>{% endmacro %}
+  {{ row('Açıklama kodu', code, 'tr-code') }}
+  {{ row('IBAN ya da hesap no', account.account_no, 'tr-acc') }}
+  {{ row('Alıcı', account.legal_name, 'tr-name') }}
+  <div class="border-top py-2"><div class="small text-muted">Banka</div><bdi dir="auto">{{ account.bank_name }}</bdi>{% if account.bic %} · <code>{{ account.bic }}</code>{% endif %}</div>
+  <p class="small text-muted border-top pt-3 mb-3">Havale hesabımıza geçince finans ekibi onaylar, tutar bakiyenize eklenir ve size bildirim gelir. Tutarı eksik ya da fazla göndermeyin.</p>
+  {% elif t.status == 'PENDING' %}<div class="alert alert-warning small">Bu para birimi için şirket hesabı henüz tanımlı değil. Finans ekibi hesabı ekleyince bilgiler burada görünür.</div>{% endif %}
+  <a href="/reklamveren/bakiye-yukle#odemeler" class="btn btn-primary w-100">Ödemelerime dön</a>
+</div></div>
+{% endblock %}

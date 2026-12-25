@@ -39,6 +39,8 @@ class Settings:
     data_key = os.getenv("MAGFI_DATA_KEY", "dev-data-key-degistirin")
     session_hours = int(os.getenv("SESSION_HOURS", "12"))
     dev_mode = os.getenv("DEV_MODE", "1") == "1"
+    # Canlı kullanım: para yalnız bankada gerçekleşince deftere yazılır, e-belge otoriteye elle verilir. 0: test sağlayıcıları.
+    live_mode = (os.getenv("LIVE_MODE", "").strip() or ("0" if dev_mode else "1")) == "1"
     # Telegram (isteğe bağlı): bot bağlama, bildirim, giriş
     telegram_bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "")
     telegram_bot_username = os.getenv("TELEGRAM_BOT_USERNAME", "")
@@ -50,6 +52,9 @@ class Settings:
     smtp_host = os.getenv("SMTP_HOST", "")
     smtp_port = int(os.getenv("SMTP_PORT", "1025"))
     smtp_from = os.getenv("SMTP_FROM", "Magfi <noreply@magfi.local>")
+    smtp_user = os.getenv("SMTP_USER", "")
+    smtp_password = os.getenv("SMTP_PASSWORD", "")
+    smtp_tls = os.getenv("SMTP_TLS", "").strip().lower()   # starttls (587), ssl (465) ya da boş (şifresiz; yalnız geliştirme)
     # Test bankasının geri çevirdiği hesaplar (virgülle ayrılır); başarısız çekimi denemek için
     bank_reject_accounts = [a.strip().upper() for a in os.getenv("BANK_REJECT_ACCOUNTS", "TR050009900000000000000001").split(",") if a.strip()]
     tcmb_url = os.getenv("TCMB_URL", "https://www.tcmb.gov.tr/kurlar/today.xml")
@@ -59,7 +64,16 @@ class Settings:
     ecb_url = os.getenv("ECB_URL", "https://api.frankfurter.dev/v1/latest")
     # Piyasa kuru: karşılaştırma ve TCMB'ye ulaşılamadığında yedek (ücretsiz, anahtarsız, hafta sonu da güncellenir)
     fx_api_url = os.getenv("FX_API_URL", "https://api.frankfurter.dev/v2/rates")
-    # Yaptırım listesi taraması (FR-36): adres verilmezse test modunda yerleşik test listesiyle taranır
+    # Merkez bankaları (anahtarsız): Brezilya, Romanya, Kazakistan (services/fx_central.py)
+    bcb_url = os.getenv("BCB_URL", "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata").rstrip("/")
+    bnr_url = os.getenv("BNR_URL", "https://curs.bnr.ro/nbrfxrates.xml")
+    nbk_url = os.getenv("NBK_URL", "https://nationalbank.kz/rss/get_rates.cfm")
+    # Yaptırım taraması (FR-36). public: BM, OFAC ve AB'nin yayımladığı listeler; test: yerleşik kurgusal liste.
+    # SANCTIONS_URL verilirse ikisinin yerine o servis kullanılır.
+    sanctions_source = os.getenv("SANCTIONS_SOURCE", "public").strip().lower()
+    sanctions_un_url = os.getenv("SANCTIONS_UN_URL", "https://scsanctions.un.org/resources/xml/en/consolidated.xml")
+    sanctions_ofac_url = os.getenv("SANCTIONS_OFAC_URL", "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports").rstrip("/")
+    sanctions_eu_url = os.getenv("SANCTIONS_EU_URL", "https://webgate.ec.europa.eu/fsd/fsf/public/files/csvFullSanctionsList_1_1/content?token=dG9rZW4tMjAxNw")
     sanctions_url = os.getenv("SANCTIONS_URL", "").rstrip("/")
     sanctions_api_key = os.getenv("SANCTIONS_API_KEY", "")
 
@@ -101,8 +115,16 @@ class Settings:
                 problems.append(f"{name} en az 16 karakter olmalı")
         if self.audit_key == self.data_key:
             problems.append("MAGFI_AUDIT_KEY ile MAGFI_DATA_KEY aynı olmamalı")
+        if not self.live_mode:   # test sağlayıcısında kullanıcı kendi ödemesini onaylar
+            problems.append("LIVE_MODE=0 yalnız geliştirmede kullanılır")
+        if self.sanctions_source != "public" and not self.sanctions_url:
+            problems.append("SANCTIONS_SOURCE=test yalnız geliştirmede kullanılır")
+        if not self.smtp_host and not self.telegram_bot_token:
+            problems.append("SMTP_HOST ya da TELEGRAM_BOT_TOKEN gerekir (doğrulama kodları gönderilemez)")
+        if self.smtp_user and self.smtp_tls not in ("starttls", "ssl"):
+            problems.append("SMTP_USER verildiyse SMTP_TLS starttls ya da ssl olmalı (şifre açık gitmesin)")
         if problems:
-            raise RuntimeError("Üretim modunda (DEV_MODE=0) güvensiz ayar: " + "; ".join(problems)
+            raise RuntimeError("Üretim modunda (DEV_MODE=0) uygun olmayan ayar: " + "; ".join(problems)
                                + ". Rastgele değer için: python -c \"import secrets; print(secrets.token_urlsafe(32))\"")
 
 

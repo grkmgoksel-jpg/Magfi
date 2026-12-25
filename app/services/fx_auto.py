@@ -27,7 +27,7 @@ import httpx
 
 from .. import db
 from ..config import settings
-from . import transfer
+from . import fx_central, transfer
 
 log = logging.getLogger("magfi.fx")
 TZ = ZoneInfo("Europe/Istanbul")
@@ -287,6 +287,7 @@ def maybe_fetch(now: dt.datetime | None = None):
     if not settings.fx_auto_fetch:
         return
     _market_tick()
+    fx_central.maybe_fetch()
     if _last_attempt and time.monotonic() - _last_attempt < RETRY_MINUTES * 60:
         return
     now = now or dt.datetime.now(TZ)

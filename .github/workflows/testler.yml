@@ -51,6 +51,8 @@ jobs:
         run: python tests/test_vies.py
       - name: Yaptırım taraması (sağlayıcı taklit edilir)
         run: python tests/test_sanctions.py
+      - name: Canlı kullanım birimleri (banka dosyası, resmî listeler, merkez bankaları, SMTP, üretim ayarları)
+        run: python tests/test_live.py
       - name: Performans ayarları (önbellek, sıkıştırma, sorgu sayısı, TCMB süre bütçesi)
         run: python tests/test_perf.py
       - name: Telegram teklif işleri (Kabul/Reddet düğmeleri, takip bağlantılı gönderi)
@@ -108,6 +110,7 @@ jobs:
       DB_NAME: magfi
       DEV_MODE: "1"
       FX_AUTO_FETCH: "0"   # sunucu kurları kendi çekmesin; kurulum zaten çeker
+      SANCTIONS_SOURCE: test   # resmî listeler indirilmesin; sonuçlar kurgusal listeyle sabit kalsın
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -162,6 +165,15 @@ jobs:
       - name: "Telegram ile giriş iki sunucu sürecinde (FR-63: onayı lider alır, sayfayı diğeri açmış olabilir)"
         shell: bash   # sunucudan önce: lider kilidini bu testin süreçleri almalı
         run: python tests/test_telegram_workers.py
+      - name: "Canlı kullanım uçtan uca (LIVE_MODE=1: havale, ödeme emri, iade, e-belge sonucu)"
+        shell: bash   # kendi veritabanında: duman testi temiz demo verisi ister
+        env:
+          DB_NAME: magfi_live
+          PGPASSWORD: ${{ runner.os == 'Linux' && 'postgres' || 'root' }}
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then docker exec pg createdb -U postgres -T magfi magfi_live
+          else "$PGBIN/createdb.exe" -U postgres -T magfi magfi_live; fi
+          python tests/live_test.py
       - name: Sunucuyu başlat ve duman testini çalıştır
         shell: bash
         run: |

@@ -60,7 +60,10 @@ def aml_cases(request: Request):
                         ORDER BY (a.status IN ('OPEN','UNDER_REVIEW')) DESC, a.opened_at DESC LIMIT 100""")
     lists = db.query("""SELECT provider, version, published_at, seen_at, rescreened_at, rescreened_count
                           FROM sanctions_list_version ORDER BY seen_at DESC LIMIT 3""")
-    return render(request, "admin/aml.html", rows=rows, lists=lists)
+    sources = {r["source_code"]: r for r in db.query("SELECT source_code, entry_count, checked_at, checked_at < now() - INTERVAL '3 days' AS stale "
+                                                     "FROM sanctions_source")}
+    return render(request, "admin/aml.html", rows=rows, lists=lists, sources=sources,
+                  public_lists=not settings.sanctions_url and settings.sanctions_source != "test")
 
 
 @router.post("/supheli/yaptirim-tara")

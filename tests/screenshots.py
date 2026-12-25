@@ -26,7 +26,7 @@ SHOTS = {
     "finans": [("30_finans_ozet", "/finans"), ("31_kurlar", "/finans/kurlar"), ("32_kurallar", "/finans/kurallar"),
                ("32b_alis_kdv", "/finans/alis-kdv"), ("33_mutabakat", "/finans/mutabakat"),
                ("34_donemler", "/finans/donemler"), ("35_raporlar", "/finans/raporlar"),
-               ("36_efatura", "/finans/e-belge")],
+               ("36_efatura", "/finans/e-belge"), ("37b_banka", "/finans/banka")],
     "admin": [("37_hatalar", "/yonetim/hatalar"), ("38_denetim", "/yonetim/denetim"), ("39_yonetim_ozet", "/yonetim")],
 }
 

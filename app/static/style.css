@@ -21,6 +21,7 @@ a { color: var(--brand); }
 .brand.big { font-size: 2rem; }
 .brand.big img { width: 50px; height: 50px; padding: 6px; border-radius: 13px; }
 .role-chip { display: inline-block; font-size: .75rem; padding: 3px 10px; border-radius: 999px; background: rgba(99,102,241,.25); color: #C7D2FE; margin-bottom: 18px; align-self: flex-start; }
+.mode-chip { font-size: .75rem; padding: 3px 10px; border-radius: 999px; background: rgba(245,158,11,.18); color: #FCD34D; margin: -10px 0 18px; align-self: flex-start; }
 .content { flex: 1; padding: 28px 36px; min-width: 0; }
 .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; gap: 12px; flex-wrap: wrap; }
 .topbar h1 { font-size: 1.55rem; font-weight: 700; margin: 0; }
@@ -199,7 +200,7 @@ a { color: var(--brand); }
 @media (min-width: 992px) and (max-width: 1199.98px) {
   .sidebar { width: 76px; padding: 18px 10px; }
   .sidebar .brand { justify-content: center; }
-  .sidebar .brand span, .sidebar .role-chip, .sidebar .nav-section, .sidebar-user, .foot-label,
+  .sidebar .brand span, .sidebar .role-chip, .sidebar .mode-chip span, .sidebar .nav-section, .sidebar-user, .foot-label,
   .sidebar .lang-btn > span:not(.visually-hidden), .sidebar .lang-btn::after, .sidebar .theme-toggle > span { display: none; }
   .sidebar nav a, .sidebar nav a.dev { font-size: 0; text-align: center; padding: 9px 0; }
   .sidebar nav a i { width: auto; font-size: 1.15rem; }
@@ -207,7 +208,7 @@ a { color: var(--brand); }
   .content { padding: 24px; }
 }
 @media (max-height: 480px) {   /* yan çevrilmiş telefon: alt bölüm iki satıra iner */
-  .sidebar .role-chip, .sidebar-user { display: none; }
+  .sidebar .role-chip, .sidebar .mode-chip, .sidebar-user { display: none; }
   .sidebar nav { min-height: 80px; }
   .sidebar-foot { display: flex; flex-wrap: wrap; gap: 8px; }
   .sidebar-foot .lang-switch, .sidebar-foot .theme-toggle { flex: 1 1 40%; width: auto; margin: 0 !important; white-space: nowrap; }

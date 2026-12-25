@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from .. import db
 from ..access import can
-from ..services import edoc, fx_auto, reminders, transfer, withholding
+from ..services import edoc, fx_auto, fx_central, reminders, transfer, withholding
 from ..web import TXN_TR, monthly_chart, parse_amount, redirect, render, require_page
 
 log = logging.getLogger("magfi.finance")
@@ -61,7 +61,9 @@ def dashboard(request: Request):
                            LEFT JOIN crm_account o ON o.crm_account_id=f.community_owner_id ORDER BY f.occurred_at DESC LIMIT 10""")
     monthly = db.query("""SELECT date_trunc('month', occurred_at) AS m, count(*) AS v FROM financial_transaction
                            WHERE occurred_at >= date_trunc('month', now()) - INTERVAL '5 months' GROUP BY 1""")
-    return render(request, "fin/dashboard.html", kpi=kpi, balances=balances, stats=stats, recon=_recon_counts(cached=True), recent=recent,
+    bank = db.one("SELECT (SELECT count(*) FROM topup WHERE payment_method = 'BANK_TRANSFER' AND status = 'PENDING') AS incoming, "
+                  "(SELECT count(*) FROM bank_order WHERE status IN ('READY','EXPORTED')) AS orders")
+    return render(request, "fin/dashboard.html", bank=bank, kpi=kpi, balances=balances, stats=stats, recon=_recon_counts(cached=True), recent=recent,
                   fx=fx_auto.staleness(), chart=monthly_chart("Aylık işlem sayısı", monthly, "işlem", digits=0))
 
 
@@ -81,7 +83,7 @@ def rates(request: Request):
     pairs = db.query("""WITH r AS (
                           SELECT r.*, p.provider_code, row_number() OVER (PARTITION BY r.base_currency, r.quote_currency, r.rate_type
                                                                           ORDER BY r.valid_from DESC) AS n
-                            FROM fx_rate r JOIN fx_provider p USING (fx_provider_id) WHERE r.rate_type IN ('BUY','SELL'))
+                            FROM fx_rate r JOIN fx_provider p USING (fx_provider_id) WHERE r.rate_type IN ('BUY','SELL') AND r.quote_currency = 'TRY')
                         SELECT r.base_currency, r.quote_currency, c.name,
                                max(r.rate) FILTER (WHERE r.rate_type='BUY' AND n=1)  AS buy,
                                max(r.rate) FILTER (WHERE r.rate_type='SELL' AND n=1) AS sell,
@@ -109,6 +111,14 @@ def rates(request: Request):
     market = {r["base_currency"]: r for r in db.query(
         """SELECT DISTINCT ON (r.base_currency) r.base_currency, r.rate, r.review_status FROM fx_rate r JOIN fx_provider p USING (fx_provider_id)
             WHERE p.provider_code = 'FRANKFURTER' AND r.quote_currency = 'TRY' ORDER BY r.base_currency, r.valid_from DESC""")}
+    central = db.query("""SELECT DISTINCT ON (p.provider_code, r.base_currency) p.provider_code, r.base_currency, r.quote_currency, r.valid_from,
+                                 COALESCE((SELECT x.rate FROM fx_rate x WHERE x.fx_provider_id = r.fx_provider_id AND x.base_currency = r.base_currency
+                                              AND x.quote_currency = r.quote_currency AND x.valid_from = r.valid_from AND x.rate_type = 'SELL'), r.rate) AS sell,
+                                 r.rate AS buy, r.review_status
+                            FROM fx_rate r JOIN fx_provider p USING (fx_provider_id)
+                           WHERE p.provider_code = ANY(%s) AND r.rate_type IN ('BUY','REFERENCE') AND r.base_currency IN ('USD','EUR','GBP','TRY')
+                           ORDER BY p.provider_code, r.base_currency, r.valid_from DESC""", (list(fx_central.SOURCES),))
+    summary["pending"] += sum(1 for r in central if r["review_status"] == "MANUAL_REVIEW")
     summary["pending"] += sum(1 for r in market.values() if r["review_status"] == "MANUAL_REVIEW")
     for r in pairs:
         m = market.get(r["base_currency"]) if r["quote_currency"] == "TRY" else None
@@ -121,7 +131,7 @@ def rates(request: Request):
                            ORDER BY j.name, a.purpose DESC, a.priority, lower(a.valid_period)""")
     countries = db.query("SELECT jurisdiction_id, name FROM jurisdiction WHERE level='COUNTRY' AND is_active ORDER BY name")
     providers = db.query("SELECT fx_provider_id, provider_code FROM fx_provider WHERE provider_code <> 'INTERNAL' ORDER BY provider_code")
-    return render(request, "fin/rates.html", pairs=pairs, cross=cross, jobs=jobs, fx=fx, summary=summary, sources=sources, countries=countries, providers=providers)
+    return render(request, "fin/rates.html", pairs=pairs, cross=cross, central=central, jobs=jobs, fx=fx, summary=summary, sources=sources, countries=countries, providers=providers)
 
 
 @router.post("/kurlar/kaynak")
@@ -133,6 +143,17 @@ def set_fx_source(request: Request, jurisdiction_id: int = Form(...), purpose: s
         "SELECT fn_fx_source_set(%s::bigint, %s::text, %s::int, %s::bigint, %s::int, %s::date, %s::bigint)",
         (jurisdiction_id, purpose, priority, int(provider_id) if provider_id.isdigit() else None, max_hours, valid_from, u["id"])), u["id"])
     return redirect("/finans/kurlar", "success", "Kur kaynağı ataması kaydedildi; seçilen tarihten sonraki dönüşümleri etkiler.")
+
+
+@router.post("/kurlar/merkez-bankalari")
+def central_rates(request: Request):
+    """Brezilya, Romanya ve Kazakistan merkez bankalarının kurlarını hemen çeker (kendiliğinden saatte bir çekilir)."""
+    u = require_page(request, "/finans/kurlar", write=True)
+    out = fx_central.fetch_all(u["id"])
+    failed = [p for p, n in out.items() if n is None]
+    if failed:
+        return redirect("/finans/kurlar", "warning", f"Bazı merkez bankalarına ulaşılamadı: {', '.join(failed)}")
+    return redirect("/finans/kurlar", "success", f"Merkez bankası kurları güncel: {sum(out.values())} yeni kur.")
 
 
 @router.post("/kurlar/tcmb")
@@ -944,7 +965,7 @@ def report_xlsx(request: Request, r: str, yil: str = None):
 def outbox(request: Request):
     require_page(request, "/finans/e-belge")
     rows = db.query("""SELECT q.queue_id, q.target_system, q.document_format, q.reference_type, q.reference_id, q.status, q.attempts, q.max_attempts,
-                              q.external_ref, q.superseded_by, COALESCE(q.document_hash, q.payload_hash) AS hash, i.currency_code, c.display_name,
+                              q.external_ref, q.superseded_by, q.prepared_at, COALESCE(q.document_hash, q.payload_hash) AS hash, i.currency_code, c.display_name,
                               COALESCE(cn.credit_note_number, i.invoice_number, d.format_code || ' ' || to_char(d.period_month, 'YYYY-MM')
                                        || CASE WHEN d.revision > 1 THEN ' /' || d.revision ELSE '' END) AS number,
                               COALESCE(cn.net_amount + cn.tax_amount, i.gross_amount) AS gross
@@ -1031,6 +1052,18 @@ def queue_file(request: Request, qid: int):
     if not out:
         return redirect("/finans/e-belge", "warning", problems[0])
     return _file(out, f"{q['document_format']}_{qid}.xml", u["id"])
+
+
+@router.post("/e-belge/{qid}/sonuc")
+def queue_result(request: Request, qid: int, result: str = Form(...), value: str = Form(...)):
+    """Otoriteye elle verilen belgenin sonucu: kabul numarası ya da ret gerekçesi (canlı kullanım)."""
+    u = require_page(request, "/finans/e-belge", write=True)
+    ok = result == "ok"
+    db.run("edocument_result", lambda cur: cur.execute(
+        "SELECT fn_edocument_manual_result(%s::bigint, %s::boolean, %s::text, %s::text, %s::bigint)",
+        (qid, ok, value if ok else None, None if ok else value, u["id"])), u["id"], str(qid))
+    return redirect("/finans/e-belge", "success" if ok else "warning",
+                    "Belge kabul edildi olarak işlendi." if ok else "Ret işlendi; düzelttikten sonra yeniden kuyruğa yazabilirsiniz.")
 
 
 @router.post("/e-belge/{qid}/yeniden")

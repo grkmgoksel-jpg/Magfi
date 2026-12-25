@@ -10,7 +10,8 @@
       <select name="wallet_id" class="form-select">{% for w in wallets %}<option value="{{ w.wallet_id }}">{{ w.currency_code }} — bakiye {{ w.available_balance|money }}</option>{% endfor %}</select></div>
     <div class="mb-3"><label class="form-label">Tutar</label><input name="amount" type="number" step="0.01" min="0.01" class="form-control form-control-lg" required></div>
     <div class="mb-3"><label class="form-label">Ödeme yöntemi</label>
-      <select name="method" class="form-select"><option value="CARD">Kredi / banka kartı</option><option value="BANK_TRANSFER">Havale / EFT</option></select></div>
+      <select name="method" class="form-select">{% if not settings.live_mode %}<option value="CARD">Kredi / banka kartı</option>{% endif %}<option value="BANK_TRANSFER">Havale / EFT</option></select>
+      {% if settings.live_mode %}<div class="form-text">Sonraki adımda hesap bilgilerimizi ve açıklamaya yazacağınız kodu görürsünüz.</div>{% endif %}</div>
     <button class="btn btn-primary btn-lg w-100">Ödemeye geç</button>
   </form>
 </div></div></div>
@@ -49,6 +50,7 @@
           <button class="btn btn-outline-primary">İade iste</button></form>
         <div class="small text-muted mt-1">en çok {{ t.refundable|money(t.currency_code) }}</div>
         {% with r = refund_rules.get(t.currency_code) %}{% if r and (r.fee_rate or r.fee_min) %}<div class="small text-muted"><span>İade bedeli</span> <span>%{{ (r.fee_rate*100)|round(2) }} (en az {{ r.fee_min|money }})</span></div>{% endif %}{% endwith %}
+      {% elif t.status == 'PENDING' %}<a class="btn btn-sm btn-outline-primary" href="/reklamveren/odeme/{{ t.topup_id }}">Havale bilgileri</a>
       {% else %}<span class="small text-muted">–</span>{% endif %}</td></tr>
     {% else %}{% with cols=6, icon='bi-credit-card', text='Henüz ödeme yok', hint='Yukarıdan bakiye yükleyebilirsiniz.', href='', action='' %}{% include "_empty.html" %}{% endwith %}{% endfor %}
   </tbody></table></div>

@@ -314,7 +314,10 @@ def _pay_out(u, wid, paid_message):
     """Çekimi İşleniyor durumuna alır, sonra bankanın yanıtını işler (S20 c). İkisi ayrı işlemdir: yanıt gelmezse çekim
     İşleniyor durumunda bekler ve arka plan işi sonuçlandırır."""
     db.run("withdrawal_process", lambda cur: cur.execute("SELECT fn_withdrawal_process(%s,%s)", (wid, u["id"])), u["id"], str(wid))
-    if bank.settle(wid, u["id"]) == "FAILED":
+    status = bank.settle(wid, u["id"])
+    if status == "PROCESSING":   # canlı: ödeme emri finansta, sonuç bildirimle gelir
+        return redirect("/topluluk", "success", "Çekim talebiniz onaylandı ve ödeme sırasına alındı. Banka transferi yapılınca haber vereceğiz.")
+    if status == "FAILED":
         return redirect("/topluluk", "danger", "Banka çekimi geri çevirdi; tutar kullanılabilir bakiyenize döndü. Hesap numaranızı kontrol edin.")
     return redirect("/topluluk", "success", paid_message)
 

@@ -25,7 +25,7 @@ def check(name, cond, info=""):
 
 
 # ---------- Test modu (SANCTIONS_URL yok): yerleşik test listesi ----------
-settings.sanctions_url = ""
+settings.sanctions_source, settings.sanctions_url = "test", ""
 check("ad sadeleşir: büyük/küçük harf, Türkçe harf ve noktalama farkı yok",
       sanctions.tokens("TEST  Yaptırım-KİŞİSİ.") == sanctions.tokens("test yaptirim kisisi") == {"test", "yaptirim", "kisisi"})
 r = sanctions.check("Test Yaptırım Kişisi", "TR")

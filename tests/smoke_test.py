@@ -298,7 +298,7 @@ check("bireysel alıcıya e-Arşiv Fatura XML (UBL-TR)", r.status_code == 200 an
 
 # --- finans ---
 fin = login("finans")
-pages(fin, ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/alis-kdv", "/finans/yevmiye", "/finans/donemler", "/finans/mutabakat", "/finans/raporlar",
+pages(fin, ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/alis-kdv", "/finans/banka", "/finans/yevmiye", "/finans/donemler", "/finans/mutabakat", "/finans/raporlar",
             "/finans/raporlar?r=komisyon", "/finans/raporlar?r=kambiyo", "/finans/raporlar?r=kursonucu", "/finans/raporlar?r=islemler", "/finans/e-belge"])
 # Ödeme kuru TCMB'den: kurulum zaten bugünün bültenini çekti, tekrar çekmek yeni kayıt yazmaz. Aynı düğme piyasa kurunu da çeker.
 r = fin.post("/finans/kurlar/tcmb", data={"source": "online"})
@@ -876,7 +876,7 @@ check("stopaj: sahip finans stopaj ekranını açamaz (403)", own.get("/finans/s
 
 # ---------- Denetçi: her şeyi okur, hiçbir şeyi değiştiremez ----------
 aud = login("denetci")
-FIN_PAGES = ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/alis-kdv", "/finans/yevmiye", "/finans/donemler",
+FIN_PAGES = ["/finans", "/finans/kurlar", "/finans/kurallar", "/finans/alis-kdv", "/finans/banka", "/finans/yevmiye", "/finans/donemler",
              "/finans/mutabakat", "/finans/ters-ibraz", "/finans/stopaj", "/finans/raporlar", "/finans/e-belge", "/yonetim/denetim"]
 pages(aud, FIN_PAGES)
 check("denetçi: hiçbir finans sayfasında yazma formu görmez",

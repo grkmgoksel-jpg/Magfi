@@ -83,6 +83,7 @@ check("tarihsiz yanıt → None", fx_auto.bulletin_date(b"<html>bakim</html>") i
 # --- Ne zaman çekilir? (veritabanı ve ağ taklit) ---
 calls, errors, ecb_calls = [], [], []
 fx_auto.db.log_error = lambda *a, **k: errors.append(a)
+fx_auto.fx_central.maybe_fetch = lambda: None   # merkez bankaları tests/test_live.py içinde
 fx_auto.fetch_and_import = lambda: calls.append(1) or "ok"
 fx_auto._ecb_tick = lambda: ecb_calls.append(1)
 fx_auto.settings.fx_auto_fetch = True

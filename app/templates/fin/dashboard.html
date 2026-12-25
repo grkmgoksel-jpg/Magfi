@@ -3,6 +3,9 @@
 {% block heading %}Finans özeti{% endblock %}
 {% block content %}
 {% include "fin/_fx_warning.html" %}
+{% if bank.incoming or bank.orders %}<div class="alert alert-info small d-flex flex-wrap align-items-center gap-2"><i class="bi bi-bank"></i>
+  <span class="me-auto"><span class="num">{{ bank.incoming }}</span> <span>bekleyen havale</span> · <span class="num">{{ bank.orders }}</span> <span>açık ödeme emri</span></span>
+  <a class="btn btn-sm btn-primary" href="/finans/banka">Banka sayfasını aç</a></div>{% endif %}
 <div class="row g-3 mb-4">
   <div class="col-sm-6 col-xl-3"><div class="stat card {{ 'border-success' if recon.wallet + recon.escrow + recon.journal == 0 else 'border-danger' }}"><div class="card-body"><div class="stat-label">Defter mutabakatı</div>
     <div class="stat-value">{% if recon.wallet + recon.escrow + recon.journal == 0 %}<span class="text-success"><i class="bi bi-check-circle"></i> Tutarlı</span>{% else %}<span class="text-danger">{{ recon.wallet + recon.escrow + recon.journal }} sapma</span>{% endif %}</div>

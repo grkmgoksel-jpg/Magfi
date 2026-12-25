@@ -20,7 +20,7 @@ from starlette.concurrency import run_in_threadpool
 
 from . import auth, db, guard, notify, telegram_bot
 from .config import settings
-from .routes import admin, advertiser, finance, owner
+from .routes import admin, advertiser, banking, finance, owner
 from .web import Redirect, redirect, render, require
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -70,6 +70,7 @@ app.mount("/static", CachedStatic(directory=str(pathlib.Path(__file__).parent / 
 app.include_router(advertiser.router)
 app.include_router(owner.router)
 app.include_router(finance.router)
+app.include_router(banking.router)
 app.include_router(admin.router)
 
 

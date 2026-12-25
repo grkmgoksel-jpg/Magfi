@@ -3,12 +3,13 @@
 - notification tablosundaki QUEUED kayıtları Telegram (bot) veya e-posta (SMTP) ile gönderir.
   Telegram/SMTP ayarlı değilse kayıt "Geliştirici gelen kutusu"na düşer (DEV_INBOX).
 - Gönderilemeyen bildirim 5 denemeye kadar yeniden denenir, sonra MANUAL_REVIEW olur.
-- external_compliance_queue'daki PENDING kayıtların belgesini ülkesinin eklentisiyle (services/edoc) üretir, denetler
-  ve test modunda kabul edildi olarak işaretler (otoritelere gerçek gönderim kapsam dışı).
+- external_compliance_queue'daki PENDING kayıtların belgesini ülkesinin eklentisiyle (services/edoc) üretir
+  ve denetler. LIVE_MODE=1 iken belge "hazır" olur; finans otoriteye verip aldığı numarayı girer. Test modunda kabul edilmiş sayılır.
 """
 import json
 import logging
 import smtplib
+import ssl
 import threading
 import time
 from collections import deque
@@ -25,6 +26,8 @@ DEV_INBOX = deque(maxlen=200)   # geliştirme modunda gönderilen mesajlar (OTP 
 TEMPLATES = {
     "TOPUP_CONFIRMED": "Bakiyeniz yüklendi: {amount} {currency} (hizmet bedeli {fee} {currency}).",
     "REFUND_COMPLETED": "İadeniz yapıldı: {amount} {currency} ödediğiniz yönteme geri gönderildi.",
+    "REFUND_QUEUED": "İade talebiniz alındı: {amount} {currency} banka transferiyle geri gönderilecek; gönderilince haber vereceğiz.",
+    "TOPUP_REJECTED": "{amount} {currency} tutarındaki havaleniz onaylanmadı: {reason}",
     "CHARGEBACK_NOTICE": "Kart ödemenize ters ibraz geldi: {amount} {currency}. Cüzdanınızdan {taken} {currency} düşüldü; karşılanamayan {debt} {currency} borç olarak kaydedildi.",
     "CHARGEBACK_HOLD": "Bir reklamverenin ödemesine ters ibraz geldi; bu paradan aldığınız {amount} {currency} kazanç inceleme bitene kadar bloke edildi.",
     "CHARGEBACK_RELEASED": "Ters ibraz incelemesi bitti: bloke edilen {amount} {currency} kazancınız serbest bırakıldı.",
@@ -122,9 +125,17 @@ def send(channel, address, text, subject="Magfi bildirimi", account=None, button
         msg = EmailMessage()
         msg["From"], msg["To"], msg["Subject"] = settings.smtp_from, address, subject
         msg.set_content(text)
-        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as s:
+        ssl_ctx = ssl.create_default_context() if settings.smtp_tls else None
+        with (smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=10, context=ssl_ctx) if settings.smtp_tls == "ssl"
+              else smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10)) as s:
+            if settings.smtp_tls == "starttls":
+                s.starttls(context=ssl_ctx)
+            if settings.smtp_user:
+                s.login(settings.smtp_user, settings.smtp_password)
             s.send_message(msg)
         return "SMTP"
+    if not settings.dev_mode:   # gönderilmeyen mesaj "gönderildi" sayılmasın, metni (doğrulama kodu) günlüğe yazılmasın
+        raise RuntimeError(f"{channel} kanalı ayarlı değil; mesaj gönderilemedi")
     log.info("[DEV_INBOX] %s → %s: %s", channel, address, text)
     return "DEV_INBOX"
 
@@ -192,7 +203,8 @@ def process_outbox():
     rows = db.query("""SELECT q.* FROM unnest(%s::text[]) AS f(code) CROSS JOIN LATERAL (
                               SELECT queue_id, target_system, document_format FROM external_compliance_queue
                                WHERE status = 'PENDING' AND document_format = f.code AND next_attempt_at <= now()
-                               ORDER BY queue_id LIMIT 10) q ORDER BY q.queue_id""", (list(edoc.ADAPTERS),))
+                                 AND (prepared_at IS NULL OR NOT %s)
+                               ORDER BY queue_id LIMIT 10) q ORDER BY q.queue_id""", (list(edoc.ADAPTERS), settings.live_mode))
     closed = {}   # NFR-10: devre açıkken o servisin kayıtları PENDING kalır, deneme hakkı harcanmaz, harcamalar etkilenmez
     for r in rows:
         service, adapter = r["target_system"], edoc.ADAPTERS[r["document_format"]]
@@ -215,6 +227,10 @@ def process_outbox():
         if problems:   # belge kendisi hatalı: yeniden denemek düzeltmez, doğrudan elle incelemeye
             db.query("SELECT fn_outbox_result(%s, FALSE, NULL, %s, TRUE)", (r["queue_id"], "; ".join(problems)[:500]))
             db.log_error("MGI01", "edocument_outbox", "; ".join(problems), request_ref=str(r["queue_id"]))
+            continue
+        if settings.live_mode:   # otomatik gönderim yok: dosya hazır, sonucu finans girer (fn_edocument_manual_result)
+            db.query("UPDATE external_compliance_queue SET document_hash = %s, prepared_at = now() WHERE queue_id = %s",
+                     (edoc.digest(payload), r["queue_id"]))
             continue
         try:
             ref = edoc.transmit(adapter, doc, payload)

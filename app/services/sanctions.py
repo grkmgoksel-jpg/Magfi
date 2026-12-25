@@ -1,14 +1,18 @@
-"""Yaptırım listesi taraması (FR-36, S17). Tarama dış servistedir; burada yalnız servisle konuşulur.
+"""Yaptırım listesi taraması (FR-36, S17).
 
 Sonuç CLEAR / MATCH / UNAVAILABLE'dır ve fn_sanctions_record ile yazılır. Sonucun etkisine (uyum vakası, çekimin
 Onay Bekliyor'a alınması, çekimin işlenememesi) veritabanı karar verir.
 
-SANCTIONS_URL tanımlı değilse **test modu**: gerçek sağlayıcı yerine aşağıdaki yerleşik test listesi kullanılır
-(services/vies.py testlerindeki taklit gibi; ağ gerekmez). Gerçek sağlayıcı bağlanacaksa iki uç beklenir:
+Üç kaynak vardır:
+  · SANCTIONS_SOURCE=public (varsayılan): BM, OFAC ve AB'nin yayımladığı listeler günde bir indirilir
+    (services/sanctions_lists.py), tarama veritabanında yapılır. DEV_MODE=1 iken aşağıdaki kurgusal test kişileri de aranır.
+  · SANCTIONS_SOURCE=test: yalnız yerleşik test listesi; ağ gerekmez (testler, CI). Üretimde kabul edilmez.
+  · SANCTIONS_URL: dış tarama servisi. İki uç beklenir:
     GET  {SANCTIONS_URL}/version → {"version": "...", "published_at": "ISO-8601", "entries": 1234}
     POST {SANCTIONS_URL}/screen  {"name": "...", "country": "TR"} → {"version": "...", "matches": [{"ref", "name", "score", "program"}]}
-Servis yanıt vermezse sonuç UNAVAILABLE olur; çekim bekletilir ve yeniden tarama işi servis dönünce tarar.
+Hiç liste inmemişse ya da servis yanıt vermezse sonuç UNAVAILABLE olur; çekim bekletilir ve yeniden tarama işi servis dönünce tarar.
 """
+import hashlib
 import logging
 import re
 import time
@@ -18,6 +22,7 @@ import httpx
 
 from .. import db
 from ..config import settings
+from . import sanctions_lists
 
 log = logging.getLogger("magfi.sanctions")
 EVERY_SECONDS = 900   # liste sürümü 15 dakikada bir sorulur; yeni sürümde bütün müşteri hesapları yeniden taranır
@@ -40,7 +45,7 @@ def tokens(name: str) -> frozenset:
     """'Test Yaptırım KİŞİSİ' → {'test', 'yaptirim', 'kisisi'}: büyük/küçük harf, Türkçe harf ve noktalama farkı yok sayılır."""
     s = (name or "").translate(_FOLD).lower().translate(_FOLD)
     s = "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
-    return frozenset(t for t in re.split(r"[^a-z0-9]+", s) if len(t) > 1)
+    return frozenset(t for t in re.split(r"[\W_]+", s) if len(t) > 1)   # \w: Kiril ve Arap harfli adlar da taranır
 
 
 def _match_test(name: str, country: str | None) -> list:
@@ -59,6 +64,8 @@ def _match_test(name: str, country: str | None) -> list:
 
 def current_list() -> dict | None:
     """Sağlayıcının güncel liste sürümü; ulaşılamazsa None."""
+    if not settings.sanctions_url and settings.sanctions_source != "test":
+        return _public_list()
     if not settings.sanctions_url:
         return {"provider": TEST_LIST["provider"], "version": TEST_LIST["version"],
                 "published_at": TEST_LIST["published_at"], "entries": len(TEST_LIST["entries"])}
@@ -72,8 +79,34 @@ def current_list() -> dict | None:
         return None
 
 
-def check(name: str, country: str | None) -> dict:
+def _public_list(cur=None) -> dict | None:
+    """İndirilmiş resmî listelerin birleşik sürümü. Üç listenin biri bile hiç inmemişse None: eksik listeyle "temiz" denmez."""
+    sql = "SELECT source_code, content_hash, entry_count, changed_at FROM sanctions_source ORDER BY source_code"
+    rows = cur.execute(sql).fetchall() if cur else db.query(sql)
+    if {r["source_code"] for r in rows} != set(sanctions_lists.SOURCES):
+        return None
+    latest = max(r["changed_at"] for r in rows)
+    digest = hashlib.sha256("".join(r["content_hash"] for r in rows).encode()).hexdigest()[:8]
+    return {"provider": "+".join(r["source_code"] for r in rows), "version": f"{latest:%Y-%m-%d}-{digest}",
+            "published_at": latest.isoformat(), "entries": sum(r["entry_count"] for r in rows)}
+
+
+def _check_public(name: str, country: str | None, cur=None) -> dict:
+    lst = _public_list(cur)
+    if lst is None:
+        return {"result": "UNAVAILABLE", "list": None, "matches": []}
+    sql, args = "SELECT * FROM fn_sanctions_match(%s::text[])", (sorted(tokens(name)),)
+    rows = cur.execute(sql, args).fetchall() if cur else db.query(sql, args)
+    m = [{"ref": f"{r['source_code']} {r['entry_ref']}", "name": r["entry_name"], "program": r["program"], "score": float(r["score"])} for r in rows]
+    if settings.dev_mode:
+        m += _match_test(name, country)
+    return {"result": "MATCH" if m else "CLEAR", "list": lst, "matches": m}
+
+
+def check(name: str, country: str | None, cur=None) -> dict:
     """{'result': CLEAR|MATCH|UNAVAILABLE, 'list': current_list() çıktısı ya da None, 'matches': [...]}"""
+    if not settings.sanctions_url and settings.sanctions_source != "test":
+        return _check_public(name, country, cur)
     if not settings.sanctions_url:
         m = _match_test(name, country)
         return {"result": "MATCH" if m else "CLEAR", "list": current_list(), "matches": m}
@@ -110,7 +143,7 @@ def screen(cur, account: int, trigger: str, withdrawal: int | None = None, actor
     subj = cur.fetchone()
     if subj is None:   # anonimleştirilmiş hesap taranmaz
         return "CLEAR"
-    res = check(subj["full_name"], subj["country"])
+    res = check(subj["full_name"], subj["country"], cur)
     cur.execute("SELECT fn_sanctions_record(%s, %s, %s, %s, %s::jsonb, %s, %s) AS r",
                 (account, trigger, _list_id(cur, res["list"]), res["result"], _json(res["matches"]), withdrawal, actor))
     return cur.fetchone()["r"]
@@ -145,6 +178,8 @@ def rescreen(limit: int = 500, actor: int | None = None) -> dict:
 def maybe_rescreen():
     """Bildirim işçisi her turda çağırır; 15 dakikada bir sürüm sorulur, yalnız taranmamış hesap varsa iş yapılır."""
     global _last_run
+    if not settings.sanctions_url and settings.sanctions_source != "test" and sanctions_lists.refresh_in_background():
+        _last_run = 0.0   # yeni liste indi: 15 dakika beklenmez
     if _last_run and time.monotonic() - _last_run < EVERY_SECONDS:
         return
     _last_run = time.monotonic()

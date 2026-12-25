@@ -68,7 +68,7 @@ def build(format_code: str, doc: dict) -> tuple[bytes, list[str]]:
 
 
 def transmit(adapter: Adapter, doc: dict, payload: bytes) -> str:
-    """Dış sisteme gönderim. Gerçek gönderim kapsam dışıdır (rapor 1.2): test yanıtı döner, numarası TEST- ile başlar."""
+    """Dış sisteme gönderim. Yalnız test modunda çağrılır (LIVE_MODE=0): test yanıtı döner, numarası TEST- ile başlar."""
     return "TEST-" + adapter.test_reference(doc, payload)
 
 

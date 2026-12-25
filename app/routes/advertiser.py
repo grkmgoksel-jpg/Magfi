@@ -7,6 +7,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, Response
 
 from .. import db
+from ..config import settings
 from ..services import limits, transfer
 from ..web import monthly_chart, redirect, render, require
 
@@ -87,8 +88,8 @@ def topup_form(request: Request):
                                   w.available_balance
                              FROM topup t JOIN wallet w USING (wallet_id)
                              LEFT JOIN invoice i ON i.topup_id = t.topup_id
-                            WHERE w.crm_account_id=%s AND t.status <> 'PENDING'
-                            ORDER BY t.topup_id DESC LIMIT 12""", (u["id"],))
+                            WHERE w.crm_account_id=%s AND (t.status <> 'PENDING' OR (t.payment_method = 'BANK_TRANSFER' AND %s))
+                            ORDER BY t.topup_id DESC LIMIT 12""", (u["id"], settings.live_mode))
     for t in payments:  # FR-10: hizmet bedeli iade edilmez; cüzdandaki harcanmamış bakiyeden fazlası da edilemez
         t["refundable"] = max(min(t["amount"] - t["fee_amount"] - t["refunded"], t["available_balance"]), 0) \
             if t["status"] in ("CONFIRMED", "REFUNDED_PARTIAL") else 0
@@ -100,8 +101,15 @@ def topup_form(request: Request):
 def topup_refund(request: Request, tid: int, amount: Decimal = Form(...), reason: str = Form(""), idem: str = Form(...)):
     """FR-10: harcanmamış bakiyenin ödeme yöntemine iadesi (kısmi veya tam)."""
     u = require(request, *ROLE)
-    db.run("topup_refund", lambda cur: cur.execute("SELECT fn_topup_refund('WEB', %s, %s, %s, %s, %s)",
-                                                    (idem, tid, amount, reason[:200], u["id"])), u["id"], idem)
+
+    def work(cur):
+        txn = cur.execute("SELECT fn_topup_refund('WEB', %s, %s, %s, %s, %s) AS txn", (idem, tid, amount, reason[:200], u["id"])).fetchone()["txn"]
+        if settings.live_mode:   # defterle aynı işlemde: ödeme emri olmayan iade kalmasın
+            cur.execute("SELECT fn_bank_order_refund(%s::bigint)", (txn,))
+    db.run("topup_refund", work, u["id"], idem)
+    if settings.live_mode:
+        return redirect("/reklamveren/bakiye-yukle#odemeler", "success",
+                        "İade talebiniz alındı; tutar banka transferiyle geri gönderilince haber vereceğiz.")
     return redirect("/reklamveren/bakiye-yukle#odemeler", "success",
                     "İade talebiniz işlendi; tutar ödediğiniz yönteme geri gönderildi.")
 
@@ -110,10 +118,21 @@ def topup_refund(request: Request, tid: int, amount: Decimal = Form(...), reason
 def topup_create(request: Request, wallet_id: int = Form(...), amount: Decimal = Form(...), method: str = Form("CARD"),
                  idem: str = Form(...)):
     u = require(request, *ROLE)
+    if settings.live_mode:
+        if method != "BANK_TRANSFER":   # kart sağlayıcısı bağlı değil; test ödeme sayfası canlıda açılmaz
+            return redirect("/reklamveren/bakiye-yukle", "warning", "Kart ödemesi şu an kullanılamıyor; havale / EFT seçin.")
+        w = db.one("SELECT currency_code FROM wallet WHERE wallet_id = %s AND crm_account_id = %s", (wallet_id, u["id"]))
+        if w and not _company_account(w["currency_code"]):
+            return redirect("/reklamveren/bakiye-yukle", "warning", "Bu para biriminde henüz havale alınamıyor; başka bir cüzdan seçin.")
     tid = db.run("topup_create", lambda cur: cur.execute("SELECT fn_topup_create('WEB', %s, %s, %s, %s, %s) AS id",
                                                           (idem, wallet_id, amount, method, u["id"])).fetchone()["id"],
                  u["id"], idem)
     return redirect(f"/reklamveren/odeme/{tid}")
+
+
+def _company_account(currency: str):
+    return db.one("""SELECT a.*, e.legal_name FROM company_bank_account a JOIN legal_entity e USING (legal_entity_id)
+                      WHERE a.is_active AND a.currency_code = %s AND a.legal_entity_id = fn_default_entity()""", (currency,))
 
 
 @router.get("/odeme/{tid}", response_class=HTMLResponse)
@@ -122,6 +141,9 @@ def psp_page(request: Request, tid: int):
     t = db.one("SELECT t.* FROM topup t JOIN wallet w USING (wallet_id) WHERE t.topup_id=%s AND w.crm_account_id=%s", (tid, u["id"]))
     if not t:
         return redirect("/reklamveren", "danger", "Ödeme bulunamadı.")
+    if settings.live_mode:
+        code = db.one("SELECT fn_topup_code(%s::bigint) AS c", (tid,))["c"]
+        return render(request, "adv/transfer.html", t=t, code=code, account=_company_account(t["currency_code"]))
     countries = db.query("SELECT iso_country_code AS code, name FROM jurisdiction WHERE level = 'COUNTRY' "
                          "AND iso_country_code IS NOT NULL ORDER BY name")
     own = db.one("SELECT iso_country_code FROM jurisdiction WHERE jurisdiction_id=%s", (u["country_id"],))
@@ -139,7 +161,10 @@ def client_ip(request: Request) -> str | None:
 
 @router.post("/odeme/{tid}")
 def psp_result(request: Request, tid: int, result: str = Form(...), card_country: str = Form("")):
+    """Test sağlayıcısı: ödemenin sonucunu kullanıcı seçer. Canlıda kapalıdır; bakiyeyi yalnız finans onayı yükler."""
     u = require(request, *ROLE)
+    if settings.live_mode:
+        return redirect(f"/reklamveren/odeme/{tid}", "danger", "Ödemeyi yalnız finans ekibi onaylar.")
     t = db.one("SELECT t.payment_method FROM topup t JOIN wallet w USING (wallet_id) WHERE t.topup_id=%s AND w.crm_account_id=%s",
                (tid, u["id"]))
     if not t:

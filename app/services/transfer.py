@@ -65,7 +65,7 @@ def import_tcmb(xml_bytes: bytes, file_name: str, actor: int) -> int:
 COLUMNS = ["psp_reference", "amount", "currency", "value_date"]
 
 
-def _rows_from_file(content: bytes, name: str):
+def rows_from_file(content: bytes, name: str, columns=COLUMNS):
     if name.lower().endswith(".csv"):
         text = content.decode("utf-8-sig")
         reader = csv.reader(io.StringIO(text), delimiter=";" if text.count(";") > text.count(",") else ",")
@@ -73,16 +73,18 @@ def _rows_from_file(content: bytes, name: str):
     else:
         ws = load_workbook(io.BytesIO(content), read_only=True, data_only=True).active
         rows = [list(r) for r in ws.iter_rows(values_only=True)]
+    if not rows:
+        raise db.AppError("MGI01", "Dosya boş.")
     header = [str(h or "").strip().lower() for h in rows[0]]
-    idx = {c: header.index(c) for c in COLUMNS if c in header}
-    missing = [c for c in COLUMNS if c not in idx]
+    idx = {c: header.index(c) for c in columns if c in header}
+    missing = [c for c in columns if c not in idx]
     if missing:
-        raise db.AppError("MGI01", f"Dosyada eksik sütun: {', '.join(missing)}. Beklenen: {', '.join(COLUMNS)}")
-    return [{c: (r[idx[c]] if idx[c] < len(r) else None) for c in COLUMNS} for r in rows[1:] if any(v not in (None, "") for v in r)]
+        raise db.AppError("MGI01", f"Dosyada eksik sütun: {', '.join(missing)}. Beklenen: {', '.join(columns)}")
+    return [{c: (r[idx[c]] if idx[c] < len(r) else None) for c in columns} for r in rows[1:] if any(v not in (None, "") for v in r)]
 
 
 def import_psp_statement(content: bytes, name: str, actor: int) -> int:
-    rows = _rows_from_file(content, name)
+    rows = rows_from_file(content, name)
     digest = hashlib.sha256(content).hexdigest()
 
     def work(cur):
@@ -92,7 +94,9 @@ def import_psp_statement(content: bytes, name: str, actor: int) -> int:
                     (fmt, name, digest, actor))
         job = cur.fetchone()["data_exchange_job_id"]
         cur.execute("INSERT INTO psp_statement (psp_code, file_name, file_hash, statement_date, currency_code, data_exchange_job_id) "
-                    "VALUES ('TEST-PSP', %s, %s, current_date, 'USD', %s) RETURNING psp_statement_id", (name, digest, job))
+                    "VALUES (%s, %s, %s, current_date, COALESCE((SELECT currency_code FROM currency WHERE currency_code = %s), 'USD'), %s) "
+                    "RETURNING psp_statement_id", ("BANKA" if settings.live_mode else "TEST-PSP", name, digest,
+                                                   str(rows[0]["currency"] or "").strip().upper() if rows else "", job))
         st = cur.fetchone()["psp_statement_id"]
         ok = err = 0
         seen = set()

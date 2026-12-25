@@ -101,3 +101,13 @@ document.addEventListener('click', function (e) {
   addEventListener('resize', later);
   ['htmx:afterSettle', 'shown.bs.collapse', 'shown.bs.tab', 'shown.bs.modal', 'toggle'].forEach(e => document.addEventListener(e, later, true));
 })();
+
+// Kopyala düğmesi: data-copy ile gösterilen öğenin metnini panoya yazar.
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-copy]');
+  if (!b || !navigator.clipboard) return;
+  navigator.clipboard.writeText(document.querySelector(b.dataset.copy).textContent.trim()).then(function () {
+    var i = b.querySelector('i'); i.className = 'bi bi-check2';
+    setTimeout(function () { i.className = 'bi bi-clipboard'; }, 1500);
+  });
+});

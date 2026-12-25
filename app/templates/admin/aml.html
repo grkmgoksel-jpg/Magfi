@@ -18,6 +18,10 @@
   {% if can_write %}<form method="post" action="/yonetim/supheli/yaptirim-tara" class="ms-auto">
     <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-repeat"></i> Taranmamış hesapları tara</button></form>{% endif %}
 </div>
+{% if public_lists %}<div class="d-flex flex-wrap gap-2 small mb-3">
+  {% for code, label in (('UN', 'Birleşmiş Milletler'), ('OFAC', 'OFAC (ABD)'), ('EU', 'Avrupa Birliği')) %}{% set s = sources.get(code) %}
+  <span class="badge {{ 'text-bg-success' if s and not s.stale else 'text-bg-warning' }} fw-normal"><span>{{ label }}</span>{% if s %} · <span class="num">{{ s.entry_count }}</span> <span>kayıt</span> · {{ s.checked_at|dm }}{% else %} · <span>indiriliyor</span>{% endif %}</span>{% endfor %}
+</div>{% endif %}
 <div class="card"><div class="card-body">
   <div class="table-responsive"><table class="table table-sm align-middle mb-0">
     <thead><tr><th>Vaka</th><th>Hesap</th><th>IP</th><th>Kart ülkeleri</th><th class="text-end">Deneme</th><th>Durum</th><th class="text-end"></th></tr></thead><tbody>

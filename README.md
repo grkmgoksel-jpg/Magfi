@@ -37,19 +37,21 @@ flowchart LR
 
 | Özellik | Ne sağlar |
 |---|---|
-| 💱 **Çok para birimi** | TCMB kurları otomatik gelir, süresi dolarsa yedek kaynak devreye girer; kur farkı ve makas ayrı kalemde izlenir |
+| 💱 **Çok para birimi** | TCMB, ECB, BCB, BNR ve NBK kurları otomatik gelir, süresi dolarsa yedek kaynak devreye girer; kur farkı ve makas ayrı kalemde izlenir |
 | 📒 **Çift taraflı defter** | Kayıt silinmez, ters kayıtla düzeltilir; mutabakat, dönem kapanışı ve şifreli denetim izi vardır |
 | 🧾 **Ülkeye göre vergi** | KDV, stopaj, dijital hizmet vergisi ve ters yükümlülük; kurallar geçerlilik tarihli veridir; beş ülkenin e-belgesi, stopaj beyanı ve SAF-T verisi üretilir |
 | 📣 **Reklam teklifi ve takip** | Vitrinden topluluk seçme, teklif, kabul, yayın ve tıklama sayımı; ödeme onayla emanetten yapılır |
 | 🤖 **Telegram botu** | Bildirim, teklife düğmeyle karar, yayın doğrulama ve onaylı şifresiz giriş |
-| 🛡️ **Güvenlik ve uyum** | Çekimde doğrulama kodu, kimlik belgesi eşiği, yaptırım ve şüpheli işlem kontrolü, kişisel veri başvuruları |
+| 🏦 **Banka işlemleri** | Havale koduyla yükleme, ekstreyle eşleştirme, çekimler için toplu ödeme dosyası (ISO 20022 pain.001 ve Excel) |
+| 🛡️ **Güvenlik ve uyum** | Çekimde doğrulama kodu, kimlik belgesi eşiği, BM / OFAC / AB yaptırım listeleri, şüpheli işlem kontrolü, kişisel veri başvuruları |
 | 🌍 **Yedi dil** | Türkçe, İngilizce, İspanyolca, Portekizce, Rumence, Kazakça ve sağdan sola Arapça |
 | 📱 **Arayüz** | Telefona uyumlu, aydınlık / karanlık tema, grafikler ve süzgeçler; dış CDN yok, internetsiz ağda da çalışır |
 
 **Teknoloji:** PostgreSQL 16 (PL/pgSQL, pgcrypto, btree_gist) · Python 3.11+ · FastAPI · Jinja2 + HTMX · Bootstrap 5 · Telegram Bot API · SMTP (Mailpit) · openpyxl / lxml · Docker Compose
 
 > [!NOTE]
-> Bu bir prototiptir: ödeme sağlayıcısı ve banka transferi **test modundadır**, gerçek para hareketi yoktur. Ayrıntılar [bölüm 9](#9-sınırlar)'da.
+> Kurulum **test modunda** açılır: ödeme ve banka taklittir, sol menüde *Test modu* yazar. Gerçek banka havalesiyle çalışmak için
+> `LIVE_MODE=1` kullanın ([canlı kullanım](#canlı-kullanım)). Kartla ödeme ve otoritelere otomatik gönderim yoktur ([bölüm 9](#9-sınırlar)).
 
 ## Hızlı başlangıç
 
@@ -72,6 +74,10 @@ Diğer hesaplar [demo hesaplar](#demo-hesaplar) tablosunda, Docker'sız kurulum 
 <tr>
 <td><img src="docs/ekran/30_finans_ozet.png" alt="Finans özeti"><br><b>Finans:</b> defter mutabakatı ve platform hesapları</td>
 <td><img src="docs/ekran/35_raporlar.png" alt="Raporlar"><br><b>Raporlar:</b> vergi, komisyon, kur ve Excel'e aktarma</td>
+</tr>
+<tr>
+<td><img src="docs/ekran/37b_banka.png" alt="Banka işlemleri"><br><b>Banka:</b> gelen havaleler, ödeme emirleri ve şirket hesapları</td>
+<td><img src="docs/ekran/11b_havale.png" alt="Havale bilgileri"><br><b>Havale:</b> reklamverenin göreceği hesap ve açıklama kodu (canlı kullanım)</td>
 </tr>
 </table>
 
@@ -152,6 +158,40 @@ Veritabanını baştan kurmak için: `python scripts/setup_db.py --reset --demo`
 > **Saat dilimi:** Kurlar İstanbul saatine göre hesaplanır. Windows'ta saat dilimi verisi işletim sisteminde
 > bulunmadığı için `requirements.txt` içindeki `tzdata` paketi gereklidir (pip ile otomatik kurulur).
 
+### Canlı kullanım
+
+`LIVE_MODE` iki akıştan birini seçer. `DEV_MODE=1` iken varsayılan 0, `DEV_MODE=0` iken 1'dir; üretimde 0 kabul edilmez.
+
+| | `LIVE_MODE=0` (test) | `LIVE_MODE=1` (canlı) |
+|---|---|---|
+| Bakiye yükleme | Test ödeme sayfasında sonucu kullanıcı seçer | Reklamveren hesap bilgisini ve kodunu görür, havaleyi yapar; bakiyeyi yalnız finans onayı ya da ekstre eşleşmesi yükler |
+| Kart | Taklit | Kapalı (sağlayıcı bağlı değil) |
+| Çekim | Test bankası hemen sonuçlandırır | Ödeme emri olur; finans dosyayı bankaya yükler ve sonucu girer |
+| İade | Hemen tamamlanmış sayılır | Ödeme emri olur; para gidince bildirilir |
+| e-Belge | `TEST-…` numarasıyla kabul edilmiş sayılır | Dosya hazırlanır; finans portala yükler ve aldığı numarayı girer |
+
+Üretim için `.env`:
+
+```bash
+DEV_MODE=0
+MAGFI_AUDIT_KEY=…            # her biri en az 16 karakter, birbirinden farklı
+MAGFI_DATA_KEY=…
+APP_DB_PASSWORD=…
+PUBLIC_URL=https://…
+SMTP_HOST=smtp.saglayici.com
+SMTP_PORT=587
+SMTP_TLS=starttls            # 465 için ssl
+SMTP_USER=…
+SMTP_PASSWORD=…
+```
+
+İlk iş olarak `finans` rolüyle **Finans → Banka** sayfasından her para birimi için şirket hesabını girin. Uygulama eksik ya da
+güvensiz ayarla açılmaz ve nedenini yazar.
+
+Yaptırım listeleri (BM, OFAC, AB) her iki modda da açılışta ve günde bir kez kendiliğinden indirilir (yaklaşık 45 MB, bir dakikadan
+kısa). İlk indirme bitene kadar yapılan çekim *Onay bekliyor*'da kalır. İnternetsiz geliştirmede ve testlerde `SANCTIONS_SOURCE=test`
+kullanın.
+
 ### Demo hesaplar
 
 Hepsinin şifresi `demo1234`.
@@ -162,7 +202,7 @@ Hepsinin şifresi `demo1234`.
 | `topluluk` | Topluluk sahibi (TR, TRY) | Kazançlar, reklam teklifleri (kabul / red / yayın), para çekme (2FA), faturalar |
 | `bucharest` | Topluluk sahibi (Romanya, RON) | Kur dönüşümüyle gelen kazanç |
 | `mexico` | Topluluk sahibi (Meksika, MXN) | WhatsApp kanalı, kodla doğrulama, CLABE ile çekim |
-| `finans` | Finans | Kurlar, vergi ve komisyon, yevmiye, mutabakat, dönemler, raporlar, e-Belge |
+| `finans` | Finans | Kurlar, vergi ve komisyon, banka, yevmiye, mutabakat, dönemler, raporlar, e-Belge |
 | `admin` | Platform yöneticisi | Yönetim özeti, topluluk doğrulama, hata günlüğü, denetim izi ve tüm finans ekranları (yevmiye düzeltmesi dışında salt okunur) |
 | `denetci` | Denetçi (salt okunur) | Finans ekranları ve denetim izi; hiçbir kaydı değiştiremez (403) |
 
@@ -266,7 +306,7 @@ Sunum ya da video için, yaklaşık 6 dakika.
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 482 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 484 uçtan uca kontrol (sunucu SANCTIONS_SOURCE=test ile çalışırken, demo verisiyle)
 python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpları, sağdan sola CSS (sunucu gerekmez)
 python tests/test_perf.py           # performans: statik önbellek ve gzip, sorgu planı ve ısıtma, TCMB süre bütçesi (sunucu gerekmez)
 python tests/test_telegram_offers.py  # bot: Kabul/Reddet ve giriş onayı düğmeleri, takip bağlantılı gönderi, tıklama sayımında bot ayrımı
@@ -276,6 +316,8 @@ python tests/test_telegram_workers.py # Telegram ile giriş ve onay adımı iki 
 python tests/test_fx_auto.py        # otomatik kur çekme takvimi ve tekrar deneme (ağ ve veritabanı gerekmez)
 python tests/test_efatura_xsd.py    # e-Fatura XSD doğrulaması (sunucu ve veritabanı gerekmez)
 python tests/test_edoc.py           # ülke e-belge eklentileri, kuyruk işçisi S8 ve S13 (sunucu ve veritabanı gerekmez)
+python tests/test_live.py           # banka dosyaları, resmî yaptırım listeleri, merkez bankası kurları, SMTP, üretim ayarları (ağ gerekmez)
+python tests/live_test.py           # canlı kullanım uçtan uca: havale, ödeme emri, iade, e-belge sonucu (sunucuyu kendi açar; demo verisiyle)
 python tests/test_vies.py           # KDV numarası doğrulaması (VIES taklit edilir, ağ gerekmez)
 python tests/test_sanctions.py      # FR-36 yaptırım taraması (sağlayıcı taklit edilir, ağ gerekmez)
 python tests/test_cookies.py        # çerezler: http'de Secure yok, https'te var (ağ ve veritabanı gerekmez)
@@ -342,6 +384,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_partial_corrections.sql  # FR-49
 psql -U postgres -d magfi_test -f tests/db/99_9_edocuments.sql  # FR-41, FR-33 e-belge ve beyan kuyruğu, yükümlülük (S8, S13)
 psql -U postgres -d magfi_test -f tests/db/99_9_rounding_commission.sql  # NFR-02 yuvarlama, FR-06 komisyon (S12)
 psql -U postgres -d magfi_test -f tests/db/99_9_tax_connection_points.sql  # FR-21, FR-24, FR-31 (S27)
+psql -U postgres -d magfi_test -f tests/db/99_9_live_operations.sql  # FR-01, FR-09, FR-10, FR-36, FR-41 havale, ödeme emri, resmî liste, e-belge sonucu
 psql -U postgres -d magfi_test -f tests/db/99_9_fx_quote.sql  # FR-53 kur teklifi (S24)
 psql -U postgres -d magfi_test -f tests/db/99_9_fx_sources.sql  # FR-15, FR-16, FR-17 kur kaynağı ataması ve çapraz kur
 psql -U postgres -d magfi_test -f tests/db/99_9_tax_rule_scope.sql  # FR-22, FR-24, FR-25 rejim, vergi tarihi, dönemsel vergi
@@ -364,7 +407,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_withdrawal_failed.sql   # FR-09 
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
 Windows ve Linux'ta Python 3.11 ve 3.13 ile (macOS'ta otomatik test koşmaz); `tests/db/` altındaki SQL testleri Linux'ta demo verisi olmayan
-boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); uçtan uca test (şema + demo verisi + 482 kontrol) Linux ve
+boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); uçtan uca test (şema + demo verisi + 484 kontrol) Linux ve
 Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görünür.
 
 > Duman testi Telegram botunu da sınar: kanal gönderisi botun kendi koduyla (`telegram_bot.handle_post`) gerçek
@@ -556,10 +599,12 @@ uçtan uca işinde çalışır (Linux işinde PostgreSQL kapsayıcıda olduğu i
 ```
 app/
   main.py            giriş, kayıt, profil, Telegram ile giriş, reklam takip bağlantısı (/r/<kod>)
-  routes/            advertiser.py · owner.py · finance.py · admin.py
+  routes/            advertiser.py · owner.py · finance.py · banking.py · admin.py
   access.py          rol → sayfa tablosu (menü ve erişim izni buradan)
   services/          edoc/ (ülke e-belge ve beyan eklentileri) · efatura.py (UBL-TR XML + ubl_tr_*.xsd doğrulaması) · transfer.py (TCMB XML, PSP ekstresi, xlsx)
-                     fx_auto.py (TCMB + ECB kurları ve Frankfurter API piyasa kurunun otomatik çekilmesi)
+                     fx_auto.py (TCMB + ECB kurları ve Frankfurter API piyasa kurunun otomatik çekilmesi) · fx_central.py (BCB, BNR, NBK)
+                     bank.py (çekimin bankaya iletilmesi) · bank_files.py (pain.001, ekstre eşleştirme)
+                     sanctions.py (tarama) · sanctions_lists.py (BM, OFAC, AB listelerinin indirilmesi)
   notify.py          bildirim + e-belge outbox çalışanı (+ otomatik kur)
   telegram_bot.py    bot: hesap bağlama, /bakiye, Telegram ile giriş, topluluk sahipliği doğrulama,
                      teklif Kabul/Reddet düğmeleri, takip bağlantılı gönderiden yayın doğrulama
@@ -651,6 +696,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 610 kur kaynağı ülke, amaç, öncelik ve yaş sınırına göre atamadan seçilir; çapraz kurun ara para birimi ve iki bacağı (FR-15, FR-16, FR-17)
 615 vergi rejimi, vergi doğum tarihi (ödeme, ifa, fatura), tüzel kişilik bazında dönemsel vergi, kurumlar vergisi (FR-22, FR-24, FR-25, DR-05)
 620 KDV numarası doğrulama kuyruğu; numara sonradan doğrulanınca KDV düzeltmesi ve yeni fatura; bütçe eksiği uyarısı (FR-29, FR-49, S3)
+625 canlı kullanım: şirket hesapları, havale onayı, banka ödeme emirleri, resmî yaptırım listeleri, e-belgede elle sonuç (FR-01, FR-09, FR-10, FR-36, FR-41)
 ```
 
 </details>
@@ -672,14 +718,15 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
 | NFR-12 yedekleme ve geri yükleme denemesi; WAL arşivi ve zamana dönük kurtarma, RPO ve RTO ölçümü (erişilebilirlik üretimde ölçülür) | `scripts/backup_db.py`, `scripts/restore_db.py`, `scripts/wal_archive.py`, `tests/test_backup_restore.py`, `tests/test_pitr.py`, CI |
 | FR-64 bildirimler (Telegram, e-posta yedek); şablon kodları tabloda, yeni şablon tek satırla eklenir | `fn_notify`, `notify.py`, `notification_template`, Bildirimler, `tests/db/99_8_0_notification_templates.sql` |
 | FR-65 / FR-37 çekimde tek kullanımlık kod; yeni banka hesabına kodsuz çekim veritabanında reddedilir | Para çek → doğrulama, `fn_withdrawal_complete` → MG015, `tests/db/10_tests.sql` S30 |
-| FR-01, FR-08 yükleme, durum makinesi | Bakiye yükle, `fn_topup_*` |
+| FR-01, FR-08 yükleme, durum makinesi; canlıda havale kodu, finans onayı ve ekstreyle eşleştirme | Bakiye yükle, Finans → Banka, `fn_topup_*`, `tests/live_test.py` |
+| FR-09, FR-10 çekim ve iade ödeme emirleri, toplu ödeme dosyası | Finans → Banka, `bank_order`, `app/services/bank_files.py`, `tests/db/99_9_live_operations.sql` |
 | FR-57 yükleme, çekim ve iade için asgari/azami tutar, günlük/aylık limit (MG068) ve ücret: ülke, segment, para birimi ve geçerlilik tarihine göre; işlem kural sürümünü ve ücreti taşır | Finans → Kurallar → Limit, `fn_limit_rule`, `fn_limit_apply`, `tests/db/99_9_limit_fee_rules.sql` |
 | FR-10 kısmi ve tam iade (hizmet bedeli düşülür), FR-08 iade durumları | Bakiye yükle → Ödemelerim, `fn_topup_refund`, `tests/db/50_refunds.sql` |
 | FR-64 "rapor hazır" bildirimi: rapor arka planda hazırlanır, saklanır, hazır olunca bildirilir | Finans → Raporlar → *Hazırla ve bildir*, `report_export` |
 | FR-64 "dönem kapanışı" bildirimi: ay sonuna üç gün kala finansa hatırlatma, kapatılınca finans ve yönetime bilgi | Finans → Dönemler (son kapanış günü), `fn_period_close_reminders`, `fn_period_closed_notice`, `tests/db/95_period_close.sql` |
 | FR-64 "eksik stopaj belgesi" bildirimi; sahip panelinde stopaj belgeleri | Topluluk → Stopaj belgeleri, Finans → Stopaj belgeleri, `fn_wht_mark_overdue` (bildirim işçisi saatte bir), `tests/db/90_withholding.sql` |
 | FR-38 aynı IP'den 60 dakikada farklı ülke kartlarıyla yükleme denemesi → otomatik fraud vakası ve yönetici bildirimi; ilgili yükleme Beklemede tutulur, vaka kapanınca bakiyeye geçer, STR'ye bildirilince reddedilir | Yönetim → Şüpheli işlemler, `fn_card_attempt`, `fraud_rule`, `tests/db/80_fraud.sql`, `tests/db/99_9_fraud_topup_hold.sql` |
-| FR-36 yaptırım taraması: kayıt ve çekim anında dış servisle tarama (test modunda taklit); eşleşmede uyum vakası, bekleyen çekimler Onay Bekliyor, vaka açıkken çekim işlenemez (MG046); liste sürümü değişince yeniden tarama işi | `app/services/sanctions.py`, Yönetim → Şüpheli işlemler, `fn_sanctions_record`, `tests/db/99_4_sanctions.sql`, `tests/test_sanctions.py` |
+| FR-36 yaptırım taraması: kayıt ve çekim anında BM, OFAC ve AB listelerinde tarama; eşleşmede uyum vakası, bekleyen çekimler Onay Bekliyor, vaka açıkken çekim işlenemez (MG046); liste sürümü değişince yeniden tarama işi | `app/services/sanctions.py`, Yönetim → Şüpheli işlemler, `fn_sanctions_record`, `tests/db/99_4_sanctions.sql`, `tests/test_sanctions.py` |
 | FR-34 / DR-14 segment değişikliği `fn_account_set_segment` ile ve `segment_history`'ye tarihçeli yazılır | `tests/db/99_3_data_subject_requests.sql` 390-f |
 | FR-35 son 30 günde eşiği aşan çekimde kimlik ve ikametgah belgesi zorunlu; FR-34 KYC durum tarihçesi | Topluluk → Kimlik doğrulama, Yönetim → Kimlik onayı, `fn_kyc_required`, `tests/db/70_kyc.sql` |
 | FR-11 ters ibraz: önce reklamverenin bakiyesi, yetmezse borç; o paradan kazanan sahibin payı bloke, bakiyesi yetmezse borç; kaybedilince harcamanın vergi satırı ve faturası da düzeltilir, sahibin borcu sonraki hakedişten mahsup edilir; FR-55 itiraz sonucu | Finans → Ters ibraz, `fn_topup_chargeback`, `fn_chargeback_resolve`, `fn_wallet_debt_offset`, `tests/db/60_chargebacks.sql`, 565-d, f |
@@ -751,7 +798,11 @@ Prototipin neyi yapmadığını açıkça yazıyoruz; konu başlığına tıklay
 <details>
 <summary><b>Ödeme, belge ve iade</b></summary>
 
-- Ödeme sağlayıcısı ve banka transferi **test modundadır**; gerçek para hareketi yoktur.
+- **Kartla ödeme yoktur.** Test modundaki kart sayfası taklittir; canlıda kart seçeneği gizlidir. Eklemek için bir ödeme kuruluşuyla
+  sözleşme ve API anahtarı gerekir. FR-11 ters ibraz ve FR-38 kart ülkesi kuralı bu yüzden yalnız test modunda denenebilir.
+- Banka bağlantısı dosya iledir, API ile değildir: ödeme dosyasını bankaya finans yükler, sonucu finans girer; gelen havale ekstre
+  dosyasıyla ya da elle eşleşir. `pain.001` dosyası gerçek bir bankanın sistemine yüklenerek denenmedi; bankanızla küçük bir ödemeyle deneyin.
+- Gelen havalenin gönderen adı reklamverenle karşılaştırılmaz ve gönderenin hesabı saklanmaz; iadeyi finans, özgün dekonttaki hesaba gönderir.
 - Magfi'nin aracı mı asıl satıcı mı olduğu açık sorudur (AS-6), bu yüzden veriyle seçilir. Kurulumda aracıdır: fatura, komisyon için topluluk
   sahibine kesilir. Finans → Kurallar'da hizmetin yeri "reklamverenin ülkesi" olan bir KDV, ISS, PIS, COFINS ya da stopaj kuralı eklenince o
   ülkenin reklamverenlerine harcamanın tamamı faturalanır, komisyon faturası kesilmez. Raporun S2, S3, S5 ve S27 tutarları bu biçimde birebir
@@ -761,8 +812,8 @@ Prototipin neyi yapmadığını açıkça yazıyoruz; konu başlığına tıklay
   geçmiş faturaların vergisi müşteriden istenmez, düzeltme satırıyla Magfi'nin gideri olur.
 - Gösterimlerin ülke dağılımını topluluğun sahibi (ya da veritabanından finans) girer; platformdan otomatik alınmaz ve doğrulanmaz. Girilmemişse DHV
   için topluluğun ülkesi kullanılır. İşlemden kesilen vergilerde hizmetin yeri topluluğun ya da reklamverenin ülkesidir; gösterim ülkesi yalnız dönemsel vergilerde seçilir.
-- e-Fatura XML'i UBL-TR yapısında **temel alanlarla** üretilir ve bu alanları kapsayan yerel XSD ile doğrulanır (resmî GİB şema paketi değildir); GİB'e gerçek gönderim yapılmaz (kabul referansı `TEST-…`).
-- Diğer ülkelerin belgeleri de imzalanmaz ve gönderilmez. NFS-e (DPS ve iptal olayı), SAF-T ve UBL çıktıları geliştirme sırasında resmî XSD
+- e-Fatura XML'i UBL-TR yapısında **temel alanlarla** üretilir ve bu alanları kapsayan yerel XSD ile doğrulanır (resmî GİB şema paketi değildir); GİB'e otomatik gönderim yoktur: canlıda finans dosyayı portala yükleyip aldığı numarayı girer, test modunda kabul referansı `TEST-…` ile başlar. Otomatik gönderim mali mühür ve entegratör hesabı ister.
+- Diğer ülkelerin belgeleri de imzalanmaz ve otomatik gönderilmez. NFS-e (DPS ve iptal olayı), SAF-T ve UBL çıktıları geliştirme sırasında resmî XSD
   şemalarıyla doğrulandı; şemalar depoda değildir, testler yapıyı denetler. RO e-Factura'nın CIUS-RO iş kuralları, FATOORA'nın imza ve
   clearance adımı ile IS ESF alan adları resmî bir araçla doğrulanmadı. Stopaj beyanı beyana hazır XML'dir, GİB'in beyanname dosyası değildir;
   SAF-T'de hesap ve vergi kodları ANAF listelerine eşlenmez; NFS-e'de IBS/CBS alanları yazılmaz.
@@ -802,6 +853,8 @@ Prototipin neyi yapmadığını açıkça yazıyoruz; konu başlığına tıklay
 <details>
 <summary><b>Kur ve raporlama</b></summary>
 
+- Suudi Arabistan (SAMA) ve Meksika (Banxico) merkez bankalarından kur çekilmez: SAMA'nın programla okunan yayını yoktur, Banxico API
+  anahtarı ister. Bu ülkelerde atamadaki sıradaki kaynak kullanılır.
 - Gerçekleşen kur farkında taşıma kuru, paranın cüzdana girdiği tarihlerdeki kurların **ağırlıklı ortalamasıdır** (FIFO değil).
   O tarihte kur kaydı yoksa ilk kayıtlı kur alınır. `v_fx_difference` yalnız rapordur ve dönüşümlerin açık
   pozisyonunu gösterir; dönem sonu değerlemesi (FR-20) ondan ayrı hesaplanır, ikisi toplanmamalıdır.
@@ -830,7 +883,11 @@ Prototipin neyi yapmadığını açıkça yazıyoruz; konu başlığına tıklay
 <details>
 <summary><b>Uyum ve kişisel veri</b></summary>
 
-- Yaptırım taraması `SANCTIONS_URL` verilmedikçe **test modundadır**: yerleşik iki kişilik kurgusal listeyle ad eşleştirilir (Türkçe harf ve büyük/küçük harf farkı yok sayılır, doğum tarihi gibi ikincil alan yoktur). Gerçek sağlayıcı için `/version` ve `/screen` uçlarını sunan bir adaptör gerekir. Servis yanıt vermezse çekim temiz sayılmaz, Onay Bekliyor'da kalır ve yeniden tarama işi tarar.
+- Yaptırım taraması BM, OFAC SDN ve AB konsolide listelerindeki **adlarla** yapılır (takma adlar dahil; Türkçe harf, büyük/küçük harf ve
+  sözcük sırası farkı yok sayılır). Listedeki adın bütün sözcükleri geçmelidir: yazım farkı (Mohamed / Muhammed) yakalanmaz, yaygın adlarda
+  yanlış eşleşme olur ve uyum ekibi karar verir. Doğum tarihi karşılaştırılmaz; OFAC'ın SDN dışı listeleri, MASAK ve Birleşik Krallık
+  listeleri yoktur. Yeni liste inince hesaplar 15 dakikada 500'er yeniden taranır. Başka bir sağlayıcı için `SANCTIONS_URL` ile
+  `/version` ve `/screen` uçlarını sunan bir servis verilebilir. Listelerden biri hiç inmemişse çekim temiz sayılmaz, Onay Bekliyor'da kalır.
 - Şüpheli işlem kurallarında (FR-38, FR-60) kartın ülkesini test ödeme sayfası sorar, gerçek sağlayıcıda BIN sorgusundan
   gelir. FR-60 eşikleri (72 saat / 0,80 ve 24 saat / 3 hesap) varsayımdır, gerçek veriyle ayarlanmadı: bütçesinin çoğunu
   tek topluluğa harcayan olağan bir reklamveren de vaka açtırabilir, bu yüzden kurallar çekimi durdurmaz. Hakediş bekleme

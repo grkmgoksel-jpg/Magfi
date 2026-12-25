@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Banka{% endblock %}
+{% block heading %}Banka işlemleri{% endblock %}
+{% block content %}
+{% if not settings.live_mode %}<div class="alert alert-warning small"><i class="bi bi-cone-striped"></i> <b>Test modu:</b> <span>çekimleri test bankası kendiliğinden sonuçlandırır, ödeme emri oluşmaz. Canlı akış için LIVE_MODE=1 kullanın.</span></div>{% endif %}
+<div class="row g-3 mb-4">
+  <div class="col-sm-4"><div class="stat card"><div class="card-body"><div class="stat-label">Bekleyen havale</div><div class="stat-value">{{ incoming|length }}</div><div class="small text-muted">bankada görünce onaylanır</div></div></div></div>
+  <div class="col-sm-4"><div class="stat card"><div class="card-body"><div class="stat-label">Açık ödeme emri</div><div class="stat-value">{{ orders|length }}</div><div class="small text-muted">çekim ve iade</div></div></div></div>
+  <div class="col-sm-4"><div class="stat card {{ 'border-danger' if not accounts }}"><div class="card-body"><div class="stat-label">Şirket hesabı</div><div class="stat-value">{{ accounts|length }}</div><div class="small text-muted">para birimi başına bir hesap</div></div></div></div>
+</div>
+
+{% if results is not none %}<div class="card mb-4" id="sonuc"><div class="card-body">
+  <h5 class="card-title">Ekstre sonucu</h5>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Satır</th><th>Banka referansı</th><th class="text-end">Tutar</th><th>Yükleme</th><th>Sonuç</th></tr></thead><tbody>
+  {% for r in results %}<tr class="statement-row"><td>{{ r.row }}</td><td class="small"><bdi dir="auto">{{ r.ref }}</bdi></td><td class="text-end text-nowrap num">{{ r.amount|money(r.currency) if r.amount is not none else '–' }}</td>
+    <td>{{ '#%s'|format(r.topup) if r.topup else '–' }}</td><td><i class="bi {{ 'bi-check-circle text-success' if r.ok else 'bi-exclamation-triangle text-warning' }}"></i> <span class="small">{{ r.message }}</span></td></tr>
+  {% else %}<tr><td colspan="5" class="small text-muted">Dosyada satır yok.</td></tr>{% endfor %}</tbody></table></div>
+</div></div>{% endif %}
+
+<div class="row g-4">
+<div class="col-xl-8">
+  <div class="card mb-4" id="havaleler"><div class="card-body">
+    <h5 class="card-title">Gelen havaleler <span class="card-sub">reklamverenin bildirdiği yüklemeler</span></h5>
+    <p class="small text-muted">Tutar ve kod bankadaki havaleyle aynıysa onaylayın. Bakiye yalnız onayla yüklenir; aynı banka referansı ikinci kez kullanılamaz.</p>
+    {% if can_write %}<form method="post" action="/finans/banka/ekstre" enctype="multipart/form-data" class="row g-2 align-items-center mb-3">
+      <div class="col-md"><input type="file" name="file" accept=".xlsx,.csv" class="form-control form-control-sm" aria-label="Banka ekstresi" required></div>
+      <div class="col-auto"><button class="btn btn-sm btn-primary"><i class="bi bi-upload"></i> Ekstreyle eşleştir</button>
+        <a class="btn btn-sm btn-outline-secondary" href="/finans/banka/ornek-ekstre.xlsx" data-no-busy><i class="bi bi-file-earmark-excel"></i> Örnek ekstre</a></div>
+      <div class="col-12 small text-muted"><span>Sütunlar:</span> <code>psp_reference, amount, currency, value_date, description</code></div>
+    </form>{% endif %}
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Tarih</th><th>Reklamveren</th><th>Açıklama kodu</th><th class="text-end">Tutar</th>{% if can_write %}<th>İşlem</th>{% endif %}</tr></thead><tbody>
+    {% for t in incoming %}<tr class="incoming-row"><td class="small text-nowrap">{{ t.created_at|dm }}</td><td class="small"><bdi dir="auto">{{ t.display_name }}</bdi></td><td><code>{{ t.code }}</code></td>
+      <td class="text-end text-nowrap num">{{ t.amount|money(t.currency_code) }}</td>
+      {% if can_write %}<td style="min-width:17rem">
+        <form method="post" action="/finans/banka/havale/{{ t.topup_id }}/onayla" class="input-group input-group-sm mb-1">
+          <input type="hidden" name="currency" value="{{ t.currency_code }}">
+          <input name="amount" class="form-control" style="max-width:7rem" inputmode="decimal" placeholder="Gelen tutar" aria-label="Gelen tutar" required>
+          <input name="reference" class="form-control" maxlength="100" placeholder="Banka referansı" aria-label="Banka referansı" required>
+          <button class="btn btn-success">Onayla</button></form>
+        <form method="post" action="/finans/banka/havale/{{ t.topup_id }}/reddet" class="input-group input-group-sm">
+          <input name="reason" class="form-control" maxlength="200" placeholder="Ret gerekçesi" aria-label="Ret gerekçesi" required>
+          <button class="btn btn-outline-danger">Reddet</button></form></td>{% endif %}</tr>
+    {% else %}<tr><td colspan="5" class="small text-muted">Bekleyen havale yok.</td></tr>{% endfor %}</tbody></table></div>
+  </div></div>
+
+  <div class="card mb-4" id="emirler"><div class="card-body">
+    <h5 class="card-title">Ödeme emirleri <span class="card-sub">çekim ve iade</span></h5>
+    <p class="small text-muted">Çekimleri ödeme dosyasıyla bankaya verin; banka sonucunu buraya işleyin. İadeyi, özgün havalenin geldiği hesaba elle gönderin. Ödenemeyen çekim kullanıcının bakiyesine döner, ödenemeyen iade açık kalır.</p>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>#</th><th>Tür</th><th>Alıcı</th><th class="text-end">Tutar</th><th>Durum</th>{% if can_write %}<th>Banka sonucu</th>{% endif %}</tr></thead><tbody>
+    {% for o in orders %}<tr class="order-row"><td>{{ o.bank_order_id }}</td>
+      <td class="small">{{ 'Çekim' if o.order_kind == 'WITHDRAWAL' else 'İade' }}{% if o.source_reference %}<div class="text-muted"><span>özgün ödeme</span> <bdi dir="auto">{{ o.source_reference }}</bdi></div>{% endif %}</td>
+      <td class="small"><bdi dir="auto">{{ o.display_name }}</bdi></td><td class="text-end text-nowrap num">{{ o.amount|money(o.currency_code) }}</td>
+      <td>{% if o.status == 'EXPORTED' %}<span class="badge text-bg-info">Bankada</span> <span class="small">#{{ o.batch_no }}</span>{% else %}{{ badge('UNDER_REVIEW' if o.blocked else o.status)|safe }}{% endif %}{% if o.reason %}<div class="small text-muted"><bdi dir="auto">{{ o.reason }}</bdi></div>{% endif %}</td>
+      {% if can_write %}<td style="min-width:16rem">
+        <form method="post" action="/finans/banka/emir/{{ o.bank_order_id }}" class="input-group input-group-sm mb-1">
+          <input name="reference" class="form-control" maxlength="100" placeholder="Banka referansı" aria-label="Banka referansı" required>
+          <button name="result" value="paid" class="btn btn-success">Ödendi</button></form>
+        <form method="post" action="/finans/banka/emir/{{ o.bank_order_id }}" class="input-group input-group-sm">
+          <input name="reason" class="form-control" maxlength="200" placeholder="Bankanın gerekçesi" aria-label="Bankanın gerekçesi" required>
+          <button name="result" value="failed" class="btn btn-outline-danger">Ödenemedi</button></form></td>{% endif %}</tr>
+    {% else %}<tr><td colspan="6" class="small text-muted">Açık ödeme emri yok.</td></tr>{% endfor %}</tbody></table></div>
+  </div></div>
+
+  <div class="card"><div class="card-body">
+    <h5 class="card-title">Sonuçlanan emirler <span class="card-sub">son 20</span></h5>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>#</th><th>Tür</th><th>Alıcı</th><th class="text-end">Tutar</th><th>Durum</th><th>Tarih</th></tr></thead><tbody>
+    {% for o in done %}<tr><td>{{ o.bank_order_id }}</td><td class="small">{{ 'Çekim' if o.order_kind == 'WITHDRAWAL' else 'İade' }}</td><td class="small"><bdi dir="auto">{{ o.display_name }}</bdi></td>
+      <td class="text-end text-nowrap num">{{ o.amount|money(o.currency_code) }}</td><td>{{ badge(o.status)|safe }}<div class="small text-muted"><bdi dir="auto">{{ o.bank_reference or o.reason or '' }}</bdi></div></td><td class="small text-nowrap">{{ o.settled_at|dm }}</td></tr>
+    {% else %}<tr><td colspan="6" class="small text-muted">Henüz sonuçlanan emir yok.</td></tr>{% endfor %}</tbody></table></div>
+  </div></div>
+</div>
+
+<div class="col-xl-4">
+  <div class="card mb-4" id="dosyalar"><div class="card-body">
+    <h5 class="card-title">Toplu ödeme dosyası</h5>
+    <p class="small text-muted">Hazır çekimler tek dosyada toplanır. XML, bankaların toplu ödeme biçimidir (ISO 20022 pain.001); bankanız almıyorsa Excel dosyasını kullanın.</p>
+    {% for r in ready %}<div class="d-flex align-items-center gap-2 mb-2"><div class="me-auto small"><b class="num">{{ r.total|money(r.currency_code) }}</b><div class="text-muted"><span class="num">{{ r.n }}</span> <span>hazır çekim</span></div></div>
+      {% if not r.has_account %}<span class="badge text-bg-danger">Şirket hesabı yok</span>
+      {% elif can_write %}<form method="post" action="/finans/banka/odeme-dosyasi"><input type="hidden" name="currency" value="{{ r.currency_code }}"><button class="btn btn-sm btn-primary">Dosya hazırla</button></form>{% endif %}</div>
+    {% else %}<p class="small text-muted">Hazır çekim yok.</p>{% endfor %}
+    {% for b in batches %}<div class="d-flex align-items-center gap-2 border-top pt-2 mt-2"><div class="me-auto small"><b>#{{ b.batch_no }}</b> <span class="num">{{ b.total|money(b.currency_code) }}</span><div class="text-muted">{{ b.exported_at|dm }} · <span class="num">{{ b.n }}</span> <span>ödeme</span></div></div>
+      {% if can_write %}<a class="btn btn-sm btn-outline-secondary" href="/finans/banka/odeme-dosyasi/{{ b.batch_no }}.xml" data-no-busy>XML</a>
+      <a class="btn btn-sm btn-outline-secondary" href="/finans/banka/odeme-dosyasi/{{ b.batch_no }}.xlsx" data-no-busy>Excel</a>{% endif %}</div>{% endfor %}
+  </div></div>
+  <div class="card" id="hesaplar"><div class="card-body">
+    <h5 class="card-title">Şirket hesapları</h5>
+    {% for a in accounts %}<div class="border-bottom pb-2 mb-2 small"><b>{{ a.currency_code }}</b> · <bdi dir="auto">{{ a.bank_name }}</bdi><div><code class="text-break">{{ a.account_no }}</code>{% if a.bic %} · <code>{{ a.bic }}</code>{% endif %}</div></div>
+    {% else %}<p class="small text-muted">Henüz hesap yok. Hesap tanımlanana kadar bu para biriminde havale alınamaz ve ödeme dosyası üretilemez.</p>{% endfor %}
+    {% if can_write %}<form method="post" action="/finans/banka/hesap" class="mt-3">
+      <div class="row g-2">
+        <div class="col-4"><label class="form-label small" for="acc-cur">Para birimi</label><select id="acc-cur" name="currency" class="form-select form-select-sm">{% for c in currencies %}<option {{ 'selected' if c.currency_code == 'TRY' }}>{{ c.currency_code }}</option>{% endfor %}</select></div>
+        <div class="col-8"><label class="form-label small" for="acc-bank">Banka adı</label><input id="acc-bank" name="bank_name" class="form-control form-control-sm" maxlength="100" required></div>
+        <div class="col-8"><label class="form-label small" for="acc-no">IBAN ya da hesap no</label><input id="acc-no" name="account_no" class="form-control form-control-sm" maxlength="42" required></div>
+        <div class="col-4"><label class="form-label small" for="acc-bic">BIC / SWIFT</label><input id="acc-bic" name="bic" class="form-control form-control-sm" maxlength="11"></div>
+        <div class="col-12"><button class="btn btn-sm btn-primary w-100">Hesabı kaydet</button><div class="form-text">Aynı para birimindeki eski hesap kapanır.</div></div>
+      </div></form>{% endif %}
+  </div></div>
+</div>
+</div>
+{% endblock %}
