@@ -264,7 +264,7 @@ Sunum ya da video için, yaklaşık 6 dakika.
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 459 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 470 uçtan uca kontrol (sunucu çalışırken, demo verisiyle)
 python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpları, sağdan sola CSS (sunucu gerekmez)
 python tests/test_perf.py           # performans: statik önbellek ve gzip, sorgu planı ve ısıtma, TCMB süre bütçesi (sunucu gerekmez)
 python tests/test_telegram_offers.py  # bot: Kabul/Reddet ve giriş onayı düğmeleri, takip bağlantılı gönderi, tıklama sayımında bot ayrımı
@@ -342,6 +342,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_tax_connection_points.sql  # FR-
 psql -U postgres -d magfi_test -f tests/db/99_9_fx_quote.sql  # FR-53 kur teklifi (S24)
 psql -U postgres -d magfi_test -f tests/db/99_9_place_of_supply.sql  # FR-59 hizmetin yeri (S27)
 psql -U postgres -d magfi_test -f tests/db/99_9_wht_gross_up.sql  # FR-27 brüte iblağ
+psql -U postgres -d magfi_test -f tests/db/99_9_advertiser_invoice.sql  # FR-22, FR-27 reklamveren faturası (S2, S3, S5, S27)
 psql -U postgres -d magfi_test -f tests/db/99_9_payout_alarm_notifications.sql  # FR-54, NFR-13 hakediş ve alarm bildirimleri
 psql -U postgres -d magfi_test -f tests/db/99_9_psp_fees.sql              # FR-55 PSP ücretleri
 psql -U postgres -d magfi_test -f tests/db/99_9_refund_credit_notes.sql   # FR-10, FR-49 iadenin düzeltme belgesi
@@ -357,7 +358,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_withdrawal_failed.sql   # FR-09 
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
 Windows ve Linux'ta Python 3.11 ve 3.13 ile (macOS'ta otomatik test koşmaz); `tests/db/` altındaki SQL testleri Linux'ta demo verisi olmayan
-boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); uçtan uca test (şema + demo verisi + 459 kontrol) Linux ve
+boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); uçtan uca test (şema + demo verisi + 470 kontrol) Linux ve
 Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görünür.
 
 > Duman testi Telegram botunu da sınar: kanal gönderisi botun kendi koduyla (`telegram_bot.handle_post`) gerçek
@@ -639,6 +640,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 585 süreyle kilitlenen kur teklifi (FR-53)
 590 hedef ülkeler, gösterimlerin ülke dağılımı, DHV'de hizmetin yeri (FR-59)
 595 Magfi'nin üstlendiği stopajda brüte iblağ (FR-27)
+600 Reklamveren faturası: ISS'li matrah, gömülü PIS/COFINS, müşterinin kestiği stopaj (FR-22, FR-27)
 ```
 
 </details>
@@ -702,7 +704,7 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
 | FR-46 onaylı silme başvurusunda anonimleştirme: ad, vergi no, iletişim, giriş ve oturumlar geri döndürülemez kapatılır, `anonymized_at` dolar; bakiye veya açık çekim varsa reddedilir (MG043) | `fn_dsr_anonymize`, 390-c, d |
 | FR-46 / S16(b) saklama süresi dolunca başvuru beklemeden: hesap anonimleşir; KYC belgesi, banka hesabı, IP ve vaka ayrıntısı kapatılır, dış bildirim yükünün anahtarı silinir; her işlem denetim izinde | `fn_retention_expire` (saatlik iş, `app/services/reminders.py`), `outbox_payload_key`, 545-c…f |
 | FR-23, FR-24 S1 DHV oranı işlem tarihine göre (%7,5 → %5 → %2,5) | Vergi ve komisyon, `tax_rule`, `tests/db/15_regions_platforms.sql` |
-| FR-21, FR-22, FR-27, FR-28, FR-33, S2–S5 ülkeye göre vergi, ters yükümlülük, stopaj ve brüte iblağ | Vergi ve komisyon, `fn_applicable_taxes`, `fn_payout_quote`, `tests/db/30_country_taxes.sql` |
+| FR-21, FR-22, FR-27, FR-28, FR-33, S2–S5 ülkeye göre vergi, ters yükümlülük, stopaj ve brüte iblağ | Vergi ve komisyon, `fn_applicable_taxes`, `fn_payout_quote`, `fn_sale_quote`, `tests/db/30_country_taxes.sql`, `tests/db/99_9_advertiser_invoice.sql` |
 | FR-32 vergi kaydı eşiği: eşik aşılınca son tarihli uyarı; kayıtla devreye giren kural kayıt tarihinden uygulanır, geçmişe dönük fark düzeltme vergi satırıyla yazılır | Finans → Kurallar (Ülkeye göre vergi), `fn_registration_record`, `tests/db/99_9_registration_threshold.sql` |
 | FR-29 KDV numarası doğrulaması (AB VIES) | Profil (Romanya, B2B topluluk sahibi), `services/vies.py` |
 | FR-30, FR-51 mukimlik belgesi: geçerli belge ve anlaşma oranı varsa stopaj anlaşma oranından, süresi dolunca iç mevzuat oranından; bitişe 30 gün kala uyarı; değişiklik tarihçesi; belge kişisel veri dökümünde | Topluluk → Mukimlik belgesi, Finans → Vergi ve komisyon (anlaşma oranı), `fn_residency_save`, `fn_dtt_apply`, `fn_dtt_rate_set`, `tests/db/99_6_1_residency_dtt.sql`, `tests/db/99_6_4_dtt_rate_admin.sql`, `tests/db/99_6_5_residency_export.sql` |
@@ -739,10 +741,14 @@ Prototipin neyi yapmadığını açıkça yazıyoruz; konu başlığına tıklay
 <summary><b>Ödeme, belge ve iade</b></summary>
 
 - Ödeme sağlayıcısı ve banka transferi **test modundadır**; gerçek para hareketi yoktur.
-- Vergi yalnız Magfi'nin komisyonundan hesaplanır; reklamverenin harcaması ayrıca faturalanmaz. Raporun S2, S3, S5 ve S27 senaryoları vergiyi
-  harcamadan hesapladığı için bu senaryolardaki tutarlar birebir çıkmaz (FR-22, FR-27).
+- Magfi'nin aracı mı asıl satıcı mı olduğu açık sorudur (AS-6), bu yüzden veriyle seçilir. Kurulumda aracıdır: fatura, komisyon için topluluk
+  sahibine kesilir. Finans → Kurallar'da hizmetin yeri "reklamverenin ülkesi" olan bir KDV, ISS, PIS, COFINS ya da stopaj kuralı eklenince o
+  ülkenin reklamverenlerine harcamanın tamamı faturalanır, komisyon faturası kesilmez. Raporun S2, S3, S5 ve S27 tutarları bu biçimde birebir
+  çıkar (600). Bu kurallar hazır gelmez; oranları ve biçimi mali müşavir belirlemelidir.
+- Reklamveren faturası her yayın ödemesinde kesilir. PIS ve COFINS Magfi'nin gideridir, faturaya yazılmaz. Vergi kaydı geriye dönük girilirse
+  geçmiş faturaların vergisi müşteriden istenmez, düzeltme satırıyla Magfi'nin gideri olur.
 - Gösterimlerin ülke dağılımını topluluğun sahibi (ya da veritabanından finans) girer; platformdan otomatik alınmaz ve doğrulanmaz. Girilmemişse DHV
-  için topluluğun ülkesi kullanılır. Hizmetin yeri yalnız dönemsel vergilerde kuralla değişir; işlemden kesilen vergiler topluluğun ülkesine bağlıdır.
+  için topluluğun ülkesi kullanılır. İşlemden kesilen vergilerde hizmetin yeri topluluğun ya da reklamverenin ülkesidir; gösterim ülkesi yalnız dönemsel vergilerde seçilir.
 - e-Fatura XML'i UBL-TR yapısında **temel alanlarla** üretilir ve bu alanları kapsayan yerel XSD ile doğrulanır (resmî GİB şema paketi değildir); GİB'e gerçek gönderim yapılmaz (kabul referansı `TEST-…`).
 - Diğer ülkelerin belgeleri de imzalanmaz ve gönderilmez. NFS-e (DPS ve iptal olayı), SAF-T ve UBL çıktıları geliştirme sırasında resmî XSD
   şemalarıyla doğrulandı; şemalar depoda değildir, testler yapıyı denetler. RO e-Factura'nın CIUS-RO iş kuralları, FATOORA'nın imza ve

@@ -36,6 +36,8 @@ TEMPLATES = {
     "WHT_CERT_OVERDUE": "Eksik stopaj belgesi: {period} dönemindeki {amount} {currency} stopajın belgesi {expected_by} tarihine kadar düzenlenmedi. Finans ekibi takip ediyor.",
     "RESIDENCY_EXPIRING": "Mukimlik belgenizin ({country}) süresi {valid_until} tarihinde doluyor. Yenisini kaydetmezseniz sonraki ödemelerde iç mevzuat stopaj oranı uygulanır.",
     "WHT_CERT_READY": "Stopaj belgeniz hazır: {period} dönemi {amount} {currency} stopaj, belge no {document}.",
+    "WHT_CERT_MISSING": "Kestiğiniz stopajın belgesi bize ulaşmadı: {period} dönemi {amount} {currency}, son tarih {expected_by}. Belgeyi finans ekibine iletin.",
+    "WHT_CERT_RECEIVED": "Kestiğiniz stopajın belgesi alındı: {period} dönemi {amount} {currency}, belge no {document}.",
     "DSR_COMPLETED": "Kişisel veri başvurunuz tamamlandı. Verilerinizin dökümünü Profil sayfasından indirebilirsiniz.",
     "DSR_RECTIFIED": "Düzeltme talebiniz uygulandı: {note}.",
     "DSR_APPROVED": "Silme başvurunuz onaylandı: {note}. Kişisel verileriniz kısa süre içinde anonimleştirilecek.",

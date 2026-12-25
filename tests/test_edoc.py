@@ -95,6 +95,13 @@ d = copy.deepcopy(DOCS["NFS-E"])
 d["local"] = None
 check("yerel para birimi kuru yoksa tutar uydurulmaz", edoc.build("NFS-E", d)[0] == b"" and "kuru yok" in edoc.build("NFS-E", d)[1][0])
 
+# Fiyata gömülü vergi (PIS, COFINS) hiçbir ülkenin belgesinde ek vergi olarak yer almaz (FR-25)
+for code in ("UBL-TR", "RO-CIUS"):
+    d = copy.deepcopy(DOCS[code])
+    d["taxes"].insert(0, {"type": "PIS", "class": "EMBEDDED", "rate": D("0.0165"), "base": D("1000"), "amount": D("16.50"), "reason": "STANDARD",
+                          "base_local": D("1000"), "amount_local": D("16.50")})
+    check(f"{code}: gömülü vergi belgeye yazılmaz", edoc.build(code, d)[0] == edoc.build(code, copy.deepcopy(DOCS[code]))[0], edoc.build(code, d)[1])
+
 # ---------- S13: işçi ----------
 QUEUE, LOG = {}, []
 

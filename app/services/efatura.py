@@ -72,7 +72,8 @@ def render(doc) -> bytes:
     note = doc["document"] == "CREDIT_NOTE"
     cur, s, c = doc["currency"], doc["supplier"], doc["customer"]
     # Komisyonun içindeki vergiler (ülkeye göre bir ya da birkaç satır). Stopaj ödemeden kesilir, faturada yer almaz.
-    taxes = doc["taxes"] or [{"type": "VAT", "rate": Decimal(0), "base": doc["net"], "amount": Decimal(0), "reason": "STANDARD"}]
+    # Fiyata gömülü vergi (PIS, COFINS) faturada ek vergi değildir (FR-25).
+    taxes = [t for t in doc["taxes"] if t.get("class") != "EMBEDDED"] or [{"type": "VAT", "rate": Decimal(0), "base": doc["net"], "amount": Decimal(0), "reason": "STANDARD"}]
     root = etree.Element("Invoice", nsmap=NS)
     _e(root, CBC + "UBLVersionID", "2.1")
     _e(root, CBC + "CustomizationID", "TR1.2")

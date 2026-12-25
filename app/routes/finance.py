@@ -231,21 +231,28 @@ def add_tax_rule(request: Request, rule_code: str = Form(...), jurisdiction_id: 
                  tax_class: str = Form(...), customer_status: str = Form("ANY"), rate: Decimal = Form(...),
                  valid_from: dt.date = Form(...), valid_to: str = Form(""), reason_code: str = Form("STANDARD"),
                  rounding_level: str = Form("LINE"), place_of_supply_basis: str = Form("COMMUNITY_COUNTRY"),
-                 borne_by_payer: bool = Form(False)):
+                 borne_by_payer: bool = Form(False), base_method: str = Form("NET")):
     u = require_page(request, "/finans/kurallar", write=True)
-    if place_of_supply_basis != "COMMUNITY_COUNTRY" and tax_class != "PERIODIC":   # işlemden kesilen vergi topluluğun ülkesine bağlıdır
-        return redirect("/finans/kurallar", "warning", "Hizmetin yeri yalnız dönemsel (PERIODIC) vergilerde değiştirilebilir.")
-    if borne_by_payer and tax_type.strip().upper() != "WHT":   # FR-27
+    kind, sale = tax_type.strip().upper(), place_of_supply_basis == "ADVERTISER_COUNTRY" and tax_class != "PERIODIC"
+    # İşlem vergisi topluluğun (komisyon faturası) ya da reklamverenin ülkesine (reklamveren faturası, FR-22) bağlıdır
+    if place_of_supply_basis in ("IMPRESSION_COUNTRY", "ENTITY_COUNTRY") and tax_class != "PERIODIC":
+        return redirect("/finans/kurallar", "warning", "Hizmetin yeri yalnız dönemsel (PERIODIC) vergilerde gösterim ya da tüzel kişilik ülkesi olabilir.")
+    if not sale and (tax_class == "EMBEDDED" or base_method != "NET"):
+        return redirect("/finans/kurallar", "warning", "Gömülü vergi ve ISS'li matrah yalnız reklamveren faturasında kullanılır: hizmetin yerini reklamverenin ülkesi seçin.")
+    if sale and kind == "WHT" and (borne_by_payer or tax_class != "LINE"):
+        return redirect("/finans/kurallar", "warning", "Reklamveren faturasında stopajı müşteri keser; Magfi üstlenemez, sınıfı LINE olmalıdır.")
+    if borne_by_payer and kind != "WHT":   # FR-27
         return redirect("/finans/kurallar", "warning", "Yalnız stopaj (WHT) üstlenilebilir.")
 
     def work(cur):
         cur.execute("SELECT COALESCE(max(version),0)+1 AS v FROM tax_rule WHERE rule_code=%s", (rule_code.strip().upper(),))
         v = cur.fetchone()["v"]
         cur.execute("""INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate,
-                         liable_party, reason_code, rounding_level, place_of_supply_basis, borne_by_payer, valid_period)
-                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s, daterange(%s, %s))""",
-                    (rule_code.strip().upper(), v, jurisdiction_id, tax_type.strip().upper(), tax_class, customer_status,
-                     rate / 100, 'CUSTOMER' if reason_code == 'REVERSE_CHARGE' else 'MAGFI', reason_code, rounding_level, place_of_supply_basis, borne_by_payer,
+                         liable_party, reason_code, rounding_level, place_of_supply_basis, borne_by_payer, base_method, valid_period)
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s, daterange(%s, %s))""",
+                    (rule_code.strip().upper(), v, jurisdiction_id, kind, tax_class, customer_status,
+                     rate / 100, 'CUSTOMER' if reason_code == 'REVERSE_CHARGE' or (sale and kind == 'WHT') else 'MAGFI', reason_code, rounding_level,
+                     place_of_supply_basis, borne_by_payer, base_method,
                      valid_from, valid_to or None))
         return v
     v = db.run("tax_rule_add", work, u["id"], rule_code)

@@ -5,17 +5,17 @@
 <div class="alert alert-light border small"><i class="bi bi-info-circle"></i>
   Topluluk sahiplerine yapılan ödemelerden kesilen her stopaj için, vergi döneminin ertesi ayının 26'sına kadar belge
   (muhtasar tahakkuku / belge no) işlenir. Süresi geçen belgeler Gecikti olur; sahibe ve finans ekibine
-  "eksik stopaj belgesi" bildirimi bir kez gider. Kontrol saatte bir kendiliğinden çalışır.</div>
+  "eksik stopaj belgesi" bildirimi bir kez gider. Reklamverenin kendi kestiği stopajın belgesi reklamverenden beklenir. Kontrol saatte bir kendiliğinden çalışır.</div>
 {% if can_write %}
 <form method="post" action="/finans/stopaj/denetle" class="mb-3"><button class="btn btn-sm btn-outline-secondary"><i class="bi bi-alarm"></i> Gecikenleri şimdi denetle</button></form>
 {% endif %}
 <div class="card"><div class="card-body">
   <div class="table-responsive"><table class="table table-sm align-middle mb-0">
-    <thead><tr><th>Dönem</th><th>Topluluk sahibi</th><th class="text-end">Matrah</th><th class="text-end">Stopaj</th>
+    <thead><tr><th>Dönem</th><th>Hesap</th><th class="text-end">Matrah</th><th class="text-end">Stopaj</th>
       <th>Son tarih</th><th>Durum</th><th>Belge</th></tr></thead><tbody>
     {% for g in rows %}<tr class="wht-group">
       <td class="text-nowrap">{{ g.period_month|my }}</td>
-      <td>{{ g.owner }}<div class="small text-muted">{{ g.lines }} satır</div></td>
+      <td>{{ g.owner }}<div class="small text-muted">{{ g.lines }} satır</div>{% if g.by_customer %}<div class="small text-muted">müşteri keser</div>{% endif %}</td>
       <td class="text-end text-nowrap">{{ g.base|money(g.currency_code) }}</td>
       <td class="text-end text-nowrap">{{ g.amount|money(g.currency_code) }}
         {% if g.open_amount and g.status != 'RECEIVED' and g.open_amount != g.amount %}<div class="small text-muted">açık {{ g.open_amount|money(g.currency_code) }}</div>{% endif %}</td>

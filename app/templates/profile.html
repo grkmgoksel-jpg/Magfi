@@ -32,7 +32,7 @@
   <div class="col-12">
     <div class="card"><div class="card-body">
       <h5 class="card-title">KDV numarası {% if vat.valid %}<span class="badge text-bg-success">Doğrulandı</span>{% elif vat.number %}<span class="badge text-bg-warning">Doğrulanmadı</span>{% endif %}</h5>
-      <p class="small text-muted">Numaranız AB'nin VIES servisinde doğrulanırsa komisyona KDV eklenmez; KDV'yi siz beyan edersiniz (ters yükümlülük). Doğrulama 30 gün geçerlidir.</p>
+      <p class="small text-muted">Numaranız AB'nin VIES servisinde doğrulanırsa faturanıza KDV eklenmez; KDV'yi siz beyan edersiniz (ters yükümlülük). Doğrulama 30 gün geçerlidir.</p>
       <form method="post" action="/profil/kdv-no" class="d-flex gap-2">
         <input name="number" class="form-control num" style="max-width:260px" value="{{ vat.number or '' }}" placeholder="{{ vat.country }}12345678" aria-label="KDV numarası" maxlength="20" required>
         <button class="btn btn-primary">Doğrula</button></form>

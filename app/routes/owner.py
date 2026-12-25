@@ -415,9 +415,15 @@ def invoices(request: Request):
 @router.get("/faturalar/{iid}.xml")
 def invoice_xml(request: Request, iid: int):
     u = require(request, *ROLE, "FINANCE", "PLATFORM_ADMIN", "AUDITOR")
-    inv = db.one("SELECT invoice_number, counterparty_id FROM invoice WHERE invoice_id=%s", (iid,))
-    if not inv or (u["role"] == "COMMUNITY_OWNER" and inv["counterparty_id"] != u["id"]):
-        return redirect("/topluluk/faturalar", "danger", "Fatura bulunamadı.")
+    return invoice_file(u, iid, "/topluluk/faturalar")
+
+
+def invoice_file(u, iid, back):
+    """Faturanın UBL-TR dosyası; topluluk sahibi ve reklamveren yalnız kendi adına kesileni indirir."""
+    inv = db.one("SELECT invoice_number, counterparty_id FROM invoice WHERE invoice_id=%s AND document_type='INVOICE'", (iid,)) \
+        if u["role"] == "ADVERTISER" else db.one("SELECT invoice_number, counterparty_id FROM invoice WHERE invoice_id=%s", (iid,))
+    if not inv or (u["role"] in ("COMMUNITY_OWNER", "ADVERTISER") and inv["counterparty_id"] != u["id"]):
+        return redirect(back, "danger", "Fatura bulunamadı.")
     xml = efatura.render(edoc.document("INVOICE", iid, "UBL-TR"))
     transfer.log_export("EINVOICE_UBL_TR", f"{inv['invoice_number']}.xml", 1, u["id"])
     return Response(xml, media_type="application/xml",

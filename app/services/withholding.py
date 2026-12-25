@@ -2,7 +2,7 @@
 from .. import db
 
 GROUPS = """
-SELECT w.community_owner_id, c.display_name AS owner, w.period_month, w.currency_code,
+SELECT w.community_owner_id, c.display_name AS owner, c.role = 'ADVERTISER' AS by_customer, w.period_month, w.currency_code,
        count(*) FILTER (WHERE w.status <> 'CANCELLED') AS lines,
        sum(w.taxable_base) FILTER (WHERE w.status <> 'CANCELLED') AS base,
        sum(w.tax_amount) FILTER (WHERE w.status <> 'CANCELLED') AS amount,
@@ -13,7 +13,7 @@ SELECT w.community_owner_id, c.display_name AS owner, w.period_month, w.currency
             WHEN bool_or(w.status = 'OVERDUE') THEN 'OVERDUE' ELSE 'EXPECTED' END AS status
   FROM withholding_certificate w JOIN crm_account c ON c.crm_account_id = w.community_owner_id
  WHERE {where}
- GROUP BY w.community_owner_id, c.display_name, w.period_month, w.currency_code
+ GROUP BY w.community_owner_id, c.display_name, c.role, w.period_month, w.currency_code
 HAVING count(*) FILTER (WHERE w.status <> 'CANCELLED') > 0
  ORDER BY w.period_month DESC, (bool_and(w.status IN ('RECEIVED','CANCELLED'))), c.display_name
  LIMIT 200"""

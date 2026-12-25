@@ -117,7 +117,7 @@ class SafT(Adapter):
             q(x, "ClosingDebitBalance", "0.00")
         q(m, "Suppliers")
         tt = q(m, "TaxTable")
-        rates = {(t["type"], t["rate"], t["reason"]) for d in doc["documents"] for t in d["taxes"]}
+        rates = {(t["type"], t["rate"], t["reason"]) for d in doc["documents"] for t in d["taxes"] if t.get("class") != "EMBEDDED"}
         for ty in sorted({r[0] for r in rates}):
             te = q(tt, "TaxTableEntry")
             q(te, "TaxType", self._tax(ty))
@@ -217,7 +217,7 @@ class SafT(Adapter):
         q(ln, "Description", d["lines"][0]["description"][:256])
         amt(ln, "InvoiceLineAmount", d["local"]["net"], d["net"], d["currency"])
         q(ln, "DebitCreditIndicator", "D" if note else "C")
-        for t in d["taxes"] or [None]:
+        for t in [t for t in d["taxes"] if t.get("class") != "EMBEDDED"] or [None]:
             ti = q(ln, "TaxInformation")
             q(ti, "TaxType", self._tax(t["type"]) if t else "000")
             q(ti, "TaxCode", self._code(t["rate"], t["reason"]) if t else "000000")

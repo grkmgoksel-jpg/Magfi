@@ -1281,6 +1281,47 @@ r = fin.post("/finans/kurallar/vergi", data={**RULE, "tax_type": "WHT", "tax_cla
 check("vergi kuralı: üstlenilen stopaj kuralı eklenir ve listede görünür", "ZZ-TEST" in flash(r) and "Magfi üstlenir (brüte iblağ)" in fin.get("/finans/kurallar").text, flash(r))
 check("denetçi teklif süresini değiştiremez (403)", aud.post("/finans/kurallar/teklif-suresi", data={"seconds": "120"}).status_code == 403)
 
+# --- Reklamveren faturası, matrah yöntemi (FR-22, FR-27) ---
+SALE = {**RULE, "rule_code": "ZZ-RO-SATIS", "jurisdiction_id": COUNTRY["RO"], "tax_type": "VAT", "tax_class": "LINE", "rate": "21",
+        "valid_from": (datetime.date.today() - datetime.timedelta(days=1)).isoformat(),
+        "valid_to": (datetime.date.today() + datetime.timedelta(days=2)).isoformat()}
+r = fin.post("/finans/kurallar/vergi", data={**SALE, "tax_class": "EMBEDDED"})
+check("vergi kuralı: gömülü vergi yalnız reklamveren faturasında (FR-22)", "yalnız reklamveren faturasında" in flash(r), flash(r))
+r = fin.post("/finans/kurallar/vergi", data={**SALE, "tax_type": "WHT", "place_of_supply_basis": "ADVERTISER_COUNTRY", "borne_by_payer": "true"})
+check("vergi kuralı: müşterinin kestiği stopaj üstlenilemez (FR-27)", "stopajı müşteri keser" in flash(r), flash(r))
+r = fin.post("/finans/kurallar/vergi", data={**SALE, "place_of_supply_basis": "ADVERTISER_COUNTRY"})
+check("vergi kuralı: reklamveren faturası kuralı eklenir ve listede görünür", "ZZ-RO-SATIS" in flash(r) and "reklamveren faturası</div>" in fin.get("/finans/kurallar").text, flash(r))
+rname = f"rosatis{random.randint(10**6, 10**7)}"
+
+
+def ro_account(cur):
+    cur.execute("SELECT fn_register_user('ADVERTISER', %s, 'demo1234', 'RO Reklam SRL', 'RO', 'B2B', NULL) AS id", (rname,))
+    uid = cur.fetchone()["id"]
+    cur.execute("SELECT fn_topup_confirm(fn_topup_create('SMOKE', %s, fn_open_wallet(%s, 'USD'), 500, 'CARD', %s), %s, %s)",
+                (uuid.uuid4().hex, uid, uid, f"SMOKE-{uuid.uuid4().hex}", uid))
+
+
+appdb.run("smoke", ro_account)
+ro = login(rname)
+check("profil: AB'deki kurumsal reklamveren KDV numarasını girebilir (FR-29)", 'action="/profil/kdv-no"' in ro.get("/profil").text)
+r = ro.post("/reklamveren/kampanyalar", data={"title": "RO satış", "currency": "USD", "budget": "300", "days": "5", "targets": [COUNTRY["TR"]]})
+rcid = r.headers["location"].split("/")[-1]
+ro.post(f"/reklamveren/kampanyalar/{rcid}/butce", data={"amount": "300", "idem": uuid.uuid4().hex})
+r = ro.post(f"/reklamveren/kampanyalar/{rcid}/onizleme", data={"community_id": community, "amount": "100"})
+check("önizleme: fiyata eklenen KDV ve bütçeden alınacak tutar", all(x in r.text for x in ("KDV (%21)", "21,00", "Bütçeden alınacak", "121,00")), r.text[:900])
+r = ro.post(f"/reklamveren/kampanyalar/{rcid}/yayin", data={"community_id": community, "amount": "100", "idem": uuid.uuid4().hex})
+page = ro.get(f"/reklamveren/kampanyalar/{rcid}").text
+link = re.search(r'href="(/reklamveren/faturalar/\d+\.xml)">(MGF\d{13})</a>', page)
+check("reklamverene harcamanın tamamı için fatura kesilir (FR-22)", "ödeme yapıldı" in flash(r) and link and "121,00" in page, flash(r))
+if link:
+    r = ro.get(link[1])
+    check("reklamveren kendi faturasını indirir: bedel 100, KDV 21", r.status_code == 200 and link[2] in r.text and ">21.00<" in r.text and ">121.00<" in r.text, r.text[:300])
+    check("başka reklamveren faturayı indiremez", "bulunamadı" in flash(adv.get(link[1])))
+r = ro.post(f"/reklamveren/kampanyalar/{rcid}/yayin", data={"community_id": community, "amount": "179", "idem": uuid.uuid4().hex})
+check("kalan bütçe vergiyi karşılamıyorsa ödeme yapılmaz (179 USD bütçe, 179 + KDV)", "yeterli" in flash(r), flash(r))
+check("önizleme İngilizce", "Taken from the budget" in ro.post(f"/reklamveren/kampanyalar/{rcid}/onizleme", data={"community_id": community, "amount": "10"},
+                                                                cookies={"lang": "en"}).text)
+
 appdb.pool.close()
 ok = sum(1 for _, v in results if v)
 print(f"\n{ok}/{len(results)} kontrol geçti")

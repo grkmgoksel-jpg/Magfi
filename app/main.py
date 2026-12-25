@@ -385,8 +385,8 @@ def dsr_download(request: Request, rid: int):
 
 
 def _vat_id(user):
-    """KDV numarası yalnız doğrulama servisi olan ülkedeki B2B topluluk sahibinden istenir (ters yükümlülük, FR-28; doğrulama FR-29)."""
-    if user["role"] != "COMMUNITY_OWNER" or user["b2b_status"] != "B2B":
+    """KDV numarası yalnız doğrulama servisi olan ülkedeki B2B kullanıcıdan istenir: sahipte komisyon, reklamverende yayın faturası (ters yükümlülük, FR-28; doğrulama FR-29)."""
+    if user["role"] not in ("COMMUNITY_OWNER", "ADVERTISER") or user["b2b_status"] != "B2B":
         return None
     # fn_tax_number şifre çözer; veri anahtarı db.run'ın açtığı oturumda tanımlıdır
     return db.run("vat_id_read", lambda cur: cur.execute(
@@ -399,7 +399,7 @@ def _vat_id(user):
 @app.post("/profil/kdv-no")
 def vat_id_save(request: Request, number: str = Form(...)):
     from .services import vies
-    user = require(request, "COMMUNITY_OWNER")
+    user = require(request, "ADVERTISER", "COMMUNITY_OWNER")
     info = _vat_id(user)
     if not info:
         return redirect("/profil", "danger", "Bu işlem için yetkiniz yok.")
@@ -414,7 +414,7 @@ def vat_id_save(request: Request, number: str = Form(...)):
     else:
         result = "UNAVAILABLE"
     db.run("vat_id_save", lambda cur: cur.execute("SELECT fn_tax_id_record(%s,%s,'VIES',%s,NULL)", (user["id"], no, result)), user["id"])
-    kind, msg = {"VALID": ("success", "KDV numaranız doğrulandı; komisyon faturanıza KDV eklenmez (ters yükümlülük)."),
+    kind, msg = {"VALID": ("success", "KDV numaranız doğrulandı; faturanıza KDV eklenmez (ters yükümlülük)."),
                  "INVALID": ("danger", "KDV numarası VIES'te geçerli görünmüyor; standart KDV uygulanır."),
                  "UNAVAILABLE": ("warning", "VIES şu an yanıt vermiyor; numara kaydedildi, biraz sonra yeniden doğrulayın.")}[result]
     return redirect("/profil", kind, msg)

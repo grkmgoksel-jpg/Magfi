@@ -94,7 +94,7 @@
       {% for p in payouts %}<tr><td class="d-none d-sm-table-cell">{{ p.occurred_at|dm }}</td><td>{{ p.community }}<div class="small text-muted d-sm-none">{{ p.occurred_at|dm }}</div></td><td class="text-end">{{ p.amount|money(p.currency_code) }}{% if p.corrected_amount %}<div class="small"><span class="badge text-bg-warning">Kısmen düzeltildi</span> <span class="text-muted text-nowrap">−{{ p.corrected_amount|money(p.currency_code) }}</span></div>{% endif %}</td>
         <td class="text-end d-none d-md-table-cell">%{{ (p.commission_rate*100)|round(0)|int if p.commission_rate else 0 }}</td>
         <td class="text-end text-nowrap">{% if p.amount_local %}{{ p.amount_local|money(p.local_currency_code) }}<div class="small text-muted">kur {{ p.fx|money(None, 4) }}</div>{% else %}{{ (p.amount * (1 - (p.commission_rate or 0)) - p.withholding_amount)|money(p.currency_code) }}{% endif %}</td>
-        <td class="small d-none d-md-table-cell text-nowrap">{{ p.invoice_number or '–' }}</td></tr>
+        <td class="small d-none d-md-table-cell text-nowrap">{% if p.own_invoice_id %}<a href="/reklamveren/faturalar/{{ p.own_invoice_id }}.xml">{{ p.invoice_number }}</a><div class="text-muted">{{ p.invoice_total|money(p.currency_code) }}</div>{% else %}{{ p.invoice_number or '–' }}{% endif %}</td></tr>
       {% else %}{% with cols=6, icon='bi-send', text='Henüz ödeme yok', hint='Reklam bir toplulukta yayınlanınca soldan onaylayıp ödeyin.', href='', action='' %}{% include "_empty.html" %}{% endwith %}{% endfor %}
       </tbody></table></div>
     </div></div>

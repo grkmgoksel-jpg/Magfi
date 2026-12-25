@@ -1,7 +1,14 @@
 {% if p %}
 <div class="preview small">
   <div class="d-flex justify-content-between"><span>Yayın bedeli</span><b>{{ p.gross|money(p.cur) }}</b></div>
-  <div class="d-flex justify-content-between text-muted"><span>Magfi komisyonu (%{{ p.rate|percent }}, vergiler dahil)</span><span>−{{ p.comm|money(p.cur) }}</span></div>
+  {% if p.sale %}{% for t in p.sale.taxes if t.tax_class != 'EMBEDDED' %}<div class="d-flex justify-content-between text-muted">
+    {% if t.reason_code == 'REVERSE_CHARGE' %}<span>· KDV yok: ters yükümlülük</span><span>{{ 0|money(p.cur) }}</span>
+    {% elif t.tax_type == 'WHT' %}<span>Keseceğiniz stopaj (%{{ t.rate|percent }})</span><span>−{{ t.amount|money(p.cur) }}</span>
+    {% elif t.in_price %}<span>· içindeki {{ TAX_TR.get(t.tax_type, t.tax_type) }} (%{{ t.rate|percent }})</span><span>{{ t.amount|money(p.cur) }}</span>
+    {% else %}<span>{{ TAX_TR.get(t.tax_type, t.tax_type) }} (%{{ t.rate|percent }})</span><span>+{{ t.amount|money(p.cur) }}</span>{% endif %}</div>{% endfor %}
+  <div class="d-flex justify-content-between"><span>Bütçeden alınacak</span><b>{{ p.sale.charge|money(p.cur) }}</b></div>
+  {% if p.sale.withheld %}<div class="text-muted">Stopaj belgesini Magfi'ye iletmeniz beklenir.</div>{% endif %}<hr class="my-1">{% endif %}
+  <div class="d-flex justify-content-between text-muted"><span>{% if p.sale %}Magfi komisyonu (%{{ p.rate|percent }}){% else %}Magfi komisyonu (%{{ p.rate|percent }}, vergiler dahil){% endif %}</span><span>−{{ p.comm|money(p.cur) }}</span></div>
   {% for t in p.taxes if t.tax_type != 'WHT' %}<div class="d-flex justify-content-between text-muted">
     {% if t.reason_code == 'REVERSE_CHARGE' %}<span>· KDV yok: ters yükümlülük</span><span>{{ 0|money(p.cur) }}</span>
     {% else %}<span>· içindeki {{ TAX_TR.get(t.tax_type, t.tax_type) }} (%{{ t.rate|percent }})</span><span>{{ t.amount|money(p.cur) }}</span>{% endif %}</div>{% endfor %}

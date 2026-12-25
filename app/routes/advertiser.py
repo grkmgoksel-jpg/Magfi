@@ -263,11 +263,14 @@ def campaign_detail(request: Request, cid: int):
                                 JOIN jurisdiction j ON j.jurisdiction_id = cm.country_id
                                WHERE cm.is_active ORDER BY cm.title""")
     payouts = db.query("""SELECT f.occurred_at, f.amount, f.corrected_amount, f.currency_code, f.amount_local, f.local_currency_code,
-                                 f.commission_rate, f.withholding_amount, cm.title AS community, r.rate AS fx, i.invoice_number
+                                 f.commission_rate, f.withholding_amount, cm.title AS community, r.rate AS fx, i.invoice_number,
+                                 CASE WHEN f.advertiser_billed THEN i.invoice_id END AS own_invoice_id, i.gross_amount AS invoice_total
                             FROM financial_transaction f JOIN community cm USING (community_id)
                             LEFT JOIN fx_rate r ON r.fx_rate_id = f.fx_rate_id
-                            LEFT JOIN invoice_line il ON il.transaction_id = f.transaction_id AND il.transaction_occurred_at = f.occurred_at
-                            LEFT JOIN invoice i ON i.invoice_id = il.invoice_id
+                            LEFT JOIN LATERAL (   -- sahip adına düzenlenen belge (FR-48) burada gösterilmez
+                                 SELECT x.invoice_id, x.invoice_number, x.gross_amount FROM invoice_line il JOIN invoice x USING (invoice_id)
+                                  WHERE il.transaction_id = f.transaction_id AND il.transaction_occurred_at = f.occurred_at
+                                    AND x.document_type = 'INVOICE' LIMIT 1) i ON TRUE
                            WHERE f.campaign_id=%s AND f.transaction_type='PAYOUT' AND f.status='POSTED' ORDER BY f.occurred_at DESC""", (cid,))
     # Defter açıklamaları "kampanya 1 → topluluk 3" gibi numara içerir ve kayıtlar değiştirilemez.
     # Okunur etiketi gösterirken kaynak işlemden isimleri alırız; asıl açıklama `description`da kalır.
@@ -408,6 +411,12 @@ def transactions_xlsx(request: Request):
                     headers={"Content-Disposition": "attachment; filename=magfi_islemler.xlsx"})
 
 
+@router.get("/faturalar/{iid}.xml")
+def invoice_xml(request: Request, iid: int):
+    from .owner import invoice_file
+    return invoice_file(require(request, *ROLE), iid, "/reklamveren/kampanyalar")
+
+
 @router.post("/kampanyalar/{cid}/onizleme", response_class=HTMLResponse)
 def payout_preview(request: Request, cid: int, community_id: int = Form(...), amount: str = Form("")):
     """HTMX: yayın ödemesinin komisyon/vergi/kur önizlemesi. Yazma yapmaz (transaction geri alınır)."""
@@ -427,11 +436,13 @@ def payout_preview(request: Request, cid: int, community_id: int = Form(...), am
             cur = conn.cursor()
             cur.execute("SELECT * FROM fn_payout_quote(%s, %s, %s)", (cid, community_id, gross))
             q = cur.fetchone()
+            cur.execute("SELECT * FROM fn_sale_quote(%s, %s, %s)", (cid, community_id, gross))   # FR-22: reklamveren faturası
+            sale = cur.fetchone()
             conn.rollback()
     except Exception as e:  # noqa: BLE001
         state = getattr(e, "sqlstate", None) or "XX000"
         return render(request, "adv/_preview.html", p=None, err=db.user_message(state))
     p = {"gross": gross, "cur": q["cur"], "local_cur": q["local_cur"],
          "rate": q["commission_rate"], "comm": q["commission"], "taxes": q["taxes"], "fx": q["fx_rate"], "share_local": q["share_local"],
-         "spread_rate": q["spread_rate"], "spread": q["spread_local"]}
+         "spread_rate": q["spread_rate"], "spread": q["spread_local"], "sale": sale if sale["billed"] else None}
     return render(request, "adv/_preview.html", p=p, err=None)
