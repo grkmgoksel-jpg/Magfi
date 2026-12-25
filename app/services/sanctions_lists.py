@@ -112,22 +112,11 @@ def store(source: str, rows: list[tuple]) -> bool:
     if refs < MIN_ENTRIES[source]:
         raise ValueError(f"{source} listesi beklenenden kısa: {refs} kayıt; önceki sürüm korunuyor")
     digest = hashlib.sha256(repr(rows).encode()).hexdigest()
+    entries = [(ref, name, program or None, entity, " ".join(t)) for ref, name, program, entity in rows if (t := sorted(tokens(name)))]
     with db.tx() as cur:
-        old = cur.execute("SELECT content_hash FROM sanctions_source WHERE source_code = %s FOR UPDATE", (source,)).fetchone()
-        if old and old["content_hash"] == digest:
-            cur.execute("UPDATE sanctions_source SET checked_at = now() WHERE source_code = %s", (source,))
-            return False
         cur.execute("SET LOCAL statement_timeout = '120s'")
-        cur.execute("DELETE FROM sanctions_entry WHERE source_code = %s", (source,))
-        cur.execute("""INSERT INTO sanctions_source (source_code, content_hash, entry_count) VALUES (%s, %s, %s)
-                       ON CONFLICT (source_code) DO UPDATE SET content_hash = EXCLUDED.content_hash, entry_count = EXCLUDED.entry_count,
-                           checked_at = now(), changed_at = now()""", (source, digest, refs))
-        with cur.copy("COPY sanctions_entry (source_code, entry_ref, entry_name, program, is_entity, name_tokens) FROM STDIN") as cp:
-            for ref, name, program, entity in rows:
-                t = sorted(tokens(name))
-                if t:
-                    cp.write_row((source, ref, name, program or None, entity, t))
-    return True
+        return cur.execute("SELECT fn_sanctions_store(%s::text, %s::text, %s::int, %s::text[], %s::text[], %s::text[], %s::boolean[], %s::text[]) AS changed",
+                           (source, digest, refs, *map(list, zip(*entries)))).fetchone()["changed"]
 
 
 def refresh(max_age_hours: float = MAX_AGE_HOURS) -> dict:

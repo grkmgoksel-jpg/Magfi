@@ -191,11 +191,8 @@ def import_ecb(cur, fetch=fetch_ecb) -> str:
                         ORDER BY r.valid_from DESC LIMIT 1""", (provider, code))
         last = cur.fetchone()
         status = "MANUAL_REVIEW" if last and abs(buy / last["rate"] - 1) > max_dev else "ACCEPTED"
-        cur.execute("""INSERT INTO magfi.fx_rate (base_currency, quote_currency, rate, rate_type, fx_provider_id,
-                                                  valid_from, is_fallback, review_status)
-                       VALUES (%s,'TRY',%s,'BUY',%s,%s,TRUE,%s), (%s,'TRY',%s,'SELL',%s,%s,TRUE,%s)
-                       ON CONFLICT (fx_provider_id, base_currency, quote_currency, rate_type, valid_from) DO NOTHING""",
-                    (code, buy, provider, valid_from, status, code, sell, provider, valid_from, status))
+        for kind, rate in (("BUY", buy), ("SELL", sell)):
+            cur.execute("SELECT magfi.fn_fx_rate_store('ECB', %s::char(3), 'TRY', %s::numeric, %s::text, %s::timestamptz, TRUE, %s::text)", (code, rate, kind, valid_from, status))
         (review if status == "MANUAL_REVIEW" else done).append(code)
     skipped = [c for c in missing if c not in data["rates"]]
     parts = []
@@ -249,10 +246,8 @@ def import_market(cur, fetch=fetch_market, now=None) -> int:
         if r["last"] == rate and now - r["last_at"] < dt.timedelta(hours=6):
             continue
         status = "MANUAL_REVIEW" if r["official"] and abs(rate / r["official"] - 1) > Decimal("0.05") else "ACCEPTED"
-        cur.execute("""INSERT INTO magfi.fx_rate (base_currency, quote_currency, rate, rate_type, fx_provider_id, valid_from,
-                                                  is_fallback, review_status)
-                       SELECT %s,'TRY',%s,'REFERENCE',fx_provider_id,%s,TRUE,%s FROM magfi.fx_provider
-                        WHERE provider_code='FRANKFURTER' ON CONFLICT DO NOTHING""", (r["code"], rate, now, status))
+        cur.execute("SELECT magfi.fn_fx_rate_store('FRANKFURTER', %s::char(3), 'TRY', %s::numeric, 'REFERENCE', %s::timestamptz, TRUE, %s::text)",
+                    (r["code"], rate, now, status))
         n += 1
     return n
 

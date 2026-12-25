@@ -39,8 +39,7 @@ def _hash(token):
 
 def create_session(cur, account_id, identity_id, ip):
     token = secrets.token_urlsafe(32)
-    cur.execute("INSERT INTO auth_session (crm_account_id, auth_identity_id, token_hash, expires_at, client_ip) "
-                "VALUES (%s, %s, %s, now() + make_interval(hours => %s), %s)",
+    cur.execute("SELECT fn_session_create(%s::bigint, %s::bigint, %s::text, %s::int, %s::inet)",
                 (account_id, identity_id, _hash(token), settings.session_hours, ip))
     return token
 
@@ -58,7 +57,7 @@ def current_user(request: Request):
 
 def revoke(token):
     if token:
-        db.query("UPDATE auth_session SET revoked_at = now() WHERE token_hash = %s", (_hash(token),))
+        db.query("SELECT fn_session_revoke(%s::text)", (_hash(token),))
 
 
 def verify_telegram_login(data: dict) -> bool:

@@ -7,6 +7,7 @@
 - Veritabanı hatası SQLSTATE'e göre `error_code` tablosundaki Türkçe mesaja çevrilir ve `error_log`'a yazılır.
 """
 import logging
+import threading
 import time
 from contextlib import contextmanager
 
@@ -129,8 +130,7 @@ def log_error(sqlstate, routine, message, detail=None, account=None, request_ref
     try:
         with pool.connection() as conn:
             conn.autocommit = True
-            ref = conn.execute("INSERT INTO error_log (sqlstate, routine, message, detail, crm_account_id, request_ref, handling) "
-                               "VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING error_log_id",
+            ref = conn.execute("SELECT fn_log_error(%s::text, %s::text, %s::text, %s::text, NULL, %s::bigint, %s::text, %s::text) AS error_log_id",
                                (sqlstate, routine, (message or "")[:2000], (detail or "")[:2000], account, request_ref,
                                 handling)).fetchone()["error_log_id"]
             conn.autocommit = False
@@ -140,7 +140,47 @@ def log_error(sqlstate, routine, message, detail=None, account=None, request_ref
         return None
 
 
+# NFR-13: süresi ölçülen kritik işlemler (NFR-08: p95 en çok 3 saniye)
+CRITICAL = {"topup_create": "TOPUP", "topup_confirm": "TOPUP", "topup_bank_confirm": "TOPUP", "campaign_fund": "SPEND", "campaign_payout": "SPEND", "offer_pay": "SPEND",
+            "withdrawal_request": "WITHDRAWAL", "withdrawal_resume": "WITHDRAWAL", "withdrawal_complete": "WITHDRAWAL"}
+_samples, _samples_lock, _samples_at = [], threading.Lock(), 0.0
+
+
+def _sample(operation, seconds, ok):
+    """Ölçüm bellekte toplanır, en çok on saniyede bir tek yazışta kaydedilir; ölçüm hatası işlemi etkilemez."""
+    with _samples_lock:
+        _samples.append((operation, int(seconds * 1000), ok))
+        due = time.monotonic() - _samples_at > 10 or len(_samples) >= 100
+    if due:
+        flush_samples()
+
+
+def flush_samples():
+    global _samples_at
+    with _samples_lock:
+        batch, _samples[:] = _samples[:], []
+        _samples_at = time.monotonic()
+    if batch:
+        try:
+            query("SELECT fn_operation_record(%s::text[], %s::int[], %s::boolean[])", tuple(map(list, zip(*batch))))
+        except Exception:  # noqa: BLE001
+            log.exception("işlem süresi yazılamadı")
+
+
 def run(routine, fn, actor=None, request_ref=None, serializable=True, retries=3, reason=None):
+    operation = CRITICAL.get(routine)
+    if not operation:
+        return _run(routine, fn, actor, request_ref, serializable, retries, reason)
+    start, ok = time.perf_counter(), False
+    try:
+        out = _run(routine, fn, actor, request_ref, serializable, retries, reason)
+        ok = True
+        return out
+    finally:
+        _sample(operation, time.perf_counter() - start, ok)
+
+
+def _run(routine, fn, actor, request_ref, serializable, retries, reason):
     """İş fonksiyonunu tek transaction içinde çalıştırır; hata yönetimi burada (NFR-14).
 
     `reason`: değişikliğin gerekçesi. Kural tablolarında zorunludur (veritabanı MG084 ile reddeder) ve denetim izine yazılır."""

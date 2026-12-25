@@ -45,7 +45,7 @@ class Cur:
         self.rows, self.writes = rows, []
 
     def execute(self, sql, params=None):
-        if "INSERT" in sql:
+        if "fn_fx_rate_store" in sql:
             self.writes.append(params)
 
     def fetchall(self):

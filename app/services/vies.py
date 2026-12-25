@@ -68,7 +68,7 @@ def recheck_due() -> dict:
                 number = normalize(r["country"], cur.fetchone()["n"] or "")
             if not number:
                 with db.tx() as cur:   # biçimi bozuk numara sorulamaz; kuyrukta dönüp durmasın
-                    cur.execute("DELETE FROM tax_id_check_queue WHERE crm_account_id = %s", (r["crm_account_id"],))
+                    cur.execute("SELECT fn_tax_id_check_done(%s::bigint, FALSE)", (r["crm_account_id"],))
                 continue
             result, ref = ask(r["country"], number)
             with db.tx() as cur:
@@ -81,8 +81,7 @@ def recheck_due() -> dict:
             log.exception("KDV numarası yeniden doğrulanamadı: hesap %s", r["crm_account_id"])
             db.log_error("MGX01", "vat_id_recheck", str(e), account=r["crm_account_id"], handling="RETRIED")
             with db.tx() as cur:
-                cur.execute("UPDATE tax_id_check_queue SET attempts = attempts + 1, next_attempt_at = now() + fn_retry_delay('VIES', attempts + 1) "
-                            "WHERE crm_account_id = %s", (r["crm_account_id"],))
+                cur.execute("SELECT fn_tax_id_check_done(%s::bigint, TRUE)", (r["crm_account_id"],))
     return out
 
 

@@ -163,8 +163,7 @@ def set_language(request: Request, code: str, geri: str = "/"):
         user = request.state.user
         if user:
             # Hesaba da yazılır: bildirimler bu dille gider, başka cihazdan girişte de bu dil açılır.
-            db.query("UPDATE crm_account SET preferred_language=%s WHERE crm_account_id=%s AND "
-                     "preferred_language IS DISTINCT FROM %s", (code, user["id"], code), actor=user["id"])
+            db.query("SELECT fn_language_set(%s::bigint, %s::text)", (user["id"], code), actor=user["id"])
     return resp
 
 

@@ -81,9 +81,8 @@ def store(cur, provider: str, rows: list[tuple], now=None) -> int:
                                  AND r.quote_currency = %s AND r.rate_type = %s AND r.review_status = 'ACCEPTED' AND r.valid_from < %s
                                ORDER BY r.valid_from DESC LIMIT 1""", (provider, base, quote, kind, at)).fetchone()
         status = "MANUAL_REVIEW" if last and abs(rate / last["rate"] - 1) > Decimal("0.05") else "ACCEPTED"
-        n += cur.execute("""INSERT INTO fx_rate (base_currency, quote_currency, rate, rate_type, fx_provider_id, valid_from, review_status)
-                            SELECT %s, %s, %s, %s, fx_provider_id, %s, %s FROM fx_provider WHERE provider_code = %s ON CONFLICT DO NOTHING""",
-                         (base, quote, round(rate, 10), kind, at, status, provider)).rowcount
+        n += cur.execute("SELECT fn_fx_rate_store(%s::text, %s::char(3), %s::char(3), %s::numeric, %s::text, %s::timestamptz, FALSE, %s::text) AS n",
+                         (provider, base, quote, round(rate, 10), kind, at, status)).fetchone()["n"]
     return n
 
 

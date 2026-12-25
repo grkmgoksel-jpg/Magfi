@@ -4,7 +4,9 @@ Defter ve vergi satırları yalnız eklenebilir; uygulama rolünün UPDATE ve DE
 
 Kullanım:  python tests/gereksinim/test_nfr_04.py
 """
-from ortak import main, test
+import re
+
+from ortak import main, source, test
 
 
 TABLES = ("ledger_line", "journal_entry", "tax_line", "fx_ledger", "audit_log", "state_history")
@@ -40,6 +42,12 @@ def _(db):
     assert all(x["d"] == x["k"] for x in both), both
     assert db.val("SELECT available_balance FROM wallet WHERE wallet_id = %s", w) == 0
     db.fails("MG024", "CALL sp_reverse_journal_entry(%s, %s, 'İkinci kez', NULL)", e, db.finance)
+
+
+@test("uygulama tablolara doğrudan yazmaz, yalnız veritabanı fonksiyonlarını çağırır (v3.0 §3.2)")
+def _():
+    found = re.findall(r"\b(?:INSERT INTO|DELETE FROM|UPDATE\s+(?:magfi\.)?[a-z_]+\s+SET|COPY\s+[a-z_]+\s*\()", source("app/**/*.py"))
+    assert not found, found
 
 
 if __name__ == "__main__":
