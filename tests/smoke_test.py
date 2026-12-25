@@ -15,6 +15,7 @@ import uuid
 import zipfile
 
 import httpx
+import psycopg
 
 # Windows konsolu/borusu varsayılan olarak cp1252/cp1254 kullanır; '→' gibi karakterler çökme yaratmasın.
 for _s in (sys.stdout, sys.stderr):
@@ -31,6 +32,7 @@ AD_URL = "https://ornek.example/kis"
 # Bot simülasyonu: Telegram'dan gelen gönderi, botun kendi koduyla (telegram_bot.handle_post) gerçek veritabanında işlenir.
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent.parent))
 from app import db as appdb, telegram_bot  # noqa: E402
+from app.config import settings as appsettings  # noqa: E402
 appdb.pool.open()
 results = []
 
@@ -55,6 +57,9 @@ class Client(httpx.Client):
     def post(self, url, data=None, **kw):
         if re.search(r"/finans/kurallar/|/kurlar/(kaynak|para-birimi)|/hatalar/esik/", url):
             data = {"reason": "Duman testi", **(data or {})}
+        if re.fullmatch(r"/reklamveren/kampanyalar/\d+/yayin", url) and "quote_id" not in data:   # FR-53: ekran önizlemedeki kilitli kuru gönderir
+            q = re.search(r'name="quote_id" value="([^"]+)"', super().post(url.replace("/yayin", "/onizleme"), data=data).text)
+            data = {**data, **({"quote_id": q[1]} if q else {})}
         return super().post(url, data=data, **kw)
 
 
@@ -269,10 +274,15 @@ r = kyc_upload("ADDRESS", "ikametgah.png", PNG)
 check("KYC: iki belge yüklenince hesap incelemeye alınır", "incelemeye gönderildi" in flash(r), flash(r))
 # Eşik düşürülür ki demo bakiyesiyle aşılabilsin; test sonunda eski değerine döner
 def kyc_limit(amount):
-    return appdb.run("kyc_limit", lambda cur: cur.execute("""UPDATE kyc_withdrawal_threshold t SET amount = %s FROM (SELECT * FROM kyc_withdrawal_threshold
-        WHERE currency_code = 'TRY') o WHERE t.currency_code = 'TRY' RETURNING o.amount AS a""", (amount,)).fetchone()["a"], reason="Duman testi")
+    """Eşiği uygulama kullanıcısı değiştiremez; yönetici bağlantısıyla, gerekçesiyle değiştirilir."""
+    with psycopg.connect(appsettings.admin_dsn) as conn:
+        conn.execute("SELECT set_config('magfi.reason', 'Duman testi', true), set_config('search_path', 'magfi, public', true), set_config('magfi.audit_key', %s, true)", (appsettings.audit_key,))
+        return conn.execute("""UPDATE kyc_withdrawal_threshold t SET amount = %s FROM (SELECT * FROM kyc_withdrawal_threshold WHERE currency_code = 'TRY') o
+                                WHERE t.currency_code = 'TRY' RETURNING o.amount""", (amount,)).fetchone()[0]
+
+
 old_limit = kyc_limit(1)
-r = own.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "25", "account_no": hesap, "idem": uuid.uuid4().hex})
+r = own.post("/topluluk/cekim", data={"wallet_id": wallet, "amount": "100", "account_no": hesap, "idem": uuid.uuid4().hex})
 check("KYC: eşik üstü çekim alınır, belge onayını bekler (FR-35)", "Çekim talebiniz alındı" in flash(r) and "Kimlik belgesi bekleniyor" in own.get("/topluluk").text, flash(r))
 held = appdb.one("SELECT max(withdrawal_id) AS w FROM withdrawal WHERE status = 'PENDING_APPROVAL' AND kyc_required")["w"]
 r = own.post(f"/topluluk/cekim/{held}/devam")
@@ -1004,12 +1014,14 @@ check("yaptırım: denetçi elle tarama yapamaz (403)", aud.post("/yonetim/suphe
 check("yaptırım: temiz demo sahibinin çekimi bekletilmez", "Uyum incelemesinde" not in own.get("/topluluk").text)
 
 # ---------- Her rol yalnız kendi alanını görür (menü = erişim) ----------
+cmp = login("uyum")
 AREAS = {
-    "reklamveren": (adv, ["/reklamveren", "/reklamveren/bakiye-yukle", "/reklamveren/kampanyalar", "/reklamveren/islemler"]),
+    "reklamveren": (adv, ["/reklamveren", "/reklamveren/bakiye-yukle", "/reklamveren/kampanyalar", "/reklamveren/islemler", "/reklamveren/faturalar"]),
     "topluluk": (own, ["/topluluk", "/topluluk/cekim", "/topluluk/kimlik", "/topluluk/mukimlik", "/topluluk/faturalar", "/topluluk/stopaj"]),
-    "finans": (fin, FIN_PAGES[:-1]),
-    "denetci": (aud, [*FIN_PAGES, "/yonetim/supheli", "/yonetim/veri-koruma"]),
-    "admin": (adm, ["/yonetim", "/yonetim/topluluklar", "/yonetim/kimlik", "/yonetim/supheli", "/yonetim/veri-koruma", "/yonetim/hatalar", *FIN_PAGES]),
+    "finans": (fin, [*FIN_PAGES[:-1], "/yonetim/musteriler"]),
+    "uyum": (cmp, ["/yonetim/kimlik", "/yonetim/musteriler", "/yonetim/veri-koruma", "/yonetim/supheli"]),
+    "denetci": (aud, [*FIN_PAGES, "/yonetim/musteriler", "/yonetim/supheli", "/yonetim/veri-koruma"]),
+    "admin": (adm, ["/yonetim", "/yonetim/topluluklar", "/yonetim/kimlik", "/yonetim/musteriler", "/yonetim/supheli", "/yonetim/veri-koruma", "/yonetim/hatalar", *FIN_PAGES]),
 }
 EVERY = sorted({p for _, ps in AREAS.values() for p in ps})
 for name, (c, mine) in AREAS.items():
@@ -1018,7 +1030,8 @@ for name, (c, mine) in AREAS.items():
     codes = {p: c.get(p).status_code for p in EVERY}
     check(f"{name}: kendi sayfaları açılır, diğerleri adresten de açılmaz (403)",
           all(code == (200 if p in mine else 403) for p, code in codes.items()), codes)
-    check(f"{name}: giriş kendi özetine götürür", c.get("/").headers["location"] == mine[0], c.get("/").headers["location"])
+    home = "/yonetim/supheli" if name == "uyum" else mine[0]
+    check(f"{name}: giriş kendi özetine götürür", c.get("/").headers["location"] == home, c.get("/").headers["location"])
 check("yönetici kural, kur ve dönem değiştiremez (403)",
       all(adm.post(p, data=d).status_code == 403 for p, d in (("/finans/kurlar/tcmb", {"source": "online"}), ("/finans/donemler/1/kapat", {}),
           ("/finans/kurallar/komisyon", {"segment": "X", "rate": "1", "valid_from": "2030-01-01"}),
@@ -1409,6 +1422,50 @@ r = fin.post("/finans/kurallar/vergi", data={**RULE, "tax_type": "VAT", "tax_cla
 check("eşik yalnız dönemsel vergide girilir", "Eşik yalnız" in flash(r), flash(r))
 t = fin.get("/finans/raporlar?r=dhv").text
 check("kurumlar vergisi dönemsel vergi raporunda, tüzel kişiliğiyle (FR-25)", "TR-KV" in t and "Tüzel kişilik" in t, t[-600:])
+
+# ---------- Mukimlik belgesi, sahip faturası, borç silme, mutabakat farkı, şirketler arası işlem ----------
+def cert_file():
+    return {"file": ("belge.pdf", b"%PDF-1.4 mukimlik", "application/pdf")}
+
+
+PAIR = {"checker": "admin", "checker_password": "demo1234", "ticket": "FIN-TEST", "reason": "Duman testi"}
+rname = f"mukim_{uuid.uuid4().hex[:8]}"
+httpx.post(f"{BASE}/kayit", data={"role": "COMMUNITY_OWNER", "username": rname, "password": "demo1234", "display_name": f"Mukim {rname}", "country": "TR", "b2b": "B2C", "consent": "1"})
+res = login(rname)
+FORM = {"country_id": COUNTRY["RO"], "valid_from": "2026-01-01", "valid_to": "2030-12-31", "received_on": "2026-01-05", "document_ref": "RO-DUMAN-1"}
+check("mukimlik: dosyasız belge kaydedilmez", "dosyasını seçin" in flash(res.post("/topluluk/mukimlik", data=FORM)))
+r = res.post("/topluluk/mukimlik", data=FORM, files=cert_file())
+page = res.get("/topluluk/mukimlik").text
+f = re.search(r"/topluluk/belge/(\d+)", page)
+check("mukimlik: belge dosyasıyla incelemeye gider (DR-27)", "incelemeye gönderildi" in flash(r) and f, flash(r))
+check("mukimlik: sahibi dosyasını açar, başkası açamaz", res.get(f"/topluluk/belge/{f[1]}").content == b"%PDF-1.4 mukimlik" and own.get(f"/topluluk/belge/{f[1]}").status_code == 303)
+page = cmp.get("/yonetim/kimlik").text
+block = next((x for x in page.split("residency-pending")[1:] if rname in x), "")
+c_id = re.search(r"/yonetim/kimlik/mukimlik/(\d+)/karar", block)
+check("mukimlik: uyum ekibi belgeyi inceler ve dosyayı açar", c_id and cmp.get(f"/yonetim/kimlik/dosya/{f[1]}").content == b"%PDF-1.4 mukimlik", block[:300])
+r = cmp.post(f"/yonetim/kimlik/mukimlik/{c_id[1]}/karar", data={"approve": "1"})
+check("mukimlik: belge onaylanır (FR-30)", "onaylandı" in flash(r), flash(r))
+
+check("sahip faturası ve faturalar sayfaları", "Topluluk sahiplerinin kestiği faturalar" in fin.get("/finans/e-belge").text and adv.get("/reklamveren/faturalar").status_code == 200)
+page = fin.get("/finans/mutabakat").text
+line = re.search(r'name="statement_line" value="(\d+)"', page)
+check("mutabakat: farklar kapatma formuyla listelenir (FR-56)", line and "psp-difference" in page, page[:200])
+r = fin.post("/finans/mutabakat/fark", data={**PAIR, "statement_line": line[1], "ledger_line": "", "account": "ROUNDING", "checker": "finans"})
+check("mutabakat: hazırlayan kendi onaylayamaz (MG027)", "onayla" in flash(r).lower() and "kapatıldı" not in flash(r), flash(r))
+r = fin.post("/finans/mutabakat/fark", data={**PAIR, "statement_line": line[1], "ledger_line": "", "account": "ROUNDING"})
+check("mutabakat: fark ikinci kişinin onayıyla kapatılır", "kapatıldı" in flash(r), flash(r))
+check("ters ibraz sayfasında açık borçlar bölümü (FR-55)", 'id="debts"' in fin.get("/finans/ters-ibraz").text)
+r = fin.post("/finans/ters-ibraz/borc-sil", data={**PAIR, "wallet_id": wallet, "amount": "1"})
+check("borcu olmayan hesapta silme yapılmaz (MG088)", "açık borçtan fazla" in flash(r), flash(r))
+for tab in ("sirketlerarasi", "tpkurallar"):
+    check(f"şirketler arası rapor açılır: {tab}", fin.get(f"/finans/raporlar?r={tab}").status_code == 200)
+ents = [x["legal_entity_id"] for x in appdb.query("SELECT legal_entity_id FROM legal_entity WHERE is_active ORDER BY 1")]
+if len(ents) > 1:
+    side = {"provider": str(ents[0]), "recipient": str(ents[1]), "service": "GROUP_SERVICE"}
+    r = fin.post("/finans/raporlar/tpkurallar", data={**side, "rule_code": "TP-DUMAN", "method": "COST_PLUS", "rate": "5", "valid_from": "2026-01-01", "documentation": "Duman testi raporu"})
+    check("transfer fiyat kuralı eklenir (FR-62)", "eklendi" in flash(r), flash(r))
+    r = fin.post("/finans/raporlar/sirketlerarasi", data={**side, "base": "1000", "currency": "EUR", "date": "2026-12-01", "description": "Yönetim hizmeti", "idem": uuid.uuid4().hex})
+    check("şirketler arası işlem iki deftere yazılır (FR-62)", "defterine yazıldı" in flash(r), flash(r))
 
 appdb.pool.close()
 ok = sum(1 for _, v in results if v)
