@@ -206,11 +206,13 @@ Bildirim, hesap bağlama ve Telegram ile giriş için isteğe bağlı kurulum.
 
 - [ ] Aynı token'la yalnız **tek kurulum** çalışıyor (başka bilgisayardaki ya da Docker'daki kopya kapalı). İki kurulum aynı
       anda `getUpdates` çağırırsa Telegram 409 hatası verir ve mesajlar kaybolabilir.
-- [ ] Hesap bağlama: Profil → **Telegram'ı bağla** → **Başlat**; bot "hesabı bağlandı" der.
-- [ ] Onayla: Giriş → **Telegram ile giriş** → **Başlat**. Bot zamanı, IP'yi ve cihazı gösterip sorar, tarayıcı beklemeye
-      devam eder; **Onayla**'ya basınca giriş tamamlanır ve düğmeler kalkar.
-- [ ] Reddet: yeni bir girişte **Reddet**'e basın; tarayıcıda "Giriş reddedildi" görünür.
-- [ ] Süre: giriş sayfasını açıp 5 dakikadan uzun bekleyin, sonra **Başlat**'a basın; bot sürenin dolduğunu söyler.
+- [x] Hesap bağlama: Profil → **Telegram'ı bağla** → **Başlat**; bot "hesabı bağlandı" der. *(25.12.2026'da denendi)*
+- [x] Onayla: Giriş → **Telegram ile giriş** → **Başlat**. Bot zamanı, IP'yi ve cihazı gösterip sorar, tarayıcı beklemeye
+      devam eder; **Onayla**'ya basınca giriş tamamlanır ve düğmeler kalkar. *(25.12.2026'da denendi)*
+- [x] Reddet: yeni bir girişte **Reddet**'e basın; tarayıcıda "Giriş reddedildi" görünür. *(25.12.2026'da denendi)*
+- [x] Süre: giriş sayfasını açıp 5 dakikadan uzun bekleyin, sonra **Başlat**'a basın; bot sürenin dolduğunu söyler. *(25.12.2026'da denendi)*
+- [x] Kanal ve teklif: botu kanala yönetici yapıp kanalı ekleyin; gelen teklifi Telegram'dan **Kabul et** ile kabul edin, takip bağlantılı
+      gönderiyi kanalda paylaşın; teklif kendiliğinden **yayınlandı** olur ve "Bot doğruladı" yazar. *(25.12.2026'da denendi)*
 - [ ] Bağlı olmayan hesap: giriş bağlantısını Magfi'ye bağlı olmayan başka bir telefondaki Telegram'da açın; bot "bağlı değil"
       der, giriş olmaz.
 - [ ] İki süreç: uygulamayı `WEB_CONCURRENCY=2` ile (Docker'da varsayılan) yeniden başlatıp Onayla ve Reddet adımlarını
