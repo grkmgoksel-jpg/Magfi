@@ -76,6 +76,17 @@ CURRENCY_TR = {"AED": "BAE Dirhemi", "AUD": "Avustralya Doları", "AZN": "Azerba
                "RON": "Rumen Leyi", "RUB": "Rus Rublesi", "SAR": "Suudi Arabistan Riyali", "SEK": "İsveç Kronu",
                "USD": "ABD Doları", "TRY": "Türk Lirası"}
 
+@router.post("/kurlar/inceleme/{rate_id}")
+def fx_review(request: Request, rate_id: int, accept: str = Form(...), reason: str = Form("")):
+    """FR-53: önceki kurdan fazla sapan kur finansın kararıyla kullanıma alınır ya da reddedilir."""
+    u = require_page(request, "/finans/kurlar", write=True)
+    ok = accept == "1"
+    db.run("fx_review", lambda cur: cur.execute("SELECT fn_fx_rate_review(%s::bigint, %s::boolean, %s::text, %s::bigint)", (rate_id, ok, reason, u["id"])),
+           u["id"], str(rate_id), reason=reason)
+    return redirect("/finans/kurlar#fx-review", "success" if ok else "info",
+                    "Kur kabul edildi; dönüşümlerde kullanılacak." if ok else "Kur reddedildi; önceki geçerli kur kullanılmaya devam eder.")
+
+
 @router.get("/kurlar", response_class=HTMLResponse)
 def rates(request: Request):
     require_page(request, "/finans/kurlar")
@@ -104,6 +115,7 @@ def rates(request: Request):
                                    'code', e.sqlstate, 'msg', e.message) ORDER BY e.row_no) FROM data_exchange_error e
                                    WHERE e.data_exchange_job_id=j.data_exchange_job_id) AS errors
                          FROM data_exchange_job j WHERE job_type='FX_RATES_TCMB' ORDER BY data_exchange_job_id DESC LIMIT 8""")
+    review = db.query("SELECT * FROM v_fx_review ORDER BY valid_from DESC, base_currency LIMIT 100")
     fx = fx_auto.staleness()
     summary = {"count": len(pairs), "pending": sum(1 for r in pairs if r["review_status"]),
                "sources": sorted({r["provider_code"] for r in pairs if r["provider_code"]}),
@@ -135,7 +147,7 @@ def rates(request: Request):
                                FROM currency c ORDER BY c.is_active DESC, c.currency_code""")
     for c in currencies:
         c["name_tr"] = CURRENCY_TR.get(c["currency_code"])
-    return render(request, "fin/rates.html", currencies=currencies, pairs=pairs, cross=cross, central=central, jobs=jobs, fx=fx, summary=summary, sources=sources, countries=countries, providers=providers)
+    return render(request, "fin/rates.html", review=review, currencies=currencies, pairs=pairs, cross=cross, central=central, jobs=jobs, fx=fx, summary=summary, sources=sources, countries=countries, providers=providers)
 
 
 @router.post("/kurlar/kaynak")

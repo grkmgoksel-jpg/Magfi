@@ -28,6 +28,15 @@
   </div></div></div>
 </div>
 
+{% if review %}<div class="card border-warning mb-4" id="fx-review"><div class="card-body"><h5 class="card-title">İnceleme bekleyen kurlar <span class="card-sub">{{ review|length }}</span></h5>
+  <p class="small text-muted">Son geçerli kurdan izin verilen yüzdeden fazla sapan kur, karar verilene kadar dönüşümde kullanılmaz.</p>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Kaynak</th><th>Para birimi</th><th class="text-end">Gelen kur</th><th class="text-end">Son geçerli kur</th><th class="text-end">Sapma</th><th>Tarih</th>{% if can_write %}<th></th>{% endif %}</tr></thead><tbody>
+  {% for r in review %}<tr class="fx-review"><td><span class="badge bg-body-secondary text-body">{{ r.provider_code }}</span></td><td><span class="cur-code">{{ r.base_currency }}</span><span class="text-muted">/{{ r.quote_currency }}</span></td>
+    <td class="text-end num">{{ r.rate|money(None, 4) }}</td><td class="text-end num">{{ r.last_rate|money(None, 4) }}</td><td class="text-end num text-danger">{{ pct(r.deviation_pct) if r.deviation_pct is not none else '–' }}</td><td class="small">{{ r.valid_from|dt }}</td>
+    {% if can_write %}<td><form method="post" action="/finans/kurlar/inceleme/{{ r.fx_rate_id }}" class="d-flex gap-1 justify-content-end">
+      <input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Kararın gerekçesi" class="form-control form-control-sm px-1" style="width:10rem">
+      <button name="accept" value="1" class="btn btn-sm btn-success">Kabul et</button><button name="accept" value="0" class="btn btn-sm btn-outline-danger">Reddet</button></form></td>{% endif %}</tr>{% endfor %}
+  </tbody></table></div></div></div>{% endif %}
 <div class="row g-4">
 <div class="col-xl-8"><div class="card"><div class="card-body">
   <div class="d-flex flex-wrap align-items-center gap-2 mb-3">

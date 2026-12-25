@@ -390,10 +390,12 @@ def campaign_fund(request: Request, cid: int, amount: Decimal = Form(...), idem:
 
 
 @router.post("/kampanyalar/{cid}/yayin")
-def campaign_payout(request: Request, cid: int, community_id: int = Form(...), amount: Decimal = Form(...), idem: str = Form(...)):
+def campaign_payout(request: Request, cid: int, community_id: int = Form(...), amount: Decimal = Form(...), idem: str = Form(...),
+                    quote_id: int = Form(None)):
     u = require(request, *ROLE)
-    db.run("campaign_payout", lambda cur: cur.execute("SELECT fn_campaign_payout('WEB', %s, %s, %s, %s, %s)",
-                                                       (idem, cid, community_id, amount, u["id"])), u["id"], idem)
+    db.run("campaign_payout", lambda cur: cur.execute(
+        "SELECT fn_campaign_payout_quoted('WEB', %s, %s::bigint, %s::bigint, %s::numeric, %s::bigint, %s::bigint)",
+        (idem, cid, community_id, amount, quote_id, u["id"])), u["id"], idem)
     return redirect(f"/reklamveren/kampanyalar/{cid}", "success",
                     "Yayın onaylandı: topluluk sahibine ödeme yapıldı, komisyon faturası kesildi.")
 
@@ -444,7 +446,8 @@ def invoice_xml(request: Request, iid: int):
 
 @router.post("/kampanyalar/{cid}/onizleme", response_class=HTMLResponse)
 def payout_preview(request: Request, cid: int, community_id: int = Form(...), amount: str = Form("")):
-    """HTMX: yayın ödemesinin komisyon/vergi/kur önizlemesi. Yazma yapmaz (transaction geri alınır)."""
+    """HTMX: yayın ödemesinin komisyon/vergi/kur önizlemesi. Hesap geri alınan işlemde yapılır;
+    para birimleri farklıysa gösterilen kur, süresi boyunca geçerli bir teklif olarak kilitlenir (FR-53)."""
     u = require(request, *ROLE)
     try:
         gross = Decimal(amount)
@@ -457,8 +460,12 @@ def payout_preview(request: Request, cid: int, community_id: int = Form(...), am
     # Gerçek ödemeyle (fn_campaign_payout) aynı fonksiyon: ekranda görülen tutar ödenecek tutardır.
     # fn_fx_rate çapraz kur kaydı yazabileceği için işlem her durumda geri alınır.
     try:
+        quote = db.run("payout_fx_quote", lambda cur: cur.execute(
+            "SELECT * FROM fn_payout_fx_quote_create(%s::bigint, %s::bigint, %s::numeric, %s::bigint)", (cid, community_id, gross, u["id"])).fetchone(), u["id"])
+        quote = quote if quote and quote["payout_fx_quote_id"] else None
         with db.pool.connection() as conn:
             cur = conn.cursor()
+            cur.execute("SELECT set_config('magfi.payout_quote', %s, true)", (str(quote["payout_fx_quote_id"]) if quote else "",))
             cur.execute("SELECT * FROM fn_payout_quote(%s, %s, %s)", (cid, community_id, gross))
             q = cur.fetchone()
             cur.execute("SELECT * FROM fn_sale_quote(%s, %s, %s)", (cid, community_id, gross))   # FR-22: reklamveren faturası
@@ -469,5 +476,6 @@ def payout_preview(request: Request, cid: int, community_id: int = Form(...), am
         return render(request, "adv/_preview.html", p=None, err=db.user_message(state))
     p = {"gross": gross, "cur": q["cur"], "local_cur": q["local_cur"],
          "rate": q["commission_rate"], "comm": q["commission"], "taxes": q["taxes"], "fx": q["fx_rate"], "share_local": q["share_local"],
-         "spread_rate": q["spread_rate"], "spread": q["spread_local"], "sale": sale if sale["billed"] else None}
+         "spread_rate": q["spread_rate"], "spread": q["spread_local"], "sale": sale if sale["billed"] else None, "quote_id": quote and quote["payout_fx_quote_id"],
+         "seconds": quote and round((quote["expires_at"] - quote["created_at"]).total_seconds())}
     return render(request, "adv/_preview.html", p=p, err=None)

@@ -1,5 +1,6 @@
 {% if p %}
 <div class="preview small">
+  {% if p.quote_id %}<input type="hidden" name="quote_id" value="{{ p.quote_id }}"><div class="text-muted"><i class="bi bi-lock"></i> <span>Kur {{ p.seconds }} saniye kilitli; süre dolarsa yeni teklif istenir.</span></div>{% endif %}
   <div class="d-flex justify-content-between"><span>Yayın bedeli</span><b>{{ p.gross|money(p.cur) }}</b></div>
   {% if p.sale %}{% for t in p.sale.taxes if t.tax_class != 'EMBEDDED' %}<div class="d-flex justify-content-between text-muted">
     {% if t.reason_code == 'REVERSE_CHARGE' %}<span>· KDV yok: ters yükümlülük</span><span>{{ 0|money(p.cur) }}</span>
