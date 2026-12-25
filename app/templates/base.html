@@ -37,24 +37,24 @@
     <nav>
       {% set p = request.url.path %}
       {% set here = menu_active(p) %}
-      {% for m in menu(user.role) %}<a href="{{ m.path }}" class="{{ 'active' if m.path == here }}"><i class="bi bi-{{ m.icon }}"></i> {{ m.label }}</a>
+      {% for m in menu(user.role) %}<a href="{{ m.path }}" class="{{ 'active' if m.path == here }}" title="{{ m.label }}"><i class="bi bi-{{ m.icon }}"></i> {{ m.label }}</a>
       {% endfor %}
       <hr>
-      <a href="/bildirimler" class="{{ 'active' if 'bildirim' in p }}"><i class="bi bi-bell"></i> Bildirimler</a>
-      <a href="/profil" class="{{ 'active' if 'profil' in p }}"><i class="bi bi-person-circle"></i> Profil</a>
+      <a href="/bildirimler" class="{{ 'active' if 'bildirim' in p }}" title="Bildirimler"><i class="bi bi-bell"></i> Bildirimler</a>
+      <a href="/profil" class="{{ 'active' if 'profil' in p }}" title="Profil"><i class="bi bi-person-circle"></i> Profil</a>
       {% if settings.dev_mode %}
       <div class="nav-section">Geliştirici</div>
-      <a href="/gelistirici/gelen-kutusu" class="dev {{ 'active' if 'gelistirici' in p }}"><i class="bi bi-inbox"></i> Gelen kutusu</a>
+      <a href="/gelistirici/gelen-kutusu" class="dev {{ 'active' if 'gelistirici' in p }}" title="Gelen kutusu"><i class="bi bi-inbox"></i> Gelen kutusu</a>
       {% endif %}
     </nav>
-    <form method="post" action="/cikis" class="mt-auto">
+    <form method="post" action="/cikis" class="sidebar-foot">
       {% include "_lang.html" %}
-      <button type="button" class="theme-toggle mb-3" data-theme-toggle aria-label="Temayı değiştir">
+      <button type="button" class="theme-toggle mb-2" data-theme-toggle aria-label="Temayı değiştir" title="Temayı değiştir">
         <i class="bi bi-moon-stars theme-ico-dark"></i><i class="bi bi-sun theme-ico-light"></i>
         <span class="theme-ico-dark">Karanlık tema</span><span class="theme-ico-light">Aydınlık tema</span>
       </button>
-      <div class="small text-white-50 mb-2 text-truncate" dir="auto">{{ user.display_name }}</div>
-      <button class="btn btn-sm btn-outline-light w-100"><i class="bi bi-box-arrow-right"></i> Çıkış</button>
+      <div class="sidebar-user small text-white-50 mb-2 text-truncate" dir="auto">{{ user.display_name }}</div>
+      <button class="btn btn-sm btn-light w-100 fw-semibold" title="Çıkış yap"><i class="bi bi-box-arrow-right"></i> <span class="foot-label">Çıkış yap</span></button>
     </form>
   </aside>
   <main class="content">

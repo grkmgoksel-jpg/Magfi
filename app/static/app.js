@@ -62,3 +62,42 @@ document.addEventListener('input', function (e) {
 document.addEventListener('click', function (e) {
   if (e.target.closest('[data-print]')) window.print();
 });
+
+// Uzun menüde açık sayfanın bağlantısı görünür olsun (menü her sayfada baştan başlar)
+(function () {
+  const nav = document.querySelector('.sidebar nav'), on = nav && nav.querySelector('a.active');
+  if (on) nav.scrollTop = Math.max(0, on.offsetTop - nav.offsetTop - nav.clientHeight / 2);
+})();
+
+// Telefonda sığmayan tablo kart görünümüne döner: her hücrenin başında sütun adı yazar (style.css .is-stacked).
+// Sığan tablo olduğu gibi kalır; ekran döndürülünce, htmx içeriği ya da kapalı bölüm açılınca yeniden ölçülür.
+(function () {
+  const phone = matchMedia('(max-width: 575.98px)');
+  function fit() {
+    document.querySelectorAll('.content table.table').forEach(t => {
+      t.classList.remove('is-stacked');
+      const heads = [...t.querySelectorAll('thead tr:last-child th')];
+      if (!phone.matches || !heads.length || !t.offsetParent) return;
+      const box = t.parentElement, cs = getComputedStyle(box);
+      if (t.offsetWidth <= box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 1) return;
+      const names = heads.flatMap(h => Array(h.colSpan).fill(h.colSpan > 1 ? '' : h.textContent.trim()));
+      const busy = [];   // sütun başına, üstteki birleşik hücrenin (rowspan) daha kaç satır kapladığı
+      t.querySelectorAll('tbody tr, tfoot tr').forEach(r => {
+        let i = 0;
+        const skip = () => { while (busy[i] > 0) busy[i++]--; };
+        for (const c of r.cells) {
+          skip();
+          if (c.colSpan === 1 && names[i]) c.dataset.label = names[i]; else delete c.dataset.label;
+          for (let n = c.colSpan; n > 0; n--) busy[i++] = c.rowSpan - 1;
+        }
+        skip();
+      });
+      t.classList.add('is-stacked');
+    });
+  }
+  let wait;
+  const later = () => { clearTimeout(wait); wait = setTimeout(fit, 80); };
+  fit();
+  addEventListener('resize', later);
+  ['htmx:afterSettle', 'shown.bs.collapse', 'shown.bs.tab', 'shown.bs.modal', 'toggle'].forEach(e => document.addEventListener(e, later, true));
+})();

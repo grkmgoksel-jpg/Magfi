@@ -250,7 +250,7 @@ Sunum ya da video için, yaklaşık 6 dakika.
    **Şüpheli işlemler**: reklamveren olarak iki küçük yükleme yapın, test ödeme sayfasında birinde kart ülkesi
    Türkiye, diğerinde ABD seçin → vaka açılır; gerekçeyle kapatın ya da STR olarak bildirin.
 8. Arayüz: menünün altındaki düğmeyle **karanlık tema**; tarayıcıyı daraltın ya da telefondan açın → menü
-   soldan açılan panele dönüşür. `reklamveren` → **İşlemler** → yalnız "Yayın ödemesi" süzün, Excel'e aktarın.
+   önce simge şeridine, sonra soldan açılan panele dönüşür; telefonda sığmayan tablolar kart olur. `reklamveren` → **İşlemler** → yalnız "Yayın ödemesi" süzün, Excel'e aktarın.
 9. **Reklam teklifi ve takip:** `reklamveren` → kampanyada reklam metni ve bağlantısı → vitrinden teklif. `topluluk` →
    teklifi kabul et (Telegram bağlıysa bildirimdeki **Kabul et / Reddet** düğmeleriyle de olur). Reklam metninde
    reklamverenin adresi yerine Magfi takip bağlantısı (`/r/<kod>`) görünür: tıklamalar sayılır, reklamveren teklif
