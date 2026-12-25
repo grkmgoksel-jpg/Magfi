@@ -4,7 +4,7 @@
 
 Kullanım:  python tests/gereksinim/test_fr_26.py
 """
-from ortak import gap, main, test
+from ortak import main, test
 
 
 def kz_vat(db, currency):
@@ -29,10 +29,11 @@ def _(db):
     assert (r["amount"], r["currency_code"], r["local_currency_code"], r["fx_rate_id"]) == (100, "USD", "TRY", fx) and r["amount_local"], r
 
 
-@gap("topluluğun para birimi beyan para biriminden farklıysa vergi beyan para biriminde (KZT) saklanmıyor")
+@test("topluluğun para birimi farklı olsa da vergi, ülkenin beyan para biriminde (KZT) saklanır")
 def _(db):
-    _, r = kz_vat(db, "USD")
-    assert r["local_currency_code"] == "KZT", r["local_currency_code"]
+    fx, r = kz_vat(db, "USD")
+    assert (r["currency_code"], r["local_currency_code"], r["fx_rate_id"]) == ("USD", "KZT", fx), r
+    assert r["tax_amount"] > 0 and r["tax_amount_local"] == r["tax_amount"] * 500, r
 
 
 if __name__ == "__main__":

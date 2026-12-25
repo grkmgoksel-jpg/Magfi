@@ -4,7 +4,7 @@ DHV, kurumlar vergisi gibi dönemsel vergiler müşteriye yansıtılmaz; tüzel 
 
 Kullanım:  python tests/gereksinim/test_fr_25.py
 """
-from ortak import gap, main, test
+from ortak import main, test
 
 
 def dst(db, threshold):
@@ -38,10 +38,21 @@ def _(db):
     assert r and r["revenue"] == 200 and r["tax_amount"] == 50, r
 
 
-@gap("DHV'nin dünya geneli hasılat eşiği (750 milyon avro) tutulmuyor ve denetlenmiyor")
+@test("DHV'nin dünya geneli eşiği (750 milyon avro) ayrıca aranır; grup hasılatını finans girer")
 def _(db):
-    cols = set(db.columns("tax_rule"))
-    assert any("global" in c or "world" in c for c in cols), "tax_rule'da yalnız tek eşik var"
+    dst(db, 100)
+    rule = db.row("SELECT * FROM tax_rule WHERE tax_type = 'DST' AND rule_code <> 'T-DHV' ORDER BY version DESC LIMIT 1")
+    assert not rule or (rule["global_threshold_amount"], rule["global_threshold_currency"]) == (750_000_000, "EUR"), rule
+    db.run("UPDATE tax_rule SET global_threshold_amount = 750000000, global_threshold_currency = 'EUR' WHERE rule_code = 'T-DHV'")
+    sql, view = "SELECT fn_group_revenue_set(%s::int, %s::numeric, %s::text, %s::text, %s::bigint)", "SELECT * FROM v_periodic_tax WHERE rule_code = 'T-DHV'"
+    year = db.val("SELECT extract(year FROM current_date)::int")
+    assert not db.row(view)["is_due"] and db.row(view)["group_revenue"] is None, "hasılat girilmeden vergi doğdu"
+    db.run(sql, year - 1, 700_000_000, "EUR", "Konsolide mali tablo", db.finance)
+    assert not db.row(view)["is_due"] and db.row(view)["tax_amount"] == 0, db.row(view)
+    db.run(sql, year - 1, 800_000_000, "EUR", "Konsolide mali tablo (düzeltme)", db.finance)
+    assert db.row(view)["is_due"] and db.row(view)["tax_amount"] == 10, db.row(view)
+    db.fails("42501", sql, year, 1, "EUR", "Belge", db.advertiser())
+    db.fails("MG085", sql, year, -1, "EUR", "Belge", db.finance)
 
 
 if __name__ == "__main__":

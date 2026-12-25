@@ -232,8 +232,9 @@ def rules(request: Request):
                            FROM entity_jurisdiction_obligation o JOIN jurisdiction j USING (jurisdiction_id)
                           WHERE o.valid_period @> current_date ORDER BY j.jurisdiction_id""")
     rounding = db.query("SELECT jurisdiction_id, name, rounding_mode FROM jurisdiction WHERE level = 'COUNTRY' AND is_active ORDER BY name")
+    group_revenue = db.query("SELECT * FROM group_revenue ORDER BY fiscal_year DESC LIMIT 5")
     quote_seconds = db.one("SELECT valid_seconds FROM fx_quote_policy")["valid_seconds"]
-    return render(request, "fin/rules.html", quote_seconds=quote_seconds, rounding=rounding, formats=formats, tax=tax, comm=comm, spread=spread, hold_rules=holds, limits=limits, countries=countries,
+    return render(request, "fin/rules.html", group_revenue=group_revenue, this_year=dt.date.today().year, quote_seconds=quote_seconds, rounding=rounding, formats=formats, tax=tax, comm=comm, spread=spread, hold_rules=holds, limits=limits, countries=countries,
                   duties=duties, entity_rules=entity_rules, entities=entities, doc_rules=doc_rules, psp_rules=psp_rules,
                   dtt_rates=dtt_rates, currencies=currencies)
 
@@ -287,9 +288,14 @@ def add_tax_rule(request: Request, rule_code: str = Form(...), jurisdiction_id: 
                  valid_from: dt.date = Form(...), valid_to: str = Form(""), reason_code: str = Form("STANDARD"),
                  rounding_level: str = Form("LINE"), place_of_supply_basis: str = Form(""),
                  borne_by_payer: bool = Form(False), base_method: str = Form("NET"), threshold_amount: str = Form(""),
-                 tax_point_basis: str = Form("PAYMENT"), entity_tax_regime: str = Form(""), reason: str = Form("")):
+                 tax_point_basis: str = Form("PAYMENT"), entity_tax_regime: str = Form(""), global_threshold: str = Form(""),
+                 global_currency: str = Form("EUR"), reason: str = Form("")):
     u = require_page(request, "/finans/kurallar", write=True)
-    threshold, profit = None, base_method == "PERIOD_PROFIT"
+    threshold, world, profit = None, None, base_method == "PERIOD_PROFIT"
+    if global_threshold.strip():   # FR-25: dünya geneli hasılat eşiği (ör. DHV için 750 milyon avro)
+        world = parse_amount(global_threshold)
+        if world < 0 or tax_class != "PERIODIC":
+            return redirect("/finans/kurallar", "warning", "Eşik yalnız dönemsel (PERIODIC) vergide girilir ve eksi olamaz.")
     if threshold_amount.strip():
         threshold = parse_amount(threshold_amount)
         if threshold is None or threshold < 0 or tax_class != "PERIODIC":
@@ -298,10 +304,12 @@ def add_tax_rule(request: Request, rule_code: str = Form(...), jurisdiction_id: 
         return redirect("/finans/kurallar", "warning", "Dönem kazancı matrahı yalnız dönemsel (PERIODIC) vergide kullanılır.")
     if tax_class == "PERIODIC":
         # Yeni sürüm, girilmeyen eşiği ve hizmetin yerini önceki sürümden alır: aynı vergi iki ayrı hasılattan hesaplanmasın
-        prev = db.one("""SELECT threshold_amount, place_of_supply_basis FROM tax_rule WHERE tax_class = 'PERIODIC' AND jurisdiction_id = %s AND tax_type = %s
+        prev = db.one("""SELECT threshold_amount, global_threshold_amount, global_threshold_currency, place_of_supply_basis FROM tax_rule WHERE tax_class = 'PERIODIC' AND jurisdiction_id = %s AND tax_type = %s
                           AND entity_tax_regime = %s ORDER BY lower(valid_period) DESC LIMIT 1""",
                       (jurisdiction_id, tax_type.strip().upper(), entity_tax_regime.strip().upper() or "ANY"))
         threshold = threshold if threshold is not None else (prev or {}).get("threshold_amount")
+        if world is None and prev and prev["global_threshold_amount"] is not None:
+            world, global_currency = prev["global_threshold_amount"], prev["global_threshold_currency"]
         place_of_supply_basis = "ENTITY_COUNTRY" if profit else place_of_supply_basis or (prev or {}).get("place_of_supply_basis") or "IMPRESSION_COUNTRY"
     place_of_supply_basis = place_of_supply_basis or "COMMUNITY_COUNTRY"
     kind, sale = tax_type.strip().upper(), place_of_supply_basis == "ADVERTISER_COUNTRY" and tax_class != "PERIODIC"
@@ -320,17 +328,26 @@ def add_tax_rule(request: Request, rule_code: str = Form(...), jurisdiction_id: 
         v = cur.fetchone()["v"]
         cur.execute("""INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate,
                          liable_party, reason_code, rounding_level, place_of_supply_basis, borne_by_payer, base_method,
-                         threshold_amount, tax_point_basis, entity_tax_regime, valid_period)
-                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s, daterange(%s, %s))""",
+                         threshold_amount, global_threshold_amount, global_threshold_currency, tax_point_basis, entity_tax_regime, valid_period)
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s, daterange(%s, %s))""",
                     (rule_code.strip().upper(), v, jurisdiction_id, kind, tax_class, customer_status,
                      rate / 100, 'CUSTOMER' if reason_code == 'REVERSE_CHARGE' or (sale and kind == 'WHT') else 'MAGFI', reason_code, rounding_level,
                      place_of_supply_basis, borne_by_payer, "PERIOD_REVENUE" if tax_class == "PERIODIC" and not profit else base_method,
-                     threshold, tax_point_basis, entity_tax_regime.strip().upper() or "ANY", valid_from, valid_to or None))
+                     threshold, world, global_currency.strip().upper()[:3] if world is not None else None, tax_point_basis, entity_tax_regime.strip().upper() or "ANY", valid_from, valid_to or None))
         return v
     v = db.run("tax_rule_add", work, u["id"], rule_code, reason=reason)
     if tax_class == "PERIODIC" and not profit and not threshold:
         return redirect("/finans/kurallar", "warning", f"{rule_code.upper()} kuralının {v}. sürümü eşiksiz eklendi; vergi ilk tutardan hesaplanır.")
     return redirect("/finans/kurallar", "success", f"{rule_code.upper()} kuralının {v}. sürümü eklendi; değişiklik denetim izine yazıldı.")
+
+
+@router.post("/kurallar/grup-hasilati")
+def set_group_revenue(request: Request, year: int = Form(...), amount: str = Form(...), currency: str = Form(...), source: str = Form(...)):
+    """FR-25: grubun dünya geneli yıllık hasılatı; dönemsel verginin ikinci eşiği bununla karşılaştırılır."""
+    u = require_page(request, "/finans/kurallar", write=True)
+    db.run("group_revenue_set", lambda cur: cur.execute("SELECT fn_group_revenue_set(%s::int, %s::numeric, %s::text, %s::text, %s::bigint)",
+                                                        (year, parse_amount(amount), currency, source[:300], u["id"])), u["id"], reason=source)
+    return redirect("/finans/kurallar#group-revenue", "success", "Grup hasılatı kaydedildi; dönemsel vergi eşiği yeniden değerlendirildi.")
 
 
 @router.post("/kurallar/vergi/{rid}/bitir")
@@ -775,7 +792,7 @@ REPORTS = {
                ("line_count", "Satır")]),
     "dhv": ("Dönemsel vergiler", "SELECT *, CASE WHEN is_due THEN 'Evet' ELSE 'Hayır' END AS due FROM v_periodic_tax ORDER BY period_month DESC, legal_entity_id, tax_type",
             [("period_month", "Dönem"), ("legal_entity", "Tüzel kişilik"), ("iso_country_code", "Ülke"), ("tax_type", "Vergi"), ("rule_code", "Kural kodu"), ("version", "Sürüm"),
-             ("revenue", "Dönem matrahı"), ("year_to_date", "Yıl toplamı"), ("threshold_amount", "Eşik"), ("due", "Eşik aşıldı mı"),
+             ("revenue", "Dönem matrahı"), ("year_to_date", "Yıl toplamı"), ("threshold_amount", "Eşik"), ("global_threshold_amount", "Dünya geneli eşik"), ("group_revenue", "Grup hasılatı"), ("due", "Eşik aşıldı mı"),
              ("tax_amount", "Vergi tutarı"), ("currency_code", "Para birimi")]),
     "komisyon": ("Segment bazında komisyon", "SELECT * FROM mv_commission_by_segment ORDER BY period_month DESC, segment",
                  [("period_month", "Dönem"), ("segment", "Segment"), ("currency_code", "Para birimi"),

@@ -4,7 +4,7 @@ En az beş sorgu: vergi toplamları, segment komisyonu, kur kaynağı hacmi ve y
 
 Kullanım:  python tests/gereksinim/test_fr_40.py
 """
-from ortak import gap, main, test
+from ortak import main, test
 
 
 @test("beş sorgu tanımlı ve rapordaki boyutları taşıyor")
@@ -29,7 +29,7 @@ def _(db):
     assert db.val("SELECT sum(escrow_balance) FROM v_escrow_aging WHERE currency_code = 'USD'") - before == 700
 
 
-@gap("segment raporu, sahibin segmentine göre alınan komisyonu reklamverenin segmentine yazıyor")
+@test("komisyon raporu uygulanan kuralın segmentine yazılır")
 def _(db):
     o = db.owner()
     seg = db.val("SELECT segment FROM crm_account WHERE crm_account_id = %s", o)

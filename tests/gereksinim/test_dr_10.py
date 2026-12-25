@@ -4,7 +4,7 @@ Tutar NUMERIC(19,4), kur NUMERIC(20,10), oran NUMERIC(9,6); finansal sütunlarda
 
 Kullanım:  python tests/gereksinim/test_dr_10.py
 """
-from ortak import gap, main, test
+from ortak import main, test
 
 
 COLUMNS = ("SELECT k.relname t, a.attname c, format_type(a.atttypid, a.atttypmod) f FROM pg_class k JOIN pg_attribute a ON a.attrelid = k.oid AND a.attnum > 0 "
@@ -24,7 +24,7 @@ def _(db):
     assert len(rows) > 20 and all(r["f"] == "numeric(19,4)" for r in rows), [r for r in rows if r["f"] != "numeric(19,4)"]
 
 
-@gap("ters ibraz, KYC eşiği, stopaj belgesi ve çekimin karşı tutarı NUMERIC(20,4); rapordaki tür NUMERIC(19,4)")
+@test("ters ibraz, KYC eşiği, stopaj belgesi ve çekimin karşı tutarı da NUMERIC(19,4); (20,4) sütun kalmadı")
 def _(db):
     bad = [f"{r['t']}.{r['c']}" for r in db.rows(COLUMNS + " AND a.atttypid = 'numeric'::regtype") if r["f"] == "numeric(20,4)"]
     assert not bad, bad

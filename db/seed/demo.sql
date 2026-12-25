@@ -22,8 +22,8 @@ SELECT 1, jurisdiction_id, iso_country_code = 'SA', 'REGISTERED', daterange('202
 INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate, base_method, liable_party, valid_period)
 SELECT 'TR-KDV', 1, jurisdiction_id, 'VAT', 'LINE', 'ANY', 0.20, 'NET', 'MAGFI', daterange('2023-07-10', NULL)
   FROM jurisdiction WHERE iso_country_code = 'TR';
-INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate, base_method, liable_party, threshold_amount, valid_period, place_of_supply_basis)
-SELECT 'TR-DHV', v.version, jurisdiction_id, 'DST', 'PERIODIC', 'ANY', v.rate, 'PERIOD_REVENUE', 'MAGFI', 20000000, v.period, 'IMPRESSION_COUNTRY'
+INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate, base_method, liable_party, threshold_amount, global_threshold_amount, global_threshold_currency, valid_period, place_of_supply_basis)
+SELECT 'TR-DHV', v.version, jurisdiction_id, 'DST', 'PERIODIC', 'ANY', v.rate, 'PERIOD_REVENUE', 'MAGFI', 20000000, 750000000, 'EUR', v.period, 'IMPRESSION_COUNTRY'
   FROM jurisdiction, (VALUES (1, 0.075, daterange('2020-03-01', '2026-01-01')),
                              (2, 0.05,  daterange('2026-01-01', '2027-01-01')),
                              (3, 0.025, daterange('2027-01-01', NULL))) AS v(version, rate, period)
@@ -111,6 +111,8 @@ SELECT 1, 'ACCOUNTING', daterange((date_trunc('month', current_date) - INTERVAL 
 INSERT INTO accounting_period (legal_entity_id, period_type, period)
 SELECT 1, 'ACCOUNTING', daterange(m::date, (m + INTERVAL '1 month')::date)
   FROM generate_series(date_trunc('month', current_date), date_trunc('month', current_date) + INTERVAL '2 months', INTERVAL '1 month') m;
+
+SELECT fn_periods_ensure(2);   -- vergi dönemleri
 
 -- Örnek işlemler: yükleme → kampanya → iki yayın ödemesi (TRY ve RON'a kur dönüşümüyle) → çekim (2FA ile)
 DO $$
