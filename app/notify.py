@@ -17,7 +17,7 @@ from email.message import EmailMessage
 
 from . import db, telegram_api
 from .config import settings
-from .services import alarms, bank, breaker, fx_auto, reminders, sanctions
+from .services import alarms, bank, breaker, fx_auto, reminders, sanctions, vies
 
 log = logging.getLogger("magfi.notify")
 DEV_INBOX = deque(maxlen=200)   # geliştirme modunda gönderilen mesajlar (OTP dahil)
@@ -38,6 +38,8 @@ TEMPLATES = {
     "WHT_CERT_READY": "Stopaj belgeniz hazır: {period} dönemi {amount} {currency} stopaj, belge no {document}.",
     "WHT_CERT_MISSING": "Kestiğiniz stopajın belgesi bize ulaşmadı: {period} dönemi {amount} {currency}, son tarih {expected_by}. Belgeyi finans ekibine iletin.",
     "WHT_CERT_RECEIVED": "Kestiğiniz stopajın belgesi alındı: {period} dönemi {amount} {currency}, belge no {document}.",
+    "VAT_CORRECTED": "KDV numaranız doğrulandı: kesilen {amount} {currency} KDV geri verildi, faturanız ters yükümlülükle yeniden düzenlendi.",
+    "BUDGET_SHORT": "\"{title}\" kampanyasının bütçesi açık tekliflerin vergisini karşılamıyor: {amount} {currency} eksik. Teklifleri ödeyebilmek için bütçe ekleyin.",
     "DSR_COMPLETED": "Kişisel veri başvurunuz tamamlandı. Verilerinizin dökümünü Profil sayfasından indirebilirsiniz.",
     "DSR_RECTIFIED": "Düzeltme talebiniz uygulandı: {note}.",
     "DSR_APPROVED": "Silme başvurunuz onaylandı: {note}. Kişisel verileriniz kısa süre içinde anonimleştirilecek.",
@@ -235,6 +237,7 @@ JOBS = (  # adlar çağrı anında çözülür (testler işleri değiştirebilsi
     ("kur", lambda: fx_auto.maybe_fetch()),
     ("hatırlatma", lambda: reminders.maybe_run()),
     ("yaptırım", lambda: sanctions.maybe_rescreen()),   # FR-36: liste güncellenince yeniden tarama
+    ("KDV no", lambda: vies.maybe_recheck()),            # FR-29: yanıt alınamayan doğrulamalar
     ("alarm", lambda: alarms.maybe_check()),             # NFR-13: eşik alarmları
 )
 

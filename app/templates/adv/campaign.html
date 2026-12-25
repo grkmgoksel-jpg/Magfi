@@ -15,6 +15,7 @@
   <div class="d-flex justify-content-between small mb-2"><span class="fw-semibold">Bütçe kullanımı</span><span class="text-muted">{{ c.budget_amount|money(c.currency_code) }}</span></div>
   {% with legend=True %}{% include "adv/_budget_bar.html" %}{% endwith %}
 </div></div>
+{% if c.shortfall and c.status == 'ACTIVE' %}<div class="alert alert-warning" id="budget-short"><i class="bi bi-exclamation-triangle"></i> <span>Bütçe, açık tekliflerin vergisini karşılamıyor. Eksik tutar:</span> <b>{{ c.shortfall|money(c.currency_code) }}</b></div>{% endif %}
 {% include "adv/_offers.html" %}
 <div class="row g-4">
   <div class="col-lg-5">

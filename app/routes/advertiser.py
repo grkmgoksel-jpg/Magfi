@@ -252,7 +252,7 @@ def _storefront(request: Request, currency: str):
 @router.get("/kampanyalar/{cid}", response_class=HTMLResponse)
 def campaign_detail(request: Request, cid: int):
     u = require(request, *ROLE)
-    c = db.one("SELECT c.*, e.balance AS escrow, e.account_id, "
+    c = db.one("SELECT c.*, e.balance AS escrow, e.account_id, fn_campaign_shortfall(c.campaign_id) AS shortfall, "
                "COALESCE((SELECT sum(amount - corrected_amount) FROM financial_transaction f WHERE f.campaign_id=c.campaign_id "
                "AND f.transaction_type='PAYOUT' AND f.status='POSTED'),0) AS spent FROM campaign c JOIN escrow_account e USING (campaign_id) "
                "WHERE c.campaign_id=%s AND c.advertiser_id=%s", (cid, u["id"]))
@@ -270,7 +270,7 @@ def campaign_detail(request: Request, cid: int):
                             LEFT JOIN LATERAL (   -- sahip adına düzenlenen belge (FR-48) burada gösterilmez
                                  SELECT x.invoice_id, x.invoice_number, x.gross_amount FROM invoice_line il JOIN invoice x USING (invoice_id)
                                   WHERE il.transaction_id = f.transaction_id AND il.transaction_occurred_at = f.occurred_at
-                                    AND x.document_type = 'INVOICE' LIMIT 1) i ON TRUE
+                                    AND x.document_type = 'INVOICE' ORDER BY x.invoice_id DESC LIMIT 1) i ON TRUE
                            WHERE f.campaign_id=%s AND f.transaction_type='PAYOUT' AND f.status='POSTED' ORDER BY f.occurred_at DESC""", (cid,))
     # Defter açıklamaları "kampanya 1 → topluluk 3" gibi numara içerir ve kayıtlar değiştirilemez.
     # Okunur etiketi gösterirken kaynak işlemden isimleri alırız; asıl açıklama `description`da kalır.

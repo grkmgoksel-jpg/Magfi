@@ -26,6 +26,8 @@ def run_now() -> dict:
         out["payout_released"] = cur.fetchone()["n"]
         cur.execute("SELECT fn_residency_reminders() AS n")   # FR-51: süresi dolmak üzere olan mukimlik belgesi
         out["residency_expiring"] = cur.fetchone()["n"]
+        cur.execute("SELECT fn_budget_short_reminders() AS n")   # FR-22: sonradan eklenen vergi açık teklifleri bütçenin üstüne çıkardıysa
+        out["budget_short"] = cur.fetchone()["n"]
     with db.tx() as cur:   # FR-46: saklama süresi dolan kişisel veriler kapatılır
         cur.execute("SELECT fn_retention_expire() AS n")
         out["retention_expired"] = cur.fetchone()["n"]
