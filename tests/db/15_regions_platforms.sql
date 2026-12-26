@@ -69,7 +69,8 @@ DO $$ DECLARE u BIGINT; o2 BIGINT; a BIGINT; b BIGINT; url TEXT := 'https://what
             FROM community WHERE community_id = a);
   BEGIN PERFORM fn_community_add('WHATSAPP', url, 'Kanal', u); RAISE EXCEPTION 'beklenen MG030 gelmedi';
   EXCEPTION WHEN SQLSTATE 'MG030' THEN NULL; END;
-  BEGIN UPDATE community SET is_active = TRUE WHERE community_id = a; RAISE EXCEPTION 'beklenen 23514 gelmedi';
+  -- kısıt yönetici rolünde denenir; hata rolü de geri alır, devamı yine magfi_app'tir (720)
+  BEGIN RESET ROLE; UPDATE community SET is_active = TRUE WHERE community_id = a; RAISE EXCEPTION 'beklenen 23514 gelmedi';
   EXCEPTION WHEN check_violation THEN NULL; END;
   b := fn_community_add('WHATSAPP', url, 'Kanalın asıl sahibi', o2);   -- başkasının bekleyen başvurusu engel olmaz
   BEGIN PERFORM fn_community_review(b, TRUE, NULL, o2); RAISE EXCEPTION 'beklenen 42501 gelmedi';

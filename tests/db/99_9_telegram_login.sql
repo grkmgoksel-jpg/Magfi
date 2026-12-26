@@ -10,7 +10,9 @@ SET LOCAL ROLE magfi_app;   -- uygulamanın yetkileriyle çalışır
 DO $$ DECLARE k TEXT := encode(gen_random_bytes(5), 'hex'); v_a BIGINT; v_b BIGINT; v_tok TEXT; r RECORD; BEGIN
   v_a := fn_register_user('ADVERTISER', 'tga_' || k, 'demo1234', 'Telegram A', 'TR', 'B2B', NULL);
   v_b := fn_register_user('ADVERTISER', 'tgb_' || k, 'demo1234', 'Telegram B', 'TR', 'B2B', NULL);
+  RESET ROLE;   -- hazırlık: uygulama rolü tabloya yazamaz (720)
   INSERT INTO auth_identity (crm_account_id, provider, provider_user_id) VALUES (v_a, 'TELEGRAM', 'A' || k), (v_b, 'TELEGRAM', 'B' || k);
+  SET LOCAL ROLE magfi_app;
 
   -- (a) onay → giriş, tek kullanımlık
   v_tok := fn_telegram_login_start();
@@ -39,11 +41,15 @@ DO $$ DECLARE k TEXT := encode(gen_random_bytes(5), 'hex'); v_a BIGINT; v_b BIGI
 
   -- (c) süre: dolunca ne onaylanır ne kullanılır; sonraki girişte silinir
   ASSERT (SELECT status FROM fn_telegram_login_ask(v_tok, 'A' || k)) = 'ASK', 'soru';
+  RESET ROLE;   -- hazırlık: uygulama rolü tabloya yazamaz (720)
   UPDATE telegram_login_token SET created_at = now() - interval '10 minutes', expires_at = now() - interval '1 second';
+  SET LOCAL ROLE magfi_app;
   ASSERT (SELECT status FROM fn_telegram_login_ask(v_tok, 'A' || k)) = 'EXPIRED', 'süresi dolan sorulmaz';
   ASSERT fn_telegram_login_reject(v_tok, 'A' || k) = 'EXPIRED', 'süresi dolan reddedilemez';
   ASSERT fn_telegram_login_approve(v_tok, 'A' || k) = 'EXPIRED', 'süresi dolan onaylanamaz';
+  RESET ROLE;   -- hazırlık: uygulama rolü tabloya yazamaz (720)
   UPDATE telegram_login_token SET approved_at = now(), auth_identity_id = (SELECT auth_identity_id FROM auth_identity WHERE provider_user_id = 'A' || k);
+  SET LOCAL ROLE magfi_app;
   ASSERT (SELECT status FROM fn_telegram_login_claim(v_tok)) = 'EXPIRED', 'onaylı olsa da süresi dolan kullanılamaz';
   v_tok := fn_telegram_login_start();
   ASSERT (SELECT count(*) FROM telegram_login_token WHERE expires_at <= now()) = 0, 'süresi dolanlar temizlenir';
@@ -52,13 +58,17 @@ DO $$ DECLARE k TEXT := encode(gen_random_bytes(5), 'hex'); v_a BIGINT; v_b BIGI
   -- (d) onaydan sonra bağlantı kapatılırsa giriş yapılmaz
   PERFORM fn_telegram_login_ask(v_tok, 'B' || k);
   ASSERT fn_telegram_login_approve(v_tok, 'B' || k) = 'APPROVED', 'onay';
+  RESET ROLE;   -- hazırlık: uygulama rolü tabloya yazamaz (720)
   UPDATE auth_identity SET is_active = FALSE WHERE provider_user_id = 'B' || k;
+  SET LOCAL ROLE magfi_app;
   SELECT * INTO r FROM fn_telegram_login_claim(v_tok);
   ASSERT r.status = 'EXPIRED' AND r.account_id IS NULL, 'kapalı kimlikle giriş yok';
   RAISE NOTICE 'PASS 530-d onaydan sonra kapatılan Telegram bağlantısı giriş yaptırmaz';
 
   -- (e) Reddet anahtarı geçersiz kılar; karar değiştirilemez
+  RESET ROLE;   -- hazırlık: uygulama rolü tabloya yazamaz (720)
   UPDATE auth_identity SET is_active = TRUE WHERE provider_user_id = 'B' || k;
+  SET LOCAL ROLE magfi_app;
   v_tok := fn_telegram_login_start('203.0.113.7', 'Chrome · Windows');
   SELECT * INTO r FROM fn_telegram_login_ask(v_tok, 'A' || k);
   ASSERT r.status = 'ASK' AND r.client_ip = '203.0.113.7' AND r.client_label = 'Chrome · Windows' AND r.requested_at IS NOT NULL,
@@ -88,8 +98,10 @@ DO $$ DECLARE k TEXT := encode(gen_random_bytes(5), 'hex'); v_a BIGINT; v_b BIGI
 
   -- (g) süresi dolan anahtar, kişisel veriyle birlikte tarayıcının sonraki durum sorgusunda silinir
   v_tok := fn_telegram_login_start('203.0.113.7', 'Firefox · Linux');
+  RESET ROLE;   -- hazırlık: uygulama rolü tabloya yazamaz (720)
   UPDATE telegram_login_token SET created_at = now() - interval '10 minutes', expires_at = now() - interval '1 second'
    WHERE token_hash = encode(digest(v_tok, 'sha256'), 'hex');
+  SET LOCAL ROLE magfi_app;
   ASSERT (SELECT status FROM fn_telegram_login_claim(v_tok)) = 'EXPIRED', 'süresi doldu';
   ASSERT NOT EXISTS (SELECT 1 FROM telegram_login_token WHERE token_hash = encode(digest(v_tok, 'sha256'), 'hex')), 'satır silinir';
   RAISE NOTICE 'PASS 535-c süresi dolan anahtar IP ve cihaz bilgisiyle birlikte silinir';

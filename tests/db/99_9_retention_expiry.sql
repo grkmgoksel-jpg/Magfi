@@ -20,7 +20,7 @@ DO $$ DECLARE k TEXT := encode(gen_random_bytes(5), 'hex'); v_a BIGINT; v_r BIGI
   ASSERT fn_dsr_rectify_value(v_r, v_a) = 'Doğru Ad' AND fn_dsr_rectify_value(v_r, 1) = 'Doğru Ad', 'istenen değeri kişi ve yönetici görür';
   BEGIN PERFORM fn_dsr_rectify_value(v_r, 4); RAISE EXCEPTION 'başkası istenen değeri gördü';
   EXCEPTION WHEN SQLSTATE 'MG018' THEN NULL; END;
-  BEGIN PERFORM fn_dsr_rectify_apply(v_r, v_a); RAISE EXCEPTION 'kişi kendi düzeltmesini işledi';
+  BEGIN RESET ROLE; PERFORM fn_dsr_rectify_apply(v_r, v_a); RAISE EXCEPTION 'kişi kendi düzeltmesini işledi';
   EXCEPTION WHEN SQLSTATE 'MG044' THEN NULL; END;
   ASSERT (SELECT display_name FROM crm_account WHERE crm_account_id = v_a) = 'Yanlis Ad', 'onaydan önce değişmez';
   RAISE NOTICE 'PASS 540-a düzeltme talebi alana uygun değerle açılır (MG067); değeri yalnız kişi ve yönetici görür, onaysız işlenmez';

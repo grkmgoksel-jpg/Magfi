@@ -16,6 +16,7 @@ import zipfile
 
 import httpx
 import psycopg
+from psycopg.rows import dict_row
 
 # Windows konsolu/borusu varsayılan olarak cp1252/cp1254 kullanır; '→' gibi karakterler çökme yaratmasın.
 for _s in (sys.stdout, sys.stderr):
@@ -61,6 +62,14 @@ class Client(httpx.Client):
             q = re.search(r'name="quote_id" value="([^"]+)"', super().post(url.replace("/yayin", "/onizleme"), data=data).text)
             data = {**data, **({"quote_id": q[1]} if q else {})}
         return super().post(url, data=data, **kw)
+
+
+def as_admin(work):
+    """Test verisini yönetici bağlantısıyla hazırlar: uygulama kullanıcısı tablolara yazamaz (NFR-07, migration 720)."""
+    with psycopg.connect(appsettings.admin_dsn, row_factory=dict_row) as conn:
+        conn.execute("SELECT set_config('search_path', 'magfi, public', true), set_config('magfi.audit_key', %s, true), set_config('magfi.data_key', %s, true)",
+                     (appsettings.audit_key, appsettings.data_key))
+        return work(conn.cursor())
 
 
 def login(user):
@@ -216,6 +225,9 @@ own = login("topluluk")
 pages(own, ["/topluluk", "/topluluk/cekim", "/topluluk/faturalar"])
 r = own.post("/topluluk/topluluklar", data={"title": "Duman Testi Grubu", "platform": "TELEGRAM", "ref": str(-10**12 - uuid.uuid4().int % 10**9)})
 check("bot yokken (geliştirme) topluluk uyarıyla eklenir", "doğrulanmadı" in flash(r), flash(r))
+r = own.post("/topluluk/topluluklar", data={"title": "Duman Testi USD", "platform": "TELEGRAM", "currency": "USD", "ref": str(-10**12 - uuid.uuid4().int % 10**9)})
+page = own.get("/topluluk").text
+check("topluluk: sahip para birimini kendisi seçer (FR-03)", 'name="currency"' in page and re.search(r"Duman Testi USD</span><span[^>]*>USD ·", page), flash(r))
 page = own.get("/topluluk/cekim").text
 wallet = re.search(r'<option value="(\d+)">TRY', page).group(1)
 hesap = "TR12 0001 0012 3456 " + str(uuid.uuid4().int)[:14]
@@ -620,6 +632,12 @@ page = adv.get(f"/reklamveren/kampanyalar/{cid}").text
 row = offer_row(page, "Teknoloji Haberleri")
 check("teklif: reklamveren gönderi bağlantısını ve 'Onayla ve öde'yi görür",
       "https://t.me/teknohaber/4242" in row and f"/teklifler/{oid}/ode" in row, row[:300])
+check("doğrudan ödeme: açık teklifi olan topluluk listede seçilemez (FR-05)",
+      re.search(rf'<option value="{tek}" disabled>[^<]*Açık teklifiniz var', page) is not None)
+r = adv.post(f"/reklamveren/kampanyalar/{cid}/onizleme", data={"community_id": tek, "amount": "100"})
+check("doğrudan ödeme: açık teklif varken önizleme uyarır (MG091)", "açık bir teklifiniz var" in r.text, r.text[:300])
+r = adv.post(f"/reklamveren/kampanyalar/{cid}/yayin", data={"community_id": tek, "amount": "100", "idem": uuid.uuid4().hex})
+check("doğrudan ödeme: açık teklif varken aynı yayın ikinci yoldan ödenemez (MG091)", "açık bir teklifiniz var" in flash(r), flash(r))
 idem = uuid.uuid4().hex
 r = adv.post(f"/reklamveren/teklifler/{oid}/ode", data={"idem": idem})
 check("teklif: onaylanıp ödenir", "Yayın onaylandı" in flash(r), flash(r))
@@ -1388,7 +1406,7 @@ def ro_account(cur):
                 (uuid.uuid4().hex, uid, uid, f"SMOKE-{uuid.uuid4().hex}", uid))
 
 
-appdb.run("smoke", ro_account)
+as_admin(ro_account)
 ro = login(rname)
 check("profil: AB'deki kurumsal reklamveren KDV numarasını girebilir (FR-29)", 'action="/profil/kdv-no"' in ro.get("/profil").text)
 r = ro.post("/reklamveren/kampanyalar", data={"title": "RO satış", "currency": "USD", "budget": "300", "days": "5", "targets": [COUNTRY["TR"]]})
@@ -1421,7 +1439,7 @@ def vat_id(result):
 vat_id("UNAVAILABLE")
 r = ro.post(f"/reklamveren/kampanyalar/{rcid}/yayin", data={"community_id": community, "amount": "50", "idem": uuid.uuid4().hex})
 check("VIES yanıt vermezken harcama durmaz, standart KDV kesilir (S3)", "ödeme yapıldı" in flash(r) and "60,50" in ro.get(f"/reklamveren/kampanyalar/{rcid}").text, flash(r))
-appdb.query("UPDATE tax_id_check_queue SET next_attempt_at = now() - INTERVAL '1 second' WHERE crm_account_id = (SELECT advertiser_id FROM campaign WHERE campaign_id = %s)", (rcid,))
+as_admin(lambda cur: cur.execute("UPDATE tax_id_check_queue SET next_attempt_at = now() - INTERVAL '1 second' WHERE crm_account_id = (SELECT advertiser_id FROM campaign WHERE campaign_id = %s)", (rcid,)))
 real_ask, vies.ask = vies.ask, lambda country, number: ("VALID", "SMOKE-REF")
 try:
     done = vies.recheck_due()

@@ -85,7 +85,18 @@ def main():
             s.reconfigure(encoding="utf-8", errors="replace")
     import httpx
 
+    import psycopg
+    from psycopg.rows import dict_row
+
     from app import db
+    from app.config import settings
+
+    def as_admin(work):
+        """Test verisini yönetici bağlantısıyla hazırlar: uygulama kullanıcısı tablolara yazamaz (NFR-07, migration 720)."""
+        with psycopg.connect(settings.admin_dsn, row_factory=dict_row) as conn:
+            conn.execute("SELECT set_config('search_path', 'magfi, public', true), set_config('magfi.audit_key', %s, true), "
+                         "set_config('magfi.data_key', %s, true)", (settings.audit_key, settings.data_key))
+            return work(conn.cursor())
 
     results = []
 
@@ -105,8 +116,8 @@ def main():
         acc = cur.execute("SELECT fn_register_user('ADVERTISER', %s, 'demo1234', 'Telegram giriş testi', 'TR', 'B2B', NULL) AS id",
                           (name,)).fetchone()["id"]
         cur.execute("INSERT INTO auth_identity (crm_account_id, provider, provider_user_id) VALUES (%s, 'TELEGRAM', %s)", (acc, tg_id))
-    db.run("test_setup", linked_account)
-    db.run("test_setup", lambda cur: linked_account(cur, other_name, other_id))
+    as_admin(linked_account)
+    as_admin(lambda cur: linked_account(cur, other_name, other_id))
 
     def press_start(token, user_id):
         """Kullanıcı bottaki Başlat düğmesine basar; botun yanıtını döndürür."""
@@ -223,8 +234,8 @@ def main():
 
             tok = login_page(c)
             press_start(tok, tg_id)
-            db.query("UPDATE telegram_login_token SET created_at = now() - interval '10 minutes', expires_at = now() - "
-                     "interval '1 second' WHERE token_hash = encode(digest(%s, 'sha256'), 'hex')", (tok,))
+            as_admin(lambda cur: cur.execute("UPDATE telegram_login_token SET created_at = now() - interval '10 minutes', expires_at = now() - "
+                     "interval '1 second' WHERE token_hash = encode(digest(%s, 'sha256'), 'hex')", (tok,)))
             answer = press_button(tok, tg_id, True)
             r = status(tok)
             check("süresi dolan anahtar Onayla ile de giriş yaptırmaz", "süresi dolmuş" in answer and "Süre doldu" in r.text

@@ -14,7 +14,7 @@ DO $$ DECLARE k TEXT := encode(gen_random_bytes(5), 'hex'); v_tr BIGINT; v_ro BI
   v_a := fn_register_user('ADVERTISER', 'lim_' || k, 'demo1234', 'Limit A', 'TR', 'B2B', NULL);
   v_o := fn_register_user('COMMUNITY_OWNER', 'limo_' || k, 'demo1234', 'Limit O', 'TR', 'B2C', NULL);
   SELECT wallet_id INTO v_w FROM wallet WHERE crm_account_id = v_a AND currency_code = 'USD';
-  v_ow := fn_open_wallet(v_o, 'USD');
+  RESET ROLE; v_ow := fn_open_wallet(v_o, 'USD'); SET LOCAL ROLE magfi_app;   -- hazırlık: iç fonksiyon uygulamaya kapalıdır (720)
 
   -- (a) kural yalnız finans/yöneticiden, tutarlı değerlerle
   BEGIN PERFORM fn_limit_rule_set('TOPUP', NULL, NULL, 'USD', 10, 1000, NULL, NULL, 0, 0, current_date, v_a); RAISE EXCEPTION 'reklamveren kural ekledi';
