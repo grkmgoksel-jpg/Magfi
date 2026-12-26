@@ -588,7 +588,7 @@ def close_period(request: Request, pid: int):
     def work(cur):
         cur.execute("SELECT fn_close_period(%s,%s)", (pid, u["id"]))
         cur.execute("SELECT fn_period_closed_notice(%s,%s)", (pid, u["id"]))   # FR-64 dönem kapanışı bildirimi
-    db.run("period_close", work, u["id"], str(pid))
+    db.run("period_close", work, u["id"], str(pid), heavy=db.SCREEN)   # dönem sonu değerlemesi bütün defteri okur
     return redirect("/finans/donemler", "success", "Dönem kapatıldı; bu döneme artık kayıt eklenemez. Finans ve yönetim ekibine bildirildi.")
 
 

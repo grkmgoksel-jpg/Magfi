@@ -87,9 +87,11 @@ RETRYABLE = {"40001", "40P01", "55P03"}
 # Para işlemleri sırayla çalışır (NFR-08). Yükleme onayı ve yayın ödemesi boşluksuz belge numarasını (DR-25) aynı satırdan alır, çekim
 # talebi onların yazdığı satırları denetler, hepsi defterin aynı son sayfasına yazar: SERIALIZABLE'da aynı anda çalışanlardan yalnız
 # biri tamamlanabilir, ötekiler geri alınırdı. Bir işlem 3–10 ms sürer; sıra beklemek, çakışıp yeniden denemekten kısadır.
+# Dönem kapanışı da sıradadır: bütün defteri okur, o sırada tamamlanan tek bir ödeme onu geri aldırırdı.
 # Sıra tek bir bağlantıdır (pool.queue), süreçler arasında danışma kilidiyle korunur. Kilit işlem başlamadan alınır: SERIALIZABLE
 # işlemin okuma anı ilk sorguda sabitlenir, içeride beklemek çakışmayı önlemez. Bu işlemlerin içinden dış servis çağrılmaz.
-QUEUED = {"topup_confirm", "topup_bank_confirm", "campaign_fund", "campaign_payout", "offer_pay", "withdrawal_request"}
+QUEUED = {"topup_confirm", "topup_bank_confirm", "campaign_fund", "campaign_payout", "offer_pay", "withdrawal_request",
+          "period_close"}
 QUEUE_LOCK = 0x6D61676671  # "magfq"
 
 
