@@ -890,11 +890,12 @@ REPORTS = {
     "emanet": ("Emanet yaşlandırma", "SELECT * FROM v_escrow_aging ORDER BY currency_code, age_bucket",
                [("currency_code", "Para birimi"), ("age_bucket", "Gün"), ("campaigns", "Kampanya"), ("escrow_balance", "Emanet bakiyesi")]),
     "islemler": ("Tüm işlemler", """SELECT f.occurred_at, f.transaction_type, f.amount, f.currency_code, f.amount_local,
-                    f.local_currency_code, a.display_name AS advertiser, o.display_name AS owner FROM financial_transaction f
+                    f.local_currency_code, f.reporting_amount, f.reporting_currency_code, a.display_name AS advertiser, o.display_name AS owner FROM financial_transaction f
                     LEFT JOIN crm_account a ON a.crm_account_id=f.advertiser_id LEFT JOIN crm_account o ON o.crm_account_id=f.community_owner_id
                     ORDER BY f.occurred_at DESC""",
                  [("occurred_at", "Tarih"), ("transaction_type", "Tür"), ("amount", "Tutar"), ("currency_code", "Para"),
-                  ("amount_local", "Yerel tutar"), ("local_currency_code", "Yerel para"), ("advertiser", "Reklamveren"),
+                  ("amount_local", "Yerel tutar"), ("local_currency_code", "Yerel para"), ("reporting_amount", "Beyan tutarı"),
+                  ("reporting_currency_code", "Beyan para birimi"), ("advertiser", "Reklamveren"),
                   ("owner", "Topluluk sahibi")]),
     # FR-42: yıllık; kapsam kapalı yılda boş döner (430 fn_dac7_sellers)
     "dac7": ("DAC7 satıcı verisi", "SELECT * FROM fn_dac7_sellers(%(yil)s)",

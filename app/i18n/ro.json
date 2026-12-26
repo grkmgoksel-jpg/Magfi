@@ -1906,5 +1906,7 @@
 "Belge yok.": "Niciun document.",
 "İptal gerekçesini yazın.": "Scrieți motivul anulării.",
 "Belge iptal edildi; yerine yeni numarayla belge düzenlendi.": "Documentul a fost anulat; în locul lui s-a emis altul cu un număr nou.",
-"Belge iptal edilemez: resmî sisteme iletilmiş, düzeltme belgesi almış ya da zaten iptal edilmiş. Değişiklik için düzeltme belgesi kullanın.": "Documentul nu poate fi anulat: a fost deja transmis sistemului oficial, are notă de credit sau este deja anulat. Folosiți o notă de credit."
+"Belge iptal edilemez: resmî sisteme iletilmiş, düzeltme belgesi almış ya da zaten iptal edilmiş. Değişiklik için düzeltme belgesi kullanın.": "Documentul nu poate fi anulat: a fost deja transmis sistemului oficial, are notă de credit sau este deja anulat. Folosiți o notă de credit.",
+"Beyan tutarı": "Suma declarată",
+"Beyan para birimi": "Moneda de declarare"
 }

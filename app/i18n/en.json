@@ -1906,5 +1906,7 @@
 "Belge yok.": "No documents.",
 "İptal gerekçesini yazın.": "Enter the reason for cancellation.",
 "Belge iptal edildi; yerine yeni numarayla belge düzenlendi.": "The document was cancelled; a new one was issued with a new number.",
-"Belge iptal edilemez: resmî sisteme iletilmiş, düzeltme belgesi almış ya da zaten iptal edilmiş. Değişiklik için düzeltme belgesi kullanın.": "The document cannot be cancelled: it was already submitted, has a credit note, or is already cancelled. Use a credit note instead."
+"Belge iptal edilemez: resmî sisteme iletilmiş, düzeltme belgesi almış ya da zaten iptal edilmiş. Değişiklik için düzeltme belgesi kullanın.": "The document cannot be cancelled: it was already submitted, has a credit note, or is already cancelled. Use a credit note instead.",
+"Beyan tutarı": "Reporting amount",
+"Beyan para birimi": "Reporting currency"
 }

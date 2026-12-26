@@ -1906,5 +1906,7 @@
 "Belge yok.": "No hay documentos.",
 "İptal gerekçesini yazın.": "Escribe el motivo de la anulación.",
 "Belge iptal edildi; yerine yeni numarayla belge düzenlendi.": "El documento fue anulado; se emitió otro con un número nuevo.",
-"Belge iptal edilemez: resmî sisteme iletilmiş, düzeltme belgesi almış ya da zaten iptal edilmiş. Değişiklik için düzeltme belgesi kullanın.": "El documento no se puede anular: ya se envió al sistema oficial, tiene nota de crédito o ya está anulado. Usa una nota de crédito."
+"Belge iptal edilemez: resmî sisteme iletilmiş, düzeltme belgesi almış ya da zaten iptal edilmiş. Değişiklik için düzeltme belgesi kullanın.": "El documento no se puede anular: ya se envió al sistema oficial, tiene nota de crédito o ya está anulado. Usa una nota de crédito.",
+"Beyan tutarı": "Importe declarado",
+"Beyan para birimi": "Moneda de declaración"
 }
