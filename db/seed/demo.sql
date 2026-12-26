@@ -41,6 +41,10 @@ SELECT 'TR-KV', 1, jurisdiction_id, 'CIT', 'PERIODIC', 'ANY', 0.25, 'PERIOD_PROF
 -- Reklamveren faturası (S2, S3, S5, AS-6 varsayımı): bu ülkelerin reklamverenine harcamanın tamamı faturalanır. Türkiye'ye kural
 -- eklenmedi; Türkiye'deki reklamverende Magfi aracıdır ve yalnız komisyon için topluluk sahibine fatura kesilir.
 -- Romanya'da %21 oranı 01.08.2025'te başladı (Legea 141/2025).
+-- NOT (rapora eklenecek, kuralı henüz girilmedi): Brezilya'da 01.03.2027'de PIS ve COFINS kalkar; yerine CBS %10,4 ve IBS %0,1 gelir
+-- (LC 214/2025 m. 344, 347; Resolução do Senado 61/2026: referans oran %10,5). Tarih STF'nin 21.12.2026 kararına dayanır, Genel Kurul
+-- onayı beklenir (ADI 8.053, 8.071). CBS ve IBS fiyatın üstüne eklenir, matrahlarına ISS girmez (m. 12); base_method'un bugünkü
+-- değerleri bunu karşılamaz. O tarihte BR-SATIS-PIS, BR-SATIS-COFINS ve 210'daki BR-PIS, BR-COFINS kapatılmalıdır.
 INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate, base_method, liable_party, reason_code, valid_period, place_of_supply_basis)
 SELECT v.code, 1, j.jurisdiction_id, v.type, v.class, v.status, v.rate, v.base, v.liable, v.reason, daterange(v.since::date, NULL), 'ADVERTISER_COUNTRY'
   FROM (VALUES ('BR-SATIS-ISS',    'BR', 'ISS',    'LINE',     'ANY', 0.03,   'INCLUDING_ISS', 'MAGFI',    'STANDARD', '2025-01-01'),

@@ -93,6 +93,7 @@ class NfsE(Adapter):
         q(mun, "tpRetISSQN", 1)
         if "ISS" in taxes:
             q(mun, "pAliq", percent(taxes["ISS"]["rate"], 2))
+        # NOT (rapora eklenecek): 01.03.2027'de PIS/COFINS yerine CBS ve IBS gelir; bu alanlar henüz yazılmaz (README, bilinen sınırlar)
         pis, cofins = taxes.get("PIS"), taxes.get("COFINS")
         if pis and cofins:
             pc = q(q(trib, "tribFed"), "piscofins")
