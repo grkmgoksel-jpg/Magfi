@@ -192,9 +192,10 @@ jobs:
         run: |
           # TCMB'ye çalıştırıcıdan ulaşılamazsa (ara sıra oluyor) testler kayıtlı gerçek bültenle sürer.
           python scripts/setup_db.py --demo || {
-            echo "::warning::TCMB'ye ulaşılamadı; kayıtlı gerçek bülten bugünün tarihiyle kullanılıyor (yalnız test)"
-            # Uygulama 72 saatten eski kurla işlem yapmaz; kayıtlı bültenin tarihi bugüne çekilir.
-            sed -E "s#Tarih=\"[0-9.]+\" Date=\"[0-9/]+\"#Tarih=\"$(date +%d.%m.%Y)\" Date=\"$(date +%m/%d/%Y)\"#" \
+            echo "::warning::TCMB'ye ulaşılamadı; kayıtlı gerçek bülten dünün tarihiyle kullanılıyor (yalnız test)"
+            # Uygulama 72 saatten eski kurla işlem yapmaz; kayıtlı bültenin tarihi düne çekilir. Bugün olmaz: bülten 15:30'da
+            # geçerli olur, daha erken çalışan kurulum "Güncel kur yok" hatasıyla dururdu.
+            sed -E "s#Tarih=\"[0-9.]+\" Date=\"[0-9/]+\"#Tarih=\"$(date -d yesterday +%d.%m.%Y)\" Date=\"$(date -d yesterday +%m/%d/%Y)\"#" \
               tests/fixtures/tcmb_bulten.xml > "$RUNNER_TEMP/tcmb.xml"
             python scripts/setup_db.py --demo --tcmb-xml "$RUNNER_TEMP/tcmb.xml"
           }
