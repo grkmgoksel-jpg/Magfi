@@ -1,0 +1,3 @@
+# Yalnız test için (uygulama bunlarsız çalışır). pgTAP ve pgbench PostgreSQL ile gelir: bkz. README, Testler
+-r requirements.txt
+pytest>=8.3
