@@ -41,5 +41,18 @@ def _(db):
     assert db.val("SELECT status FROM withdrawal WHERE withdrawal_id = %s", w) == "COMPLETED" and db.val(count, w) == before
 
 
+@test("aynı işlemde fonksiyonla ve doğrudan yapılan değişikliklerin yapanı ve gerekçesi tarihçede karışmaz")
+def _(db):
+    adv = db.advertiser()
+    by_function, direct = db.pending_topup(adv, 50), db.pending_topup(adv, 50)
+    db.run("SELECT fn_transition_state('TOPUP', %s, 'FAILED', %s, 'kart reddi')", by_function, adv)
+    db.run("SELECT set_config('magfi.actor_id', %s::text, true)", db.admin)
+    db.run("UPDATE topup SET status = 'FAILED' WHERE topup_id = %s", direct)
+    history = "SELECT actor_id, reason FROM state_history WHERE entity_type = 'TOPUP' AND entity_id = %s AND to_state = 'FAILED'"
+    assert db.rows(history, by_function) == [{"actor_id": adv, "reason": "kart reddi"}]
+    (h,) = db.rows(history, direct)
+    assert h["actor_id"] == db.admin and h["reason"].startswith("Doğrudan değişiklik"), h
+
+
 if __name__ == "__main__":
     main("DR-20")
