@@ -720,6 +720,7 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 690 vergi kaydı: KZ ve SA'da ilk B2C ödemesi, kayda bağlı KDV, uyarı oranı, kuralın başlangıcı, uyum ekibine yükseltme (FR-32, S4)
 695 ülke bazında KYC eşiği, vergi numarası doğrulamasının ve stopaj belgesinin süresi (FR-29, FR-35, FR-50)
 700 rapordaki örnek değerler varsayılan: KYC eşiği 1.000 USD (S6), 10 dakikada 3'ten fazla ülke kartı (S17); ödeme türüne göre stopaj, SA sermaye varlığı 15 yıl (FR-27, FR-44)
+705 resmî kaynaklarla karşılaştırılan ülke verileri: KZ veri başvurusu 3 gün, RO reklamveren faturasında %21 KDV 01.08.2025'ten (FR-22, FR-61)
 ```
 
 </details>
@@ -927,7 +928,13 @@ Prototipin neyi yapmadığını açıkça yazıyoruz; konu başlığına tıklay
   kullanması aranmaz. STR dosyası kendi XML biçimimizdir, resmî bir otorite şeması değildir: uyum ekibi dosyayı indirip kurumun
   portalından bildirir ve sonucu girer.
 - Anonimleştirme (FR-46): dış bildirim yükleri (DAC7, STR, e-belge) satır başına anahtarla şifrelenir ve süre dolunca **anahtarı silinir** (crypto-shredding); yedeklerdeki kopya için de geçerlidir, ancak anahtar tablosunun kendisi o tarihten eski yedeklerde yedek saklama süresi boyunca kalır. Diğer kişisel alanların **şifreli metni silinir** (hesap başına anahtar yoktur; `data_key_ref` imha tarihini tutar); bunların eski şifreli metni de yedek saklama süresi boyunca yedeklerde kalır. Süresi dolan hesapta bakiye, açık borç veya bekleyen çekim varsa hesap anonimleştirilmez; açık şüpheli işlem vakasının verisi vaka kapanana kadar korunur. Saklama kuralının başlangıcından (2025) önceki kayıtlar kural eklenene kadar silinmez. Finansal kayıtlar, defter ve denetim izi DR-22 gereği yalnız `crm_account_id` ile bağlı olduğu için bozulmaz. İhlalin otoriteye ve kişilere gerçek bildirimi yapılmaz; sistem yalnız süreyi ve referansı izler.
-- Saklama süreleri ve yasal dayanakları örnektir; canlı kullanımdan önce hukuken doğrulanmalıdır.
+- Saklama süreleri ve yasal dayanakları örnektir; canlı kullanımdan önce hukuken doğrulanmalıdır. Ülke verileri (vergi oranları, saklama, başvuru
+  ve ihlal süreleri) 26.12.2026'da resmî ya da mesleki kaynaklarla karşılaştırıldı; bu, danışman onayının yerine geçmez.
+- **Brezilya'da 01.03.2027'de vergi değişiyor, kuralı henüz girilmedi.** PIS ve COFINS kalkar; yerine CBS %10,4 (referans oran %10,5, Resolução do Senado
+  61/2026) ve IBS %0,1 gelir. Tarih STF'nin 21.12.2026 kararına dayanır ve Genel Kurul onayı beklenir (ADI 8.053, 8.071). CBS fiyatın üstüne eklenir,
+  matrahına ISS girmez (LC 214/2025 m. 12); `base_method` bu birleşimi henüz desteklemez. STF'nin ISS'yi PIS/COFINS matrahından çıkaran
+  kararı (Tema 118, 21.10.2026) da demo kurallarına yansıtılmadı: kararın hangi tarihten uygulanacağı belli değildir.
+- Kazakistan'da yerleşik tüzel kişiliğin KDV kayıt eşiği 2027'de 46.930.000 KZT olur (10.000 AHE × 4.693); 690 yalnız 2026 tutarını yazar.
 
 </details>
 
