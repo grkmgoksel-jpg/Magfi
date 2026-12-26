@@ -137,13 +137,21 @@ def _list_id(cur, lst):
     return cur.fetchone()["list_version_id"]
 
 
-def screen(cur, account: int, trigger: str, withdrawal: int | None = None, actor: int | None = None) -> str:
-    """Hesabı tarar ve sonucu çağıranın transaction'ında yazar (çekimle aynı işlemde: eşleşme çekimi bekletir)."""
+def look_up(account: int) -> dict | None:
+    """Taramanın listeye ya da dış servise bakan bölümü. Çekim talebi bunu işlem başlamadan çağırır: servis yanıt verene kadar ne
+    veritabanı işlemi açık durur ne de para işlemi sırası beklenir (db.QUEUED). Sonucu `screen` yazar."""
+    subj = db.one("SELECT full_name, country FROM fn_sanctions_subject(%s)", (account,))
+    return check(subj["full_name"], subj["country"]) if subj else None
+
+
+def screen(cur, account: int, trigger: str, withdrawal: int | None = None, actor: int | None = None, found: dict | None = None) -> str:
+    """Hesabı tarar ve sonucu çağıranın transaction'ında yazar (çekimle aynı işlemde: eşleşme çekimi bekletir).
+    `found`: look_up() sonucu; verilmezse tarama burada yapılır."""
     cur.execute("SELECT full_name, country FROM fn_sanctions_subject(%s)", (account,))
     subj = cur.fetchone()
     if subj is None:   # anonimleştirilmiş hesap taranmaz
         return "CLEAR"
-    res = check(subj["full_name"], subj["country"], cur)
+    res = found or check(subj["full_name"], subj["country"], cur)
     cur.execute("SELECT fn_sanctions_record(%s, %s, %s, %s, %s::jsonb, %s, %s) AS r",
                 (account, trigger, _list_id(cur, res["list"]), res["result"], _json(res["matches"]), withdrawal, actor))
     return cur.fetchone()["r"]

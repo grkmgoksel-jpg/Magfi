@@ -288,13 +288,15 @@ def withdraw_request(request: Request, wallet_id: int = Form(...), amount: Decim
         seconds = round((q["expires_at"] - q["created_at"]).total_seconds())
         return render(request, "owner/quote.html", q=q, seconds=seconds, account_no=account_no, idem=idem)
 
+    found = sanctions.look_up(u["id"])
+
     def work(cur):
         cur.execute("SELECT fn_withdrawal_request('WEB', %s, %s, %s, %s, %s) AS id", (idem, wallet_id, amount, account_no, u["id"]))
         wid = cur.fetchone()["id"]
         if target:   # FR-07: seçilen para biriminde ödeme, onaylanan teklifin kuruyla
             cur.execute("SELECT fn_withdrawal_apply_quote(%s::bigint, %s::bigint, %s::bigint)", (wid, quote_id, u["id"]))
         # FR-36: çekim anında yaptırım taraması; eşleşme ya da taranamama çekimi Onay Bekliyor'a alır
-        if sanctions.screen(cur, u["id"], "WITHDRAWAL", wid, u["id"]) != "CLEAR":
+        if sanctions.screen(cur, u["id"], "WITHDRAWAL", wid, u["id"], found) != "CLEAR":
             return wid, None, None, "SANCTIONS"
         cur.execute("SELECT fn_withdrawal_block(%s::bigint) AS b", (wid,))
         if cur.fetchone()["b"]:   # FR-35: tutar bloke, çekim kimlik belgelerinin onayını bekler

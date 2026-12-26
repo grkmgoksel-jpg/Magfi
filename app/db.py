@@ -9,11 +9,11 @@
 import logging
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 
 import psycopg
 from psycopg.rows import dict_row
-from psycopg_pool import ConnectionPool
+from psycopg_pool import ConnectionPool, PoolTimeout
 
 from .config import settings
 
@@ -35,6 +35,10 @@ PLAN_CACHE_MODE = "force_generic_plan"
 # yalnız ilgili satır kilitlenir. Kısa işlemde JIT derlemesi de kapalıdır. Ekran ve raporlar etkilenmez.
 # Ölçüm: tests/test_pgbench.py (NFR-03, NFR-08).
 WRITE_SETTINGS = {"enable_seqscan": "off", "jit": "off"}
+# Fonksiyonun planı bağlantıda saklanır ve ayar sonradan değişse de yenilenmez: fonksiyonu o bağlantıda önce bir ekran çağırdıysa
+# (kampanya özeti, KYC, çekim durumu) yazma işlemi ekranın planını kullanır, WRITE_SETTINGS ona yetişmez. Bu yüzden planlayıcı
+# bağlantının tamamında dizini yeğler; veri bellekteyken gerçek maliyet de buna yakındır. Büyük raporlar yine tam tarama yapabilir.
+PLANNER_COSTS = {"random_page_cost": "1.1", "cpu_tuple_cost": "0.05"}
 # Bütün defteri okuyan sorgular (rapor, mutabakat, özet yenileme, dönem sonu) milyonlarca satırda DB_STATEMENT_TIMEOUT_MS'yi
 # aşar. `heavy` = saniye cinsinden kendi süre sınırı: ekranı bekleten sorguda SCREEN, arka plan işinde JOB. Aylık bölümler
 # tek tek ve daha çok bellekle toplanır (NFR-08, NFR-09).
@@ -46,21 +50,72 @@ def _configure(conn):
     """Yeni bağlantı açılınca bir kez, havuzun arka plan iş parçacığında çalışır (kullanıcı beklemez):
     - denetim ve veri anahtarları oturum boyunca geçerli olur; her transaction başında yeniden yazılmaz,
     - bölümlü tabloların meta verisi önceden yüklenir (EXPLAIN yalnız planlar, veri okumaz),
-    - hazırlanan sorgular ilk çalıştırmadan itibaren genel planı kullanır."""
+    - hazırlanan sorgular ilk çalıştırmadan itibaren genel planı kullanır; planlayıcı dizini yeğler (PLANNER_COSTS)."""
     conn.prepare_threshold, conn.prepared_max = PREPARE_THRESHOLD, PREPARED_MAX
     conn.execute("SELECT set_config('magfi.audit_key', %s, false), set_config('magfi.data_key', %s, false), "
-                 "set_config('plan_cache_mode', %s, false)", (settings.audit_key, settings.data_key, PLAN_CACHE_MODE))
+                 "set_config('plan_cache_mode', %s, false)"
+                 + "".join(f", set_config('{name}', '{value}', false)" for name, value in PLANNER_COSTS.items()),
+                 (settings.audit_key, settings.data_key, PLAN_CACHE_MODE))
     for table, column in WARM_TABLES.items():
         conn.execute(f"EXPLAIN SELECT 1 FROM {table} WHERE {column} = 0")
     conn.commit()
 
 
-pool = ConnectionPool(settings.app_dsn, min_size=2, max_size=settings.db_pool_max, timeout=settings.db_pool_timeout,
-                      open=False, name="magfi", configure=_configure,
-                      kwargs={"row_factory": dict_row,
-                              "options": f"-c search_path=magfi,public -c statement_timeout={settings.db_statement_timeout_ms}"})
+class _Pool(ConnectionPool):
+    """Uygulamanın havuzu. `queue`: QUEUED işlemlerinin sırayla kullandığı tek bağlantı; onunla birlikte açılır ve kapanır."""
+
+    def __init__(self, conninfo, **options):
+        super().__init__(conninfo, **options)
+        self.queue = ConnectionPool(conninfo, **{**options, "min_size": 1, "max_size": 1, "name": "magfi-sira"})
+
+    def open(self, *args, **options):
+        super().open(*args, **options)
+        self.queue.open(*args, **options)
+
+    def close(self, *args, **options):
+        self.queue.close(*args, **options)
+        super().close(*args, **options)
+
+
+pool = _Pool(settings.app_dsn, min_size=2, max_size=settings.db_pool_max, timeout=settings.db_pool_timeout,
+             open=False, name="magfi", configure=_configure,
+             kwargs={"row_factory": dict_row,
+                     "options": f"-c search_path=magfi,public -c statement_timeout={settings.db_statement_timeout_ms}"})
 
 RETRYABLE = {"40001", "40P01", "55P03"}
+
+# Para işlemleri sırayla çalışır (NFR-08). Yükleme onayı ve yayın ödemesi boşluksuz belge numarasını (DR-25) aynı satırdan alır, çekim
+# talebi onların yazdığı satırları denetler, hepsi defterin aynı son sayfasına yazar: SERIALIZABLE'da aynı anda çalışanlardan yalnız
+# biri tamamlanabilir, ötekiler geri alınırdı. Bir işlem 3–10 ms sürer; sıra beklemek, çakışıp yeniden denemekten kısadır.
+# Sıra tek bir bağlantıdır (pool.queue), süreçler arasında danışma kilidiyle korunur. Kilit işlem başlamadan alınır: SERIALIZABLE
+# işlemin okuma anı ilk sorguda sabitlenir, içeride beklemek çakışmayı önlemez. Bu işlemlerin içinden dış servis çağrılmaz.
+QUEUED = {"topup_confirm", "topup_bank_confirm", "campaign_fund", "campaign_payout", "offer_pay", "withdrawal_request"}
+QUEUE_LOCK = 0x6D61676671  # "magfq"
+
+
+@contextmanager
+def _turn():
+    """QUEUED sırası: bağlantı ve kilit işlem başlamadan alınır, yeniden denemelerde bırakılmaz."""
+    with pool.queue.connection() as conn:
+        try:
+            _autocommit(conn, "SELECT pg_advisory_lock(%s)", (QUEUE_LOCK,))
+        except psycopg.errors.QueryCanceled as e:   # öteki süreç sorgu süresi boyunca bırakmadı
+            raise PoolTimeout("para işlemi sırası dolu") from e
+        try:
+            yield conn
+        finally:
+            try:
+                _autocommit(conn, "SELECT pg_advisory_unlock(%s)", (QUEUE_LOCK,))
+            except psycopg.Error:   # işlem çoktan sonuçlandı, hata gösterilmez; kilit bağlantıyla birlikte düşer
+                conn.close()
+
+
+def _autocommit(conn, sql, params):
+    conn.autocommit = True
+    try:
+        return conn.execute(sql, params)
+    finally:
+        conn.autocommit = False
 
 
 class AppError(Exception):
@@ -90,10 +145,10 @@ def _set_session(cur, actor, reason=None, serializable=False, heavy=None):
 
 
 @contextmanager
-def tx(actor=None, serializable=False, reason=None, heavy=None):
-    """Tek transaction. Hata olursa her şey geri alınır.
+def tx(actor=None, serializable=False, reason=None, conn=None, heavy=None):
+    """Tek transaction. Hata olursa her şey geri alınır. `conn`: sıradaki işlemin bağlantısı (_turn); verilmezse havuzdan alınır.
     `heavy`: bütün defteri okuyan işin süre sınırı, saniye (HEAVY_SETTINGS)."""
-    with pool.connection() as conn:
+    with nullcontext(conn) if conn else pool.connection() as conn:
         if serializable:
             conn.isolation_level = psycopg.IsolationLevel.SERIALIZABLE
         try:
@@ -142,10 +197,10 @@ def user_message(sqlstate):
     return _MESSAGES[sqlstate]
 
 
-def log_error(sqlstate, routine, message, detail=None, account=None, request_ref=None, handling="USER_MESSAGE"):
-    """Hata günlüğü ayrı bağlantıda yazılır; asıl işlem geri alınsa bile kayıt kalır."""
+def log_error(sqlstate, routine, message, detail=None, account=None, request_ref=None, handling="USER_MESSAGE", conn=None):
+    """Hata günlüğü asıl işlemden sonra kendi başına yazılır; işlem geri alınsa bile kayıt kalır."""
     try:
-        with pool.connection() as conn:
+        with nullcontext(conn) if conn else pool.connection() as conn:
             conn.autocommit = True
             ref = conn.execute("SELECT fn_log_error(%s::text, %s::text, %s::text, %s::text, NULL, %s::bigint, %s::text, %s::text) AS error_log_id",
                                (sqlstate, routine, (message or "")[:2000], (detail or "")[:2000], account, request_ref,
@@ -201,18 +256,22 @@ def _run(routine, fn, actor, request_ref, serializable, retries, reason, heavy=N
     """İş fonksiyonunu tek transaction içinde çalıştırır; hata yönetimi burada (NFR-14).
 
     `reason`: değişikliğin gerekçesi. Kural tablolarında zorunludur (veritabanı MG084 ile reddeder) ve denetim izine yazılır."""
-    for attempt in range(1, retries + 1):
-        try:
-            with tx(actor, serializable, reason, heavy) as cur:
-                return fn(cur)
-        except psycopg.Error as e:
-            state = e.sqlstate or "XX000"
-            if state in RETRYABLE and attempt < retries:
-                log_error(state, routine, str(e), "yeniden deneniyor", actor, request_ref, "RETRIED")
-                time.sleep(0.05 * attempt)
-                continue
-            diag = getattr(e, "diag", None)
-            ref = log_error(state, routine, getattr(diag, "message_primary", None) or str(e),
-                            getattr(diag, "message_detail", None), actor, request_ref,
-                            "ALERT" if state.startswith(("XX", "42P", "08")) else "USER_MESSAGE")
-            raise AppError(state, user_message(state), ref, getattr(diag, "message_primary", None)) from e
+    with _turn() if routine in QUEUED else nullcontext() as conn:
+        for attempt in range(1, retries + 1):
+            try:
+                with tx(actor, serializable, reason, conn, heavy) as cur:
+                    return fn(cur)
+            except PoolTimeout:   # havuz dolu, işlem hiç başlamadı: "beklenmeyen hata" değil 503 "yoğunuz" (main.py)
+                raise
+            except psycopg.Error as e:
+                error, state = e, e.sqlstate or "XX000"
+                if state not in RETRYABLE or attempt == retries:
+                    break
+                log_error(state, routine, str(e), "yeniden deneniyor", actor, request_ref, "RETRIED", conn)
+                if not conn:   # sırası gelen işlem beklemeden yeniden dener: arkasındakiler onu bekliyor
+                    time.sleep(0.05 * attempt)
+    diag = getattr(error, "diag", None)
+    ref = log_error(state, routine, getattr(diag, "message_primary", None) or str(error),
+                    getattr(diag, "message_detail", None), actor, request_ref,
+                    "ALERT" if state.startswith(("XX", "42P", "08")) else "USER_MESSAGE")
+    raise AppError(state, user_message(state), ref, getattr(diag, "message_primary", None)) from error

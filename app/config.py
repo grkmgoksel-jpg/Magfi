@@ -98,7 +98,7 @@ class Settings:
     sanctions_api_key = os.getenv("SANCTIONS_API_KEY", "")
 
     # Yük altında dayanıklılık (bkz. app/guard.py). İşçi başına değerlerdir: toplam veritabanı bağlantısı
-    # ≈ işçi sayısı × DB_POOL_MAX olur ve PostgreSQL'in max_connections değerinin (varsayılan 100) altında kalmalıdır.
+    # ≈ işçi sayısı × (DB_POOL_MAX + 1) olur (artı 1: para işlemi sırası) ve PostgreSQL'in max_connections değerinin (varsayılan 100) altında kalmalıdır.
     db_pool_max = int(os.getenv("DB_POOL_MAX", "20"))
     db_pool_timeout = float(os.getenv("DB_POOL_TIMEOUT", "5"))          # havuzda boş bağlantı bekleme (sn)
     db_statement_timeout_ms = int(os.getenv("DB_STATEMENT_TIMEOUT_MS", "15000"))  # kaçak sorgu sınırı
