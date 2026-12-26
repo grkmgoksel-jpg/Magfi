@@ -203,12 +203,11 @@ def withdraw_form(request: Request):
 
 # ---------- Kimlik doğrulama (FR-35) ----------
 def kyc_state(account: int) -> dict:
-    """Hesabın KYC durumu ve cüzdan başına çekim eşiği (ülkenin kuralı, yoksa genel eşik)."""
+    """Hesabın KYC durumu ve çekim eşiği (ülkenin kuralı, yoksa genel eşik), her cüzdanın para biriminde.
+    Kullanılan tutar hesabın bütün cüzdanlarının toplamıdır; kur yoksa boş gelir."""
     acc = db.one("SELECT kyc_status FROM crm_account WHERE crm_account_id=%s", (account,))
     limits = db.query("""SELECT w.currency_code, t.amount AS threshold, t.window_days,
-                                COALESCE((SELECT sum(x.amount) FROM withdrawal x WHERE x.wallet_id = w.wallet_id
-                                           AND x.status NOT IN ('CANCELLED','FAILED')
-                                           AND x.created_at > now() - make_interval(days => t.window_days)), 0) AS used
+                                fn_kyc_used(w.wallet_id, t.window_days) AS used
                            FROM wallet w CROSS JOIN LATERAL fn_kyc_threshold(w.wallet_id) t
                           WHERE w.crm_account_id=%s AND t.amount > 0 ORDER BY w.currency_code""", (account,))
     return {"status": acc["kyc_status"], "limits": limits}

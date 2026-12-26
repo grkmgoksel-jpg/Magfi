@@ -17,9 +17,10 @@
     {% endif %}
     {% if kyc.status != 'VERIFIED' and kyc.limits %}
     <table class="table table-sm mt-3 mb-0"><thead><tr><th>Cüzdan</th><th class="text-end">30 günde çekilen</th><th class="text-end">Eşik</th></tr></thead><tbody>
-      {% for l in kyc.limits %}<tr><td>{{ l.currency_code }}</td><td class="text-end">{{ l.used|money(l.currency_code) }}</td>
+      {% for l in kyc.limits %}<tr><td>{{ l.currency_code }}</td><td class="text-end">{{ l.used|money(l.currency_code) if l.used is not none else '–' }}</td>
         <td class="text-end">{{ l.threshold|money(l.currency_code) }}</td></tr>{% endfor %}
     </tbody></table>
+    <p class="small text-muted mt-2 mb-0">Bütün cüzdanlarınızdaki çekimler birlikte hesaplanır; tutar her satırda o para birimine çevrilmiştir.</p>
     {% endif %}
   </div></div>
 </div>

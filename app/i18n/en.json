@@ -1897,6 +1897,7 @@
 "Kazancın para birimi": "Earnings currency",
 "Bu toplulukta açık bir teklifiniz var: ödemeyi Teklifler bölümünden yapın ya da önce teklifi geri çekin.": "You have an open offer to this community: pay it from the Offers section or withdraw the offer first.",
 "Tarih okunamadı": "Date could not be read",
+"Bütün cüzdanlarınızdaki çekimler birlikte hesaplanır; tutar her satırda o para birimine çevrilmiştir.": "Withdrawals from all your wallets are counted together; each row shows the total converted to that currency.",
 "Bu fatura iptal edildi; yerine düzenlenen faturayı indirin.": "This invoice was cancelled; download the invoice issued in its place.",
 "Magfi'nin düzenlediği belgeler": "Documents issued by Magfi",
 "Hatalı belge iptal edilir: numarası silinmez, yerine sıradaki numarayla yenisi düzenlenir. Resmî sisteme iletilmiş ya da düzeltme belgesi almış belge iptal edilemez.": "An incorrect document is cancelled: its number is kept and a new one is issued with the next number. A document that was submitted to the official system or has a credit note cannot be cancelled.",
