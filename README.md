@@ -309,9 +309,12 @@ Sunum ya da video için, yaklaşık 6 dakika.
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 512 uçtan uca kontrol (sunucu SANCTIONS_SOURCE=test ile çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 521 uçtan uca kontrol (sunucu SANCTIONS_SOURCE=test ile çalışırken, demo verisiyle)
 python tests/gereksinim/calistir.py # 115 gereksinimin her biri için ayrı dosya; raporda olup uygulamada olmayanları sonda listeler (demo verisi olmadan, sunucu gerekmez)
 python tests/gereksinim/test_fr_01.py  # tek gereksinim: test_fr_01…67, test_nfr_01…14, test_dr_01…34
+python -m pytest -k "S17 or fr_35"  # aynı sınamalar pytest ile (pip install -r requirements-dev.txt); -k olmadan hepsi
+python tests/test_pgtap.py          # pgTAP: şema ve S7, S9, S10, S21, S30–S32 (sunucuda postgresql-16-pgtap paketi ya da PGTAP_SQL gerekir)
+python tests/test_pgbench.py        # pgbench: saniyede 100 eşzamanlı harcama; p95, çifte harcama ve mutabakat (PGBIN gerekebilir)
 python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpları, sağdan sola CSS (sunucu gerekmez)
 python tests/test_perf.py           # performans: statik önbellek ve gzip, sorgu planı ve ısıtma, TCMB süre bütçesi (sunucu gerekmez)
 python tests/test_telegram_offers.py  # bot: Kabul/Reddet ve giriş onayı düğmeleri, takip bağlantılı gönderi, tıklama sayımında bot ayrımı
@@ -412,7 +415,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_withdrawal_failed.sql   # FR-09 
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
 Windows ve Linux'ta Python 3.11 ve 3.13 ile (macOS'ta otomatik test koşmaz); `tests/db/` altındaki SQL testleri Linux'ta demo verisi olmayan
-boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); uçtan uca test (şema + demo verisi + 512 kontrol) Linux ve
+boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); pytest, pgTAP ve pgbench Linux'ta ayrı bir işte; uçtan uca test (şema + demo verisi + 521 kontrol) Linux ve
 Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görünür.
 
 > Duman testi Telegram botunu da sınar: kanal gönderisi botun kendi koduyla (`telegram_bot.handle_post`) gerçek

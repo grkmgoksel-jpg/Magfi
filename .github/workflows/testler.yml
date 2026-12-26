@@ -122,6 +122,34 @@ jobs:
       - name: Her gereksinimin testini çalıştır (EKSİK satırları işi kırmaz, HATA kırar)
         run: python tests/gereksinim/calistir.py
 
+  araclar:
+    name: pytest, pgTAP ve pgbench (v3.0 Tablo 1.1)
+    runs-on: ubuntu-latest
+    env:
+      DB_NAME: magfi_test
+      DB_ADMIN_PASSWORD: postgres
+      BACKUP_DOCKER: pg
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: PostgreSQL ve pgTAP
+        run: |
+          docker run -d --name pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=magfi_test -p 5432:5432 postgres:16
+          for i in $(seq 1 30); do docker exec pg pg_isready -U postgres && break; sleep 1; done
+          docker exec pg bash -c "apt-get update -qq && apt-get install -y -qq --no-install-recommends postgresql-16-pgtap"
+      - name: Şemayı kur (demo verisi olmadan)
+        run: python scripts/setup_db.py
+      - name: "pgTAP: şema ve S7, S9, S10, S21, S30–S32"
+        run: python tests/test_pgtap.py
+      - name: "pgbench: eşzamanlı harcama (NFR-03, NFR-08)"
+        run: PGBIN="$(ls -d /usr/lib/postgresql/*/bin | tail -n 1)" python tests/test_pgbench.py
+      - name: "pytest: 115 gereksinimin sınamaları"
+        run: python -m pytest -q
+
   uctan-uca:
     name: Uçtan uca (${{ matrix.os }}, gerçek PostgreSQL)
     runs-on: ${{ matrix.os }}
