@@ -1,0 +1,37 @@
+-- =====================================================================
+-- 720 · En az yetki: uygulama rolü tablolara yazamaz, yalnız kendisine açılan fonksiyonları çalıştırır
+--   · NFR-07, NFR-04, v3.0 §3.2: magfi_app tablolarda salt okunurdur (yalnız audit_log'a ekler, DR-15); bakiye, rol ve durum yalnız fonksiyonla değişir.
+--   · FR-08: yükleme durumu, geçiş kuralını denetleyen ve tarihçeyi yazan fonksiyonun dışından değiştirilemez.
+-- Yeni bir migration uygulamanın çağıracağı bir fonksiyon eklerse: yazıyorsa SECURITY DEFINER ve
+-- SET search_path = magfi, public, pg_temp olmalı, EXECUTE yetkisi magfi_app'e verilmelidir (tests/gereksinim/test_nfr_07.py denetler).
+-- =====================================================================
+SET search_path = magfi, public;
+
+DO $do$
+DECLARE
+    v_write  TEXT[] := ARRAY[   -- uygulamanın çağırdığı, veri yazan fonksiyonlar: sahibinin yetkisiyle çalışır
+        'fn_account_set_segment','fn_ad_click','fn_alarm_check','fn_alarm_threshold_set','fn_aml_case_review','fn_bank_order_batch','fn_bank_order_export','fn_bank_order_refund','fn_bank_order_settle','fn_bank_order_withdrawal','fn_breach_close','fn_breach_notified','fn_breach_open','fn_breaker_allow','fn_breaker_record','fn_breaker_reset','fn_budget_short_reminders','fn_campaign_content_set','fn_campaign_create','fn_campaign_fund','fn_campaign_payout','fn_campaign_payout_quoted','fn_campaign_status_set','fn_campaign_targets_set','fn_card_attempt','fn_chargeback_resolve','fn_close_period','fn_commission_rule_end','fn_commission_rule_set','fn_community_add','fn_community_review','fn_company_account_set','fn_consent_accept','fn_contact_address','fn_country_period_set','fn_create_partitions','fn_currency_set','fn_dac7_enqueue','fn_dac7_sellers','fn_dac7_set_scope','fn_debt_write_off','fn_declaration_data','fn_declaration_enqueue','fn_document_file_add','fn_document_file_get','fn_dsr_anonymize','fn_dsr_create','fn_dsr_export_get','fn_dsr_rectify_value','fn_dsr_review','fn_dtt_rate_end','fn_dtt_rate_set','fn_edocument_data','fn_edocument_job','fn_edocument_manual_result','fn_edocument_retry','fn_entity_rule_set','fn_exchange_error','fn_exchange_finish','fn_exchange_start','fn_fx_quote_create','fn_fx_quote_policy_set','fn_fx_rate','fn_fx_rate_review','fn_fx_rate_store','fn_fx_source_set','fn_fx_spread_rule_set','fn_group_revenue_set','fn_import_tcmb_xml','fn_impressions_set','fn_input_vat_record','fn_intercompany_post','fn_issue_otp','fn_kyc_country_threshold_set','fn_kyc_review','fn_kyc_threshold','fn_kyc_upload','fn_language_set','fn_legal_entity_address_set','fn_limit_rule_set','fn_log_error','fn_login','fn_notification_result','fn_notification_sent','fn_notify','fn_obligation_set','fn_offer_cancel','fn_offer_create','fn_offer_decide','fn_offer_pay','fn_offer_publish','fn_offer_seen_post','fn_operation_prune','fn_operation_record','fn_outbox_defer','fn_outbox_document','fn_outbox_result','fn_owner_invoice_cancel','fn_owner_invoice_record','fn_payout_correct','fn_payout_dispute','fn_payout_document_rule_set','fn_payout_fx_quote_create','fn_payout_hold_rule_set','fn_payout_quote','fn_payout_release_due','fn_period_close_reminders','fn_period_closed_notice','fn_period_open','fn_periods_ensure','fn_pii','fn_psp_fee_rule_set','fn_psp_statement_line_add','fn_psp_statement_open','fn_recon_resolve','fn_refresh_report_views','fn_register_user','fn_registration_escalate','fn_registration_record','fn_registration_rule_set','fn_reopen_period','fn_report_export_finish','fn_report_export_start','fn_residency_file_set','fn_residency_reminders','fn_residency_review','fn_residency_save','fn_retention_expire','fn_risk_refresh','fn_risk_rule_set','fn_rounding_mode_set','fn_sanctions_list_seen','fn_sanctions_record','fn_sanctions_rescreen_done','fn_sanctions_store','fn_sanctions_subject','fn_seller_details_set','fn_seller_iban','fn_session_create','fn_session_revoke','fn_storefront_save','fn_tax_id_check_done','fn_tax_id_due','fn_tax_id_record','fn_tax_number','fn_tax_rule_add','fn_tax_rule_end','fn_telegram_link_finish','fn_telegram_link_start','fn_telegram_login_approve','fn_telegram_login_ask','fn_telegram_login_claim','fn_telegram_login_reject','fn_telegram_login_start','fn_topup_bank_confirm','fn_topup_bank_reject','fn_topup_chargeback','fn_topup_confirm','fn_topup_create','fn_topup_refund','fn_tp_rule_add','fn_transition_state','fn_verify_otp','fn_wht_file_set','fn_wht_mark_overdue','fn_wht_record_certificate','fn_withdrawal_apply_quote','fn_withdrawal_cancel','fn_withdrawal_complete','fn_withdrawal_fail','fn_withdrawal_process','fn_withdrawal_request','fn_withholding_agent_set','sp_create_manual_adjustment','sp_reverse_journal_entry'];
+    v_read   TEXT[] := ARRAY[   -- uygulamanın ya da görünümlerin çağırdığı okuma fonksiyonları ve onların çağırdıkları
+        'fn_campaign_committed','fn_campaign_shortfall','fn_dac7_in_scope','fn_data_key','fn_default_entity','fn_dtt_apply','fn_dtt_rate','fn_entity_regime','fn_entity_today','fn_fx_backup_leg','fn_fx_leg','fn_fx_pick','fn_fx_rate_at','fn_fx_sources','fn_group_revenue','fn_has_valid_tax_id','fn_jurisdiction_today','fn_legal_text_current','fn_limit_rule','fn_limit_usage','fn_metric_value','fn_open_tax_date','fn_period_close_deadline','fn_post_url_ok','fn_risk_factors','fn_round_money','fn_sale_quote','fn_sale_rules','fn_sanctions_blocked','fn_sanctions_match','fn_sanctions_rescreen_targets','fn_select_entity','fn_service_date','fn_supply_share','fn_tax_point','fn_to_eur','fn_topup_code','fn_topup_refunded','fn_try_decrypt','fn_withdrawal_block'];
+    v_view   TEXT[] := ARRAY[   -- denetçi ve rapor rollerinin görünümlerde kullandıkları
+        'fn_data_key','fn_default_entity','fn_entity_regime','fn_fx_backup_leg','fn_fx_leg','fn_fx_pick','fn_fx_rate_at','fn_fx_sources','fn_group_revenue','fn_pii','fn_round_money','fn_supply_share','fn_tax_number','fn_tax_point','fn_to_eur'];
+    f RECORD; v_missing TEXT;
+BEGIN
+    SELECT string_agg(x, ', ') INTO v_missing FROM unnest(v_write || v_read || v_view) x
+     WHERE NOT EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace = 'magfi'::regnamespace AND proname = x);
+    IF v_missing IS NOT NULL THEN RAISE EXCEPTION 'Fonksiyon bulunamadı: %', v_missing; END IF;
+
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA magfi FROM magfi_app;   -- sütun yetkileri de kalkar
+    GRANT INSERT ON audit_log TO magfi_app;   -- DR-15: uygulama rolü denetim izine yalnızca INSERT yapabilir
+    REVOKE ALL ON ALL SEQUENCES IN SCHEMA magfi FROM magfi_app;
+    REVOKE EXECUTE ON ALL ROUTINES IN SCHEMA magfi FROM PUBLIC, magfi_app, magfi_auditor, magfi_reporting;
+
+    FOR f IN SELECT p.oid::regprocedure AS sig, p.proname, p.prosecdef FROM pg_proc p WHERE p.pronamespace = 'magfi'::regnamespace LOOP
+        IF f.proname = ANY (v_write) THEN EXECUTE format('ALTER ROUTINE %s SECURITY DEFINER', f.sig); END IF;
+        IF f.prosecdef OR f.proname = ANY (v_write) THEN   -- geçici tablo, şemadaki tablonun yerine geçemesin
+            EXECUTE format('ALTER ROUTINE %s SET search_path = magfi, public, pg_temp', f.sig);
+        END IF;
+        IF f.proname = ANY (v_write || v_read) THEN EXECUTE format('GRANT EXECUTE ON ROUTINE %s TO magfi_app', f.sig); END IF;
+        IF f.proname = ANY (v_view) THEN EXECUTE format('GRANT EXECUTE ON ROUTINE %s TO magfi_auditor, magfi_reporting', f.sig); END IF;
+    END LOOP;
+END $do$;
