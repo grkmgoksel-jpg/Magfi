@@ -85,6 +85,21 @@ def rows_from_file(content: bytes, name: str, columns=COLUMNS):
     return [{c: (r[idx[c]] if idx[c] < len(r) else None) for c in columns} for r in rows[1:] if any(v not in (None, "") for v in r)]
 
 
+def read_date(value) -> date | None:
+    """Ekstredeki valör tarihi: Excel tarihi, 2026-12-01 ya da 01.12.2026 (saat eki olabilir); okunamazsa None."""
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    text = str(value or "").strip().replace("T", " ").split(" ")[0]
+    for fmt in ("%Y-%m-%d", "%d.%m.%Y"):
+        try:
+            return datetime.strptime(text, fmt).date()
+        except ValueError:
+            pass
+    return None
+
+
 def import_psp_statement(content: bytes, name: str, actor: int) -> int:
     rows = rows_from_file(content, name)
     digest = hashlib.sha256(content).hexdigest()
@@ -113,17 +128,11 @@ def import_psp_statement(content: bytes, name: str, actor: int) -> int:
                 error(i, "currency", cur_code, "MGI02", "Para birimi tanımlı değil")
                 err += 1
                 continue
-            vd = r["value_date"]
-            if isinstance(vd, datetime):
-                vd = vd.date()
-            elif not isinstance(vd, date):
-                try:
-                    vd = datetime.strptime(str(vd).strip()[:10], "%Y-%m-%d").date()
-                except ValueError:
-                    try:
-                        vd = datetime.strptime(str(vd).strip()[:10], "%d.%m.%Y").date()
-                    except ValueError:
-                        vd = date.today()
+            vd = read_date(r["value_date"])
+            if vd is None:   # bugünün tarihiyle kaydetmek mutabakatı sessizce bozardı
+                error(i, "value_date", str(r["value_date"] or ""), "MGI01", "Tarih okunamadı")
+                err += 1
+                continue
             # FR-56: yükleme, çekim, iade, ters ibraz ve ücret hareketiyle eşleştirme veritabanındadır
             cur.execute("SELECT fn_psp_statement_line_add(%s::bigint, %s::int, %s::text, %s::numeric, %s::char(3), %s::date)", (st, i - 1, ref, amount, cur_code, vd))
             ok += 1
