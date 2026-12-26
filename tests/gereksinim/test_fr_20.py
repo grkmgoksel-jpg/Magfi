@@ -68,5 +68,24 @@ def _(db):
     assert db.val("SELECT count(*) FROM fx_revaluation WHERE accounting_period_id = %s", p) == 1
 
 
+@test("taşıma kuru: ilk kurdan önceki giriş ilk kuru alır, satış kuru ve reddedilen kur sayılmaz; emanet ve bloke tutar cüzdanın kurunu taşır")
+def _(db):
+    # Aynı anda birden çok kur varsa geçerli olanlardan önce kaydedilen kullanılır: ocakta 40, şubatta 50
+    for rate, kind, provider, status, day in ((45, "SELL", 1, "ACCEPTED", "2026-01-10"), (40, "BUY", 1, "ACCEPTED", "2026-01-10"), (41, "BUY", 6, "ACCEPTED", "2026-01-10"),
+                                              (99, "BUY", 6, "REJECTED", "2026-02-10"), (50, "BUY", 1, "ACCEPTED", "2026-02-10")):
+        db.run("INSERT INTO fx_rate (base_currency, quote_currency, rate, rate_type, fx_provider_id, review_status, valid_from) "
+               "VALUES ('USD', 'TRY', %s, %s, %s, %s, %s)", rate, kind, provider, status, day)
+    adv, cash = db.advertiser(), db.val("SELECT fn_sys_account('CASH', 'USD')")
+    wallet, held = db.row("SELECT available_account_id, held_account_id FROM wallet WHERE wallet_id = %s", db.wallet(adv)).values()
+    escrow = db.val("SELECT account_id FROM escrow_account WHERE campaign_id = %s", db.campaign(adv, 100, fund=False))
+    for debit, credit, amount, day in ((cash, wallet, 100, "2026-01-05"), (cash, wallet, 100, "2026-01-20"), (cash, wallet, 200, "2026-02-20"),
+                                       (wallet, escrow, 60, "2026-03-01"), (wallet, held, 30, "2026-03-01")):
+        je = db.val("INSERT INTO journal_entry (legal_entity_id, entry_date, entry_type) VALUES (%s, %s, 'TOPUP') RETURNING journal_entry_id", db.entity, day)
+        db.run("SELECT fn_line(%s, %s, 'USD', %s, 0, %s), fn_line(%s, %s, 'USD', 0, %s, %s)", je, debit, amount, day, je, credit, amount, day)
+    got = {r["account_id"]: (r["net"], r["carrying_rate"]) for r in db.rows("SELECT * FROM fn_fx_positions(%s, '2026-04-01')", db.entity)}
+    # (100 × 40 + 100 × 40 + 200 × 50) / 400 = 45
+    assert got == {cash: (400, 45), wallet: (-310, 45), escrow: (-60, 45), held: (-30, 45)}, got
+
+
 if __name__ == "__main__":
     main("FR-20")
