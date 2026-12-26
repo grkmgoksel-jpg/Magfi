@@ -1,5 +1,4 @@
 """Reklamveren paneli: cüzdanlar, bakiye yükleme (test PSP), kampanyalar, yayın onayı/ödeme, işlemler."""
-import re
 import uuid
 from decimal import Decimal
 
@@ -173,7 +172,7 @@ def psp_result(request: Request, tid: int, result: str = Form(...), card_country
     # Kart ödemesinde ülke zorunludur: boş bırakmak sahtekârlık kuralını atlatırdı.
     country = card_country.strip().upper()
     if t["payment_method"] == "CARD":
-        if not re.fullmatch(r"[A-Z]{2}", country):
+        if not db.one("SELECT 1 AS ok FROM iso_country WHERE iso_code=%s", (country,)):   # DR-01: ISO 3166-1
             return redirect(f"/reklamveren/odeme/{tid}", "warning", "Kartın ülkesini seçin.")
         db.run("card_attempt", lambda cur: cur.execute("SELECT fn_card_attempt(%s, %s, %s, %s)",
                                                         (tid, country, client_ip(request), u["id"])), u["id"], str(tid))
