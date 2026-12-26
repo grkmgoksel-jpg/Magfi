@@ -101,6 +101,11 @@ check("kullanıcısız okuma ayar sorgusu atmaz", cur.sql == [], cur.sql)
 db._set_session(cur, 42)
 check("kullanıcı adına işlemde yalnız actor_id yazılır", len(cur.sql) == 1 and "actor_id" in cur.sql[0][0]
       and "data_key" not in cur.sql[0][0] and cur.sql[0][1] == ("42",), cur.sql)
+cur = Cur()
+db._set_session(cur, 42, "Resmî Gazete 32000", serializable=True)
+check("yazma işlemi tabloyu baştan sona taramaz; ayar, kullanıcı ve gerekçe tek sorguda gider (NFR-03)",
+      len(cur.sql) == 1 and all(f"'{k}'" in cur.sql[0][0] for k in ("enable_seqscan", "jit", "magfi.actor_id", "magfi.reason"))
+      and cur.sql[0][1] == ("off", "off", "42", "Resmî Gazete 32000"), cur.sql)
 
 
 class Conn:

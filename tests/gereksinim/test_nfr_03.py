@@ -1,6 +1,7 @@
 """NFR-03 [M] ACID ve eşzamanlılık
 
 Bakiye etkileyen işlem tek transaction'dadır; aynı cüzdana eşzamanlı işlemlerde çifte harcama olmaz, kullanılabilir bakiye eksiye düşmez.
+Farklı cüzdanlardan aynı anda yapılan ödemeler birbirini iptal etmez.
 
 Kullanım:  python tests/gereksinim/test_nfr_03.py
 """
@@ -9,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from ortak import app_copy, IBAN, key, main, test
 
 
-@test("100 USD'ye aynı anda 8 kez 30 USD çekim: en çok üçü geçer; aynı anahtar bir kez işlenir")
+@test("aynı anda 8 kez çekim: en çok üçü geçer, aynı anahtar bir kez işlenir; farklı cüzdanların ödemeleri birbirini iptal etmez")
 def _():
     with app_copy() as (db, appdb):
         o = db.owner()
@@ -30,6 +31,24 @@ def _():
         assert 1 <= len(done) <= 2, done
         n = 1 + len(done)
         assert db.balance(o) == (100 - 30 * n, 30 * n, 0), (db.balance(o), n)
+
+        # Üst üste binen iki ödeme, farklı reklamverenler. İstatistikler güncelken planlayıcı küçük tabloyu baştan sona okumak
+        # ister; o zaman bütün tablo okuma kilidi alır ve ikinci commit 40001 ile düşer (app/db.py WRITE_SETTINGS bunu önler).
+        pay = []
+        for _ in range(4):
+            adv = db.advertiser()
+            pay.append((db.campaign(adv, 1), adv))
+            db.credit(adv, 100)
+        db.run("ANALYZE")
+        db.conn.commit()
+
+        def fund(cur, i):
+            cur.execute("SELECT fn_campaign_fund('TEST', %s, %s, 5, %s)", (key(), *pay[i]))
+        for i in (0, 2):
+            with appdb.tx(pay[i][1], serializable=True) as first, appdb.tx(pay[i + 1][1], serializable=True) as second:
+                fund(first, i)
+                fund(second, i + 1)
+        assert [db.balance(adv)[0] for _, adv in pay] == [95] * 4
         db.reconciled()
 
 
