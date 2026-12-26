@@ -55,6 +55,16 @@ def _(db):
     assert db.val("SELECT sum(tax_amount) FROM tax_line WHERE transaction_id = %s AND tax_type = 'VAT'", t) == 0
 
 
+@test("doğrulamanın geçerlilik süresi ülke parametresidir")
+def _(db):
+    o = db.owner("RO")
+    db.run("SELECT fn_country_period_set(%s, 60, 26, %s)", db.country("RO"), db.finance)
+    db.run("SELECT fn_tax_id_record(%s, 'RO14399840', 'VIES', 'VALID', NULL)", o)
+    days = db.val("SELECT extract(day FROM valid_until - checked_at)::int FROM tax_id_validation_history WHERE crm_account_id = %s", o)
+    assert days in (59, 60), days
+    db.fails("42501", "SELECT fn_country_period_set(%s, 60, 26, %s)", db.country("RO"), o)
+
+
 @test("VIES istemcisi: geçerli, geçersiz ve yanıt vermeyen servis ayrılır (ağ taklit edilir)")
 def _():
     original = vies.httpx.get

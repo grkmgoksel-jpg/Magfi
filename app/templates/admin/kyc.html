@@ -43,6 +43,22 @@
         <input name="note" class="form-control form-control-sm" placeholder="Ret gerekçesi" aria-label="Ret gerekçesi" maxlength="300" required><button class="btn btn-sm btn-outline-danger">Reddet</button></form></div>{% endif %}
   </div>{% else %}<div class="text-muted small">İnceleme bekleyen mukimlik belgesi yok.</div>{% endfor %}
 </div></div>
+<div class="card mb-4" id="thresholds"><div class="card-body">
+  <h5 class="card-title">KYC çekim eşiği</h5>
+  <p class="small text-muted">Ülkenin kendi eşiği yoksa cüzdanın para birimindeki genel eşik uygulanır: {% for g in general %}<span class="num">{{ g.amount|money(g.currency_code, 0) }}</span>{{ ' · ' if not loop.last }}{% endfor %}</p>
+  <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Ülke</th><th class="text-end">Eşik</th><th class="text-end">Süre (gün)</th></tr></thead><tbody>
+  {% for t in thresholds %}<tr class="kyc-threshold"><td>{{ t.name }}</td><td class="text-end num">{{ t.amount|money(t.currency_code) }}</td><td class="text-end num">{{ t.window_days }}</td></tr>
+  {% else %}<tr><td colspan="3" class="text-muted small">Ülkeye özel eşik yok; genel eşik uygulanıyor.</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if can_write %}<form method="post" action="/yonetim/kimlik/esik" class="row g-2">
+    <div class="col-md-3"><select name="jurisdiction_id" class="form-select form-select-sm" aria-label="Ülke">{% for c in countries %}<option value="{{ c.jurisdiction_id }}">{{ c.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><input name="amount" inputmode="decimal" class="form-control form-control-sm" placeholder="Eşik (boş: genel eşik)" aria-label="Eşik (boş: genel eşik)"></div>
+    <div class="col-md-2"><select name="currency" class="form-select form-select-sm" aria-label="Para">{% for c in currencies %}<option value="{{ c }}"{{ ' selected' if c == 'USD' }}>{{ c }}</option>{% endfor %}</select></div>
+    <div class="col-md-1"><input name="window_days" type="number" min="1" max="366" value="30" class="form-control form-control-sm px-1" aria-label="Süre (gün)" title="Süre (gün)" required></div>
+    <div class="col-md-2"><input name="reason" required minlength="3" maxlength="500" placeholder="Gerekçe" aria-label="Değişikliğin gerekçesi" title="Değişikliğin gerekçesi" class="form-control form-control-sm"></div>
+    <div class="col-md-1"><button class="btn btn-sm btn-primary w-100">Kaydet</button></div>
+  </form>{% endif %}
+</div></div>
 <div class="card"><div class="card-body">
   <h5 class="card-title">Son kararlar</h5>
   <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Hesap</th><th>Durum</th><th>Karar veren</th><th>Gerekçe</th></tr></thead><tbody>

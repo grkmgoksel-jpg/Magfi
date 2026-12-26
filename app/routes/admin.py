@@ -136,7 +136,25 @@ def kyc_queue(request: Request):
                                    j.iso_country_code, c.display_name, c.crm_account_id FROM residency_certificate r
                               JOIN jurisdiction j ON j.jurisdiction_id = r.country_id JOIN crm_account c USING (crm_account_id)
                              WHERE r.review_status = 'PENDING' ORDER BY r.residency_certificate_id LIMIT 50""")
-    return render(request, "admin/kyc.html", residency=residency, pending=pending, docs=docs, recent=recent)
+    thresholds = db.query("""SELECT k.*, j.name FROM kyc_country_threshold k JOIN jurisdiction j USING (jurisdiction_id) ORDER BY j.name""")
+    general = db.query("SELECT currency_code, amount FROM kyc_withdrawal_threshold ORDER BY currency_code")
+    countries = db.query("SELECT jurisdiction_id, name FROM jurisdiction WHERE level = 'COUNTRY' AND is_active ORDER BY name")
+    currencies = [r["currency_code"] for r in db.query("SELECT currency_code FROM currency WHERE is_active ORDER BY currency_code")]
+    return render(request, "admin/kyc.html", residency=residency, pending=pending, docs=docs, recent=recent, thresholds=thresholds,
+                  general=general, countries=countries, currencies=currencies)
+
+
+@router.post("/kimlik/esik")
+def kyc_threshold(request: Request, jurisdiction_id: int = Form(...), currency: str = Form("USD"), amount: str = Form(""),
+                  window_days: int = Form(30), reason: str = Form("")):
+    """FR-35: ülkeye özel KYC çekim eşiği. Tutar boşsa ülkenin eşiği kalkar, genel eşik geçerli olur."""
+    u = require_page(request, "/yonetim/kimlik", write=True)
+    value = parse_amount(amount) if amount.strip() else None
+    if amount.strip() and (value is None or value <= 0):
+        return redirect("/yonetim/kimlik#thresholds", "warning", "Eşik sıfırdan büyük bir tutar olmalı.")
+    db.run("kyc_country_threshold", lambda cur: cur.execute("SELECT fn_kyc_country_threshold_set(%s::bigint, %s::text, %s::numeric, %s::int, %s::bigint)",
+           (jurisdiction_id, currency, value, window_days, u["id"])), u["id"], reason=reason)
+    return redirect("/yonetim/kimlik#thresholds", "success", "KYC eşiği kaydedildi; yalnız sonraki çekimleri etkiler.")
 
 
 @router.get("/kimlik/belge/{did}")
