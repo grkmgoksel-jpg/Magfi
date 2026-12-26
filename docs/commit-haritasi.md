@@ -98,7 +98,7 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
   - [`4c32371`](https://github.com/grkmgoksel-jpg/Magfi/commit/4c32371) 20.12.2026 · FR-24: Kart ödemelerine gelen ters ibraz için bloke ve borç kaydı eklendi *(mesajdaki FR-24 eski numaradır, bugünkü karşılığı FR-11)*
   - [`a6ef91e`](https://github.com/grkmgoksel-jpg/Magfi/commit/a6ef91e) 26.12.2026 · Uygulama kullanıcısının tablolara doğrudan yazması kapatıldı (NFR-07, FR-08)
   - [`585f203`](https://github.com/grkmgoksel-jpg/Magfi/commit/585f203) 26.12.2026 · Yükleme ve çekim durumu yönetici bağlantısıyla da kural dışı değiştirilemiyor (FR-08, DR-20)
-- **Testi:** [test_fr_08.py](../tests/gereksinim/test_fr_08.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi, [`a1a403c`](https://github.com/grkmgoksel-jpg/Magfi/commit/a1a403c) FR-08 testi: başarısız yükleme doğrudan onaylanamaz
+- **Testi:** [test_fr_08.py](../tests/gereksinim/test_fr_08.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi, [`a1a403c`](https://github.com/grkmgoksel-jpg/Magfi/commit/a1a403c) FR-08 testi: başarısız yükleme doğrudan onaylanamaz, [`384a2d2`](https://github.com/grkmgoksel-jpg/Magfi/commit/384a2d2) FR-08 ve DR-20 testi: yönetici bağlantısı da kural dışı durum değişikliği yapamaz
 
 ### FR-09
 
@@ -228,7 +228,7 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
   - [`f3f84bf`](https://github.com/grkmgoksel-jpg/Magfi/commit/f3f84bf) 21.12.2026 · DR-13: Kambiyo farkı raporu eklendi
   - [`028ab3b`](https://github.com/grkmgoksel-jpg/Magfi/commit/028ab3b) 22.12.2026 · Dönem sonu kur değerlemesi kayda geçirildi (FR-20)
   - [`71522ea`](https://github.com/grkmgoksel-jpg/Magfi/commit/71522ea) 26.12.2026 · Dönem kapanışı büyük defterde ve uzun kur geçmişinde de tamamlanıyor (FR-20, FR-47, NFR-08)
-- **Testi:** [test_fr_20.py](../tests/gereksinim/test_fr_20.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi
+- **Testi:** [test_fr_20.py](../tests/gereksinim/test_fr_20.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi, [`c7446b1`](https://github.com/grkmgoksel-jpg/Magfi/commit/c7446b1) FR-20 testi: büyük defterde ve iki yıllık kur geçmişinde dönem kapanır (FR-47)
 
 ### FR-21
 
@@ -470,7 +470,7 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
 - **Commit'ler:**
   - [`f90ab07`](https://github.com/grkmgoksel-jpg/Magfi/commit/f90ab07) 18.12.2026 · Projenin ilk yüklemesi: temel şema (001-110) ve ilk ekranlar (mesajı: "Add files via upload")
   - [`7b86c9f`](https://github.com/grkmgoksel-jpg/Magfi/commit/7b86c9f) 26.12.2026 · Magfi'nin düzenlediği hatalı faturanın iptali eklendi, yerine yenisi düzenleniyor (FR-43, DR-25)
-- **Testi:** [test_fr_43.py](../tests/gereksinim/test_fr_43.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi
+- **Testi:** [test_fr_43.py](../tests/gereksinim/test_fr_43.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi, [`ae05f59`](https://github.com/grkmgoksel-jpg/Magfi/commit/ae05f59) FR-43 ve DR-25 testi: hatalı fatura iptal edilir, numarası kalır; iletilmiş fatura iptal edilemez
 
 ### FR-44
 
@@ -517,6 +517,7 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
   - [`e2f1c39`](https://github.com/grkmgoksel-jpg/Magfi/commit/e2f1c39) 20.12.2026 · FR-64: Dönem kapanışı hatırlatması ve kapanış bildirimi eklendi
   - [`1f8e313`](https://github.com/grkmgoksel-jpg/Magfi/commit/1f8e313) 26.12.2026 · Açık teklif varken doğrudan ödeme engellendi, çekim belge eşiği ve kapalı dönem kuralı düzeltildi (FR-05, FR-35, FR-47)
   - [`71522ea`](https://github.com/grkmgoksel-jpg/Magfi/commit/71522ea) 26.12.2026 · Dönem kapanışı büyük defterde ve uzun kur geçmişinde de tamamlanıyor (FR-20, FR-47, NFR-08)
+  - [`c7446b1`](https://github.com/grkmgoksel-jpg/Magfi/commit/c7446b1) 26.12.2026 · FR-20 testi: büyük defterde ve iki yıllık kur geçmişinde dönem kapanır (FR-47)
 - **Testi:** [test_fr_47.py](../tests/gereksinim/test_fr_47.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi, [`8267866`](https://github.com/grkmgoksel-jpg/Magfi/commit/8267866) Para birimi, muhasebe dönemi ve bölüm yönetimi ile zorunlu değişiklik gerekçesi eklendi, [`c4eb964`](https://github.com/grkmgoksel-jpg/Magfi/commit/c4eb964) Vergi kaydı takibi raporun S4 senaryosuna göre tamamlandı, [`683b9c9`](https://github.com/grkmgoksel-jpg/Magfi/commit/683b9c9) FR-47 testi: kapalı döneme dengeli satır eklenemez
 
 ### FR-48
@@ -764,6 +765,7 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
   - [`5084c62`](https://github.com/grkmgoksel-jpg/Magfi/commit/5084c62) 26.12.2026 · pgTAP ve pgbench testleri eklendi
   - [`d3deebe`](https://github.com/grkmgoksel-jpg/Magfi/commit/d3deebe) 26.12.2026 · NFR-03: Farklı cüzdanlardan aynı anda yapılan ödemeler artık birbirini iptal etmiyor
   - [`891f6f8`](https://github.com/grkmgoksel-jpg/Magfi/commit/891f6f8) 26.12.2026 · Aynı anda yapılan para işlemleri sıraya alındı, artık birbirini geri aldırmıyor (NFR-03, NFR-08)
+  - [`5bf616e`](https://github.com/grkmgoksel-jpg/Magfi/commit/5bf616e) 26.12.2026 · NFR-08 testi: aynı anda gelen para işlemleri ve büyük Excel raporu (NFR-03)
 - **Testi:** [test_nfr_03.py](../tests/gereksinim/test_nfr_03.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi, [`130911e`](https://github.com/grkmgoksel-jpg/Magfi/commit/130911e) NFR-03 testi: üst üste binen iki ödeme farklı cüzdanlardaysa ikisi de tamamlanır
 
 ### NFR-04
@@ -829,7 +831,7 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
   - [`3f0ad0d`](https://github.com/grkmgoksel-jpg/Magfi/commit/3f0ad0d) 26.12.2026 · Büyük Excel raporları satırlar okundukça yazılıyor (NFR-08)
   - [`71522ea`](https://github.com/grkmgoksel-jpg/Magfi/commit/71522ea) 26.12.2026 · Dönem kapanışı büyük defterde ve uzun kur geçmişinde de tamamlanıyor (FR-20, FR-47, NFR-08)
   - [`b59551e`](https://github.com/grkmgoksel-jpg/Magfi/commit/b59551e) 26.12.2026 · Mutabakat ve finans özeti saat adımı kaba olan sistemlerde de her zaman canlı hesaplanıyor (NFR-08, NFR-09)
-- **Testi:** [test_nfr_08.py](../tests/gereksinim/test_nfr_08.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi
+- **Testi:** [test_nfr_08.py](../tests/gereksinim/test_nfr_08.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi, [`5bf616e`](https://github.com/grkmgoksel-jpg/Magfi/commit/5bf616e) NFR-08 testi: aynı anda gelen para işlemleri ve büyük Excel raporu (NFR-03)
 
 ### NFR-09
 
@@ -907,7 +909,7 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
 - **Commit'ler:**
   - [`f90ab07`](https://github.com/grkmgoksel-jpg/Magfi/commit/f90ab07) 18.12.2026 · Projenin ilk yüklemesi: temel şema (001-110) ve ilk ekranlar (mesajı: "Add files via upload")
   - [`95d6005`](https://github.com/grkmgoksel-jpg/Magfi/commit/95d6005) 26.12.2026 · Bütün ülke sütunları ISO 3166-1 ülke listesine bağlandı (DR-01)
-- **Testi:** [test_dr_01.py](../tests/gereksinim/test_dr_01.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi
+- **Testi:** [test_dr_01.py](../tests/gereksinim/test_dr_01.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi, [`93787ec`](https://github.com/grkmgoksel-jpg/Magfi/commit/93787ec) DR-01 testi: uydurma ülke kodu reddedilir, ülke sütunlarındaki istisnalar kalktı
 
 ### DR-02
 
@@ -1090,7 +1092,7 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
 - **Commit'ler:**
   - [`f90ab07`](https://github.com/grkmgoksel-jpg/Magfi/commit/f90ab07) 18.12.2026 · Projenin ilk yüklemesi: temel şema (001-110) ve ilk ekranlar (mesajı: "Add files via upload")
   - [`585f203`](https://github.com/grkmgoksel-jpg/Magfi/commit/585f203) 26.12.2026 · Yükleme ve çekim durumu yönetici bağlantısıyla da kural dışı değiştirilemiyor (FR-08, DR-20)
-- **Testi:** [test_dr_20.py](../tests/gereksinim/test_dr_20.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi
+- **Testi:** [test_dr_20.py](../tests/gereksinim/test_dr_20.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi, [`384a2d2`](https://github.com/grkmgoksel-jpg/Magfi/commit/384a2d2) FR-08 ve DR-20 testi: yönetici bağlantısı da kural dışı durum değişikliği yapamaz
 
 ### DR-21
 
@@ -1140,7 +1142,7 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
   - [`f90ab07`](https://github.com/grkmgoksel-jpg/Magfi/commit/f90ab07) 18.12.2026 · Projenin ilk yüklemesi: temel şema (001-110) ve ilk ekranlar (mesajı: "Add files via upload")
   - [`7831d56`](https://github.com/grkmgoksel-jpg/Magfi/commit/7831d56) 22.12.2026 · Ters çevrilen ödemenin faturası için düzeltme belgesi (credit note) eklendi (FR-49)
   - [`7b86c9f`](https://github.com/grkmgoksel-jpg/Magfi/commit/7b86c9f) 26.12.2026 · Magfi'nin düzenlediği hatalı faturanın iptali eklendi, yerine yenisi düzenleniyor (FR-43, DR-25)
-- **Testi:** [test_dr_25.py](../tests/gereksinim/test_dr_25.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi
+- **Testi:** [test_dr_25.py](../tests/gereksinim/test_dr_25.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi, [`ae05f59`](https://github.com/grkmgoksel-jpg/Magfi/commit/ae05f59) FR-43 ve DR-25 testi: hatalı fatura iptal edilir, numarası kalır; iletilmiş fatura iptal edilemez
 
 ### DR-26
 
