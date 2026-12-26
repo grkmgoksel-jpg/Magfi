@@ -4,7 +4,9 @@ Rol tabanlı erişim (altı rol, denetçi salt okunur) ve en az yetki; hassas al
 
 Kullanım:  python tests/gereksinim/test_nfr_07.py
 """
-from ortak import IBAN, main, settings, test
+import re
+
+from ortak import IBAN, main, settings, source, test
 from app import access, auth, config  # noqa: E402
 
 
@@ -71,6 +73,26 @@ def _():
         raise AssertionError("şifresiz bağlantı kabul edildi")
     except RuntimeError as e:
         assert "DB_SSLMODE" in str(e) and "PUBLIC_URL" in str(e), e
+
+
+@test("uygulamanın çağırdığı her fonksiyon ona açıktır; veri yazanı sahibinin yetkisiyle ve sabit search_path ile çalışır")
+def _(db):
+    """Yeni migration'larda unutulmasın diye: tablo yetkisi olmayan rolde bu fonksiyonlar ekranda 42501 verirdi."""
+    rows = db.rows("SELECT proname n, prosrc s, prosecdef d, COALESCE(proconfig::text, '') c, has_function_privilege('magfi_web', oid, 'EXECUTE') x "
+                   "FROM pg_proc WHERE pronamespace = 'magfi'::regnamespace")
+    called = set(re.findall(r"\b(?:fn|sp)_[a-z0-9_]+", source("app/**/*.py")))
+    writes = re.compile(r"\b(?:INSERT\s+INTO|DELETE\s+FROM|UPDATE\s+[a-z_]+(?:\s+[a-z]+)?\s+SET)\b")
+    closed = [r["n"] for r in rows if r["n"] in called and not r["x"]]
+    weak = [r["n"] for r in rows if r["n"] in called and writes.search(r["s"]) and not r["d"]]
+    loose = [r["n"] for r in rows if r["d"] and "pg_temp" not in r["c"]]
+    assert not closed and not weak and not loose, {"EXECUTE yok": closed, "SECURITY DEFINER değil": weak, "search_path'te pg_temp yok": loose}
+
+
+@test("uygulama rolünün yazabildiği tek tablo denetim izidir (DR-15)")
+def _(db):
+    got = [r["t"] for r in db.rows("SELECT relname t FROM pg_class WHERE relnamespace = 'magfi'::regnamespace AND relkind IN ('r', 'p') "
+                                   "AND (has_any_column_privilege('magfi_web', oid, 'INSERT, UPDATE') OR has_table_privilege('magfi_web', oid, 'DELETE, TRUNCATE'))")]
+    assert got == ["audit_log"], got
 
 
 if __name__ == "__main__":
