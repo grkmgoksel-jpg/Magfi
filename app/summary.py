@@ -25,7 +25,7 @@ class Summary:
             slow = self._took > SLOW
             limit = max(max_age, SHARE * self._took) if slow else max_age
             work = self._thread if self._thread and self._thread.is_alive() else None
-            if not work and (self.value is None or time.monotonic() - self._last > limit):
+            if not work and (self.value is None or time.monotonic() - self._last >= limit):
                 work = self._thread = threading.Thread(target=self._work, daemon=True, name=f"ozet-{self.name}")
                 work.start()
         if work and (self.value is None or not slow):
