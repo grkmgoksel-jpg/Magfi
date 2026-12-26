@@ -41,5 +41,16 @@ def _(db):
     assert path[-3:] == ["CHARGEBACK", "CHARGEBACK_DISPUTE", "CHARGEBACK_WON"], path
 
 
+@test("uygulama rolü Başarısız yüklemeyi doğrudan Onaylandı yapamaz (42501); durum yalnız geçiş fonksiyonuyla değişir")
+def _(db):
+    adv = db.advertiser()
+    t = db.pending_topup(adv, 50)
+    db.run("SELECT fn_transition_state('TOPUP', %s, 'FAILED', %s, 'deneme')", t, adv)
+    with db.role():
+        db.fails("42501", "UPDATE topup SET status = 'CONFIRMED' WHERE topup_id = %s", t)
+        db.fails("MG003", "SELECT fn_transition_state('TOPUP', %s, 'CONFIRMED', %s)", t, adv)
+    assert db.val("SELECT status FROM topup WHERE topup_id = %s", t) == "FAILED"
+
+
 if __name__ == "__main__":
     main("FR-08")
