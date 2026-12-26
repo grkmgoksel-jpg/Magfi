@@ -59,5 +59,16 @@ def _(db):
     assert db.row(r, db.topup(db.advertiser(), 70, "USD")) == {"a": None, "c": None, "f": None}
 
 
+@test("çiftin alış kuru yoksa (USD → RON) ve güncel kur bulunamazsa merkez bankasının bilinen son kuru yazılır")
+def _(db):
+    db.run("UPDATE fx_rate SET review_status = 'REJECTED'")
+    db.run("UPDATE legal_entity SET registration_country_id = %s WHERE legal_entity_id = %s", db.country("RO"), db.entity)
+    db.rate("USD", "RON", 4, "BNR", age="40 days", kind="REFERENCE")
+    fx = db.rate("USD", "RON", 5, "BNR", age="20 days", kind="REFERENCE")
+    r = db.row("SELECT * FROM financial_transaction WHERE topup_id = %s", db.topup(db.advertiser(), 70, "USD"))
+    assert (r["reporting_amount"], r["reporting_currency_code"], r["reporting_fx_rate_id"]) == (350, "RON", fx), r
+    assert (r["amount_local"], r["local_currency_code"], r["fx_rate_id"]) == (350, "RON", fx), r
+
+
 if __name__ == "__main__":
     main("FR-26")
