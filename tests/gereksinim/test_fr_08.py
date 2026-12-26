@@ -52,5 +52,16 @@ def _(db):
     assert db.val("SELECT status FROM topup WHERE topup_id = %s", t) == "FAILED"
 
 
+@test("yönetici bağlantısı da tanımsız geçiş yapamaz (MG003); tanımlı doğrudan değişiklik tarihçeye yazılır")
+def _(db):
+    t = db.pending_topup(db.advertiser(), 50)
+    assert db.val("SELECT rolsuper FROM pg_roles WHERE rolname = current_user"), "sınama yönetici bağlantısı ister"
+    db.fails("MG003", "UPDATE topup SET status = 'REFUNDED_FULL' WHERE topup_id = %s", t)
+    db.run("UPDATE topup SET status = 'FAILED' WHERE topup_id = %s", t)
+    db.fails("MG003", "UPDATE topup SET status = 'CONFIRMED' WHERE topup_id = %s", t)
+    h = db.rows("SELECT from_state, to_state, reason FROM state_history WHERE entity_type = 'TOPUP' AND entity_id = %s ORDER BY state_history_id", t)[-1]
+    assert (h["from_state"], h["to_state"]) == ("PENDING", "FAILED") and "Doğrudan değişiklik" in h["reason"], h
+
+
 if __name__ == "__main__":
     main("FR-08")
