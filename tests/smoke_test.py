@@ -55,7 +55,7 @@ class Client(httpx.Client):
     """Kural, oran ve eşik formlarında gerekçe zorunludur (NFR-05); testler ayrıca yazmadıkça burada eklenir."""
 
     def post(self, url, data=None, **kw):
-        if re.search(r"/finans/kurallar/|/kurlar/(kaynak|para-birimi)|/hatalar/esik/", url):
+        if re.search(r"/finans/kurallar/|/kurlar/(kaynak|para-birimi)|/hatalar/esik/|/kimlik/esik", url):
             data = {"reason": "Duman testi", **(data or {})}
         if re.fullmatch(r"/reklamveren/kampanyalar/\d+/yayin", url) and "quote_id" not in data:   # FR-53: ekran önizlemedeki kilitli kuru gönderir
             q = re.search(r'name="quote_id" value="([^"]+)"', super().post(url.replace("/yayin", "/onizleme"), data=data).text)
@@ -289,6 +289,16 @@ r = own.post(f"/topluluk/cekim/{held}/devam")
 check("KYC: belge onaylanmadan çekime devam edilemez (MG037)", "ikametgah belgeniz onaylanmış olmalı" in flash(r), flash(r))
 kyc_limit(old_limit)
 admin = login("admin")
+# FR-35: ülkeye özel eşik genel eşiğin yerine geçer; boş tutar genel eşiğe döndürür
+turkey = re.search(r'<option value="(\d+)">Türkiye</option>', admin.get("/yonetim/kimlik").text)[1]
+r = admin.post("/yonetim/kimlik/esik", data={"jurisdiction_id": turkey, "amount": "777", "currency": "TRY", "window_days": "30"})
+check("KYC: ülkeye özel eşik kaydedilir, topluluk sahibi yeni eşiği görür (FR-35)", "KYC eşiği kaydedildi" in flash(r)
+      and 'class="kyc-threshold"' in admin.get("/yonetim/kimlik").text and "777,00" in own.get("/topluluk/cekim").text, flash(r))
+r = admin.post("/yonetim/kimlik/esik", data={"jurisdiction_id": turkey, "amount": "-5"})
+check("KYC: sıfır ya da eksi eşik reddedilir", "sıfırdan büyük" in flash(r), flash(r))
+r = admin.post("/yonetim/kimlik/esik", data={"jurisdiction_id": turkey, "amount": ""})
+check("KYC: ülke eşiği kaldırılınca genel eşik geçerli olur", "KYC eşiği kaydedildi" in flash(r) and 'class="kyc-threshold"' not in admin.get("/yonetim/kimlik").text, flash(r))
+check("KYC: eşiği topluluk sahibi değiştiremez (403)", own.post("/yonetim/kimlik/esik", data={"jurisdiction_id": turkey, "amount": "1"}).status_code == 403)
 me = re.search(r'text-truncate" dir="auto">([^<]+)</div>', own.get("/topluluk").text)[1]
 
 
@@ -797,10 +807,12 @@ check("fraud: test ödeme sayfası kartın ülkesini sorar",
       'name="card_country"' in adv.get(re.sub(r"^https?://[^/]+", "", adv.post("/reklamveren/bakiye-yukle", data={
           "wallet_id": adv_usd, "amount": "10", "method": "CARD", "idem": uuid.uuid4().hex}).headers["location"])).text)
 card_attempt("10", "TR")
-r = card_attempt("10", "US")
+card_attempt("10", "US")
+card_attempt("10", "FR")
+r = card_attempt("10", "GB")
 row = open_case()
-check("fraud: aynı IP'den TR ve US kartı → vaka açılır, ödeme Beklemede tutulur (FR-38)",
-      "güvenlik incelemesine alındı" in flash(r) and "TR" in row and "US" in row and "yükleme beklemede" in row, (flash(r), row[:400]))
+check("fraud: aynı IP'den dört ülkenin kartı → vaka açılır, ödeme Beklemede tutulur (FR-38, S17)",
+      "güvenlik incelemesine alındı" in flash(r) and all(x in row for x in ("TR", "US", "FR", "GB")) and "yükleme beklemede" in row, (flash(r), row[:400]))
 held_before = usd_balance()
 check("fraud: beklemedeki ödeme listede 'Beklemede', bakiyeye yansımaz",
       "Beklemede" in adv.get("/reklamveren/bakiye-yukle").text.split('id="odemeler"')[1], held_before)
@@ -817,7 +829,7 @@ card_attempt("10", "DE")
 row = open_case()
 case2 = re.search(r"/yonetim/supheli/(\d+)/karar", row)
 check("fraud: kapanan vakadan sonra yeni ülke kartı yeni vaka açar", case2 and case2[1] != case_id and "DE" in row, row[:300])
-r = admin.post(f"/yonetim/supheli/{case2[1]}/karar", data={"action": "REPORT", "note": "Üç ülke kartı bir saatte"})
+r = admin.post(f"/yonetim/supheli/{case2[1]}/karar", data={"action": "REPORT", "note": "Beş ülke kartı on dakikada"})
 check("fraud: vaka şüpheli işlem bildirimi (STR) kuyruğuna alınır", "kuyruğa alındı" in flash(r) and "Bildirildi" in admin.get("/yonetim/supheli").text, flash(r))
 r = admin.post(f"/yonetim/supheli/{case2[1]}/karar", data={"action": "REVIEW"})
 check("fraud: bildirilen vaka yeniden açılamaz (MG040)", "bildirilmiş" in flash(r), flash(r))
@@ -1275,6 +1287,24 @@ check("yükümlülük: reklamveren ve denetçi tanımlayamaz (403)",
 r = fin.post("/finans/kurallar/yukumluluk", data={**duty, "einvoice_format": "NFS-E"})
 check("yükümlülük: Brezilya için NFS-e tanımlanır (FR-33)", "Yükümlülük kaydedildi" in flash(r)
       and re.search(r'<tr class="obligation-row"><td>Brezilya(?:(?!</tr>).)*NFS-E', fin.get("/finans/kurallar").text, re.S), flash(r))
+
+# FR-32: kayıt tetikleyicisi, uyarı oranı ve kuralın başlangıcı ekrandan girilir
+brazil = re.search(r'<option value="(\d+)">Brezilya</option>', fin.get("/finans/kurallar").text.split('action="/finans/kurallar/kayit-kurali"')[1])[1]
+trigger = {"obligation_id": brazil, "trigger": "THRESHOLD", "threshold": "", "currency": "BRL", "warn_percent": "80", "deadline": "1", "deadline_unit": "months",
+           "basis": "TRIGGER_DATE"}
+r = fin.post("/finans/kurallar/kayit-kurali", data=trigger)
+check("kayıt kuralı: tutarsız eşik reddedilir (MG090)", "Kayıt kuralı geçersiz" in flash(r), flash(r))
+r = fin.post("/finans/kurallar/kayit-kurali", data={**trigger, "threshold": "100000"})
+check("kayıt kuralı: eşik, süre ve uyarı oranı kaydedilir (FR-32)", "Kayıt kuralı kaydedildi" in flash(r)
+      and appdb.one("SELECT registration_warn_ratio = 0.8 AND registration_deadline = INTERVAL '1 month' AS ok FROM entity_jurisdiction_obligation WHERE obligation_id = %s", (brazil,))["ok"], flash(r))
+check("kayıt kuralı: yurt dışı sağlayıcı ülkeleri listede", "ilk bireysel ödeme" in fin.get("/finans/kurallar").text or "Kayıtlı" in fin.get("/finans/kurallar").text)
+periods = {"jurisdiction_id": next(k for k, v in countries.items() if v == "Romanya"), "tax_id_days": "45", "certificate_days": "20"}
+r = fin.post("/finans/kurallar/sureler", data=periods)
+check("ülke süreleri: doğrulama ve stopaj belgesi süresi kaydedilir (FR-29, FR-50)", "Süreler kaydedildi" in flash(r)
+      and re.search(r'<tr class="country-period"><td>Romanya</td><td[^>]*>45</td><td[^>]*>20</td>', fin.get("/finans/kurallar").text), flash(r))
+fin.post("/finans/kurallar/sureler", data={**periods, "tax_id_days": "30", "certificate_days": "26"})
+check("kayıt kuralı ve süreler: reklamveren ve denetçi giremez (403)",
+      [c.post(p, data=d).status_code for c in (adv, aud) for p, d in (("/finans/kurallar/kayit-kurali", trigger), ("/finans/kurallar/sureler", periods))] == [403] * 4)
 
 beyan = {"bicim": "TR-MUHTASAR", "kisilik": ent, "ay": this_month}
 r = fin.post("/finans/e-belge/beyan", data=beyan)

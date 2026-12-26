@@ -238,12 +238,12 @@ def rules(request: Request):
                                 o.einvoice_format, o.filing_method, o.interest_policy, o.tax_regime, o.valid_period,
                                 (SELECT le.legal_name FROM legal_entity le WHERE le.legal_entity_id = o.legal_entity_id) AS entity, o.is_withholding_agent, j.name, j.iso_country_code,
                                 o.registration_trigger, o.registration_status, o.registered_on, o.registration_due_on,
-                                o.registration_threshold, COALESCE(o.threshold_currency, j.reporting_currency) AS threshold_currency,
+                                o.registration_threshold, COALESCE(o.threshold_currency, j.reporting_currency) AS threshold_currency, o.registration_warn_ratio,
                                 (SELECT string_agg(DISTINCT t.tax_type, ',') FROM tax_rule t
                                   WHERE t.jurisdiction_id=o.jurisdiction_id AND t.valid_period @> current_date) AS tax_types
                            FROM entity_jurisdiction_obligation o JOIN jurisdiction j USING (jurisdiction_id)
                           WHERE o.valid_period @> current_date ORDER BY j.jurisdiction_id""")
-    rounding = db.query("SELECT jurisdiction_id, name, rounding_mode FROM jurisdiction WHERE level = 'COUNTRY' AND is_active ORDER BY name")
+    rounding = db.query("SELECT jurisdiction_id, name, rounding_mode, tax_id_valid_days, wht_certificate_days FROM jurisdiction WHERE level = 'COUNTRY' AND is_active ORDER BY name")
     group_revenue = db.query("SELECT * FROM group_revenue ORDER BY fiscal_year DESC LIMIT 5")
     quote_seconds = db.one("SELECT valid_seconds FROM fx_quote_policy")["valid_seconds"]
     return render(request, "fin/rules.html", group_revenue=group_revenue, this_year=dt.date.today().year, quote_seconds=quote_seconds, rounding=rounding, formats=formats, tax=tax, comm=comm, spread=spread, hold_rules=holds, limits=limits, countries=countries,
@@ -294,6 +294,30 @@ def record_registration(request: Request, oid: int, registered_on: dt.date = For
     return redirect("/finans/kurallar", "success", f"Vergi kaydı girildi; {n} ödeme için düzeltme vergi satırı yazıldı.")
 
 
+@router.post("/kurallar/kayit-kurali")
+def set_registration_rule(request: Request, obligation_id: int = Form(...), trigger: str = Form(...), threshold: str = Form(""),
+                          currency: str = Form("USD"), warn_percent: Decimal = Form(Decimal(100)), deadline: int = Form(1),
+                          deadline_unit: str = Form("months"), basis: str = Form("REGISTRATION_DATE"), reason: str = Form("")):
+    """FR-32: yabancı sağlayıcının kayıt tetikleyicisi, süresi, uyarı oranı ve kuralın başlangıcı."""
+    u = require_page(request, "/finans/kurallar", write=True)
+    db.run("registration_rule_set", lambda cur: cur.execute(
+        "SELECT fn_registration_rule_set(%s::bigint, %s::text, %s::numeric, %s::text, %s::numeric, "
+        "make_interval(months => %s::int, days => %s::int), %s::text, %s::bigint)",
+        (obligation_id, trigger, parse_amount(threshold) if threshold.strip() else None, currency, warn_percent / 100,
+         *((0, deadline) if deadline_unit == "days" else (deadline, 0)), basis, u["id"])), u["id"], reason=reason)
+    return redirect("/finans/kurallar#registration", "success", "Kayıt kuralı kaydedildi; yalnız sonraki ödemeleri etkiler.")
+
+
+@router.post("/kurallar/sureler")
+def set_country_periods(request: Request, jurisdiction_id: int = Form(...), tax_id_days: int = Form(...), certificate_days: int = Form(...),
+                        reason: str = Form("")):
+    """FR-29, FR-50: vergi numarası doğrulamasının geçerlilik süresi ve stopaj belgesinin beklendiği süre."""
+    u = require_page(request, "/finans/kurallar", write=True)
+    db.run("country_period_set", lambda cur: cur.execute("SELECT fn_country_period_set(%s::bigint, %s::int, %s::int, %s::bigint)",
+           (jurisdiction_id, tax_id_days, certificate_days, u["id"])), u["id"], reason=reason)
+    return redirect("/finans/kurallar#country-periods", "success", "Süreler kaydedildi; yalnız sonraki kayıtları etkiler.")
+
+
 @router.post("/kurallar/vergi")
 def add_tax_rule(request: Request, rule_code: str = Form(...), jurisdiction_id: int = Form(...), tax_type: str = Form(...),
                  tax_class: str = Form(...), customer_status: str = Form("ANY"), rate: Decimal = Form(...),
@@ -301,7 +325,8 @@ def add_tax_rule(request: Request, rule_code: str = Form(...), jurisdiction_id: 
                  rounding_level: str = Form("LINE"), place_of_supply_basis: str = Form(""),
                  borne_by_payer: bool = Form(False), base_method: str = Form("NET"), threshold_amount: str = Form(""),
                  tax_point_basis: str = Form("PAYMENT"), entity_tax_regime: str = Form(""), global_threshold: str = Form(""),
-                 global_currency: str = Form("EUR"), reason: str = Form("")):
+                 global_currency: str = Form("EUR"), recipient_residency: str = Form(""), requires_registration: str = Form(""),
+                 reason: str = Form("")):
     u = require_page(request, "/finans/kurallar", write=True)
     threshold, world, profit = None, None, base_method == "PERIOD_PROFIT"
     if global_threshold.strip():   # FR-25: dünya geneli hasılat eşiği (ör. DHV için 750 milyon avro)
@@ -332,6 +357,8 @@ def add_tax_rule(request: Request, rule_code: str = Form(...), jurisdiction_id: 
         return redirect("/finans/kurallar", "warning", "Gömülü vergi ve ISS'li matrah yalnız reklamveren faturasında kullanılır: hizmetin yerini reklamverenin ülkesi seçin.")
     if sale and kind == "WHT" and (borne_by_payer or tax_class != "LINE"):
         return redirect("/finans/kurallar", "warning", "Reklamveren faturasında stopajı müşteri keser; Magfi üstlenemez, sınıfı LINE olmalıdır.")
+    if recipient_residency not in ("", "ANY") and (kind != "WHT" or sale):
+        return redirect("/finans/kurallar", "warning", "Mukimlik koşulu yalnız topluluk sahibinden kesilen stopajda (WHT) kullanılır.")
     if borne_by_payer and kind != "WHT":   # FR-27
         return redirect("/finans/kurallar", "warning", "Yalnız stopaj (WHT) üstlenilebilir.")
 
@@ -340,7 +367,9 @@ def add_tax_rule(request: Request, rule_code: str = Form(...), jurisdiction_id: 
               "rounding_level": rounding_level, "place_of_supply_basis": place_of_supply_basis, "borne_by_payer": borne_by_payer,
               "base_method": "PERIOD_REVENUE" if tax_class == "PERIODIC" and not profit else base_method, "threshold_amount": threshold,
               "global_threshold_amount": world, "global_threshold_currency": global_currency.strip().upper()[:3] if world is not None else None,
-              "tax_point_basis": tax_point_basis, "entity_tax_regime": entity_tax_regime.strip().upper() or "ANY"}
+              "tax_point_basis": tax_point_basis, "entity_tax_regime": entity_tax_regime.strip().upper() or "ANY",
+              # boş: önceki sürümden alınır (fn_tax_rule_add)
+              "recipient_residency": recipient_residency or None, "requires_registration": {"1": True, "0": False}.get(requires_registration)}
 
     def work(cur):
         return cur.execute("SELECT fn_tax_rule_add(%s::text, %s::jsonb, %s::date, %s::date, %s::bigint) AS v",
