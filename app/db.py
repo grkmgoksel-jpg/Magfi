@@ -30,6 +30,11 @@ WARM_TABLES = {"financial_transaction": "campaign_id", "ledger_line": "account_i
 PREPARE_THRESHOLD = 0
 PREPARED_MAX = 300      # bağlantı başına hazır tutulan sorgu sayısı; uygulamadaki farklı sorgular bunun altında
 PLAN_CACHE_MODE = "force_generic_plan"
+# Yazma işlemleri (SERIALIZABLE) tabloyu baştan sona taramaz. Tam tarama bütün tabloya okuma kilidi koyar: küçük tabloda
+# (istatistik güncellenince planlayıcı bunu seçer) farklı cüzdanlardaki iki eşzamanlı harcama bile çakışır (40001). İndeksle
+# yalnız ilgili satır kilitlenir. Kısa işlemde JIT derlemesi de kapalıdır. Ekran ve raporlar etkilenmez.
+# Ölçüm: tests/test_pgbench.py (NFR-03, NFR-08).
+WRITE_SETTINGS = {"enable_seqscan": "off", "jit": "off"}
 
 
 def _configure(conn):
@@ -64,13 +69,17 @@ class AppError(Exception):
         return f"{self.message}" + (f" (Hata ref: #{self.ref})" if self.ref else "")
 
 
-def _set_session(cur, actor, reason=None):
+def _set_session(cur, actor, reason=None, serializable=False):
     """İşlemi yapan kullanıcıyı yalnız bu transaction için yazar (denetim izi). Kullanıcısız okumalarda sorgu atılmaz:
-    transaction'a özel ayar bittiğinde kendiliğinden boşalır, denetim tetikleyicisi boş değeri NULL sayar."""
+    transaction'a özel ayar bittiğinde kendiliğinden boşalır, denetim tetikleyicisi boş değeri NULL sayar.
+    Bütün ayarlar tek sorguda gider."""
+    values = dict(WRITE_SETTINGS) if serializable else {}
     if actor:
-        cur.execute("SELECT set_config('magfi.actor_id', %s, true)", (str(actor),))
+        values["magfi.actor_id"] = str(actor)
     if reason and reason.strip():   # NFR-05: kural ve oran değişikliğinin gerekçesi
-        cur.execute("SELECT set_config('magfi.reason', %s, true)", (reason.strip()[:500],))
+        values["magfi.reason"] = reason.strip()[:500]
+    if values:
+        cur.execute("SELECT " + ", ".join(f"set_config('{name}', %s, true)" for name in values), tuple(values.values()))
 
 
 @contextmanager
@@ -82,7 +91,7 @@ def tx(actor=None, serializable=False, reason=None):
         try:
             with conn.transaction():
                 cur = conn.cursor()
-                _set_session(cur, actor, reason)
+                _set_session(cur, actor, reason, serializable)
                 yield cur
         finally:
             conn.isolation_level = None

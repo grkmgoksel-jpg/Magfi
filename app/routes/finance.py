@@ -966,7 +966,8 @@ REPORT_MV = {"vergi": "mv_tax_totals_monthly", "komisyon": "mv_commission_by_seg
 @router.post("/raporlar/yenile")
 def reports_refresh(request: Request, r: str = Form("vergi")):
     u = require_page(request, "/finans/raporlar", write=True)
-    db.run("report_refresh", lambda cur: cur.execute("SELECT fn_refresh_report_views(%s)", (u["id"],)), u["id"])
+    # Saatlik iş gibi SERIALIZABLE değildir: bütün defteri okur, okuma kilidi o sıradaki ödemeleri çakıştırırdı (NFR-03)
+    db.run("report_refresh", lambda cur: cur.execute("SELECT fn_refresh_report_views(%s)", (u["id"],)), u["id"], serializable=False)
     return redirect(f"/finans/raporlar?r={r if r in REPORTS else 'vergi'}", "success", "Rapor verileri güncellendi.")
 
 
