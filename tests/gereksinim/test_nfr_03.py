@@ -1,16 +1,17 @@
 """NFR-03 [M] ACID ve eşzamanlılık
 
 Bakiye etkileyen işlem tek transaction'dadır; aynı cüzdana eşzamanlı işlemlerde çifte harcama olmaz, kullanılabilir bakiye eksiye düşmez.
-Farklı cüzdanlardan aynı anda yapılan ödemeler birbirini iptal etmez.
+Farklı cüzdanlardan aynı anda yapılan ödemeler birbirini iptal etmez. Para işlemleri ve dönem kapanışı sunucu süreçleri arasında da sıraya girer.
 
 Kullanım:  python tests/gereksinim/test_nfr_03.py
 """
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 from ortak import app_copy, IBAN, key, main, test
 
 
-@test("aynı anda 8 kez çekim: en çok üçü geçer, aynı anahtar bir kez işlenir; farklı cüzdanların ödemeleri birbirini iptal etmez")
+@test("aynı anda 8 kez çekim: en çok üçü geçer, aynı anahtar bir kez işlenir; farklı cüzdanların ödemeleri birbirini iptal etmez; ödeme ve dönem kapanışı sırasını bekler")
 def _():
     with app_copy() as (db, appdb):
         o = db.owner()
@@ -49,6 +50,22 @@ def _():
                 fund(first, i)
                 fund(second, i + 1)
         assert [db.balance(adv)[0] for _, adv in pay] == [95] * 4
+
+        # Dönem kapanışı bütün defteri okur; sırada olmasaydı o sırada tamamlanan ödeme onu geri aldırırdı (app/db.py QUEUED).
+        # Başka bir sunucu süreci sırayı tutarken ikisi de bekler, bırakınca tamamlanır.
+        p = db.period("2031-01-01", "2031-02-01")
+        db.conn.commit()
+        db.run("SELECT pg_advisory_lock(%s)", appdb.QUEUE_LOCK)
+        with ThreadPoolExecutor(2) as pool:
+            jobs = [pool.submit(appdb.run, "period_close", lambda cur: cur.execute("SELECT fn_close_period(%s, %s)", (p, db.finance)), db.finance),
+                    pool.submit(appdb.run, "campaign_fund", lambda cur: fund(cur, 0), pay[0][1])]
+            time.sleep(1)
+            early = [j.done() for j in jobs]
+            db.run("SELECT pg_advisory_unlock(%s)", appdb.QUEUE_LOCK)
+            for j in jobs:
+                j.result(30)
+        assert early == [False, False], f"sırasını beklemedi (dönem kapanışı, ödeme): {early}"
+        assert db.balance(pay[0][1])[0] == 90 and db.val("SELECT status FROM accounting_period WHERE accounting_period_id = %s", p) == "CLOSED"
         db.reconciled()
 
 
