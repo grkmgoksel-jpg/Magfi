@@ -285,11 +285,12 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
 
 **Çift para biriminde tutar**
 
-- **Kod:** [040_core_ledger.sql](../db/migrations/040_core_ledger.sql), [635_reporting_amounts.sql](../db/migrations/635_reporting_amounts.sql), [715_reporting_amount_source.sql](../db/migrations/715_reporting_amount_source.sql)
+- **Kod:** [040_core_ledger.sql](../db/migrations/040_core_ledger.sql), [635_reporting_amounts.sql](../db/migrations/635_reporting_amounts.sql), [715_reporting_amount_source.sql](../db/migrations/715_reporting_amount_source.sql), [735_reporting_reference_rate.sql](../db/migrations/735_reporting_reference_rate.sql)
 - **Commit'ler:**
   - [`f90ab07`](https://github.com/grkmgoksel-jpg/Magfi/commit/f90ab07) 18.12.2026 · Projenin ilk yüklemesi: temel şema (001-110) ve ilk ekranlar (mesajı: "Add files via upload")
   - [`b55369a`](https://github.com/grkmgoksel-jpg/Magfi/commit/b55369a) 26.12.2026 · Beyan para birimindeki tutar, yevmiye kaynağı ve topluluk para birimi seçimi eklendi (FR-03, FR-26, NFR-01)
-- **Testi:** [test_fr_26.py](../tests/gereksinim/test_fr_26.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi, [`d18080e`](https://github.com/grkmgoksel-jpg/Magfi/commit/d18080e) Vergide beyan para birimi, defterde yerel karşılık ve dünya geneli hasılat eşiği eklendi, [`c4eb964`](https://github.com/grkmgoksel-jpg/Magfi/commit/c4eb964) Vergi kaydı takibi raporun S4 senaryosuna göre tamamlandı, [`ab9bfb6`](https://github.com/grkmgoksel-jpg/Magfi/commit/ab9bfb6) FR-26 testi: her işlemin beyan para birimindeki tutarı ve kuru
+  - [`848fc5f`](https://github.com/grkmgoksel-jpg/Magfi/commit/848fc5f) 26.12.2026 · FR-26: Beyan tutarı, alış kuru yayımlanmayan para çiftlerinde de yazılıyor
+- **Testi:** [test_fr_26.py](../tests/gereksinim/test_fr_26.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi, [`d18080e`](https://github.com/grkmgoksel-jpg/Magfi/commit/d18080e) Vergide beyan para birimi, defterde yerel karşılık ve dünya geneli hasılat eşiği eklendi, [`c4eb964`](https://github.com/grkmgoksel-jpg/Magfi/commit/c4eb964) Vergi kaydı takibi raporun S4 senaryosuna göre tamamlandı, [`ab9bfb6`](https://github.com/grkmgoksel-jpg/Magfi/commit/ab9bfb6) FR-26 testi: her işlemin beyan para birimindeki tutarı ve kuru, [`0eb8148`](https://github.com/grkmgoksel-jpg/Magfi/commit/0eb8148) FR-26 testi: güncel kur yoksa merkez bankasının bilinen son kuru yazılır
 
 ### FR-27
 

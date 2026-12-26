@@ -523,9 +523,9 @@ yüklenir; her adımda kritik işlemler (transaction içinde, geri alınarak) 30
 
 | Defter satırı | Bakiye yükleme p95 | Harcama p95 | Çekim talebi p95 | En yavaş rapor ekranı | Tam rapor (arka plan) |
 |---|---|---|---|---|---|
-| 100 bin | 40 ms | 48 ms | 20 ms | 35 ms | 0,1 sn |
-| 1 milyon (10 kat) | 18 ms | 25 ms | 14 ms | 232 ms (DHV) | 1,2 sn (Tüm işlemler) |
-| 50 milyon (doğrusal tahmin) | — | — | — | ≈ 7–12 sn (hedef 30 sn) | ≈ 1 dk, sayfayı tutmaz |
+| 100 bin | 37 ms | 71 ms | 22 ms | 80 ms | 0,1 sn |
+| 1 milyon (10 kat) | 21 ms | 45 ms | 15 ms | 212 ms (Tüm işlemler) | 1,2 sn (Tüm işlemler) |
+| 50 milyon (ölçülmedi, doğrusal tahmin) | — | — | — | ≈ 11 sn (hedef 30 sn) | ≈ 1 dk, sayfayı tutmaz |
 
 Kritik işlemler hacimle büyümez: hesap ve tarih indeksleri ile aylık bölümler yalnız ilgili satırlara bakar. Ölçüm
 iki şeyi düzeltti: yevmiye kaydını kaynak işlemden bulan aramalar (ters kayıt, şüpheli işlem kontrolü) tüm yevmiyeyi
@@ -742,6 +742,7 @@ docs/commit-haritasi.md  gereksinim → dosya, commit ve test eşlemesi
 720 en az yetki: uygulama rolü tablolara yazamaz, yalnız çağırdığı fonksiyonları çalıştırır (FR-08, NFR-04, NFR-07)
 725 işlem sonunda çalışan tetikleyiciler sahibinin yetkisiyle çalışır (PostgreSQL 16 ve 17 için gerekli; NFR-07)
 730 kur araması hızlandırıldı, seçilen kur değişmedi (FR-16, NFR-08)
+735 beyan tutarı, alış kuru yayımlanmayan para çiftlerinde de yazılır (USD → RON, KZT, BRL, MXN; FR-26)
 ```
 
 </details>
