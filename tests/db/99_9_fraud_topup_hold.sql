@@ -17,6 +17,7 @@ DO $$ DECLARE k TEXT := encode(gen_random_bytes(5), 'hex'); v_adv BIGINT; v_w BI
   a := fn_topup_create('T', 'a' || k, v_w, 40, 'CARD', v_adv);
   b := fn_topup_create('T', 'b' || k, v_w, 60, 'CARD', v_adv);
 
+  UPDATE fraud_rule SET window_minutes = 60, min_countries = 2 WHERE rule_code = 'IP_MULTI_COUNTRY_CARD';   -- eşik parametredir; varsayılan (S17) test_fr_38'de
   -- (a) tek ülke kartı bekletmez; ikinci ülke kartı vaka açar ve sonuçlanmamış yüklemeleri Beklemede'ye alır
   PERFORM fn_card_attempt(a, 'TR', '192.0.2.44', v_adv);
   ASSERT (SELECT status FROM topup WHERE topup_id = a) = 'PENDING', 'tek ülke: bekletme yok';

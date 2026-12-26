@@ -11,6 +11,7 @@ DO $$ DECLARE v_case BIGINT; v_n INT; BEGIN
   INSERT INTO contact_point (crm_account_id, channel, address_enc, address_hash, is_verified, verified_at)
   VALUES (1, 'EMAIL', pgp_sym_encrypt('admin@test', fn_data_key()), repeat('c', 64), TRUE, now());
 
+  UPDATE fraud_rule SET window_minutes = 60, min_countries = 2 WHERE rule_code = 'IP_MULTI_COUNTRY_CARD';   -- eşik parametredir; varsayılan (S17) test_fr_38'de
   BEGIN
     PERFORM fn_card_attempt(1, 'TR', '203.0.113.7', 4);
     RAISE EXCEPTION 'beklenen MG018 gelmedi';

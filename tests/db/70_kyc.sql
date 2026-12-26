@@ -1,5 +1,5 @@
 -- FR-35 çekimde KYC eşiği (migration 280). 00_fixture.sql sonrası çalışır; her şey geri alınır.
--- Topluluk sahibi 4'ün USD cüzdanı (2): eşik son 30 günde 1.500 USD.
+-- Topluluk sahibi 4'ün USD cüzdanı (2): eşik son 30 günde 1.000 USD (S6).
 SET search_path = magfi, public;
 SET magfi.audit_key = 'dev-only-audit-key';
 SET magfi.data_key = 'dev-only-data-key';
@@ -8,7 +8,7 @@ SET magfi.data_key = 'dev-only-data-key';
 BEGIN;
 DO $$ DECLARE v_doc BIGINT; v_iban TEXT := 'TR330006100519786457841326'; v_room NUMERIC; v_wd BIGINT; BEGIN
   -- Önceki testlerden kalan çekimler varsa eşikten düşülür
-  SELECT 1500 - COALESCE(sum(amount), 0) INTO v_room FROM withdrawal
+  SELECT 1000 - COALESCE(sum(amount), 0) INTO v_room FROM withdrawal
    WHERE wallet_id = 2 AND status NOT IN ('CANCELLED','FAILED') AND created_at > now() - interval '30 days';
   ASSERT NOT fn_kyc_required(2, v_room), 'eşiğe kadar belge istenmemeli';
   ASSERT fn_kyc_required(2, v_room + 0.01), 'eşik aşılınca belge istenmeli';
@@ -16,15 +16,15 @@ DO $$ DECLARE v_doc BIGINT; v_iban TEXT := 'TR330006100519786457841326'; v_room 
   INSERT INTO withdrawal (wallet_id, amount, currency_code, target_currency, bank_account_enc, bank_account_hash, is_new_bank_account, status, idempotency_key_id, created_at)
   SELECT 2, x.amount, 'USD', 'USD', '\x00', repeat('b', 64), FALSE, x.status,
          (SELECT i.key_id FROM fn_idem_begin('T', 'kyc-' || x.n, 'x') i), now() - x.age
-    FROM (VALUES (1, 1000, 'COMPLETED', interval '3 days'), (2, 5000, 'CANCELLED', interval '2 days'),
+    FROM (VALUES (1, 500, 'COMPLETED', interval '3 days'), (2, 5000, 'CANCELLED', interval '2 days'),
                  (3, 9000, 'COMPLETED', interval '40 days')) AS x(n, amount, status, age);
-  ASSERT NOT fn_kyc_required(2, v_room - 1000) AND fn_kyc_required(2, v_room - 1000 + 0.01), '30 günlük toplam: 1000 + talep';
+  ASSERT NOT fn_kyc_required(2, v_room - 500) AND fn_kyc_required(2, v_room - 500 + 0.01), '30 günlük toplam: 500 + talep';
   RAISE NOTICE 'PASS 280-a eşik son 30 günün çekimleriyle hesaplanır (iptal ve eski çekim sayılmaz)';
 
   UPDATE wallet SET available_balance = v_room WHERE wallet_id = 2;
-  v_wd := fn_withdrawal_request('T', 'w1', 2, v_room - 999, v_iban, 4);
+  v_wd := fn_withdrawal_request('T', 'w1', 2, v_room - 499, v_iban, 4);
   ASSERT (SELECT status FROM withdrawal WHERE withdrawal_id = v_wd) = 'PENDING_APPROVAL' AND fn_withdrawal_block(v_wd) = 'KYC', 'KYC beklemeli';
-  ASSERT (SELECT available_balance FROM wallet WHERE wallet_id = 2) = 999, 'tutar bloke edilmeli';
+  ASSERT (SELECT available_balance FROM wallet WHERE wallet_id = 2) = 499, 'tutar bloke edilmeli';
   UPDATE withdrawal SET two_factor_verified_at = now() WHERE withdrawal_id = v_wd;
   BEGIN
     PERFORM fn_withdrawal_process(v_wd, 4);

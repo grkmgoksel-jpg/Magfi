@@ -51,6 +51,26 @@ def _(db):
     assert got == {"KZ-WHT": 0.20, "SA-WHT": 0.05}, got
 
 
+@test("stopaj oranı ödeme türüne bağlıdır: SA gayrimaddi hak %15, yönetim ücreti %20; reklam ödemesinin vergisini değiştirmez")
+def _(db):
+    got = {(r["rule_code"], r["service_type"]): float(r["rate"]) for r in db.rows("SELECT rule_code, service_type, rate FROM tax_rule WHERE rule_code LIKE '%%-WHT-%%'", )}
+    assert got == {("SA-WHT-ROYALTY", "ROYALTY"): 0.15, ("SA-WHT-MANAGEMENT", "MANAGEMENT_FEE"): 0.20, ("KZ-WHT-ROYALTY", "ROYALTY"): 0.15}, got
+    db.obligation("SA", is_withholding_agent=True)
+    t = db.pay(db.campaign(db.advertiser(), 1000, "SAR"), db.community(db.owner("SA"), "SAR", "SA"), 1000)
+    assert [float(r["rate"]) for r in db.rows("SELECT rate FROM tax_line WHERE transaction_id = %s AND tax_type = 'WHT'", t)] == [0.05]
+
+
+@test("kuralın yeni sürümü hizmet türünü korur: gayrimaddi hak kuralı reklam kuralına dönüşmez")
+def _(db):
+    today = db.val("SELECT fn_jurisdiction_today(%s)", db.country("SA"))
+    db.run("SELECT fn_tax_rule_end((SELECT tax_rule_id FROM tax_rule WHERE rule_code = 'SA-WHT-ROYALTY'), %s + 1, %s)", today, db.finance)
+    db.run("""SELECT fn_tax_rule_add('SA-WHT-ROYALTY', jsonb_build_object('jurisdiction_id', %s::bigint, 'tax_type', 'WHT', 'tax_class', 'LINE', 'customer_status', 'ANY',
+              'rate', 0.10, 'liable_party', 'MAGFI', 'reason_code', 'STANDARD', 'rounding_level', 'LINE', 'place_of_supply_basis', 'COMMUNITY_COUNTRY',
+              'borne_by_payer', FALSE, 'base_method', 'NET', 'tax_point_basis', 'PAYMENT', 'entity_tax_regime', 'ANY'), %s + 1, NULL, %s)""",
+           db.country("SA"), today, db.finance)
+    assert db.val("SELECT service_type FROM tax_rule WHERE rule_code = 'SA-WHT-ROYALTY' AND version = 2") == "ROYALTY"
+
+
 @test("Türkiye: tam mükellef kurum %0, dar mükellef kurum ve gerçek kişi %15 (KVK m.30)")
 def _(db):
     db.obligation("TR", is_withholding_agent=True)

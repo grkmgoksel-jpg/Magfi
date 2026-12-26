@@ -67,5 +67,30 @@ def _(db):
     assert db.val("SELECT held_balance FROM wallet WHERE wallet_id = %s", db.wallet(o)) == 0
 
 
+@test("eşik ülke bazında tanımlanır: ülkenin eşiği genel eşikten önce gelir, kaldırılınca genel eşiğe dönülür")
+def _(db):
+    ro, tr = db.owner("RO"), db.owner("TR")
+    need = lambda o, x: db.val("SELECT fn_kyc_required(%s, %s)", db.wallet(o), x)  # noqa: E731
+    db.run("UPDATE crm_account SET kyc_status = 'NONE' WHERE crm_account_id IN (%s, %s)", ro, tr)
+    sql = "SELECT fn_kyc_country_threshold_set(%s, 'USD', %s, 30, %s)"
+    db.run(sql, db.country("RO"), 300, db.staff("COMPLIANCE"))
+    assert need(ro, 301) and not need(ro, 300) and not need(tr, 1000), "ülke eşiği"
+    db.fails("42501", sql, db.country("RO"), 9000, ro)
+    db.run(sql, db.country("RO"), None, db.admin)
+    assert not need(ro, 1000) and need(ro, 1000.01), "genel eşik 1.000 USD (S6)"
+
+
+@test("S6: 1.000 USD eşiği altında belge istenmez, 300 USD'ye inince 390,76 USD çekim bekler; eşik cüzdanın parasına çevrilir")
+def _(db):
+    o = setup(db)
+    sql = "SELECT fn_kyc_country_threshold_set(%s, %s, %s, 30, %s)"
+    db.run(sql, db.country("TR"), "USD", 1000, db.admin)
+    assert not db.val("SELECT fn_kyc_required(%s, 390.76)", db.wallet(o))
+    db.run(sql, db.country("TR"), "USD", 300, db.admin)
+    assert db.val("SELECT status FROM withdrawal WHERE withdrawal_id = %s", db.withdraw(o, 390.76)) == "PENDING_APPROVAL"
+    db.rate("USD", "TRY", 40)
+    assert db.val("SELECT amount FROM fn_kyc_threshold(%s)", db.wallet(o, "TRY")) == 12000
+
+
 if __name__ == "__main__":
     main("FR-35")
