@@ -738,6 +738,8 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 710 açık teklif varken doğrudan ödeme engeli, KYC eşiği hesabın bütün cüzdanlarına, kapalı dönemdeki kayda satır eklenemez (FR-05, FR-35, FR-47)
 715 topluluğun para birimi seçimi, her işlemin beyan para birimindeki tutarı, yevmiye kaydının kaynağı (FR-03, FR-26, NFR-01, DR-11)
 720 en az yetki: uygulama rolü tablolara yazamaz, yalnız çağırdığı fonksiyonları çalıştırır (FR-08, NFR-04, NFR-07)
+725 işlem sonunda çalışan tetikleyiciler sahibinin yetkisiyle çalışır (PostgreSQL 16 ve 17 için gerekli; NFR-07)
+730 kur araması hızlandırıldı, seçilen kur değişmedi (FR-16, NFR-08)
 ```
 
 </details>
