@@ -414,6 +414,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_place_of_supply.sql  # FR-59 hiz
 psql -U postgres -d magfi_test -f tests/db/99_9_wht_gross_up.sql  # FR-27 brüte iblağ
 psql -U postgres -d magfi_test -f tests/db/99_9_advertiser_invoice.sql  # FR-22, FR-27 reklamveren faturası (S2, S3, S5, S27)
 psql -U postgres -d magfi_test -f tests/db/99_9_payout_alarm_notifications.sql  # FR-54, NFR-13 hakediş ve alarm bildirimleri
+psql -U postgres -d magfi_test -f tests/db/99_9_open_offer_payment.sql   # FR-05 açık teklif varken doğrudan ödeme yapılamaz
 psql -U postgres -d magfi_test -f tests/db/99_9_psp_fees.sql              # FR-55 PSP ücretleri
 psql -U postgres -d magfi_test -f tests/db/99_9_refund_credit_notes.sql   # FR-10, FR-49 iadenin düzeltme belgesi
 psql -U postgres -d magfi_test -f tests/db/99_9_region_nodes.sql          # NFR-06 bölge düğümü
@@ -734,6 +735,9 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 695 ülke bazında KYC eşiği, vergi numarası doğrulamasının ve stopaj belgesinin süresi (FR-29, FR-35, FR-50)
 700 rapordaki örnek değerler varsayılan: KYC eşiği 1.000 USD (S6), 10 dakikada 3'ten fazla ülke kartı (S17); ödeme türüne göre stopaj, SA sermaye varlığı 15 yıl (FR-27, FR-44)
 705 resmî kaynaklarla karşılaştırılan ülke verileri: KZ veri başvurusu 3 gün, RO reklamveren faturasında %21 KDV 01.08.2025'ten (FR-22, FR-61)
+710 açık teklif varken doğrudan ödeme engeli, KYC eşiği hesabın bütün cüzdanlarına, kapalı dönemdeki kayda satır eklenemez (FR-05, FR-35, FR-47)
+715 topluluğun para birimi seçimi, her işlemin beyan para birimindeki tutarı, yevmiye kaydının kaynağı (FR-03, FR-26, NFR-01, DR-11)
+720 en az yetki: uygulama rolü tablolara yazamaz, yalnız çağırdığı fonksiyonları çalıştırır (FR-08, NFR-04, NFR-07)
 ```
 
 </details>
@@ -814,7 +818,7 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
 | FR-47 / DR-26 dönem kilidi | Dönemler |
 | DR-05 çakışmayan kural sürümleri | Vergi ve komisyon |
 | DR-08 commit anında denge, DR-09 mutabakat | Mutabakat, Finans özeti |
-| NFR-07 kısıtlı DB kullanıcısı ve rol tabanlı sayfa izinleri | `magfi_web` (magfi_app rolünün finansal tablolarda UPDATE/DELETE yetkisi yok, `095_roles.sql`), `app/access.py` |
+| NFR-07 kısıtlı DB kullanıcısı ve rol tabanlı sayfa izinleri | `magfi_web` (magfi_app rolü tablolara yazamaz, yalnız kendisine açılan fonksiyonları çalıştırır: `720_least_privilege.sql`), `app/access.py` |
 | NFR-05 şifreli denetim izi; kural, oran ve eşik gerekçe yazılmadan değiştirilemez (MG084) | Denetim izi, `fn_reason_guard` |
 | NFR-04 uygulama tablolara doğrudan yazmaz, yalnız `fn_*` / `api_*` fonksiyonlarını çağırır | `680_write_functions.sql`, `tests/gereksinim/test_nfr_04.py` |
 | FR-01, FR-14 para birimi ekleme ve kapatma; FR-47 dönem açma | Finans → Kurlar, Finans → Dönemler |
