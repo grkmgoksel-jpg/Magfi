@@ -756,6 +756,19 @@ check("kısmi düzeltme: faturaya düzeltme belgesi düzenlenir",
       own.get("/topluluk/faturalar").text.count("Düzeltme belgesi</span>") > notes)
 check("kısmi düzeltme: reklamverenin işleminde işaretlenir", "Kısmen düzeltildi" in adv.get("/reklamveren/islemler?tur=PAYOUT").text)
 check("kısmi düzeltme sonrası mutabakat tutarlı", recon_ok())
+# FR-43: hatalı belge finans ekranından iptal edilir. Yükleme makbuzu resmî sisteme gönderilmez; arka plan işçisi araya girip durumunu değiştirmez
+doc = as_admin(lambda cur: cur.execute("SELECT invoice_id, invoice_number FROM invoice i WHERE topup_id IS NOT NULL AND status = 'ISSUED' AND NOT EXISTS "
+                                       "(SELECT 1 FROM credit_note c WHERE c.original_invoice_id = i.invoice_id) ORDER BY invoice_id DESC LIMIT 1").fetchone())
+url, search = f"/finans/e-belge/fatura/{doc['invoice_id']}/iptal", f"/finans/e-belge?ara={doc['invoice_number']}"
+check("belge iptali: form belgenin satırında görünür", url in fin.get(search).text)
+check("belge iptali: gerekçesiz kabul edilmez", "gerekçesini yazın" in flash(fin.post(url, data={"reason": " "})))
+r = fin.post(url, data={"reason": "Duman testi: unvan hatalı"})
+check("belge iptal edilir, yerine yeni numarayla belge düzenlenir (FR-43)", "yeni numarayla belge düzenlendi" in flash(r), flash(r))
+page = fin.get(search).text
+check("iptal edilen belge yenisinin numarasıyla listede kalır, iptal formu kalkar", re.search(r">İptal</span> <span[^>]*>→ \w+", page) is not None and url not in page)
+r = fin.post(url, data={"reason": "Duman testi: ikinci kez"})
+check("iptal edilmiş belge yeniden iptal edilemez (MG092)", "iptal edilemez" in flash(r), flash(r))
+check("iptal edilen belgenin dosyası indirilemez", "iptal edildi" in flash(fin.get(f"/topluluk/faturalar/{doc['invoice_id']}.xml")))
 check("yevmiye: geçersiz süzgeç hata vermez", fin.get("/finans/yevmiye?no=x&sayfa=-1").status_code == 200)
 
 # ---------- FR-11 ters ibraz: bakiyeden düşülür; kazanılınca geri açılır, kaybedilince kapanır ----------
