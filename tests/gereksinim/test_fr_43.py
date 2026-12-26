@@ -42,5 +42,61 @@ def _(db):
     assert db.val("SELECT invoice_number FROM invoice WHERE invoice_id = %s AND status = 'CANCELLED'", i)
 
 
+def issued(db):
+    """Magfi'nin düzenlediği, resmî sisteme iletilmeyi bekleyen fatura ve işlemi."""
+    db.run("SET CONSTRAINTS ALL DEFERRED")   # e-belge kaydı, uygulamadaki gibi fatura satırları yazıldıktan sonra oluşur
+    db.obligation("BR", einvoice_required=True, einvoice_format="NFS-E")
+    t = db.pay(db.campaign(db.advertiser(), 1000, "BRL"), db.community(db.owner("BR"), "BRL", "BR"), 1000)
+    inv = db.row("SELECT i.* FROM invoice i JOIN invoice_line l USING (invoice_id) WHERE l.transaction_id = %s AND direction = 'ISSUED_BY_MAGFI'", t)
+    db.run("SET CONSTRAINTS invoice_edocument, credit_note_edocument IMMEDIATE")
+    return t, inv
+
+
+CANCEL = "SELECT fn_invoice_cancel(%s, %s, %s)"
+WHY = "Alıcı adı yanlış yazıldı"
+
+
+@test("hatalı fatura iptal edilir: numarası kalır, yerine sıradaki numarayla aynı tutarda yenisi düzenlenir")
+def _(db):
+    t, old = issued(db)
+    new = db.row("SELECT * FROM invoice WHERE invoice_id = %s", db.val(CANCEL, old["invoice_id"], WHY, db.finance))
+    kept = db.row("SELECT status, invoice_no, invoice_number FROM invoice WHERE invoice_id = %s", old["invoice_id"])
+    assert kept == {"status": "CANCELLED", "invoice_no": old["invoice_no"], "invoice_number": old["invoice_number"]}, kept
+    assert (new["status"], new["invoice_no"], new["reissues_invoice_id"]) == ("ISSUED", old["invoice_no"] + 1, old["invoice_id"]), new
+    same = ("invoice_series_id", "counterparty_id", "currency_code", "net_amount", "tax_amount", "gross_amount")
+    assert [new[c] for c in same] == [old[c] for c in same], (old, new)
+    lines = "SELECT line_no, transaction_id, net_amount, tax_amount FROM invoice_line WHERE invoice_id = %s ORDER BY line_no"
+    assert db.rows(lines, new["invoice_id"]) == db.rows(lines, old["invoice_id"]) != []
+    queue = "SELECT status FROM external_compliance_queue WHERE reference_type = 'INVOICE' AND reference_id = %s"
+    assert [db.val(queue, i["invoice_id"]) for i in (old, new)] == ["REJECTED", "PENDING"], "iptal edilen belge hâlâ iletilmeyi bekliyor"
+    db.reconciled()
+
+
+@test("iletilmiş, düzeltme belgesi almış ya da iptal edilmiş fatura iptal edilemez (MG092)")
+def _(db):
+    for status in ("SENT", "ACCEPTED"):
+        _t, inv = issued(db)
+        db.run("UPDATE external_compliance_queue SET status = %s, external_ref = 'REF-1' WHERE reference_type = 'INVOICE' AND reference_id = %s",
+               status, inv["invoice_id"])
+        db.fails("MG092", CANCEL, inv["invoice_id"], WHY, db.finance)
+    t, inv = issued(db)
+    db.run("SELECT fn_payout_correct(%s, 400, 'Yayın eksik yapıldı', %s)", t, db.finance)
+    db.fails("MG092", CANCEL, inv["invoice_id"], WHY, db.finance)
+    _t, inv = issued(db)
+    db.run(CANCEL, inv["invoice_id"], WHY, db.finance)
+    db.fails("MG092", CANCEL, inv["invoice_id"], WHY, db.finance)
+
+
+@test("kapalı dönemdeki fatura iptal edilemez (MG002); iptal finansın yetkisidir (42501) ve gerekçe ister (23514)")
+def _(db):
+    _t, inv = issued(db)
+    db.fails("42501", CANCEL, inv["invoice_id"], WHY, db.advertiser())
+    db.fails("23514", CANCEL, inv["invoice_id"], "  ", db.finance)
+    db.run("INSERT INTO accounting_period (legal_entity_id, period_type, period, status, closed_by, closed_at) "
+           "VALUES (%s, 'ACCOUNTING', daterange(%s, %s, '[]'), 'CLOSED', %s, now())", inv["legal_entity_id"], inv["issue_date"], inv["issue_date"], db.finance)
+    db.fails("MG002", CANCEL, inv["invoice_id"], WHY, db.finance)
+    assert db.val("SELECT status FROM invoice WHERE invoice_id = %s", inv["invoice_id"]) == "ISSUED"
+
+
 if __name__ == "__main__":
     main("FR-43")

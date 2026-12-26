@@ -41,5 +41,17 @@ def _(db):
     db.fails("23514", "UPDATE invoice SET status = 'SILINDI' WHERE invoice_id = %s", i)
 
 
+@test("iptal geri alınamaz, belge numarası değiştirilemez (MG092); iptal gerekçesiyle denetim izine yazılır")
+def _(db):
+    t = db.pay(db.campaign(db.advertiser(), 100), db.community(db.owner()), 100)
+    i = db.val("SELECT i.invoice_id FROM invoice i JOIN invoice_line l USING (invoice_id) WHERE l.transaction_id = %s AND direction = 'ISSUED_BY_MAGFI'", t)
+    db.fails("MG092", "UPDATE invoice SET invoice_no = invoice_no + 1000 WHERE invoice_id = %s", i)
+    db.fails("MG092", "UPDATE invoice SET invoice_number = 'X1' WHERE invoice_id = %s", i)
+    db.run("SELECT fn_invoice_cancel(%s, 'Alıcı adı yanlış yazıldı', %s)", i, db.finance)
+    db.fails("MG092", "UPDATE invoice SET status = 'ISSUED' WHERE invoice_id = %s", i)
+    log = db.rows("SELECT changed_by, reason FROM audit_log WHERE table_name = 'invoice' AND record_id = %s::text AND action = 'UPDATE'", i)
+    assert log == [{"changed_by": db.finance, "reason": "Alıcı adı yanlış yazıldı"}], log
+
+
 if __name__ == "__main__":
     main("DR-25")
