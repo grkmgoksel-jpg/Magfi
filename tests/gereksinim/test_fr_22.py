@@ -18,6 +18,7 @@ def _(db):
 
 @test("oran koddan değil tablodan: kural değişince aynı harcamanın vergisi değişir")
 def _(db):
+    db.registered("KZ")
     c, m = db.campaign(db.advertiser(), 2000, "KZT"), db.community(db.owner("KZ", "B2C"), "KZT", "KZ")
     q = "SELECT taxes FROM fn_payout_quote(%s, %s, 1000)"
     before = db.val(q, c, m)

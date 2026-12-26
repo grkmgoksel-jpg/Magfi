@@ -21,7 +21,7 @@ def _(db):
 
 @test("yeni oran yalnız kendi tarihinden sonra; eski işlem kayıtlı kuralıyla aynı sonucu verir")
 def _(db):
-    db.obligation("KZ", is_withholding_agent=False)
+    db.registered("KZ", is_withholding_agent=False)
     c, m = db.campaign(db.advertiser(), 3000, "KZT"), db.community(db.owner("KZ", "B2C"), "KZT", "KZ")
     old = db.pay(c, m, 1000)
     today = db.val("SELECT fn_jurisdiction_today(%s)", db.country("KZ"))

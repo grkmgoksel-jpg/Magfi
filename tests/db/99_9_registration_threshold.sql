@@ -53,7 +53,7 @@ DO $$ DECLARE k TEXT := encode(gen_random_bytes(5), 'hex'); v_mx BIGINT; v_fin B
   ASSERT NOT EXISTS (SELECT 1 FROM tax_line WHERE transaction_id = v_t1 AND tax_type = 'DST'), 'kayıtsızken kural uygulanmaz';
   v_t2 := fn_campaign_payout('TEST', 'g2' || k, v_camp, v_cm, 600, v_adv);
   SELECT * INTO o FROM entity_jurisdiction_obligation WHERE obligation_id = v_obl;
-  ASSERT o.threshold_reached_on = fn_entity_today(fn_default_entity()) AND o.registration_due_on = o.threshold_reached_on + 20
+  ASSERT o.threshold_reached_on = fn_jurisdiction_today(v_mx) AND o.registration_due_on = o.threshold_reached_on + 20
      AND o.registration_status = 'PENDING', format('eşik aşıldı: %s / %s / %s', o.threshold_reached_on, o.registration_due_on, o.registration_status);
   SELECT count(*) INTO v_notes FROM notification WHERE template_code = 'REGISTRATION_DEADLINE' AND related_id = v_obl;
   ASSERT v_notes = (SELECT count(DISTINCT c.crm_account_id) FROM crm_account c JOIN contact_point p USING (crm_account_id)
@@ -68,18 +68,18 @@ DO $$ DECLARE k TEXT := encode(gen_random_bytes(5), 'hex'); v_mx BIGINT; v_fin B
   RAISE NOTICE 'PASS 475-a 1.000 USD eşik altı; 1.600 ≥ 1.500 USD: PENDING, son tarih +20 gün, yönetici/finans bildirimi bir kez';
 
   -- (b) kayıt: geçersiz tarih ve yetki reddedilir
-  BEGIN PERFORM fn_registration_record(v_obl, current_date + 1, v_fin); RAISE EXCEPTION 'gelecek tarih';
+  BEGIN PERFORM fn_registration_record(v_obl, fn_jurisdiction_today(v_mx) + 1, v_fin); RAISE EXCEPTION 'gelecek tarih';
   EXCEPTION WHEN SQLSTATE 'MG061' THEN NULL; END;
-  BEGIN PERFORM fn_registration_record(v_obl, current_date - 90, v_fin); RAISE EXCEPTION 'yükümlülükten önce';
+  BEGIN PERFORM fn_registration_record(v_obl, fn_jurisdiction_today(v_mx) - 90, v_fin); RAISE EXCEPTION 'yükümlülükten önce';
   EXCEPTION WHEN SQLSTATE 'MG061' THEN NULL; END;
-  BEGIN PERFORM fn_registration_record(v_obl, current_date, v_adv); RAISE EXCEPTION 'yetkisiz';
+  BEGIN PERFORM fn_registration_record(v_obl, fn_jurisdiction_today(v_mx), v_adv); RAISE EXCEPTION 'yetkisiz';
   EXCEPTION WHEN SQLSTATE 'MG018' THEN NULL; END;
   RAISE NOTICE 'PASS 475-b gelecek ya da yükümlülükten önceki kayıt tarihi MG061, yetkisiz kişi MG018';
 
   -- (c) kayıt tarihi bugün: bugünkü üç ödemeye geriye dönük düzeltme satırı + defter; sonraki ödemede kural doğrudan uygulanır
-  v_n := fn_registration_record(v_obl, current_date, v_fin);
+  v_n := fn_registration_record(v_obl, fn_jurisdiction_today(v_mx), v_fin);
   ASSERT v_n = 3, format('üç ödeme düzeltildi (%s)', v_n);
-  ASSERT (SELECT registration_status = 'REGISTERED' AND registered_on = current_date FROM entity_jurisdiction_obligation WHERE obligation_id = v_obl);
+  ASSERT (SELECT registration_status = 'REGISTERED' AND registered_on = fn_jurisdiction_today(v_mx) FROM entity_jurisdiction_obligation WHERE obligation_id = v_obl);
   SELECT COALESCE(sum(rate), 0) INTO v_rates FROM tax_line WHERE transaction_id = v_t1 AND tax_type NOT IN ('WHT','DST');
   v_exp := round(round(1000 * 0.20, 2) / (1 + v_rates + 0.03) * 0.03, 2);
   ASSERT (SELECT tax_amount = v_exp AND is_correction AND tax_rule_id = v_rule FROM tax_line WHERE transaction_id = v_t1 AND tax_type = 'DST'),
@@ -88,7 +88,7 @@ DO $$ DECLARE k TEXT := encode(gen_random_bytes(5), 'hex'); v_mx BIGINT; v_fin B
   ASSERT (SELECT sum(l.debit) FROM journal_entry e JOIN ledger_line l USING (journal_entry_id)
            WHERE e.entry_type = 'TAX' AND e.source_transaction_id IN (v_t1, v_t2, v_t3))
        = (SELECT sum(tax_amount) FROM tax_line WHERE transaction_id IN (v_t1, v_t2, v_t3) AND is_correction), 'düzeltmeler deftere işlendi';
-  BEGIN PERFORM fn_registration_record(v_obl, current_date, v_fin); RAISE EXCEPTION 'ikinci kayıt';
+  BEGIN PERFORM fn_registration_record(v_obl, fn_jurisdiction_today(v_mx), v_fin); RAISE EXCEPTION 'ikinci kayıt';
   EXCEPTION WHEN SQLSTATE 'MG061' THEN NULL; END;
   v_t4 := fn_campaign_payout('TEST', 'g4' || k, v_camp, v_cm, 1000, v_adv);
   ASSERT (SELECT NOT is_correction AND rate = 0.03 FROM tax_line WHERE transaction_id = v_t4 AND tax_type = 'DST'),

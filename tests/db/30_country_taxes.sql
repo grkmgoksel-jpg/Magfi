@@ -4,8 +4,8 @@ SET magfi.audit_key = 'dev-only-audit-key';
 SET magfi.data_key = 'dev';
 \set ON_ERROR_STOP 1
 
-INSERT INTO entity_jurisdiction_obligation (legal_entity_id, jurisdiction_id, is_withholding_agent, valid_period)
-SELECT 1, jurisdiction_id, iso_country_code IN ('TR','SA'), daterange('2025-01-01', NULL) FROM jurisdiction
+INSERT INTO entity_jurisdiction_obligation (legal_entity_id, jurisdiction_id, is_withholding_agent, registration_status, registered_on, valid_period)
+SELECT 1, jurisdiction_id, iso_country_code IN ('TR','SA'), 'REGISTERED', '2025-01-01', daterange('2025-01-01', NULL) FROM jurisdiction
  WHERE level = 'COUNTRY' AND iso_country_code IN ('TR','BR','RO','KZ','SA');
 INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, rate, liable_party, valid_period)
 SELECT 'TR-KDV', 1, jurisdiction_id, 'VAT', 'LINE', 0.20, 'MAGFI', daterange('2023-07-10', NULL) FROM jurisdiction WHERE iso_country_code = 'TR';
@@ -47,18 +47,18 @@ DO $$ DECLARE t BIGINT; own_bal NUMERIC; BEGIN
   ASSERT (SELECT net_amount = 150 AND tax_amount = 0 FROM invoice_line WHERE transaction_id = t), 'RO ters yükümlülük faturası';
   -- S4 Kazakistan %16
   ASSERT pg_temp.lines(pg_temp.pay('KZ', 'B2C', 1000)) = 'VAT:0.16:20.69:MAGFI:STANDARD';
-  -- S5 Suudi Arabistan: %15 KDV + payın %20'si stopaj; sahibine 850 − 170 = 680
+  -- S5 Suudi Arabistan: %15 KDV + payın %5'i stopaj; sahibine 850 − 42,50 = 807,50
   t := pg_temp.pay('SA', 'B2C', 1000);
-  ASSERT pg_temp.lines(t) = 'VAT:0.15:19.57:MAGFI:STANDARD WHT:0.2:170:MAGFI:STANDARD', pg_temp.lines(t);
+  ASSERT pg_temp.lines(t) = 'VAT:0.15:19.57:MAGFI:STANDARD WHT:0.05:42.5:MAGFI:STANDARD', pg_temp.lines(t);
   SELECT w.available_balance INTO own_bal FROM wallet w JOIN financial_transaction f ON f.community_owner_id = w.crm_account_id
    WHERE f.transaction_id = t AND w.currency_code = 'SAR';
-  ASSERT own_bal = 680, own_bal;
-  ASSERT (SELECT withholding_amount = 170 FROM financial_transaction WHERE transaction_id = t);
-  ASSERT (SELECT taxable_base = 850 AND tax_amount_local = 170 AND local_currency_code = 'SAR' FROM tax_line WHERE transaction_id = t AND tax_type = 'WHT');
+  ASSERT own_bal = 807.5, own_bal;
+  ASSERT (SELECT withholding_amount = 42.5 FROM financial_transaction WHERE transaction_id = t);
+  ASSERT (SELECT taxable_base = 850 AND tax_amount_local = 42.5 AND local_currency_code = 'SAR' FROM tax_line WHERE transaction_id = t AND tax_type = 'WHT');
   -- Türkiye: %20 KDV + %15 stopaj
   ASSERT pg_temp.lines(pg_temp.pay('TR', 'B2C', 1000)) = 'VAT:0.2:25:MAGFI:STANDARD WHT:0.15:127.5:MAGFI:STANDARD';
   ASSERT pg_temp.lines(pg_temp.pay('TR', 'B2B', 1000)) = 'VAT:0.2:25:MAGFI:STANDARD WHT:0:0:MAGFI:STANDARD', 'TR şirket stopajı %0';
-  RAISE NOTICE 'PASS S2–S5 BR %%12,25 · RO ters yükümlülük · KZ %%16 · SA stopaj %%20 · TR stopaj %%15';
+  RAISE NOTICE 'PASS S2–S5 BR %%12,25 · RO ters yükümlülük · KZ %%16 · SA stopaj %%5 · TR stopaj %%15';
 END $$;
 
 -- S7: giren = çıkan + komisyon + vergi; mutabakat temiz. Ters kayıt vergiyi sıfırlar.
@@ -100,7 +100,7 @@ DO $$ DECLARE t1 BIGINT; t2 BIGINT; BEGIN
   INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, rate, base_method, liable_party, valid_period)
   SELECT 'SA-WHT', 2, jurisdiction_id, 'WHT', 'LINE', 0.25, 'GROSS_UP', 'MAGFI', daterange(fn_entity_today(1), NULL) FROM jurisdiction WHERE iso_country_code = 'SA';
   t2 := pg_temp.pay('SA', 'B2C', 1000);
-  ASSERT pg_temp.lines(t1) LIKE '%WHT:0.2:170:%' AND pg_temp.lines(t2) LIKE '%WHT:0.25:212.5:%';
+  ASSERT pg_temp.lines(t1) LIKE '%WHT:0.05:42.5:%' AND pg_temp.lines(t2) LIKE '%WHT:0.25:212.5:%';
   RAISE NOTICE 'PASS S10 stopaj artışı geçmiş işlemi değiştirmez';
 END $$;
 

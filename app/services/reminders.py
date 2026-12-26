@@ -1,4 +1,4 @@
-"""Takvime bağlı hatırlatmalar (FR-64): eksik stopaj belgesi, dönem kapanışı, mukimlik belgesi bitişi; saklama süresi
+"""Takvime bağlı hatırlatmalar (FR-64): eksik stopaj belgesi, dönem kapanışı, mukimlik belgesi bitişi, geciken vergi kaydı; saklama süresi
 dolan kişisel verilerin kapatılması (FR-46); yeni dönemlerin (FR-47) ve aylık bölümlerin (DR-17) açılması.
 
 Bildirim işçisi (yalnız lider süreç) her turda çağırır; işin kendisi saatte bir çalışır. Asıl kararlar
@@ -28,6 +28,8 @@ def run_now() -> dict:
         out["residency_expiring"] = cur.fetchone()["n"]
         cur.execute("SELECT fn_budget_short_reminders() AS n")   # FR-22: sonradan eklenen vergi açık teklifleri bütçenin üstüne çıkardıysa
         out["budget_short"] = cur.fetchone()["n"]
+        cur.execute("SELECT fn_registration_escalate() AS n")   # FR-32, S4: son kayıt tarihi geçtiyse uyum sorumlusuna
+        out["registration_overdue"] = cur.fetchone()["n"]
     with db.tx() as cur:   # FR-46: saklama süresi dolan kişisel veriler kapatılır
         cur.execute("SELECT fn_retention_expire() AS n")
         out["retention_expired"] = cur.fetchone()["n"]

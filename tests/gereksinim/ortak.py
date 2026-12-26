@@ -216,6 +216,10 @@ class DB:
                         f"VALUES (%s, %s, daterange('2025-01-01', NULL){', %s' * len(cols)}) RETURNING obligation_id",
                         self.entity, self.country(iso), *cols.values())
 
+    def registered(self, iso, **cols):
+        """O ülkede vergi kaydı tamamlanmış yükümlülük: kayda bağlı KDV kuralı (KZ, SA) uygulanır (FR-32)."""
+        return self.obligation(iso, registration_status="REGISTERED", registered_on="2025-01-01", **cols)
+
     def period(self, start, end, kind="ACCOUNTING"):
         return self.val("INSERT INTO accounting_period (legal_entity_id, period_type, period) VALUES (%s, %s, daterange(%s, %s)) "
                         "RETURNING accounting_period_id", self.entity, kind, start, end)

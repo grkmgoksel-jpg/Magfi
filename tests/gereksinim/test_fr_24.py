@@ -16,6 +16,7 @@ def _(db):
 
 @test("işlemin vergi tarihi ülkenin yerel günüdür")
 def _(db):
+    db.registered("KZ")
     for iso, cur in (("KZ", "KZT"), ("BR", "BRL")):
         t = db.pay(db.campaign(db.advertiser(), 1000, cur), db.community(db.owner(iso), cur, iso), 1000)
         r = db.row("SELECT l.tax_point_date d, (l.transaction_occurred_at AT TIME ZONE j.time_zone)::date e FROM tax_line l "

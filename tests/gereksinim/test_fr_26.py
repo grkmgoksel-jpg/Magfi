@@ -9,6 +9,7 @@ from ortak import main, test
 
 def kz_vat(db, currency):
     """Kazakistan topluluğunda 1.000 USD harcamanın KDV satırı; topluluğun para birimi verilir, beyan para birimi KZT."""
+    db.registered("KZ")
     fx = db.rate("USD", "KZT", 500, "NBK")
     t = db.pay(db.campaign(db.advertiser(), 1000), db.community(db.owner("KZ"), currency, "KZ"), 1000)
     return fx, db.row("SELECT * FROM tax_line WHERE transaction_id = %s AND tax_type = 'VAT'", t)

@@ -21,6 +21,7 @@ def converted(db):
 
 @test("dönüşümlü harcamada işlem ve vergi satırının ikinci tutarı dolu")
 def _(db):
+    db.registered("KZ")
     t = converted(db)
     r = db.row("SELECT amount_local, local_currency_code, fx_rate_id FROM financial_transaction WHERE transaction_id = %s", t)
     x = db.row("SELECT tax_amount_local, local_currency_code, fx_rate_id FROM tax_line WHERE transaction_id = %s", t)

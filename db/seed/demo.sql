@@ -17,6 +17,12 @@ SELECT 1, jurisdiction_id, TRUE, 'UBL-TR', TRUE, 'REGISTERED', daterange('2024-0
 INSERT INTO entity_jurisdiction_obligation (legal_entity_id, jurisdiction_id, is_withholding_agent, registration_status, valid_period)
 SELECT 1, jurisdiction_id, iso_country_code = 'SA', 'REGISTERED', daterange('2025-01-01', NULL) FROM jurisdiction
  WHERE level = 'COUNTRY' AND iso_country_code IN ('BR','RO','KZ','SA','MX');
+-- Kazakistan ve Suudi Arabistan'da yabancı sağlayıcı ilk B2C ödemesiyle kayıt olur (FR-32; 690); demoda Magfi iki ülkede de kayıtlıdır.
+UPDATE entity_jurisdiction_obligation e
+   SET registered_on = lower(e.valid_period), registration_trigger = 'FIRST_B2C_PAYMENT',
+       registration_deadline = CASE j.iso_country_code WHEN 'KZ' THEN INTERVAL '1 month' ELSE INTERVAL '0 days' END,
+       registration_effective_basis = CASE j.iso_country_code WHEN 'KZ' THEN 'REGISTRATION_DATE' ELSE 'TRIGGER_DATE' END
+  FROM jurisdiction j WHERE j.jurisdiction_id = e.jurisdiction_id AND j.iso_country_code IN ('KZ','SA');
 
 -- Kurallar (FR-06, FR-22, FR-57)
 INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, customer_status, rate, base_method, liable_party, valid_period)

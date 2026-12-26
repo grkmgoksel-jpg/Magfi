@@ -27,6 +27,7 @@ def _(db):
 
 @test("vergi dönemi ayrı türdür; kapalı vergi dönemine vergi satırı yazılamaz (MG002)")
 def _(db):
+    db.registered("KZ")
     t = db.pay(db.campaign(db.advertiser(), 1000, "KZT"), db.community(db.owner("KZ"), "KZT", "KZ"), 1000)
     p = db.period("2026-10-01", "2026-11-01", "TAX")
     db.run("SELECT fn_close_period(%s, %s)", p, db.finance)
