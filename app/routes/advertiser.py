@@ -439,11 +439,12 @@ def transactions_xlsx(request: Request):
 def invoices(request: Request):
     """FR-39: reklamverene kesilen faturalar, düzeltme belgeleri ve yükleme makbuzları."""
     u = require(request, *ROLE)
-    rows = db.query("""SELECT i.*, q.status AS efatura_status, c.title AS campaign, t.psp_reference,
+    rows = db.query("""SELECT i.*, n.invoice_number AS reissued_by, q.status AS efatura_status, c.title AS campaign, t.psp_reference,
                               (SELECT json_agg(json_build_object('no', cn.credit_note_number, 'date', to_char(cn.issue_date, 'DD.MM.YYYY'),
                                                                  'amount', cn.net_amount + cn.tax_amount) ORDER BY cn.credit_note_id)
                                  FROM credit_note cn WHERE cn.original_invoice_id = i.invoice_id AND cn.status = 'ISSUED') AS credit_notes
                          FROM invoice i LEFT JOIN topup t ON t.topup_id = i.topup_id
+                         LEFT JOIN invoice n ON n.reissues_invoice_id = i.invoice_id   -- FR-43: iptal edilenin yerine düzenlenen
                          LEFT JOIN LATERAL (SELECT cp.title FROM invoice_line il JOIN financial_transaction f ON f.transaction_id = il.transaction_id AND f.occurred_at = il.transaction_occurred_at
                                               JOIN campaign cp ON cp.campaign_id = f.campaign_id WHERE il.invoice_id = i.invoice_id ORDER BY il.line_no LIMIT 1) c ON TRUE
                          LEFT JOIN LATERAL (SELECT x.status FROM external_compliance_queue x WHERE x.reference_type = 'INVOICE' AND x.reference_id = i.invoice_id AND x.status <> 'REJECTED'

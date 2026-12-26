@@ -758,17 +758,41 @@ check("kısmi düzeltme: reklamverenin işleminde işaretlenir", "Kısmen düzel
 check("kısmi düzeltme sonrası mutabakat tutarlı", recon_ok())
 # FR-43: hatalı belge finans ekranından iptal edilir. Yükleme makbuzu resmî sisteme gönderilmez; arka plan işçisi araya girip durumunu değiştirmez
 doc = as_admin(lambda cur: cur.execute("SELECT invoice_id, invoice_number FROM invoice i WHERE topup_id IS NOT NULL AND status = 'ISSUED' AND NOT EXISTS "
-                                       "(SELECT 1 FROM credit_note c WHERE c.original_invoice_id = i.invoice_id) ORDER BY invoice_id DESC LIMIT 1").fetchone())
+                                       "(SELECT 1 FROM credit_note c WHERE c.original_invoice_id = i.invoice_id) AND counterparty_id = "
+                                       "(SELECT crm_account_id FROM auth_identity WHERE provider_user_id = 'reklamveren') ORDER BY invoice_id DESC LIMIT 1").fetchone())
 url, search = f"/finans/e-belge/fatura/{doc['invoice_id']}/iptal", f"/finans/e-belge?ara={doc['invoice_number']}"
 check("belge iptali: form belgenin satırında görünür", url in fin.get(search).text)
 check("belge iptali: gerekçesiz kabul edilmez", "gerekçesini yazın" in flash(fin.post(url, data={"reason": " "})))
 r = fin.post(url, data={"reason": "Duman testi: unvan hatalı"})
 check("belge iptal edilir, yerine yeni numarayla belge düzenlenir (FR-43)", "yeni numarayla belge düzenlendi" in flash(r), flash(r))
 page = fin.get(search).text
-check("iptal edilen belge yenisinin numarasıyla listede kalır, iptal formu kalkar", re.search(r">İptal</span> <span[^>]*>→ \w+", page) is not None and url not in page)
+check("iptal edilen belge yenisinin numarasıyla listede kalır, iptal formu kalkar", re.search(r">İptal</span><div[^>]*>→ \w+", page) is not None and url not in page)
 r = fin.post(url, data={"reason": "Duman testi: ikinci kez"})
 check("iptal edilmiş belge yeniden iptal edilemez (MG092)", "iptal edilemez" in flash(r), flash(r))
 check("iptal edilen belgenin dosyası indirilemez", "iptal edildi" in flash(fin.get(f"/topluluk/faturalar/{doc['invoice_id']}.xml")))
+
+
+def reissued(client, path, number):
+    """Alıcının listesinde iptal edilen belgenin altında yerine düzenlenenin numarası var mı."""
+    return re.search(rf"{number} <span[^>]*>İptal</span><div[^>]*>→ MG\w+", client.get(path).text) is not None
+
+
+check("reklamveren iptal edilen belgenin yerine düzenleneni görür", reissued(adv, "/reklamveren/faturalar", doc["invoice_number"]))
+
+
+def cancel_unsent(cur):
+    """Komisyon faturası test modunda hemen kabul edilir; iletilmemiş halde iptali tek işlemde kurulur, işçi araya giremez."""
+    i = cur.execute("SELECT i.invoice_id, i.invoice_number FROM invoice i JOIN auth_identity a ON a.crm_account_id = i.counterparty_id AND a.provider_user_id = 'topluluk' "
+                    "WHERE i.document_type = 'INVOICE' AND i.status = 'ISSUED' AND i.replaces_invoice_id IS NULL AND NOT EXISTS "
+                    "(SELECT 1 FROM credit_note c WHERE c.original_invoice_id = i.invoice_id) ORDER BY i.invoice_id LIMIT 1").fetchone()
+    cur.execute("SET LOCAL session_replication_role = replica")
+    cur.execute("UPDATE external_compliance_queue SET status = 'PENDING' WHERE reference_type = 'INVOICE' AND reference_id = %s AND status <> 'REJECTED'", (i["invoice_id"],))
+    cur.execute("SET LOCAL session_replication_role = origin")
+    cur.execute("SELECT fn_invoice_cancel(%s, 'Duman testi: adres hatalı', (SELECT crm_account_id FROM auth_identity WHERE provider_user_id = 'finans'))", (i["invoice_id"],))
+    return i["invoice_number"]
+
+
+check("topluluk sahibi iptal edilen faturanın yerine düzenleneni görür", reissued(own, "/topluluk/faturalar", as_admin(cancel_unsent)))
 check("yevmiye: geçersiz süzgeç hata vermez", fin.get("/finans/yevmiye?no=x&sayfa=-1").status_code == 200)
 
 # ---------- FR-11 ters ibraz: bakiyeden düşülür; kazanılınca geri açılır, kaybedilince kapanır ----------

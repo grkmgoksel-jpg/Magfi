@@ -422,11 +422,12 @@ def wht_certificate(request: Request, month: str, currency: str):
 def invoices(request: Request):
     u = require(request, *ROLE)
     # FR-49: ödeme ters çevrildiyse ya da kısmen düzeltildiyse faturanın düzeltme belgeleri (credit note) de gösterilir
-    rows = db.query("""SELECT i.*, q.status AS efatura_status, q.external_ref,
+    rows = db.query("""SELECT i.*, n.invoice_number AS reissued_by, q.status AS efatura_status, q.external_ref,
                               (SELECT json_agg(json_build_object('no', cn.credit_note_number, 'date', to_char(cn.issue_date, 'DD.MM.YYYY'),
                                                                  'amount', cn.net_amount + cn.tax_amount) ORDER BY cn.credit_note_id)
                                  FROM credit_note cn WHERE cn.original_invoice_id = i.invoice_id AND cn.status = 'ISSUED') AS credit_notes
                          FROM invoice i
+                         LEFT JOIN invoice n ON n.reissues_invoice_id = i.invoice_id   -- FR-43: iptal edilenin yerine düzenlenen
                          LEFT JOIN LATERAL (   -- fatura birden çok ülkenin biçiminde kuyrukta olabilir; önce indirilen UBL-TR gösterilir
                               SELECT x.status, x.external_ref FROM external_compliance_queue x
                                WHERE x.reference_type = 'INVOICE' AND x.reference_id = i.invoice_id AND x.status <> 'REJECTED'

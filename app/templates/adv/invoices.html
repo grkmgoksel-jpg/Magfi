@@ -4,8 +4,8 @@
 {% block content %}
 <div class="card"><div class="card-body"><div class="table-responsive">
 <table class="table align-middle"><thead><tr><th>Fatura no</th><th>Tarih</th><th>Konu</th><th class="text-end">Matrah</th><th class="text-end">Vergi</th><th class="text-end">Toplam</th><th>Durum</th><th></th></tr></thead><tbody>
-{% for i in rows %}<tr class="advertiser-invoice"><td class="fw-semibold">{{ i.invoice_number }}{% if i.status == 'CANCELLED' %} <span class="badge text-bg-secondary">İptal</span>{% endif %}
-  {% for n in i.credit_notes or [] %}<div class="small fw-normal"><span class="badge text-bg-warning">Düzeltme belgesi</span> <span class="num">{{ n.no }}</span> · <span class="num">{{ n.date }}</span> · <span class="num">{{ n.amount|money(i.currency_code) }}</span></div>{% endfor %}</td>
+{% for i in rows %}<tr class="advertiser-invoice"><td class="fw-semibold">{{ i.invoice_number }}{% if i.status == 'CANCELLED' %} <span class="badge text-bg-secondary">İptal</span>{% if i.reissued_by %}<div class="small fw-normal text-muted">→ {{ i.reissued_by }}</div>{% endif %}{% endif %}
+  {% for n in i.credit_notes or [] %}<div class="small fw-normal text-wrap"><span class="badge text-bg-warning">Düzeltme belgesi</span> <span class="num">{{ n.no }}</span> · <span class="num">{{ n.date }}</span> · <span class="num">{{ n.amount|money(i.currency_code) }}</span></div>{% endfor %}</td>
   <td class="text-nowrap">{{ i.issue_date|d }}</td><td class="small">{% if i.document_type == 'PREPAYMENT' %}<span>Avans belgesi</span> <span class="text-muted">{{ i.psp_reference or '' }}</span>{% elif i.campaign %}<bdi dir="auto">{{ i.campaign }}</bdi>{% else %}{{ i.psp_reference or '–' }}{% endif %}</td>
   <td class="text-end text-nowrap">{{ i.net_amount|money(i.currency_code) }}</td><td class="text-end text-nowrap">{{ i.tax_amount|money(i.currency_code) }}</td><td class="text-end text-nowrap">{{ i.gross_amount|money(i.currency_code) }}</td>
   <td>{{ badge(i.efatura_status)|safe if i.efatura_status else '–' }}</td>
