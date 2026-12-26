@@ -107,5 +107,19 @@ def _(db):
     assert not need(300)
 
 
+@test("S6: aralarında kur olmayan cüzdanların çekimi de toplanır (BRL → KZT, bilinen son USD kurlarıyla); eşiğin altında belge istenmez")
+def _(db):
+    o = setup(db)
+    db.run("SELECT fn_kyc_country_threshold_set(%s, 'USD', 1000, 30, %s)", db.country("TR"), db.admin)
+    db.rate("USD", "BRL", 5, age="10 days")   # işlem için eski; toplamı ölçmek için bilinen son kur yeter
+    db.rate("USD", "KZT", 500, age="10 days")
+    db.credit(o, 5000, "BRL")
+    db.withdraw(o, 1000, "BRL")
+    kzt = db.wallet(o, "KZT")
+    assert db.val("SELECT fn_kyc_used(%s, 30)", kzt) == 100000   # 1.000 BRL = 200 USD = 100.000 KZT; Kimlik doğrulama sayfası da bunu gösterir
+    need = lambda x: db.val("SELECT fn_kyc_required(%s, %s)", kzt, x)  # noqa: E731
+    assert need(400001) and not need(400000), "BRL çekimi, 500.000 KZT'lik (1.000 USD) eşikten düşülmedi"
+
+
 if __name__ == "__main__":
     main("FR-35")
