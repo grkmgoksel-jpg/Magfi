@@ -4,6 +4,8 @@ Her cüzdan bakiyesi defterden yeniden hesaplanır; her defter satırı kaynak i
 
 Kullanım:  python tests/gereksinim/test_nfr_01.py
 """
+import re
+
 from ortak import main, test
 
 
@@ -44,6 +46,56 @@ def _(db):
     tax = [r for r in db.rows(LINES, t) if r["t"] == "TAX_PAYABLE"]
     rules = {r["tax_rule_id"] for r in db.rows("SELECT tax_rule_id FROM tax_line WHERE transaction_id = %s", t)}
     assert tax and all(r["tax_rule_id"] in rules for r in tax), (tax, rules)
+
+
+SOURCE = "SELECT entry_type, source_type, source_id FROM journal_entry WHERE journal_entry_id = %s"
+
+
+@test("işleme bağlı olmayan kayıtlar da kaynağını gösterir: çekim blokesi, blokenin çözülmesi, PSP ücreti, hakediş, düzeltme")
+def _(db):
+    db.run("DELETE FROM psp_fee_rule WHERE currency_code = 'USD'")
+    for kind in ("TRANSACTION", "CHARGEBACK"):
+        db.run("SELECT fn_psp_fee_rule_set(%s, 'USD', 0.02, 1, fn_entity_today(%s), %s)", kind, db.entity, db.finance)
+    first = db.val("SELECT COALESCE(max(journal_entry_id), 0) FROM journal_entry")
+    adv, o = db.advertiser(), db.owner()
+    t = db.topup(adv, 100)
+    cb = db.val("SELECT fn_topup_chargeback(%s, NULL, 'banka itirazı', %s)", t, db.finance)
+    fees = {(r["source_type"], r["source_id"]) for r in db.rows("SELECT j.* FROM journal_entry j JOIN psp_fee f USING (journal_entry_id) WHERE f.topup_id = %s", t)}
+    assert fees == {("TOPUP", t), ("CHARGEBACK", cb)}, fees
+    db.pay(db.campaign(adv, 100), db.community(o), 100)
+    w = db.withdraw(o, 20)
+    db.run("SELECT fn_withdrawal_cancel(%s, %s)", w, o)
+    hold = db.val("SELECT hold_entry_id FROM withdrawal WHERE withdrawal_id = %s", w)
+    back = db.val("SELECT journal_entry_id FROM journal_entry WHERE reverses_entry_id = %s", hold)
+    assert [db.row(SOURCE, e)["source_type"] for e in (hold, back)] == ["WITHDRAWAL"] * 2 and db.row(SOURCE, back)["source_id"] == w
+    a, b = (db.val("SELECT fn_sys_account(%s, 'USD')", x) for x in ("FEE_EXPENSE", "FEE_INCOME"))
+    adj = db.row("CALL sp_create_manual_adjustment('nfr01', %s, %s, 5, 'Düzeltme', 'OPS-7', %s, %s, NULL)", a, b, db.finance, db.finance2)["p_entry_id"]
+    rev = db.row("CALL sp_reverse_journal_entry(%s, %s, 'Hatalı', NULL)", adj, db.finance)["p_reversal_id"]
+    assert db.row(SOURCE, adj)["source_type"] == "TICKET" and db.row(SOURCE, rev) == {"entry_type": "REVERSAL", "source_type": "JOURNAL_ENTRY", "source_id": adj}
+    lost = db.rows("SELECT j.journal_entry_id, j.entry_type, j.description FROM journal_entry j WHERE j.journal_entry_id > %s AND j.source_type IS NULL "
+                   "AND j.journal_entry_id NOT IN (SELECT journal_entry_id FROM v_journal_source WHERE source_type IS NOT NULL)", first)
+    assert not lost, lost
+
+
+@test("PSP ücretinin ters kaydı yüklemenin durumuna dokunmaz")
+def _(db):
+    db.run("DELETE FROM psp_fee_rule WHERE currency_code = 'USD'")
+    db.run("SELECT fn_psp_fee_rule_set('TRANSACTION', 'USD', 0.02, 1, fn_entity_today(%s), %s)", db.entity, db.finance)
+    t = db.topup(db.advertiser(), 100)
+    fee = db.val("SELECT journal_entry_id FROM psp_fee WHERE topup_id = %s", t)
+    db.run("CALL sp_reverse_journal_entry(%s, %s, 'Ücret iade edildi', NULL)", fee, db.finance)
+    assert db.val("SELECT status FROM financial_transaction WHERE topup_id = %s", t) == "POSTED"
+    db.reconciled()
+
+
+@test("yevmiye kaydı yazan her veritabanı fonksiyonu kaynağı da yazar")
+def _(db):
+    bad = []
+    for r in db.rows("SELECT proname, prosrc FROM pg_proc WHERE pronamespace = 'magfi'::regnamespace"):
+        for stmt in re.findall(r"INSERT INTO journal_entry\s*\((.*?)\)", r["prosrc"], re.S):
+            if not any(c in stmt for c in ("source_transaction_id", "source_type", "reverses_entry_id", "ticket_ref")):
+                bad.append(r["proname"])
+    assert not bad, bad
 
 
 if __name__ == "__main__":
