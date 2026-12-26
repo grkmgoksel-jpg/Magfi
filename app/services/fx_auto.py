@@ -1,11 +1,11 @@
 """TCMB kurlarının otomatik çekilmesi.
 
-TCMB iş günleri 15:30 civarında (İstanbul) günlük kur bültenini yayımlar. Kurlar `fn_fx_rate`'te
-en fazla 72 saat geçerlidir; elle çekilmezse farklı para birimli yayın ödemeleri MG007 ile durur.
+TCMB iş günleri 15:30'da (İstanbul) günlük kur bültenini yayımlar; hafta sonu ve resmî tatilde yayımlamaz. Kurlar
+`fn_fx_rate`'te en fazla 72 saat geçerlidir; elle çekilmezse farklı para birimli yayın ödemeleri MG007 ile durur.
 
 Arka plan çalışanı (`notify.worker`) her turda `maybe_fetch()` çağırır. Çekim yalnız şu durumda yapılır:
   · veritabanındaki en yeni TCMB bülteni, yayımlanmış olması beklenen bültenden eskiyse ve
-  · son denemenin üzerinden RETRY_MINUTES geçtiyse (başarısızlıkta veya tatil gününde boşuna yüklenmesin).
+  · son denemenin üzerinden CHECK_MINUTES geçtiyse (başarısızlıkta veya tatil gününde boşuna yüklenmesin).
 Aynı tarihli bülten zaten yüklüyse hiçbir şey yazılmaz.
 
 TCMB'nin yayımlamadığı aktif para birimleri (ör. BRL) için ECB referans kurları kullanılır
@@ -13,13 +13,16 @@ TCMB'nin yayımlamadığı aktif para birimleri (ör. BRL) için ECB referans ku
     X/TRY = TCMB EUR/TRY ÷ ECB EUR/X
 Bu kurlar fx_rate'e ECB sağlayıcısıyla ve is_fallback=TRUE olarak yazılır (FR-17).
 
-Piyasa kuru: Frankfurter API'den (ücretsiz, anahtarsız, hafta sonu da güncellenir) saatte bir çekilir. Kurlar sayfasında
+Piyasa kuru: Frankfurter API'den (ücretsiz, anahtarsız, hafta sonu da güncellenir) CHECK_MINUTES'ta bir çekilir. Kurlar sayfasında
 TCMB ile karşılaştırılır; TCMB kurunun süresi dolarsa fn_fx_rate bunu yedek olarak kullanır (FR-17).
+
+Kurlar sayfasındaki "Kurları şimdi güncelle" düğmesi beklemeden bütün kaynakları çeker (`refresh_all`).
 """
 import datetime as dt
 import logging
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -31,8 +34,8 @@ from . import fx_central, transfer
 
 log = logging.getLogger("magfi.fx")
 TZ = ZoneInfo("Europe/Istanbul")
-PUBLISH_AFTER = dt.time(15, 45)   # TCMB 15:30'da yayımlar; 15 dk pay
-RETRY_MINUTES = 60
+PUBLISH_AFTER = dt.time(15, 31)   # TCMB 15:30'da yayımlar
+CHECK_MINUTES = 15               # her kaynak en çok bu aralıkla yeniden sorulur
 STALE_WARN_HOURS = 12            # kurların geçerliliği bitmeden bu kadar saat önce uyar
 
 _last_attempt = 0.0
@@ -64,6 +67,7 @@ def latest_tcmb_date() -> dt.date | None:
 
 # Kurlar sayfasındaki düğme bir web isteği içinde çalışır: TCMB/ECB yanıt vermese bile en çok bu kadar saniye beklenir.
 MANUAL_BUDGET = 12.0
+MANUAL_TIMEOUT = 5  # düğmede piyasa kuru, ECB ve ülke merkez bankaları için istek başına süre
 ECB_MIN_LEFT = 3.0  # bütçeden bu kadar az kaldıysa ECB tamamlayıcısı atlanır (otomatik çekim sonra tamamlar)
 
 
@@ -255,13 +259,50 @@ def import_market(cur, fetch=fetch_market, now=None) -> int:
 def update_market(actor=None) -> int:
     with db.tx(actor) as cur:
         # Düğmeye basan kullanıcı sayfada bekler; arka plandaki çekim daha sabırlıdır.
-        return import_market(cur, (lambda s: fetch_market(s, timeout=5)) if actor else fetch_market)
+        return import_market(cur, (lambda s: fetch_market(s, timeout=MANUAL_TIMEOUT)) if actor else fetch_market)
+
+
+def refresh_all(actor) -> tuple[str, list[str]]:
+    """Kurlar sayfasındaki düğme: bütün kaynaklar aynı anda, doğrudan kendi API'lerinden çekilir; kayıtlı dosya kullanılmaz.
+
+    (TCMB sonucu, ulaşılamayan kaynaklar) döndürür. TCMB'ye ulaşılamazsa hatası fırlatılır, diğer kaynaklar yine yazılır.
+    """
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        market = pool.submit(update_market, actor)
+        central = pool.submit(fx_central.fetch_all, actor, MANUAL_TIMEOUT)
+        tcmb = pool.submit(fetch_and_import, actor, MANUAL_BUDGET)
+    failed = []
+    if market.exception():
+        db.log_error("MG007", "market_fetch", str(market.exception()), account=actor, handling="ALERT")
+        failed.append("FRANKFURTER")
+    failed += [provider for provider, n in central.result().items() if n is None]
+    result = tcmb.result()
+    if "zaten" in result:   # bülten yeniyse ECB kurları onunla birlikte alındı; değilse burada tazelenir
+        try:
+            with db.tx(actor) as cur:
+                import_ecb(cur, lambda symbols: fetch_ecb(symbols, timeout=MANUAL_TIMEOUT))
+        except Exception as e:  # noqa: BLE001
+            db.log_error("MG007", "ecb_fetch", str(e), account=actor, handling="ALERT")
+            failed.append("ECB")
+    return result, failed
+
+
+FEEDS = {"TCMB": "FX_TCMB", "ECB": "FX_ECB", "FRANKFURTER": "FX_MARKET", "BCB_PTAX": "FX_BCB", "BNR": "FX_BNR", "NBK": "FX_NBK"}
+
+
+def feeds() -> list[dict]:
+    """Kurlar sayfası için her kaynağın son kuru, API'ye en son ulaşılan an ve son denemenin sonucu."""
+    return db.query("""SELECT f.provider_code, s.last_success_at, COALESCE(s.last_failure_at > COALESCE(s.last_success_at, '-infinity'), FALSE) AS failed,
+                              (SELECT max(r.valid_from) FROM fx_rate r JOIN fx_provider p USING (fx_provider_id)
+                                WHERE p.provider_code = f.provider_code AND r.review_status = 'ACCEPTED') AS valid_from
+                         FROM unnest(%s::text[], %s::text[]) WITH ORDINALITY AS f(provider_code, service_code, n)
+                         LEFT JOIN external_service s USING (service_code) ORDER BY f.n""", (list(FEEDS), list(FEEDS.values())))
 
 
 def _market_tick():
-    """Saatte bir; hatası TCMB çekimini etkilemez."""
+    """CHECK_MINUTES'ta bir; hatası TCMB çekimini etkilemez."""
     global _last_market
-    if _last_market and time.monotonic() - _last_market < RETRY_MINUTES * 60:
+    if _last_market and time.monotonic() - _last_market < CHECK_MINUTES * 60:
         return
     _last_market = time.monotonic()
     try:
@@ -283,15 +324,15 @@ def maybe_fetch(now: dt.datetime | None = None):
         return
     _market_tick()
     fx_central.maybe_fetch()
-    if _last_attempt and time.monotonic() - _last_attempt < RETRY_MINUTES * 60:
+    if _last_attempt and time.monotonic() - _last_attempt < CHECK_MINUTES * 60:
         return
     now = now or dt.datetime.now(TZ)
     have = latest_tcmb_date()
     if have and have >= expected_bulletin_date(now):
         # TCMB güncel; TCMB'de olmayan para birimlerinin ECB kuru eksik veya eskiyse yalnız onu tamamla
-        # (en fazla saatte bir kontrol; TCMB kontrolünü geciktirmesin diye ayrı sayaç)
+        # (CHECK_MINUTES'ta bir kontrol; TCMB kontrolünü geciktirmesin diye ayrı sayaç)
         global _last_ecb_check
-        if _last_ecb_check and time.monotonic() - _last_ecb_check < RETRY_MINUTES * 60:
+        if _last_ecb_check and time.monotonic() - _last_ecb_check < CHECK_MINUTES * 60:
             return
         _last_ecb_check = time.monotonic()
         try:

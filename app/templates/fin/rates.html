@@ -14,7 +14,7 @@
   <div class="col-sm-6 col-xl-3"><div class="stat card"><div class="card-body">
     <div class="stat-label">Piyasa kuru</div>
     <div class="stat-value">{{ fx.market_at|dm if fx.market_at else '–' }}</div>
-    <div class="small text-muted">{% if fx.market_at %}her saat denetlenir, hafta sonu dahil{% else %}henüz kur çekilmedi{% endif %}</div>
+    <div class="small text-muted">{% if fx.market_at %}15 dakikada bir denetlenir, hafta sonu dahil{% else %}henüz kur çekilmedi{% endif %}</div>
   </div></div></div>
   <div class="col-sm-6 col-xl-3"><div class="stat card {{ 'border-danger' if fx.warn else 'border-success' }}"><div class="card-body">
     <div class="stat-label">Kur geçerliliği</div>
@@ -91,14 +91,16 @@
     <h5 class="card-title">Kur kaynakları</h5>
     {% if can_write %}<form method="post" action="/finans/kurlar/tcmb" class="d-grid">
       <button name="source" value="online" class="btn btn-primary"><i class="bi bi-cloud-download"></i> Kurları şimdi güncelle</button>
-    </form>
-    <form method="post" action="/finans/kurlar/merkez-bankalari" class="d-grid mt-2">
-      <button class="btn btn-outline-primary btn-sm"><i class="bi bi-bank2"></i> Diğer merkez bankalarından çek</button>
     </form>{% endif %}
-    <p class="small mt-3 mb-2">{% if settings.fx_auto_fetch %}<i class="bi bi-clock-history text-success"></i> <b>Otomatik çekim açık:</b> TCMB bülteni iş günleri 15:45'ten sonra, piyasa kuru her saat çekilir.{% else %}<i class="bi bi-pause-circle text-muted"></i> Otomatik çekim kapalı (<code>FX_AUTO_FETCH=0</code>).{% endif %}</p>
+    <table class="table table-sm small align-middle mt-3 mb-0" id="fx-feeds"><thead><tr><th>Kaynak</th><th class="text-end">Son kur</th><th class="text-end">Son denetim</th></tr></thead><tbody>
+      {% for f in feeds %}<tr><td><span class="badge bg-body-secondary text-body">{{ f.provider_code }}</span></td><td class="text-end">{{ f.valid_from|dm if f.valid_from else '–' }}</td>
+        <td class="text-end">{{ f.last_success_at|dm if f.last_success_at else '–' }}{% if f.failed %} <i class="bi bi-exclamation-triangle text-danger" title="Son denemede ulaşılamadı"></i>{% endif %}</td></tr>{% endfor %}
+    </tbody></table>
+    <p class="small mt-3 mb-2">{% if settings.fx_auto_fetch %}<i class="bi bi-clock-history text-success"></i> <b>Otomatik çekim açık:</b> bütün kaynaklar 15 dakikada bir doğrudan API'lerinden denetlenir.{% else %}<i class="bi bi-pause-circle text-muted"></i> Otomatik çekim kapalı (<code>FX_AUTO_FETCH=0</code>).{% endif %}</p>
     <ul class="rules-list small text-muted mb-0">
       <li><i class="bi bi-bank"></i> <span>Ödemelerde TCMB kuru kullanılır; TCMB'nin yayımlamadığı para birimleri ECB kurundan hesaplanır.</span></li>
-      <li><i class="bi bi-bank2"></i> <span>Brezilya (BCB), Romanya (BNR) ve Kazakistan (NBK) merkez bankalarının kurları kendi ülkelerindeki işlemler için saatte bir çekilir.</span></li>
+      <li><i class="bi bi-calendar-week"></i> <span>TCMB bülteni iş günleri 15:30'da yayımlar; hafta sonu ve resmî tatilde son iş gününün bülteni geçerlidir.</span></li>
+      <li><i class="bi bi-bank2"></i> <span>Brezilya (BCB), Romanya (BNR) ve Kazakistan (NBK) merkez bankalarının kurları kendi ülkelerindeki işlemlerde kullanılır.</span></li>
       <li><i class="bi bi-globe2"></i> <span>Piyasa kuru ücretsiz Frankfurter API'sinden gelir; TCMB kurunun süresi dolarsa yedek olarak kullanılır.</span></li>
       <li><i class="bi bi-files"></i> <span>Aynı bülten iki kez yüklenmez.</span></li>
       <li><i class="bi bi-exclamation-diamond"></i> <span>Bir önceki kurdan %5'ten fazla sapan kur <b>manuel incelemeye</b> düşer ve kullanılmaz.</span></li>

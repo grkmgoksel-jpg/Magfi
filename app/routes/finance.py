@@ -116,7 +116,8 @@ def rates(request: Request):
                                    WHERE e.data_exchange_job_id=j.data_exchange_job_id) AS errors
                          FROM data_exchange_job j WHERE job_type='FX_RATES_TCMB' ORDER BY data_exchange_job_id DESC LIMIT 8""")
     review = db.query("SELECT * FROM v_fx_review ORDER BY valid_from DESC, base_currency LIMIT 100")
-    fx = fx_auto.staleness()
+    fx, feeds = fx_auto.staleness(), fx_auto.feeds()
+    fx["market_at"] = max(filter(None, (fx["market_at"], *(f["last_success_at"] for f in feeds if f["provider_code"] == "FRANKFURTER"))), default=None)
     summary = {"count": len(pairs), "pending": sum(1 for r in pairs if r["review_status"]),
                "sources": sorted({r["provider_code"] for r in pairs if r["provider_code"]}),
                "bulletin": max((r["valid_from"] for r in pairs if r["provider_code"] == "TCMB"), default=None)}
@@ -147,7 +148,7 @@ def rates(request: Request):
                                FROM currency c ORDER BY c.is_active DESC, c.currency_code""")
     for c in currencies:
         c["name_tr"] = CURRENCY_TR.get(c["currency_code"])
-    return render(request, "fin/rates.html", review=review, currencies=currencies, pairs=pairs, cross=cross, central=central, jobs=jobs, fx=fx, summary=summary, sources=sources, countries=countries, providers=providers)
+    return render(request, "fin/rates.html", review=review, currencies=currencies, pairs=pairs, cross=cross, central=central, jobs=jobs, fx=fx, feeds=feeds, summary=summary, sources=sources, countries=countries, providers=providers)
 
 
 @router.post("/kurlar/kaynak")
@@ -172,37 +173,22 @@ def set_currency(request: Request, code: str = Form(...), numeric: str = Form(..
     return redirect("/finans/kurlar#currencies", "success", "Para birimi kaydedildi; değişiklik denetim izine yazıldı.")
 
 
-@router.post("/kurlar/merkez-bankalari")
-def central_rates(request: Request):
-    """Brezilya, Romanya ve Kazakistan merkez bankalarının kurlarını hemen çeker (kendiliğinden saatte bir çekilir)."""
-    u = require_page(request, "/finans/kurlar", write=True)
-    out = fx_central.fetch_all(u["id"])
-    failed = [p for p, n in out.items() if n is None]
-    if failed:
-        return redirect("/finans/kurlar", "warning", f"Bazı merkez bankalarına ulaşılamadı: {', '.join(failed)}")
-    return redirect("/finans/kurlar", "success", f"Merkez bankası kurları güncel: {sum(out.values())} yeni kur.")
-
-
 @router.post("/kurlar/tcmb")
 def rates_import(request: Request, source: str = Form("online")):
-    """Kurlar yalnız doğrudan TCMB'den alınır; dosya veya örnek kur yüklenemez."""
+    """Bütün kur kaynakları o anda doğrudan kendi API'lerinden çekilir (TCMB, ECB, piyasa, BCB, BNR, NBK); dosya veya örnek kur yüklenemez."""
     u = require_page(request, "/finans/kurlar", write=True)
     if source != "online":
         return redirect("/finans/kurlar", "danger", "Geçersiz kur kaynağı.")
     try:
-        fx_auto.update_market(u["id"])
-        market = ""
-    except Exception as e:  # noqa: BLE001  piyasa kuru alınamasa da TCMB çekilir
-        db.log_error("MG007", "market_fetch", str(e), account=u["id"], handling="ALERT")
-        market = " Piyasa kuru alınamadı."
-    try:
-        result = fx_auto.fetch_and_import(u["id"], budget=fx_auto.MANUAL_BUDGET)
+        result, failed = fx_auto.refresh_all(u["id"])
     except db.AppError:
         raise
     except Exception as e:  # noqa: BLE001
         ref = db.log_error("MG007", "tcmb_fetch", str(e), account=u["id"], handling="ALERT")
         return redirect("/finans/kurlar", "danger", f"TCMB'ye ulaşılamadı, biraz sonra tekrar deneyin. (Hata ref: #{ref})")
-    return redirect("/finans/kurlar", "info" if "zaten" in result else "success", result + "." + (market or " Piyasa kurları güncel."))
+    if failed:
+        return redirect("/finans/kurlar", "warning", f"{result}. Şu an ulaşılamayan kaynak: {', '.join(failed)}")
+    return redirect("/finans/kurlar", "info" if "zaten" in result else "success", result + ". Piyasa kurları güncel.")
 
 
 # ---------- Kurallar (FR-06, FR-22, FR-23, DR-05) ----------

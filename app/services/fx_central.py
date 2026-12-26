@@ -9,6 +9,7 @@ import json
 import logging
 import time
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -18,13 +19,13 @@ from .. import db
 from ..config import settings
 
 log = logging.getLogger("magfi.fx")
-EVERY_SECONDS = 3600
+EVERY_SECONDS = 15 * 60
 _last = 0.0
 BCB_CODES = ("USD", "EUR", "GBP")   # PTAX'ın yayımladığı ve platformda kullanılanlar
 
 
-def _get(url, **params) -> bytes:
-    r = httpx.get(url, params=params or None, timeout=20, follow_redirects=True)
+def _get(url, timeout=20, **params) -> bytes:
+    r = httpx.get(url, params=params or None, timeout=timeout, follow_redirects=True)
     r.raise_for_status()
     return r.content
 
@@ -39,13 +40,13 @@ def parse_bcb(content: bytes, code: str) -> list[tuple]:
     return [(code, "BRL", "BUY", Decimal(v["cotacaoCompra"]), at), (code, "BRL", "SELL", Decimal(v["cotacaoVenda"]), at)]
 
 
-def fetch_bcb(codes) -> list[tuple]:
+def fetch_bcb(codes, timeout=20) -> list[tuple]:
     today = dt.datetime.now(ZoneInfo("America/Sao_Paulo")).date()
     out = []
     for c in (c for c in BCB_CODES if c in codes):
         url = (f"{settings.bcb_url}/CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)"
                f"?@moeda='{c}'&@dataInicial='{today - dt.timedelta(days=7):%m-%d-%Y}'&@dataFinalCotacao='{today:%m-%d-%Y}'&$format=json")
-        out += parse_bcb(_get(url), c)
+        out += parse_bcb(_get(url, timeout), c)
     return out
 
 
@@ -63,9 +64,9 @@ def parse_nbk(content: bytes) -> list[tuple]:
 
 
 SOURCES = {   # sağlayıcı → (devre kesici, kendi para birimi, çekme)
-    "BCB_PTAX": ("FX_BCB", "BRL", lambda codes: fetch_bcb(codes)),
-    "BNR": ("FX_BNR", "RON", lambda codes: parse_bnr(_get(settings.bnr_url))),
-    "NBK": ("FX_NBK", "KZT", lambda codes: parse_nbk(_get(settings.nbk_url, fdate=f"{dt.datetime.now(ZoneInfo('Asia/Almaty')):%d.%m.%Y}"))),
+    "BCB_PTAX": ("FX_BCB", "BRL", lambda codes, timeout: fetch_bcb(codes, timeout)),
+    "BNR": ("FX_BNR", "RON", lambda codes, timeout: parse_bnr(_get(settings.bnr_url, timeout))),
+    "NBK": ("FX_NBK", "KZT", lambda codes, timeout: parse_nbk(_get(settings.nbk_url, timeout, fdate=f"{dt.datetime.now(ZoneInfo('Asia/Almaty')):%d.%m.%Y}"))),
 }
 
 
@@ -86,28 +87,30 @@ def store(cur, provider: str, rows: list[tuple], now=None) -> int:
     return n
 
 
-def fetch_all(actor=None) -> dict:
-    """{sağlayıcı: yazılan kur sayısı ya da None (alınamadı)}. Bir kaynağın hatası diğerlerini durdurmaz."""
+def fetch_all(actor=None, timeout=20) -> dict:
+    """{sağlayıcı: yazılan kur sayısı ya da None (alınamadı)}. Kaynaklar aynı anda çekilir; birinin hatası diğerlerini durdurmaz."""
     from .breaker import guard
     codes = {r["currency_code"] for r in db.query("SELECT currency_code FROM currency WHERE is_active")}
-    out = {}
-    for provider, (service, own, fetch) in SOURCES.items():
-        if own not in codes:
-            continue
+
+    def one(provider):
+        service, _own, fetch = SOURCES[provider]
         try:
             with guard(service):
-                rows = fetch(codes)
+                rows = fetch(codes, timeout)
             with db.tx(actor) as cur:
-                out[provider] = store(cur, provider, rows)
+                return store(cur, provider, rows)
         except Exception as e:  # noqa: BLE001
-            out[provider] = None
             log.warning("%s kuru alınamadı: %s", provider, e)
             db.log_error("MG007", "central_bank_fetch", f"{provider}: {e}", account=actor, handling="ALERT")
-    return out
+            return None
+
+    providers = [p for p, (_service, own, _fetch) in SOURCES.items() if own in codes]
+    with ThreadPoolExecutor(max_workers=len(SOURCES)) as pool:
+        return dict(zip(providers, pool.map(one, providers)))
 
 
 def maybe_fetch():
-    """Saatte bir (fx_auto.maybe_fetch çağırır)."""
+    """15 dakikada bir (fx_auto.maybe_fetch çağırır)."""
     global _last
     if _last and time.monotonic() - _last < EVERY_SECONDS:
         return
