@@ -37,5 +37,27 @@ def _(db):
     assert r["tax_amount"] > 0 and r["tax_amount_local"] == r["tax_amount"] * 500, r
 
 
+@test("yalnız dönüşümlü ödeme değil, her işlem beyan para birimindeki tutarını ve kurunu taşır")
+def _(db):
+    fx = db.rate("USD", "TRY", 40)
+    adv, o = db.advertiser(), db.owner()
+    c = db.campaign(adv, 100)                                  # TOPUP, SPEND
+    db.pay(c, db.community(o), 100)                            # PAYOUT: topluluk da USD, dönüşüm yok
+    db.complete(db.withdraw(o, 50), o)                         # WITHDRAWAL
+    db.run("SELECT fn_topup_chargeback(%s, NULL, 'banka itirazı', %s)", db.topup(adv, 30), db.finance)   # CHARGEBACK
+    rows = db.rows("SELECT * FROM financial_transaction WHERE advertiser_id = %s OR community_owner_id = %s", adv, o)
+    assert {"TOPUP", "SPEND", "PAYOUT", "WITHDRAWAL", "CHARGEBACK"} <= {r["transaction_type"] for r in rows}, rows
+    for r in rows:
+        assert (r["reporting_currency_code"], r["reporting_fx_rate_id"], r["reporting_amount"]) == ("TRY", fx, r["amount"] * 40), r
+
+
+@test("işlem zaten beyan para birimindeyse kur aranmaz; kur hiç yoksa işlem durmaz")
+def _(db):
+    r = "SELECT reporting_amount a, reporting_currency_code c, reporting_fx_rate_id f FROM financial_transaction WHERE topup_id = %s"
+    assert db.row(r, db.topup(db.advertiser(), 70, "TRY")) == {"a": 70, "c": "TRY", "f": None}
+    db.run("UPDATE fx_rate SET review_status = 'REJECTED'")
+    assert db.row(r, db.topup(db.advertiser(), 70, "USD")) == {"a": None, "c": None, "f": None}
+
+
 if __name__ == "__main__":
     main("FR-26")
