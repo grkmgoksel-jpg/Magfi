@@ -25,6 +25,17 @@
   <button name="result" value="ok" class="btn btn-success">Kabul</button><button name="result" value="fail" class="btn btn-outline-danger">Ret</button></form>{% endif %}</td></tr>
 {% else %}<tr><td colspan="10" class="text-muted">Kuyruk boş.</td></tr>{% endfor %}
 </tbody></table></div></div></div>
+<div class="card mt-4" id="own-documents"><div class="card-body">
+  <h5 class="card-title">Magfi'nin düzenlediği belgeler</h5>
+  <p class="small text-muted">Hatalı belge iptal edilir: numarası silinmez, yerine sıradaki numarayla yenisi düzenlenir. Resmî sisteme iletilmiş ya da düzeltme belgesi almış belge iptal edilemez.</p>
+  <form method="get" action="/finans/e-belge#own-documents" class="d-flex gap-2 mb-2">
+    <input name="ara" value="{{ ara }}" type="search" maxlength="40" class="form-control form-control-sm" style="max-width:16rem" placeholder="Fatura no" aria-label="Fatura no"><button class="btn btn-sm btn-outline-primary">Süz</button></form>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Fatura no</th><th>Alıcı</th><th>Tarih</th><th class="text-end">Toplam</th><th></th></tr></thead><tbody>
+  {% for i in own_docs %}<tr class="own-document"><td><bdi dir="auto">{{ i.invoice_number }}</bdi>{% if i.status == 'CANCELLED' %} <span class="badge text-bg-secondary">İptal</span>{% if i.reissued_by %} <span class="small text-muted">→ {{ i.reissued_by }}</span>{% endif %}{% endif %}</td>
+    <td><bdi dir="auto">{{ i.display_name }}</bdi></td><td>{{ i.issue_date|d }}</td><td class="text-end text-nowrap">{{ i.gross_amount|money(i.currency_code) }}</td>
+    <td>{% if can_write and i.can_cancel %}<form method="post" action="/finans/e-belge/fatura/{{ i.invoice_id }}/iptal" class="d-inline-flex gap-1"><input name="reason" class="form-control form-control-sm" placeholder="İptal gerekçesi" aria-label="İptal gerekçesi" minlength="5" maxlength="300" required><button class="btn btn-sm btn-outline-danger">İptal et</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="5" class="small text-muted">Belge yok.</td></tr>{% endfor %}</tbody></table></div>
+</div></div>
 <div class="card mt-4" id="owner-invoices"><div class="card-body">
   <h5 class="card-title">Topluluk sahiplerinin kestiği faturalar</h5>
   <p class="small text-muted">Belge kuralı "belge düzenlenmez" olan ülke ve statüde faturayı topluluk sahibi keser ve Faturalar sayfasından yükler.</p>

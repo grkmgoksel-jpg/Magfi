@@ -1896,5 +1896,12 @@
 "Vergi kaydı gecikti: {} için son kayıt tarihi {} geçti ve kayıt girilmedi. Finans ekibiyle kaydı tamamlayın.": "Înregistrare fiscală întârziată: termenul pentru {}, {}, a trecut fără înregistrare. Finalizați-o cu echipa financiară.",
 "Kazancın para birimi": "Moneda câștigurilor",
 "Bu toplulukta açık bir teklifiniz var: ödemeyi Teklifler bölümünden yapın ya da önce teklifi geri çekin.": "Aveți o ofertă deschisă pentru această comunitate: plătiți-o din secțiunea Oferte sau retrageți mai întâi oferta.",
-"Tarih okunamadı": "Data nu a putut fi citită"
+"Tarih okunamadı": "Data nu a putut fi citită",
+"Bu fatura iptal edildi; yerine düzenlenen faturayı indirin.": "Această factură a fost anulată; descărcați factura emisă în locul ei.",
+"Magfi'nin düzenlediği belgeler": "Documente emise de Magfi",
+"Hatalı belge iptal edilir: numarası silinmez, yerine sıradaki numarayla yenisi düzenlenir. Resmî sisteme iletilmiş ya da düzeltme belgesi almış belge iptal edilemez.": "Un document greșit se anulează: numărul lui se păstrează și se emite altul cu numărul următor. Un document transmis sistemului oficial sau cu notă de credit nu poate fi anulat.",
+"Belge yok.": "Niciun document.",
+"İptal gerekçesini yazın.": "Scrieți motivul anulării.",
+"Belge iptal edildi; yerine yeni numarayla belge düzenlendi.": "Documentul a fost anulat; în locul lui s-a emis altul cu un număr nou.",
+"Belge iptal edilemez: resmî sisteme iletilmiş, düzeltme belgesi almış ya da zaten iptal edilmiş. Değişiklik için düzeltme belgesi kullanın.": "Documentul nu poate fi anulat: a fost deja transmis sistemului oficial, are notă de credit sau este deja anulat. Folosiți o notă de credit."
 }

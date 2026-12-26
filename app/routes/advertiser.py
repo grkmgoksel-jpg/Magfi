@@ -87,7 +87,7 @@ def topup_form(request: Request):
                                     WHERE cn.original_invoice_id = i.invoice_id AND cn.status = 'ISSUED') AS credit_notes,
                                   w.available_balance
                              FROM topup t JOIN wallet w USING (wallet_id)
-                             LEFT JOIN invoice i ON i.topup_id = t.topup_id
+                             LEFT JOIN invoice i ON i.topup_id = t.topup_id AND i.status = 'ISSUED'
                             WHERE w.crm_account_id=%s AND (t.status <> 'PENDING' OR (t.payment_method = 'BANK_TRANSFER' AND %s))
                             ORDER BY t.topup_id DESC LIMIT 12""", (u["id"], settings.live_mode))
     for t in payments:  # FR-10: hizmet bedeli iade edilmez; cüzdandaki harcanmamış bakiyeden fazlası da edilemez
@@ -295,7 +295,7 @@ def campaign_detail(request: Request, cid: int):
                             LEFT JOIN LATERAL (   -- sahip adına düzenlenen belge (FR-48) burada gösterilmez
                                  SELECT x.invoice_id, x.invoice_number, x.gross_amount FROM invoice_line il JOIN invoice x USING (invoice_id)
                                   WHERE il.transaction_id = f.transaction_id AND il.transaction_occurred_at = f.occurred_at
-                                    AND x.document_type = 'INVOICE' ORDER BY x.invoice_id DESC LIMIT 1) i ON TRUE
+                                    AND x.document_type = 'INVOICE' AND x.status = 'ISSUED' ORDER BY x.invoice_id DESC LIMIT 1) i ON TRUE
                            WHERE f.campaign_id=%s AND f.transaction_type='PAYOUT' AND f.status='POSTED' ORDER BY f.occurred_at DESC""", (cid,))
     # Defter açıklamaları "kampanya 1 → topluluk 3" gibi numara içerir ve kayıtlar değiştirilemez.
     # Okunur etiketi gösterirken kaynak işlemden isimleri alırız; asıl açıklama `description`da kalır.

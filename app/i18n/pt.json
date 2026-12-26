@@ -1896,5 +1896,12 @@
 "Vergi kaydı gecikti: {} için son kayıt tarihi {} geçti ve kayıt girilmedi. Finans ekibiyle kaydı tamamlayın.": "Registro fiscal em atraso: o prazo para {}, {}, passou e nenhum registro foi inserido. Conclua com a equipe de finanças.",
 "Kazancın para birimi": "Moeda dos ganhos",
 "Bu toplulukta açık bir teklifiniz var: ödemeyi Teklifler bölümünden yapın ya da önce teklifi geri çekin.": "Você tem uma oferta aberta para esta comunidade: pague-a na seção Ofertas ou retire a oferta primeiro.",
-"Tarih okunamadı": "Não foi possível ler a data"
+"Tarih okunamadı": "Não foi possível ler a data",
+"Bu fatura iptal edildi; yerine düzenlenen faturayı indirin.": "Esta fatura foi cancelada; baixe a fatura emitida em seu lugar.",
+"Magfi'nin düzenlediği belgeler": "Documentos emitidos pela Magfi",
+"Hatalı belge iptal edilir: numarası silinmez, yerine sıradaki numarayla yenisi düzenlenir. Resmî sisteme iletilmiş ya da düzeltme belgesi almış belge iptal edilemez.": "Um documento incorreto é cancelado: o número é mantido e outro é emitido com o número seguinte. Não é possível cancelar um documento enviado ao sistema oficial ou com nota de crédito.",
+"Belge yok.": "Nenhum documento.",
+"İptal gerekçesini yazın.": "Informe o motivo do cancelamento.",
+"Belge iptal edildi; yerine yeni numarayla belge düzenlendi.": "O documento foi cancelado; outro foi emitido com um novo número.",
+"Belge iptal edilemez: resmî sisteme iletilmiş, düzeltme belgesi almış ya da zaten iptal edilmiş. Değişiklik için düzeltme belgesi kullanın.": "O documento não pode ser cancelado: já foi enviado ao sistema oficial, tem nota de crédito ou já está cancelado. Use uma nota de crédito."
 }

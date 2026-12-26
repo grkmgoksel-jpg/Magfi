@@ -1108,8 +1108,9 @@ def report_xlsx(request: Request, r: str, yil: str = None):
 
 # ---------- e-Belge, hatalar, denetim ----------
 @router.get("/e-belge", response_class=HTMLResponse)
-def outbox(request: Request):
+def outbox(request: Request, ara: str = ""):
     require_page(request, "/finans/e-belge")
+    ara = ara.strip()[:40]
     rows = db.query("""SELECT q.queue_id, q.target_system, q.document_format, q.reference_type, q.reference_id, q.status, q.attempts, q.max_attempts,
                               q.external_ref, q.superseded_by, q.prepared_at, COALESCE(q.document_hash, q.payload_hash) AS hash, i.currency_code, c.display_name,
                               COALESCE(cn.credit_note_number, i.invoice_number, d.format_code || ' ' || to_char(d.period_month, 'YYYY-MM')
@@ -1128,9 +1129,20 @@ def outbox(request: Request):
     last_month = dt.date.today().replace(day=1) - dt.timedelta(days=1)
     owner_invoices = db.query("""SELECT i.*, c.display_name FROM invoice i JOIN crm_account c ON c.crm_account_id = i.counterparty_id
                                   WHERE i.direction = 'ISSUED_BY_COUNTERPARTY' ORDER BY i.invoice_id DESC LIMIT 50""")
+    # FR-43: Magfi'nin kendi düzenlediği belgeler; can_cancel fn_invoice_cancel'ın kuralıdır, asıl denetim oradadır
+    own_docs = db.query("""SELECT i.invoice_id, i.invoice_number, i.document_type, i.issue_date, i.gross_amount, i.currency_code, i.status,
+                                 c.display_name, n.invoice_number AS reissued_by,
+                                 i.status = 'ISSUED' AND i.replaces_invoice_id IS NULL
+                                 AND NOT EXISTS (SELECT 1 FROM credit_note cn WHERE cn.original_invoice_id = i.invoice_id)
+                                 AND NOT EXISTS (SELECT 1 FROM external_compliance_queue q WHERE q.reference_type = 'INVOICE'
+                                                    AND q.reference_id = i.invoice_id AND q.status IN ('SENT','ACCEPTED')) AS can_cancel
+                            FROM invoice i JOIN crm_account c ON c.crm_account_id = i.counterparty_id
+                            LEFT JOIN invoice n ON n.reissues_invoice_id = i.invoice_id
+                           WHERE i.direction <> 'ISSUED_BY_COUNTERPARTY' AND strpos(i.invoice_number, upper(%s)) > 0
+                           ORDER BY i.invoice_id DESC LIMIT 50""", (ara,))
     invoice_due = db.query("""SELECT owner, currency_code, count(*) AS n, sum(amount) AS amount, min(due_date) AS since FROM v_owner_invoice_due
                                GROUP BY 1, 2 ORDER BY min(due_date) LIMIT 50""")
-    return render(request, "fin/outbox.html", owner_invoices=owner_invoices, invoice_due=invoice_due, rows=rows, formats=formats, entities=entities, month=last_month.strftime("%Y-%m"),
+    return render(request, "fin/outbox.html", owner_invoices=owner_invoices, own_docs=own_docs, ara=ara, invoice_due=invoice_due, rows=rows, formats=formats, entities=entities, month=last_month.strftime("%Y-%m"),
                   adapters=edoc.ADAPTERS)
 
 
@@ -1146,6 +1158,16 @@ def owner_invoice_cancel(request: Request, iid: int, reason: str = Form("")):
     u = require_page(request, "/finans/e-belge", write=True)
     db.run("owner_invoice_cancel", lambda cur: cur.execute("SELECT fn_owner_invoice_cancel(%s::bigint, %s::text, %s::bigint)", (iid, reason[:300], u["id"])), u["id"], str(iid))
     return redirect("/finans/e-belge#owner-invoices", "info", "Fatura kaydı iptal edildi; ödemeler yeniden fatura bekliyor.")
+
+
+@router.post("/e-belge/fatura/{iid}/iptal")
+def invoice_cancel(request: Request, iid: int, reason: str = Form("")):
+    """FR-43: Magfi'nin belgesi gerekçeyle iptal edilir; numarası kalır, yerine sıradaki numarayla yenisi düzenlenir."""
+    u = require_page(request, "/finans/e-belge", write=True)
+    if len(reason.strip()) < 5:
+        return redirect("/finans/e-belge#own-documents", "warning", "İptal gerekçesini yazın.")
+    db.run("invoice_cancel", lambda cur: cur.execute("SELECT fn_invoice_cancel(%s::bigint, %s::text, %s::bigint)", (iid, reason[:300], u["id"])), u["id"], str(iid))
+    return redirect("/finans/e-belge#own-documents", "success", "Belge iptal edildi; yerine yeni numarayla belge düzenlendi.")
 
 
 def _month(text: str) -> dt.date:
@@ -1177,7 +1199,8 @@ def edocument_download(request: Request, bicim: str, kisilik: int, ay: str):
                            SELECT DISTINCT i.invoice_id FROM invoice i JOIN invoice_line il USING (invoice_id)
                              JOIN financial_transaction f ON f.transaction_id = il.transaction_id AND f.occurred_at = il.transaction_occurred_at
                              JOIN jurisdiction j ON j.iso_country_code = %(country)s AND j.jurisdiction_id IN (i.jurisdiction_id, f.place_of_supply_id)
-                            WHERE i.legal_entity_id = %(entity)s AND i.document_type = 'INVOICE' AND i.direction = 'ISSUED_BY_MAGFI')
+                            WHERE i.legal_entity_id = %(entity)s AND i.document_type = 'INVOICE' AND i.direction = 'ISSUED_BY_MAGFI'
+                              AND i.status = 'ISSUED')
                        SELECT 'INVOICE' AS kind, i.invoice_id AS id, i.invoice_number AS number FROM inv JOIN invoice i USING (invoice_id)
                         WHERE i.issue_date >= %(from)s AND i.issue_date < %(from)s::date + INTERVAL '1 month'
                        UNION ALL

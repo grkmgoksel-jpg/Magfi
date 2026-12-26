@@ -1896,5 +1896,12 @@
 "Vergi kaydı gecikti: {} için son kayıt tarihi {} geçti ve kayıt girilmedi. Finans ekibiyle kaydı tamamlayın.": "Tax registration overdue: the registration deadline for {}, {}, has passed and no registration was entered. Complete it with the finance team.",
 "Kazancın para birimi": "Earnings currency",
 "Bu toplulukta açık bir teklifiniz var: ödemeyi Teklifler bölümünden yapın ya da önce teklifi geri çekin.": "You have an open offer to this community: pay it from the Offers section or withdraw the offer first.",
-"Tarih okunamadı": "Date could not be read"
+"Tarih okunamadı": "Date could not be read",
+"Bu fatura iptal edildi; yerine düzenlenen faturayı indirin.": "This invoice was cancelled; download the invoice issued in its place.",
+"Magfi'nin düzenlediği belgeler": "Documents issued by Magfi",
+"Hatalı belge iptal edilir: numarası silinmez, yerine sıradaki numarayla yenisi düzenlenir. Resmî sisteme iletilmiş ya da düzeltme belgesi almış belge iptal edilemez.": "An incorrect document is cancelled: its number is kept and a new one is issued with the next number. A document that was submitted to the official system or has a credit note cannot be cancelled.",
+"Belge yok.": "No documents.",
+"İptal gerekçesini yazın.": "Enter the reason for cancellation.",
+"Belge iptal edildi; yerine yeni numarayla belge düzenlendi.": "The document was cancelled; a new one was issued with a new number.",
+"Belge iptal edilemez: resmî sisteme iletilmiş, düzeltme belgesi almış ya da zaten iptal edilmiş. Değişiklik için düzeltme belgesi kullanın.": "The document cannot be cancelled: it was already submitted, has a credit note, or is already cancelled. Use a credit note instead."
 }

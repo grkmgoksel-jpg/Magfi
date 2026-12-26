@@ -1896,5 +1896,12 @@
 "Vergi kaydı gecikti: {} için son kayıt tarihi {} geçti ve kayıt girilmedi. Finans ekibiyle kaydı tamamlayın.": "تأخر التسجيل الضريبي: انقضى الموعد النهائي لـ {} في {} ولم يُدخل التسجيل. أكمله مع فريق المالية.",
 "Kazancın para birimi": "عملة الأرباح",
 "Bu toplulukta açık bir teklifiniz var: ödemeyi Teklifler bölümünden yapın ya da önce teklifi geri çekin.": "لديك عرض مفتوح لهذا المجتمع: ادفع من قسم العروض أو اسحب العرض أولاً.",
-"Tarih okunamadı": "تعذرت قراءة التاريخ"
+"Tarih okunamadı": "تعذرت قراءة التاريخ",
+"Bu fatura iptal edildi; yerine düzenlenen faturayı indirin.": "أُلغيت هذه الفاتورة؛ نزّل الفاتورة الصادرة بدلًا منها.",
+"Magfi'nin düzenlediği belgeler": "المستندات الصادرة عن Magfi",
+"Hatalı belge iptal edilir: numarası silinmez, yerine sıradaki numarayla yenisi düzenlenir. Resmî sisteme iletilmiş ya da düzeltme belgesi almış belge iptal edilemez.": "يُلغى المستند الخاطئ: يبقى رقمه ويصدر مستند جديد بالرقم التالي. لا يمكن إلغاء مستند أُرسل إلى النظام الرسمي أو صدر له إشعار دائن.",
+"Belge yok.": "لا توجد مستندات.",
+"İptal gerekçesini yazın.": "اكتب سبب الإلغاء.",
+"Belge iptal edildi; yerine yeni numarayla belge düzenlendi.": "أُلغي المستند وصدر بدلًا منه مستند برقم جديد.",
+"Belge iptal edilemez: resmî sisteme iletilmiş, düzeltme belgesi almış ya da zaten iptal edilmiş. Değişiklik için düzeltme belgesi kullanın.": "لا يمكن إلغاء المستند: أُرسل إلى النظام الرسمي أو صدر له إشعار دائن أو أُلغي بالفعل. استخدم إشعارًا دائنًا للتعديل."
 }

@@ -1896,5 +1896,12 @@
 "Vergi kaydı gecikti: {} için son kayıt tarihi {} geçti ve kayıt girilmedi. Finans ekibiyle kaydı tamamlayın.": "Салық тіркеуі кешікті: {} үшін соңғы мерзім {} өтті, тіркеу енгізілмеді. Қаржы тобымен бірге аяқтаңыз.",
 "Kazancın para birimi": "Табыс валютасы",
 "Bu toplulukta açık bir teklifiniz var: ödemeyi Teklifler bölümünden yapın ya da önce teklifi geri çekin.": "Бұл қауымдастыққа ашық ұсынысыңыз бар: төлемді «Ұсыныстар» бөлімінен жасаңыз немесе алдымен ұсынысты қайтарып алыңыз.",
-"Tarih okunamadı": "Күні оқылмады"
+"Tarih okunamadı": "Күні оқылмады",
+"Bu fatura iptal edildi; yerine düzenlenen faturayı indirin.": "Бұл шот-фактура жойылды; орнына берілген шот-фактураны жүктеп алыңыз.",
+"Magfi'nin düzenlediği belgeler": "Magfi берген құжаттар",
+"Hatalı belge iptal edilir: numarası silinmez, yerine sıradaki numarayla yenisi düzenlenir. Resmî sisteme iletilmiş ya da düzeltme belgesi almış belge iptal edilemez.": "Қате құжат жойылады: нөмірі сақталады, орнына келесі нөмірмен жаңасы беріледі. Ресми жүйеге жіберілген немесе түзету құжаты бар құжатты жоюға болмайды.",
+"Belge yok.": "Құжат жоқ.",
+"İptal gerekçesini yazın.": "Жою себебін жазыңыз.",
+"Belge iptal edildi; yerine yeni numarayla belge düzenlendi.": "Құжат жойылды; орнына жаңа нөмірмен құжат берілді.",
+"Belge iptal edilemez: resmî sisteme iletilmiş, düzeltme belgesi almış ya da zaten iptal edilmiş. Değişiklik için düzeltme belgesi kullanın.": "Құжатты жоюға болмайды: ресми жүйеге жіберілген, түзету құжаты бар немесе бұрын жойылған. Өзгерту үшін түзету құжатын пайдаланыңыз."
 }
