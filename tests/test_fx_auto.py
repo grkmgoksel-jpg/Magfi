@@ -3,6 +3,7 @@
 Veritabanı ve TCMB taklit edilir; ağ veya sunucu gerekmez.
 Kullanım:  python tests/test_fx_auto.py
 """
+import contextlib
 import datetime as dt
 import pathlib
 import sys
@@ -32,6 +33,8 @@ def at(y, m, d, hh, mm):
 e = fx_auto.expected_bulletin_date
 check("Cuma 10:00 → Perşembe bülteni", e(at(2026, 12, 18, 10, 0)) == dt.date(2026, 12, 17), e(at(2026, 12, 18, 10, 0)))
 check("Cuma 16:00 → Cuma bülteni", e(at(2026, 12, 18, 16, 0)) == dt.date(2026, 12, 18))
+check("TCMB 15:30'da yayımlar: 15:31'den itibaren bugünün bülteni beklenir",
+      e(at(2026, 12, 18, 15, 30)) == dt.date(2026, 12, 17) and e(at(2026, 12, 18, 15, 31)) == dt.date(2026, 12, 18))
 check("Cumartesi → Cuma bülteni", e(at(2026, 12, 19, 12, 0)) == dt.date(2026, 12, 18))
 check("Pazar → Cuma bülteni", e(at(2026, 12, 20, 20, 0)) == dt.date(2026, 12, 18))
 check("Pazartesi 09:00 → Cuma bülteni", e(at(2026, 12, 21, 9, 0)) == dt.date(2026, 12, 18))
@@ -80,9 +83,51 @@ except ValueError:
 check("XML'den tarih okunur", fx_auto.bulletin_date(b'<Tarih_Date Tarih="17.12.2026" Date="12/17/2026">') == dt.date(2026, 12, 17))
 check("tarihsiz yanıt → None", fx_auto.bulletin_date(b"<html>bakim</html>") is None)
 
-# --- Ne zaman çekilir? (veritabanı ve ağ taklit) ---
 calls, errors, ecb_calls = [], [], []
 fx_auto.db.log_error = lambda *a, **k: errors.append(a)
+
+# --- "Kurları şimdi güncelle" düğmesi: bekleme süresine bakmadan bütün kaynaklar doğrudan çekilir ---
+real = fx_auto.update_market, fx_auto.fx_central.fetch_all, fx_auto.fetch_and_import, fx_auto.import_ecb, fx_auto.db.tx
+asked = []
+
+
+def source(name, result=None, error=None):
+    def fetch(*args, **kwargs):
+        asked.append(name)
+        if error:
+            raise error
+        return result
+    return fetch
+
+
+def press(market=None, central=None, tcmb="18.12.2026 bülteni zaten yüklü", tcmb_error=None, ecb_error=None):
+    asked.clear()
+    errors.clear()
+    fx_auto.update_market = source("PIYASA", 0, market)
+    fx_auto.fx_central.fetch_all = source("MERKEZ", central or {"BCB_PTAX": 0, "BNR": 0, "NBK": 0})
+    fx_auto.fetch_and_import = source("TCMB", tcmb, tcmb_error)
+    fx_auto.import_ecb = source("ECB", "", ecb_error)
+    return fx_auto.refresh_all(5)
+
+
+fx_auto.db.tx = lambda actor=None: contextlib.nullcontext(None)
+fx_auto._last_attempt = fx_auto._last_market = fx_auto._last_ecb_check = fx_auto.time.monotonic()   # hepsi az önce soruldu
+check("düğme bütün kaynakları yeniden sorar (TCMB, ECB, piyasa, merkez bankaları)",
+      press() == ("18.12.2026 bülteni zaten yüklü", []) and sorted(asked) == ["ECB", "MERKEZ", "PIYASA", "TCMB"], asked)
+check("yeni bültende ECB onunla birlikte gelir, ikinci kez sorulmaz",
+      press(tcmb="21.12.2026 bülteni yüklendi: 21 kur, 0 hatalı satır")[1] == [] and "ECB" not in asked, asked)
+check("ulaşılamayan kaynaklar adıyla bildirilir, diğerleri yine çekilir",
+      press(market=ConnectionError("yok"), central={"BCB_PTAX": 3, "BNR": None, "NBK": 0}, ecb_error=ConnectionError("yok"))[1] == ["FRANKFURTER", "BNR", "ECB"]
+      and [a[1] for a in errors] == ["market_fetch", "ecb_fetch"], errors)
+try:
+    press(tcmb_error=ConnectionError("TCMB yok"))
+    check("TCMB'ye ulaşılamazsa hata bildirilir, diğer kaynaklar yine çekilir", False)
+except ConnectionError:
+    check("TCMB'ye ulaşılamazsa hata bildirilir, diğer kaynaklar yine çekilir", {"MERKEZ", "PIYASA"} <= set(asked), asked)
+fx_auto.update_market, fx_auto.fx_central.fetch_all, fx_auto.fetch_and_import, fx_auto.import_ecb, fx_auto.db.tx = real
+fx_auto._last_attempt = fx_auto._last_market = fx_auto._last_ecb_check = 0.0
+
+# --- Ne zaman çekilir? (veritabanı ve ağ taklit) ---
 fx_auto.fx_central.maybe_fetch = lambda: None   # merkez bankaları tests/test_live.py içinde
 fx_auto.fetch_and_import = lambda: calls.append(1) or "ok"
 fx_auto._ecb_tick = lambda: ecb_calls.append(1)
@@ -101,13 +146,13 @@ def run(have, now):
 
 check("güncel bülten varsa çekmez", run(dt.date(2026, 12, 18), at(2026, 12, 18, 16, 0)) == 0)
 check("bugünkü bülten eksikse (16:00) çeker", run(dt.date(2026, 12, 17), at(2026, 12, 18, 16, 0)) == 1)
-check("15:45'ten önce dünkü yeterli", run(dt.date(2026, 12, 17), at(2026, 12, 18, 15, 0)) == 0)
+check("15:30'dan önce dünkü yeterli", run(dt.date(2026, 12, 17), at(2026, 12, 18, 15, 0)) == 0)
 check("hiç kur yoksa çeker", run(None, at(2026, 12, 19, 12, 0)) == 1)
 
 ecb_calls.clear()
 run(dt.date(2026, 12, 18), at(2026, 12, 18, 16, 0))
 fx_auto.maybe_fetch(at(2026, 12, 18, 16, 1))
-check("TCMB güncelken ECB tamamlayıcısı kontrol edilir, saatte en fazla bir kez", len(ecb_calls) == 1, len(ecb_calls))
+check("TCMB güncelken ECB tamamlayıcısı kontrol edilir, bekleme süresi içinde bir kez", len(ecb_calls) == 1, len(ecb_calls))
 ecb_calls.clear()
 run(dt.date(2026, 12, 17), at(2026, 12, 18, 16, 0))
 check("TCMB eskiyse ECB ayrıca çağrılmaz (TCMB çekimi içinde yapılır)", len(ecb_calls) == 0, len(ecb_calls))
@@ -120,7 +165,11 @@ fx_auto.maybe_fetch(at(2026, 12, 18, 16, 1))
 check("tekrar deneme bekleme süresi içinde yeniden çekmez", len(calls) == 1, len(calls))
 
 
-check("piyasa kuru saatte en fazla bir kez çekilir", len(market_calls) == 1, len(market_calls))
+check("piyasa kuru bekleme süresi içinde bir kez çekilir", len(market_calls) == 1, len(market_calls))
+fx_auto._last_attempt -= 16 * 60
+fx_auto._last_market -= 16 * 60
+fx_auto.maybe_fetch(at(2026, 12, 18, 16, 16))
+check("15 dakika sonra TCMB ve piyasa kuru yeniden sorulur", len(calls) == 2 and len(market_calls) == 2, (len(calls), len(market_calls)))
 
 
 def boom():

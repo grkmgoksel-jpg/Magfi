@@ -364,6 +364,9 @@ for src in ("sample", "file"):
     check(f"'{src}' kaynağından kur yüklenemez", "Geçersiz kur kaynağı" in flash(r), flash(r))
 rates_page = fin.get("/finans/kurlar").text
 check("Kurlar sayfasında örnek XML / dosya yükleme yok", "Örnek XML" not in rates_page and 'type="file"' not in rates_page)
+feeds = rates_page.split('id="fx-feeds"')[1].split("</table>")[0]
+check("Kurlar sayfasında her kaynağın son kuru ve son denetim zamanı görünür",
+      all(s in feeds for s in ("TCMB", "ECB", "FRANKFURTER", "BCB_PTAX", "BNR", "NBK")) and "Son denetim" in feeds, feeds[:400])
 check("demo kurları TCMB'den geldi (sahte kur yok)", "ornek_kurlar.xml" not in rates_page and "tcmb_kurulum.xml" in rates_page)
 if market_ok:
     usd_row = next(row for row in rates_page.split("<tr") if 'data-filter-text="USD ' in row)
