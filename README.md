@@ -152,6 +152,18 @@ uvicorn app.main:app --reload
 
 Veritabanını baştan kurmak için: `python scripts/setup_db.py --reset --demo`
 
+Var olan veritabanını yeni sürüme yükseltmek için (veriler korunur, yalnız eksik migration'lar uygulanır):
+
+```bash
+python scripts/backup_db.py               # önce yedek: yedekler/
+git pull
+pip install -r requirements.txt
+python scripts/setup_db.py                # --reset ve --demo olmadan
+```
+
+Yükseltme demo verisini yeniden yüklemez: demo verisine sonradan eklenen hesaplar (ör. `uyum`) eski kurulumda bulunmaz,
+`--reset --demo` ile gelir.
+
 > **Linux'ta parola:** Debian/Ubuntu'da `postgres` kullanıcısının parolası yoktur. `.env` içindeki
 > `DB_ADMIN_PASSWORD` için bir kez `sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'yeni-sifre'"` çalıştırın.
 >
@@ -384,6 +396,7 @@ psql -U postgres -d magfi_test -f tests/db/99_8_0_notification_templates.sql  # 
 psql -U postgres -d magfi_test -f tests/db/99_8_1_fx_revaluation.sql   # FR-20 dönem sonu kur değerlemesi (S11)
 psql -U postgres -d magfi_test -f tests/db/99_8_2_aml_rules_str.sql    # FR-60 şüpheli işlem kuralları ve STR verisi (S17)
 psql -U postgres -d magfi_test -f tests/db/99_9_circuit_breaker.sql       # NFR-10 dış servis kesintisi: devre kesici (S3, S13)
+psql -U postgres -d magfi_test -f tests/db/99_9_country_values.sql        # FR-22, FR-61 resmî kaynaklarla karşılaştırılan ülke verileri
 psql -U postgres -d magfi_test -f tests/db/99_9_dac7_seller_details.sql   # FR-42 DAC7 satıcı bilgileri
 psql -U postgres -d magfi_test -f tests/db/99_9_entity_selection.sql      # FR-52 tüzel kişilik seçim kuralı (S22)
 psql -U postgres -d magfi_test -f tests/db/99_9_fraud_topup_hold.sql      # FR-38 yüklemenin Beklemede tutulması
@@ -740,7 +753,7 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
 | NFR-07 kullanıcı girişi (şifre, bcrypt) + 5 hatalı denemede 15 dk kilit | `fn_login`, Giriş ekranı |
 | FR-63 Telegram ile giriş / hesap bağlama | Profil → Telegram'ı bağla, Giriş → Telegram ile giriş, bot (Onayla / Reddet) |
 | NFR-12 yedekleme ve geri yükleme denemesi; WAL arşivi ve zamana dönük kurtarma, RPO ve RTO ölçümü (erişilebilirlik üretimde ölçülür) | `scripts/backup_db.py`, `scripts/restore_db.py`, `scripts/wal_archive.py`, `tests/test_backup_restore.py`, `tests/test_pitr.py`, CI |
-| FR-64 bildirimler (Telegram, e-posta yedek); şablon kodları tabloda, yeni şablon tek satırla eklenir | `fn_notify`, `notify.py`, `notification_template`, Bildirimler, `tests/db/99_8_0_notification_templates.sql` |
+| FR-64 bildirimler (Telegram, bağlı değilse e-posta; önemli olaylarda ikisi birden); şablon kodları tabloda, yeni şablon tek satırla eklenir | `fn_notify`, `notify.py`, `notification_template`, Bildirimler, `tests/db/99_8_0_notification_templates.sql` |
 | FR-65 / FR-37 çekimde tek kullanımlık kod; yeni banka hesabına kodsuz çekim veritabanında reddedilir | Para çek → doğrulama, `fn_withdrawal_complete` → MG015, `tests/db/10_tests.sql` S30 |
 | FR-01, FR-08 yükleme, durum makinesi; canlıda havale kodu, finans onayı ve ekstreyle eşleştirme | Bakiye yükle, Finans → Banka, `fn_topup_*`, `tests/live_test.py` |
 | FR-09, FR-10 çekim ve iade ödeme emirleri, toplu ödeme dosyası | Finans → Banka, `bank_order`, `app/services/bank_files.py`, `tests/db/99_9_live_operations.sql` |
@@ -756,7 +769,7 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
 | FR-11 ters ibraz: önce reklamverenin bakiyesi, yetmezse borç; o paradan kazanan sahibin payı bloke, bakiyesi yetmezse borç; kaybedilince harcamanın vergi satırı ve faturası da düzeltilir, sahibin borcu sonraki hakedişten mahsup edilir; FR-55 itiraz sonucu | Finans → Ters ibraz, `fn_topup_chargeback`, `fn_chargeback_resolve`, `fn_wallet_debt_offset`, `tests/db/60_chargebacks.sql`, 565-d, f |
 | FR-04, FR-05, FR-13 kampanya, emanet, idempotency | Kampanyalar, `fn_campaign_fund`, `fn_wallet_spend` |
 | DR-18 raporlar materialized view'dan okunur, canlı tablolar kilitlenmez (saatte bir ve elle CONCURRENTLY yenileme) | Finans → Raporlar (son yenileme zamanı, *Yenile*), `fn_refresh_report_views`, `tests/db/97_report_matviews.sql` |
-| FR-07 kazancı seçilen tek para biriminde çekme (kur talep anında sabitlenir, FX_CLEARING üzerinden dengeli kayıt) | Topluluk → Çekim → *Ödeme para birimi*, `fn_withdrawal_set_target`, `tests/db/96_withdrawal_currency.sql` |
+| FR-07 kazancı seçilen tek para biriminde çekme (kur, onaylanan teklifte kilitlenir; FX_CLEARING üzerinden dengeli kayıt) | Topluluk → Çekim → *Ödeme para birimi*, `fn_withdrawal_apply_quote`, `tests/db/96_withdrawal_currency.sql`, `tests/db/99_9_fx_quote.sql` |
 | FR-18 / DR-13 gerçekleşen kur farkı: çapraz kurlu yayın ödemesi ve çekimde, paranın cüzdana girdiği kurla dönüşüm kuru arasındaki fark fonksiyonel para biriminde ayrı muhasebe kalemi olarak (FX_REVALUATION / FX_GAIN_LOSS) aynı yevmiye kaydına ve `fx_ledger`'a yazılır; ters kayıtta eksiyle geri alınır | Finans → Raporlar → *Kambiyo sonucu*, `fn_fx_realize`, `v_fx_result`, `tests/db/99_1_realized_fx.sql` |
 | FR-19 kur makası: referans kurun üzerine ülke ve/veya segment bazında geçerlilik tarihli makas (en özel kural seçilir, çakışan aralık reddedilir); yayın ödemesinde ve çekimde topluluk sahibi makaslı kurla alır, fark `FX_SPREAD_INCOME` hesabına ve `fx_ledger`'a SPREAD satırı olarak gerçekleşen kur farkından ayrı yazılır; önizlemede ve çekim listesinde görünür | Finans → Kurallar → *Kur makası*, Finans → Raporlar → *Kambiyo sonucu* (makas geliri sütunu), `fn_fx_spread`, `fn_fx_spread_rule_set`, `tests/db/99_5_fx_spread.sql` |
 | FR-54 hakediş bekleme süresi: yargı alanı ve/veya segment bazında geçerlilik tarihli süre (en özel kural); süre içinde yayın ödemesi topluluk sahibinin bloke bakiyesinde bekler ve çekilemez, saatlik iş süresi dolanı kullanılabilir bakiyeye geçirir; süre içinde kısmi ya da tam itiraz gerekçesiyle, yeni ters yönlü kayıtla kampanya emanetine döner (farklı para biriminde ödemedeki dönüşümle orantılı) | Finans → Kurallar → *Hakediş bekleme süresi*, Finans → Ters ibraz → *Bekleyen hakedişler*, Topluluk paneli → *Bekleyen hakedişler*, `fn_payout_dispute`, `fn_payout_release_due`, `tests/db/99_5_payout_hold.sql` |
