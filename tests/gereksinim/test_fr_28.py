@@ -29,5 +29,19 @@ def _(db):
     db.fails("23514", rule, key(), db.country("TR"), "T9", "BANKA", "STANDARD")
 
 
+@test("hizmet ihracı istisnası ve kapsam dışı gerekçeleri ödemenin vergi satırına yazılır")
+def _(db):
+    for reason in ("EXPORT_EXEMPT", "OUT_OF_SCOPE"):
+        with db.conn.transaction(force_rollback=True):
+            db.run("UPDATE tax_rule SET valid_period = daterange(lower(valid_period), '2025-01-02') WHERE jurisdiction_id = %s AND tax_type = 'VAT' "
+                   "AND valid_period @> current_date AND lower(valid_period) < '2025-01-02'", db.country("RO"))
+            db.run("DELETE FROM tax_rule WHERE jurisdiction_id = %s AND tax_type = 'VAT' AND valid_period @> current_date", db.country("RO"))
+            db.run("INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, rate, liable_party, reason_code, valid_period) "
+                   "VALUES (%s, 1, %s, 'VAT', 'LINE', 0, 'NONE', %s, daterange('2025-01-02', NULL))", key(), db.country("RO"), reason)
+            t = db.pay(db.campaign(db.advertiser(), 1000, "RON"), db.community(db.owner("RO", "B2C"), "RON", "RO"), 1000)
+            r = db.rows("SELECT rate, liable_party, reason_code, tax_amount FROM tax_line WHERE transaction_id = %s AND tax_type = 'VAT'", t)
+            assert [(float(x["rate"]), x["liable_party"], x["reason_code"], float(x["tax_amount"])) for x in r] == [(0.0, "NONE", reason, 0.0)], r
+
+
 if __name__ == "__main__":
     main("FR-28")
