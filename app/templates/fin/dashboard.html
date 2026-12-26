@@ -7,9 +7,9 @@
   <span class="me-auto"><span class="num">{{ bank.incoming }}</span> <span>bekleyen havale</span> · <span class="num">{{ bank.orders }}</span> <span>açık ödeme emri</span></span>
   <a class="btn btn-sm btn-primary" href="/finans/banka">Banka sayfasını aç</a></div>{% endif %}
 <div class="row g-3 mb-4">
-  <div class="col-sm-6 col-xl-3"><div class="stat card {{ 'border-success' if recon.wallet + recon.escrow + recon.journal == 0 else 'border-danger' }}"><div class="card-body"><div class="stat-label">Defter mutabakatı</div>
-    <div class="stat-value">{% if recon.wallet + recon.escrow + recon.journal == 0 %}<span class="text-success"><i class="bi bi-check-circle"></i> Tutarlı</span>{% else %}<span class="text-danger">{{ recon.wallet + recon.escrow + recon.journal }} sapma</span>{% endif %}</div>
-    <div class="small text-muted">Cüzdan = defter, emanet = defter, borç = alacak</div></div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="stat card {{ 'border-success' if drift == 0 else 'border-danger' if drift }}"><div class="card-body"><div class="stat-label">Defter mutabakatı</div>
+    <div class="stat-value">{% if drift is none %}<span class="text-muted">Hesaplanıyor</span>{% elif drift == 0 %}<span class="text-success"><i class="bi bi-check-circle"></i> Tutarlı</span>{% else %}<span class="text-danger">{{ drift }} sapma</span>{% endif %}</div>
+    <div class="small text-muted">Cüzdan = defter, emanet = defter, borç = alacak</div>{% if checks_at %}<div class="small text-muted"><span>Son hesaplama:</span> <span class="num">{{ checks_at|dt }}</span></div>{% endif %}</div></div></div>
   <div class="col-sm-6 col-xl-3"><div class="stat card"><div class="card-body"><div class="stat-label">e-Belge kuyruğu</div><div class="stat-value">{{ stats.outbox }}</div><div class="small text-muted">gönderim bekleyen</div></div></div></div>
   <div class="col-sm-6 col-xl-3"><div class="stat card {{ 'border-danger' if not stats.open_period }}"><div class="card-body"><div class="stat-label">Bu ayın dönemi</div><div class="stat-value">{{ 'Açık' if stats.open_period else 'Kapalı' }}</div><a class="link-more" href="/finans/donemler">Dönemler <i class="bi bi-arrow-right"></i></a></div></div></div>
   <div class="col-sm-6 col-xl-3"><div class="stat card"><div class="card-body"><div class="stat-label">Aktif kampanya</div><div class="stat-value">{{ stats.campaigns }}</div></div></div></div>
@@ -22,6 +22,7 @@
 </div></div>
   <div class="card"><div class="card-body">
     <h5 class="card-title">Platform hesapları <span class="card-sub">defterden</span></h5>
+    {% if totals_at %}<p class="small text-muted mb-2"><span>Son hesaplama:</span> <span class="num">{{ totals_at|dt }}</span></p>{% endif %}
     <table class="table table-sm"><thead><tr><th>Hesap</th><th class="text-end">Bakiye</th></tr></thead><tbody>
     {% set names = {'COMMISSION_INCOME':'Komisyon geliri','FEE_INCOME':'Hizmet bedeli geliri','TAX_PAYABLE':'Ödenecek vergiler','ESCROW':'Kampanya emanetleri'} %}
     {% for b in balances %}<tr><td>{{ names.get(b.account_type, b.account_type) }}</td><td class="text-end">{{ b.bal|money(b.currency_code) }}</td></tr>{% endfor %}

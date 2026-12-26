@@ -17,7 +17,7 @@ _last_run = 0.0
 def run_now() -> dict:
     """Hatırlatmaları hemen çalıştırır; kaç grup için bildirim üretildiğini döner."""
     out = {}
-    with db.tx() as cur:
+    with db.tx(heavy=db.JOB) as cur:
         cur.execute("SELECT fn_wht_mark_overdue() AS n")
         out["wht_overdue"] = cur.fetchone()["n"]
         cur.execute("SELECT fn_period_close_reminders() AS n")
@@ -30,18 +30,18 @@ def run_now() -> dict:
         out["budget_short"] = cur.fetchone()["n"]
         cur.execute("SELECT fn_registration_escalate() AS n")   # FR-32, S4: son kayıt tarihi geçtiyse uyum sorumlusuna
         out["registration_overdue"] = cur.fetchone()["n"]
-    with db.tx() as cur:   # FR-46: saklama süresi dolan kişisel veriler kapatılır
+    with db.tx(heavy=db.JOB) as cur:   # FR-46: saklama süresi dolan kişisel veriler kapatılır
         cur.execute("SELECT fn_retention_expire() AS n")
         out["retention_expired"] = cur.fetchone()["n"]
-    with db.tx() as cur:   # FR-47: bu ayın ve gelecek ayın muhasebe ve vergi dönemleri
+    with db.tx(heavy=db.JOB) as cur:   # FR-47: bu ayın ve gelecek ayın muhasebe ve vergi dönemleri
         out["period_opened"] = cur.execute("SELECT fn_periods_ensure() AS n").fetchone()["n"]
-    with db.tx() as cur:   # DR-17: aylık bölümler bir yıl ileriye kadar hazır tutulur
+    with db.tx(heavy=db.JOB) as cur:   # DR-17: aylık bölümler bir yıl ileriye kadar hazır tutulur
         out["partitions"] = cur.execute("SELECT fn_create_partitions() AS n").fetchone()["n"]
-    with db.tx() as cur:   # FR-34: müşteri risk puanları kurallardan yeniden hesaplanır
+    with db.tx(heavy=db.JOB) as cur:   # FR-34: müşteri risk puanları kurallardan yeniden hesaplanır
         out["risk_changed"] = cur.execute("SELECT fn_risk_refresh() AS n").fetchone()["n"]
-    with db.tx() as cur:   # NFR-13: 30 günden eski süre ölçümleri silinir
+    with db.tx(heavy=db.JOB) as cur:   # NFR-13: 30 günden eski süre ölçümleri silinir
         cur.execute("SELECT fn_operation_prune()")
-    with db.tx() as cur:   # DR-18: rapor özetleri saatte bir, okuyanı bekletmeden yenilenir
+    with db.tx(heavy=db.JOB) as cur:   # DR-18: rapor özetleri saatte bir, okuyanı bekletmeden yenilenir
         cur.execute("SELECT fn_refresh_report_views() AS n")
         cur.fetchone()
     return out

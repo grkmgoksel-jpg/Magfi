@@ -952,6 +952,8 @@
 "Rapor bulunamadı.": "Report not found.",
 "Ödeme para birimi": "Payout currency",
 "Cüzdanla aynı": "Same as wallet",
+"Hesaplanıyor": "Calculating",
+"Son hesaplama:": "Last calculated:",
 "Özet verisi saatte bir yenilenir. Son yenileme:": "Summary data is refreshed hourly. Last refresh:",
 "Rapor verileri güncellendi.": "Report data refreshed.",
 "Kambiyo farkı": "FX difference",

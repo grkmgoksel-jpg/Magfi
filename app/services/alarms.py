@@ -16,7 +16,7 @@ _last_run = 0.0
 
 def check_now() -> int:
     """Eşikleri hemen ölçer; yeni açılan alarm sayısını döner."""
-    with db.tx() as cur:
+    with db.tx(heavy=db.JOB) as cur:
         cur.execute("SELECT fn_alarm_check() AS n")
         new = cur.fetchone()["n"]
         if new:

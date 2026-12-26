@@ -13,6 +13,7 @@ from fastapi.responses import HTMLResponse, Response
 from .. import db
 from ..access import can
 from ..services import documents, edoc, fx_auto, fx_central, reminders, transfer, withholding
+from ..summary import Summary
 from ..web import TXN_TR, monthly_chart, parse_amount, redirect, render, require_page
 
 log = logging.getLogger("magfi.finance")
@@ -21,50 +22,53 @@ router = APIRouter(prefix="/finans")
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
-_RECON_CACHE = {"at": 0.0, "value": None}
-RECON_CACHE_SECONDS = 30
+RECON_CACHE_SECONDS = 30   # ana sayfada bu kadar saniyelik mutabakat yeter; mutabakat sayfası her açılışta yeniden denetler
+LEDGER_VIEWS = {"wallet": "v_recon_wallet_ledger", "escrow": "v_recon_escrow", "journal": "v_recon_journal_balance"}
 
 
-def _recon_counts(cached=False):
-    """Mutabakat görünümlerindeki sapma sayıları. Bu görünümler bütün defteri tarar; özet sayfası her açıldığında
-    yeniden hesaplanmasın diye `cached=True` ile en çok 30 saniyelik sonuç kullanılır. Mutabakat sayfası hep canlıdır."""
-    import time
-    if cached and _RECON_CACHE["value"] is not None and time.monotonic() - _RECON_CACHE["at"] < RECON_CACHE_SECONDS:
-        return _RECON_CACHE["value"]
-    value = _recon_live()
-    _RECON_CACHE.update(at=time.monotonic(), value=value)
-    return value
+def _ledger_checks():
+    """DR-09: bütün defteri okuyan mutabakatlar, her birinden en çok 1.000 sapan satır. Sınır denetimden sonra uygulanır:
+    içeride olsa planlayıcı ilk satırları bulmaya göre plan seçer, sapma yokken bütün defteri satır satır gezerdi."""
+    with db.tx(heavy=db.JOB) as cur:
+        return {k: cur.execute(f"WITH x AS MATERIALIZED (SELECT * FROM {v}) SELECT * FROM x LIMIT 1000").fetchall()
+                for k, v in LEDGER_VIEWS.items()}
 
 
-def _recon_live():
-    return db.one("""SELECT (SELECT count(*) FROM v_recon_wallet_ledger) AS wallet, (SELECT count(*) FROM v_recon_escrow) AS escrow,
-                            (SELECT count(*) FROM v_recon_outbox) AS outbox, (SELECT count(*) FROM v_recon_psp) AS psp,
-                            (SELECT count(*) FROM v_recon_journal_balance) AS journal""")
+def _totals():
+    """Ana sayfanın bütün işlemlerden ve defterden topladığı sayılar."""
+    with db.tx(heavy=db.JOB) as cur:
+        return {
+            "kpi": cur.execute("""SELECT currency_code,
+                             sum(amount) FILTER (WHERE transaction_type='TOPUP') AS topup,
+                             sum(amount - corrected_amount) FILTER (WHERE transaction_type='PAYOUT') AS payout,
+                             count(*) AS txns FROM financial_transaction WHERE status='POSTED' GROUP BY 1 ORDER BY 1""").fetchall(),
+            "balances": cur.execute("""SELECT a.account_type, a.currency_code, sum(l.credit - l.debit) AS bal
+                             FROM ledger_line l JOIN account a USING (account_id)
+                            WHERE a.account_type IN ('COMMISSION_INCOME','FEE_INCOME','TAX_PAYABLE','ESCROW')
+                            GROUP BY 1, 2 ORDER BY 1, 2""").fetchall(),
+            "monthly": cur.execute("""SELECT date_trunc('month', occurred_at) AS m, count(*) AS v FROM financial_transaction
+                           WHERE occurred_at >= date_trunc('month', now()) - INTERVAL '5 months' GROUP BY 1""").fetchall()}
+
+
+LEDGER_CHECKS, TOTALS = Summary("mutabakat", _ledger_checks), Summary("finans", _totals)
 
 
 @router.get("", response_class=HTMLResponse)
 def dashboard(request: Request):
     require_page(request, "/finans")
-    kpi = db.query("""SELECT currency_code,
-                             sum(amount) FILTER (WHERE transaction_type='TOPUP') AS topup,
-                             sum(amount - corrected_amount) FILTER (WHERE transaction_type='PAYOUT') AS payout,
-                             count(*) AS txns FROM financial_transaction WHERE status='POSTED' GROUP BY 1 ORDER BY 1""")
-    balances = db.query("""SELECT a.account_type, a.currency_code, sum(l.credit - l.debit) AS bal
-                             FROM ledger_line l JOIN account a USING (account_id)
-                            WHERE a.account_type IN ('COMMISSION_INCOME','FEE_INCOME','TAX_PAYABLE','ESCROW')
-                            GROUP BY 1, 2 ORDER BY 1, 2""")
+    checks = LEDGER_CHECKS.get(RECON_CACHE_SECONDS)
+    totals = TOTALS.get() or {"kpi": [], "balances": [], "monthly": []}
     stats = db.one("""SELECT (SELECT count(*) FROM campaign WHERE status='ACTIVE') AS campaigns,
                              (SELECT count(*) FROM accounting_period WHERE status='OPEN' AND period @> current_date) AS open_period,
                              (SELECT count(*) FROM external_compliance_queue WHERE status IN ('PENDING','SENT')) AS outbox""")
     recent = db.query("""SELECT f.occurred_at, f.transaction_type, f.amount, f.currency_code, a.display_name AS adv, o.display_name AS own
                            FROM financial_transaction f LEFT JOIN crm_account a ON a.crm_account_id=f.advertiser_id
                            LEFT JOIN crm_account o ON o.crm_account_id=f.community_owner_id ORDER BY f.occurred_at DESC LIMIT 10""")
-    monthly = db.query("""SELECT date_trunc('month', occurred_at) AS m, count(*) AS v FROM financial_transaction
-                           WHERE occurred_at >= date_trunc('month', now()) - INTERVAL '5 months' GROUP BY 1""")
     bank = db.one("SELECT (SELECT count(*) FROM topup WHERE payment_method = 'BANK_TRANSFER' AND status = 'PENDING') AS incoming, "
                   "(SELECT count(*) FROM bank_order WHERE status IN ('READY','EXPORTED')) AS orders")
-    return render(request, "fin/dashboard.html", bank=bank, kpi=kpi, balances=balances, stats=stats, recon=_recon_counts(cached=True), recent=recent,
-                  fx=fx_auto.staleness(), chart=monthly_chart("Aylık işlem sayısı", monthly, "işlem", digits=0))
+    return render(request, "fin/dashboard.html", bank=bank, kpi=totals["kpi"], balances=totals["balances"], totals_at=TOTALS.as_of, stats=stats,
+                  drift=None if checks is None else sum(map(len, checks.values())), checks_at=LEDGER_CHECKS.as_of, recent=recent,
+                  fx=fx_auto.staleness(), chart=monthly_chart("Aylık işlem sayısı", totals["monthly"], "işlem", digits=0))
 
 
 # ---------- Kurlar (FR-15–17, FR-53, FR-66) ----------
@@ -725,13 +729,15 @@ def journal(request: Request, no: str = "", sayfa: str = "1"):
     page = max(1, int(sayfa)) if sayfa.isdecimal() and len(sayfa) <= 6 else 1
     # Koşul sorguya yalnız gerektiğinde eklenir: "numara boş VEYA eşit" yazımı dizini kullanamaz.
     where = "WHERE je.journal_entry_id = %(no)s" if number is not None else ""
+    # Sayfa sınırı sorguya sabit yazılır (ikisi de tamsayı): parametre olsaydı saklanan genel plan "satırların %10'u istenecek" sayıp
+    # bütün yevmiyeyi okurdu (1 milyon defter satırında 0,2 ms yerine 52 ms; NFR-09).
+    offset = 0 if number is not None else (page - 1) * JOURNAL_PAGE
     rows = db.query(f"""SELECT je.*, m.display_name AS maker, c.display_name AS checker, rv.journal_entry_id AS reversed_by
                          FROM journal_entry je LEFT JOIN crm_account m ON m.crm_account_id = je.created_by
                          LEFT JOIN crm_account c ON c.crm_account_id = je.approved_by
                          LEFT JOIN journal_entry rv ON rv.reverses_entry_id = je.journal_entry_id
                         {where}
-                        ORDER BY je.journal_entry_id DESC LIMIT %(limit)s OFFSET %(offset)s""",
-                    {"no": number, "limit": JOURNAL_PAGE + 1, "offset": 0 if number is not None else (page - 1) * JOURNAL_PAGE})
+                        ORDER BY je.journal_entry_id DESC LIMIT {JOURNAL_PAGE + 1} OFFSET {offset}""", {"no": number})
     has_next, rows = len(rows) > JOURNAL_PAGE, rows[:JOURNAL_PAGE]
     lines = {}
     for ln in db.query("""SELECT l.journal_entry_id, a.account_code AS code, o.display_name AS owner, l.debit, l.credit,
@@ -810,9 +816,8 @@ RECON_ACCOUNTS = {"FEE_EXPENSE": "Ücret gideri", "FEE_INCOME": "Ücret geliri",
 @router.get("/mutabakat", response_class=HTMLResponse)
 def recon(request: Request):
     require_page(request, "/finans/mutabakat")
-    data = {k: db.query(f"SELECT * FROM {v}") for k, v in
-            [("wallet", "v_recon_wallet_ledger"), ("escrow", "v_recon_escrow"), ("outbox", "v_recon_outbox"),
-             ("psp", "v_recon_psp"), ("journal", "v_recon_journal_balance")]}
+    data = {**(LEDGER_CHECKS.get() or dict.fromkeys(LEDGER_VIEWS)),   # None: ilk denetim sürüyor
+            "outbox": db.query("SELECT * FROM v_recon_outbox"), "psp": db.query("SELECT * FROM v_recon_psp")}
     jobs = db.query("""SELECT j.*, s.psp_statement_id,
                               (SELECT json_agg(json_build_object('row', e.row_no, 'field', e.field_name, 'value', e.raw_value,
                                       'code', e.sqlstate, 'msg', e.message)) FROM data_exchange_error e
@@ -821,7 +826,7 @@ def recon(request: Request):
                                 WHERE l.psp_statement_id = s.psp_statement_id GROUP BY 1) x) AS summary
                          FROM data_exchange_job j LEFT JOIN psp_statement s USING (data_exchange_job_id)
                         WHERE j.job_type='PSP_STATEMENT' ORDER BY j.data_exchange_job_id DESC LIMIT 5""")
-    return render(request, "fin/recon.html", data=data, jobs=jobs, accounts=RECON_ACCOUNTS)
+    return render(request, "fin/recon.html", data=data, checks_at=LEDGER_CHECKS.as_of, jobs=jobs, accounts=RECON_ACCOUNTS)
 
 
 @router.post("/mutabakat/ekstre")
@@ -967,7 +972,7 @@ REPORT_MV = {"vergi": "mv_tax_totals_monthly", "komisyon": "mv_commission_by_seg
 def reports_refresh(request: Request, r: str = Form("vergi")):
     u = require_page(request, "/finans/raporlar", write=True)
     # Saatlik iş gibi SERIALIZABLE değildir: bütün defteri okur, okuma kilidi o sıradaki ödemeleri çakıştırırdı (NFR-03)
-    db.run("report_refresh", lambda cur: cur.execute("SELECT fn_refresh_report_views(%s)", (u["id"],)), u["id"], serializable=False)
+    db.run("report_refresh", lambda cur: cur.execute("SELECT fn_refresh_report_views(%s)", (u["id"],)), u["id"], serializable=False, heavy=db.SCREEN)
     return redirect(f"/finans/raporlar?r={r if r in REPORTS else 'vergi'}", "success", "Rapor verileri güncellendi.")
 
 

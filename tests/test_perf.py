@@ -198,7 +198,7 @@ try:
 
         def __exit__(self, *a):
             return False
-    db.tx = lambda actor=None, serializable=False: _Tx()
+    db.tx = lambda actor=None, serializable=False, heavy=None: _Tx()
 
     rows = db.query("SELECT 1")
     check("kullanıcısız okuma autocommit çalışır (BEGIN/COMMIT gidiş-dönüşü yok)", conns[0].seen == [True] and not tx_calls
@@ -223,20 +223,14 @@ finally:
 # ---------- Özet sayfasında mutabakat sayımı önbellekte ----------
 from app.routes import finance  # noqa: E402
 calls = []
-real_live = finance._recon_live
-try:
-    finance._RECON_CACHE.update(at=0.0, value=None)
-    finance._recon_live = lambda: calls.append(1) or {"wallet": 0}
-    finance._recon_counts(cached=True); finance._recon_counts(cached=True)
-    check("özet sayfası mutabakatı 30 sn içinde yeniden hesaplamaz", len(calls) == 1, calls)
-    finance._recon_counts()
-    check("mutabakat sayfası her zaman canlı hesaplar", len(calls) == 2, calls)
-    finance._RECON_CACHE["at"] -= finance.RECON_CACHE_SECONDS + 1
-    finance._recon_counts(cached=True)
-    check("30 saniye sonra özet de yeniden hesaplanır", len(calls) == 3, calls)
-finally:
-    finance._recon_live = real_live
-    finance._RECON_CACHE.update(at=0.0, value=None)
+checks = finance.Summary("deneme", lambda: calls.append(1) or {"wallet": []})
+checks.get(finance.RECON_CACHE_SECONDS); checks.get(finance.RECON_CACHE_SECONDS)
+check("özet sayfası mutabakatı 30 sn içinde yeniden hesaplamaz", len(calls) == 1, calls)
+checks.get()
+check("mutabakat sayfası her zaman canlı hesaplar", len(calls) == 2, calls)
+checks._last -= finance.RECON_CACHE_SECONDS + 1
+checks.get(finance.RECON_CACHE_SECONDS)
+check("30 saniye sonra özet de yeniden hesaplanır", len(calls) == 3, calls)
 
 # ---------- TCMB düğmesi: süre bütçesi ----------
 slept, timeouts = [], []

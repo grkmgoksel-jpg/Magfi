@@ -35,6 +35,11 @@ PLAN_CACHE_MODE = "force_generic_plan"
 # yalnız ilgili satır kilitlenir. Kısa işlemde JIT derlemesi de kapalıdır. Ekran ve raporlar etkilenmez.
 # Ölçüm: tests/test_pgbench.py (NFR-03, NFR-08).
 WRITE_SETTINGS = {"enable_seqscan": "off", "jit": "off"}
+# Bütün defteri okuyan sorgular (rapor, mutabakat, özet yenileme, dönem sonu) milyonlarca satırda DB_STATEMENT_TIMEOUT_MS'yi
+# aşar. `heavy` = saniye cinsinden kendi süre sınırı: ekranı bekleten sorguda SCREEN, arka plan işinde JOB. Aylık bölümler
+# tek tek ve daha çok bellekle toplanır (NFR-08, NFR-09).
+SCREEN, JOB = 60, 1800
+HEAVY_SETTINGS = {"work_mem": "64MB", "enable_partitionwise_aggregate": "on"}
 
 
 def _configure(conn):
@@ -69,11 +74,13 @@ class AppError(Exception):
         return f"{self.message}" + (f" (Hata ref: #{self.ref})" if self.ref else "")
 
 
-def _set_session(cur, actor, reason=None, serializable=False):
+def _set_session(cur, actor, reason=None, serializable=False, heavy=None):
     """İşlemi yapan kullanıcıyı yalnız bu transaction için yazar (denetim izi). Kullanıcısız okumalarda sorgu atılmaz:
     transaction'a özel ayar bittiğinde kendiliğinden boşalır, denetim tetikleyicisi boş değeri NULL sayar.
     Bütün ayarlar tek sorguda gider."""
     values = dict(WRITE_SETTINGS) if serializable else {}
+    if heavy:
+        values.update(HEAVY_SETTINGS, statement_timeout=f"{heavy}s")
     if actor:
         values["magfi.actor_id"] = str(actor)
     if reason and reason.strip():   # NFR-05: kural ve oran değişikliğinin gerekçesi
@@ -83,26 +90,27 @@ def _set_session(cur, actor, reason=None, serializable=False):
 
 
 @contextmanager
-def tx(actor=None, serializable=False, reason=None):
-    """Tek transaction. Hata olursa her şey geri alınır."""
+def tx(actor=None, serializable=False, reason=None, heavy=None):
+    """Tek transaction. Hata olursa her şey geri alınır.
+    `heavy`: bütün defteri okuyan işin süre sınırı, saniye (HEAVY_SETTINGS)."""
     with pool.connection() as conn:
         if serializable:
             conn.isolation_level = psycopg.IsolationLevel.SERIALIZABLE
         try:
             with conn.transaction():
                 cur = conn.cursor()
-                _set_session(cur, actor, reason, serializable)
+                _set_session(cur, actor, reason, serializable, heavy)
                 yield cur
         finally:
             conn.isolation_level = None
 
 
-def query(sql, params=None, actor=None):
+def query(sql, params=None, actor=None, heavy=None):
     """Tek sorgu. Kullanıcısız sorgu autocommit çalışır: BEGIN/COMMIT gidiş-dönüşü olmadan kendi başına tamamlanır
     (tek ifade zaten atomiktir). Kullanıcı adına sorgu, denetim izi için kullanıcıyı yazan transaction'da çalışır.
     Bağlantı yalnız sorgu süresince tutulur; bir istek başka bir bağlantıyı beklerken bağlantı tutmaz."""
-    if actor:
-        with tx(actor) as cur:
+    if actor or heavy:
+        with tx(actor, heavy=heavy) as cur:
             cur.execute(sql, params)
             return cur.fetchall() if cur.description else []
     with pool.connection() as conn:
@@ -114,8 +122,8 @@ def query(sql, params=None, actor=None):
             conn.autocommit = False
 
 
-def one(sql, params=None, actor=None):
-    rows = query(sql, params, actor)
+def one(sql, params=None, actor=None, heavy=None):
+    rows = query(sql, params, actor, heavy)
     return rows[0] if rows else None
 
 
@@ -176,26 +184,26 @@ def flush_samples():
             log.exception("işlem süresi yazılamadı")
 
 
-def run(routine, fn, actor=None, request_ref=None, serializable=True, retries=3, reason=None):
+def run(routine, fn, actor=None, request_ref=None, serializable=True, retries=3, reason=None, heavy=None):
     operation = CRITICAL.get(routine)
     if not operation:
-        return _run(routine, fn, actor, request_ref, serializable, retries, reason)
+        return _run(routine, fn, actor, request_ref, serializable, retries, reason, heavy)
     start, ok = time.perf_counter(), False
     try:
-        out = _run(routine, fn, actor, request_ref, serializable, retries, reason)
+        out = _run(routine, fn, actor, request_ref, serializable, retries, reason, heavy)
         ok = True
         return out
     finally:
         _sample(operation, time.perf_counter() - start, ok)
 
 
-def _run(routine, fn, actor, request_ref, serializable, retries, reason):
+def _run(routine, fn, actor, request_ref, serializable, retries, reason, heavy=None):
     """İş fonksiyonunu tek transaction içinde çalıştırır; hata yönetimi burada (NFR-14).
 
     `reason`: değişikliğin gerekçesi. Kural tablolarında zorunludur (veritabanı MG084 ile reddeder) ve denetim izine yazılır."""
     for attempt in range(1, retries + 1):
         try:
-            with tx(actor, serializable, reason) as cur:
+            with tx(actor, serializable, reason, heavy) as cur:
                 return fn(cur)
         except psycopg.Error as e:
             state = e.sqlstate or "XX000"

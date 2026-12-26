@@ -7,6 +7,7 @@ from fastapi.responses import HTMLResponse, Response
 from .. import db
 from ..config import settings
 from ..services import documents, edoc, transfer
+from ..summary import Summary
 from ..web import parse_amount, redirect, render, require_page
 
 router = APIRouter(prefix="/yonetim")
@@ -361,6 +362,15 @@ def breach_close(request: Request, bid: int, note: str = Form("")):
     return redirect("/yonetim/veri-koruma", "success", "İhlal kaydı kapatıldı.")
 
 
+def _metric_values():
+    """Alarm ölçütlerinin şu anki değerleri. Mutabakat ölçütü bütün defteri okur."""
+    return {r["metric_code"]: r["value"] for r in
+            db.query("SELECT metric_code, fn_metric_value(metric_code, window_minutes) AS value FROM alarm_threshold", heavy=db.JOB)}
+
+
+METRICS = Summary("alarm", _metric_values)
+
+
 @router.get("/hatalar", response_class=HTMLResponse)
 def errors(request: Request):
     require_page(request, "/yonetim/hatalar")
@@ -368,8 +378,9 @@ def errors(request: Request):
                          LEFT JOIN crm_account a ON a.crm_account_id = e.crm_account_id ORDER BY e.error_log_id DESC LIMIT 200""")
     summary = db.query("SELECT * FROM v_error_summary_24h ORDER BY occurrences DESC")
     codes = db.query("SELECT * FROM error_code ORDER BY sqlstate")
-    alarms = db.query("""SELECT s.*, fn_metric_value(s.metric_code, s.window_minutes) AS value FROM v_alarm_status s
-                          ORDER BY (s.alarm_id IS NULL), s.metric_code""")
+    values = METRICS.get() or {}
+    alarms = [{**a, "value": values.get(a["metric_code"])} for a in
+              db.query("SELECT * FROM v_alarm_status ORDER BY (alarm_id IS NULL), metric_code")]
     history = db.query("SELECT * FROM alarm ORDER BY alarm_id DESC LIMIT 20")
     breakers = db.query("SELECT * FROM v_breaker_status ORDER BY (state = 'CLOSED'), service_code")
     return render(request, "admin/errors.html", rows=rows, summary=summary, codes=codes, alarms=alarms, history=history,
@@ -407,7 +418,8 @@ def alarm_threshold(request: Request, metric: str, threshold: Decimal = Form(...
 @router.post("/hatalar/kontrol")
 def alarm_check(request: Request):
     u = require_page(request, "/yonetim/hatalar", write=True)
-    db.run("alarm_check", lambda cur: cur.execute("SELECT fn_alarm_check()"), u["id"])
+    # Mutabakat ölçütü bütün defteri okur: SERIALIZABLE olsaydı o sıradaki ödemelerle çakışırdı (NFR-03)
+    db.run("alarm_check", lambda cur: cur.execute("SELECT fn_alarm_check()"), u["id"], serializable=False, heavy=db.SCREEN)
     return redirect("/yonetim/hatalar", "success", "Eşikler ölçüldü.")
 
 
