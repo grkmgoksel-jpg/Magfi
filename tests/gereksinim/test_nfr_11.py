@@ -4,6 +4,7 @@ Senaryolar deterministik sentetik veriyle tekrarlanabilir; vergi, kur ve komisyo
 
 Kullanım:  python tests/gereksinim/test_nfr_11.py
 """
+import re
 from decimal import Decimal as D
 
 from ortak import main, source, test
@@ -43,6 +44,13 @@ def _():
 @test("elle hesap: 333,33 USD; komisyon 66,67; pay 266,66; stopaj 40,00; 226,66 × 41,2345 = 9.346,21 TRY")
 def _(db):
     assert scenario(db)[0][0] == D("9346.21"), scenario(db)[0]
+
+
+@test("hacim ve yük testleri sabit tohumla üretir")
+def _():
+    assert "setseed(" in source("tests/test_volume.py")
+    load = source("tests/load_test.py")
+    assert "random.Random(" in load and not re.findall(r"\brandom\.(?:random|randint|choice|uniform)\(", load)
 
 
 if __name__ == "__main__":

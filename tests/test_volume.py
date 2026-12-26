@@ -91,6 +91,7 @@ def load_to(c, target):
                  ON CONFLICT (account_code) DO NOTHING""")
     lo, hi = c.execute("SELECT min(account_id), max(account_id) FROM account WHERE account_code LIKE 'HACIM-%'").fetchone()
     batch = 100_000
+    c.execute("SELECT setseed(0.42)")   # NFR-11: her çalıştırmada aynı tutar ve hesap dağılımı
     for start in range(0, entries, batch):
         n = min(batch, entries - start)
         c.execute("""

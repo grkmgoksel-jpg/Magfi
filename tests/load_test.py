@@ -44,22 +44,23 @@ async def login(base, user):
         return dict(c.cookies)
 
 
-async def vuser(client, cookies, role, deadline, stats):
+async def vuser(client, cookies, role, deadline, stats, seed):
+    rnd = random.Random(seed)   # NFR-11: her kullanıcının sayfa sırası her çalıştırmada aynıdır
     pages = PAGES[role]
     while time.perf_counter() < deadline:
         t = time.perf_counter()
         try:
-            if role == "reklamveren" and random.random() < 0.15:
+            if role == "reklamveren" and rnd.random() < 0.15:
                 r = await client.post("/reklamveren/kampanyalar/1/onizleme", cookies=cookies,
-                                      data={"community_id": "1", "amount": str(random.randint(10, 300))})
+                                      data={"community_id": "1", "amount": str(rnd.randint(10, 300))})
             else:
-                r = await client.get(random.choice(pages), cookies=cookies)
+                r = await client.get(rnd.choice(pages), cookies=cookies)
             key = r.status_code
         except httpx.HTTPError as e:
             key = type(e).__name__
         stats["lat"].append(time.perf_counter() - t)
         stats["codes"][key] += 1
-        await asyncio.sleep(random.uniform(0.05, 0.3))  # insan değil ama makine gibi de değil: kısa düşünme süresi
+        await asyncio.sleep(rnd.uniform(0.05, 0.3))  # insan değil ama makine gibi de değil: kısa düşünme süresi
 
 
 async def main():
@@ -77,7 +78,7 @@ async def main():
         deadline = time.perf_counter() + a.seconds
         roles = list(PAGES)
         t0 = time.perf_counter()
-        await asyncio.gather(*(vuser(client, sessions[roles[i % 3]], roles[i % 3], deadline, stats) for i in range(a.users)))
+        await asyncio.gather(*(vuser(client, sessions[roles[i % 3]], roles[i % 3], deadline, stats, i) for i in range(a.users)))
         took = time.perf_counter() - t0
         # Yük kalktıktan sonra sunucu hemen normal yanıt veriyor mu?
         after = await client.get("/reklamveren", cookies=sessions["reklamveren"])
