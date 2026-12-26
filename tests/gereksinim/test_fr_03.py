@@ -36,5 +36,17 @@ def _(db):
     db.fails("MG030", "SELECT fn_community_add('WHATSAPP', %s, 'Kanal', %s)", ref, o)
 
 
+@test("sahip topluluğun para birimini kendisi seçer; seçmezse ülkenin para birimi, kapalı para birimi reddedilir (MGI02)")
+def _(db):
+    o = db.owner("TR")
+    sql = "SELECT fn_community_add('WHATSAPP', %s, 'Kanal', %s, %s::char(3))"
+    link = lambda: f"https://whatsapp.com/channel/{key()}"  # noqa: E731
+    got = [db.val("SELECT currency_code FROM community WHERE community_id = %s", db.val(sql, link(), o, c)) for c in ("USD", "EUR", None)]
+    assert got == ["USD", "EUR", "TRY"], got
+    db.run("UPDATE currency SET is_active = FALSE WHERE currency_code = 'JPY'")
+    db.fails("MGI02", sql, link(), o, "JPY")
+    db.fails("MGI02", sql, link(), o, "ZZZ")
+
+
 if __name__ == "__main__":
     main("FR-03")
