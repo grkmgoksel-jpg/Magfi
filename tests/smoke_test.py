@@ -535,7 +535,9 @@ adm = login("admin")
 r = adm.get("/yonetim/denetim")
 check("denetim izi sayfalara bölünür", 'href="?sayfa=2"' in r.text and r.text.count("<tr>") <= 51
       and adm.get("/yonetim/denetim?sayfa=2").status_code == 200 and adm.get("/yonetim/denetim?sayfa=x").status_code == 200)
-check("yönetici denetim izinde şifre çözülmüş değeri görür", "tax_rule" in r.text and "{" in r.text)
+# Kural kaydı ilk sayfada olmayabilir: yukarıdaki adımlar ondan sonra 50'ye yakın satır yazar, bir sayfa 50 satırdır.
+rule_row = next((m for n in range(1, 21) for m in [re.search(r"<td>tax_rule</td>.*?</tr>", adm.get(f"/yonetim/denetim?sayfa={n}").text, re.S)] if m), None)
+check("yönetici denetim izinde şifre çözülmüş değeri görür", rule_row is not None and "rule_code" in rule_row.group(0))
 
 # ---------- Reklam teklifi: vitrin → teklif → kabul → yayın → ödeme ----------
 def vitrin_id(page, title):
