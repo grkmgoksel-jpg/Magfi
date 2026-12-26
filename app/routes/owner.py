@@ -39,6 +39,9 @@ def dashboard(request: Request):
                            "AND f.transaction_type='PAYOUT' AND f.status='POSTED') AS posts FROM community cm WHERE owner_id=%s "
                            "AND (verification_status <> 'REJECTED' OR reviewed_at > now() - INTERVAL '30 days') ORDER BY title", (u["id"],))
     platforms = db.query("SELECT * FROM platform WHERE is_active ORDER BY platform_code")
+    currencies = db.query("SELECT currency_code FROM currency WHERE is_active ORDER BY currency_code")
+    home_currency = db.one("SELECT j.reporting_currency AS code FROM crm_account c JOIN jurisdiction j ON j.jurisdiction_id = c.country_id "
+                           "WHERE c.crm_account_id=%s", (u["id"],))["code"]
     withdrawals = db.query("SELECT w.*, fn_withdrawal_block(w.withdrawal_id) AS block "
                            "FROM withdrawal w JOIN wallet USING (wallet_id) WHERE wallet.crm_account_id=%s "
                            "ORDER BY w.created_at DESC LIMIT 10", (u["id"],))
@@ -66,6 +69,7 @@ def dashboard(request: Request):
                          GROUP BY o.campaign_id, o.community_id, c.title, cm.title ORDER BY last_offer DESC LIMIT 5""", (u["id"],))
     countries = db.query("SELECT jurisdiction_id, name FROM jurisdiction WHERE level = 'COUNTRY' AND is_active ORDER BY name")
     return render(request, "owner/dashboard.html", shown=shown, countries=countries, wallets=wallets, earnings=earnings, communities=communities, platforms=platforms,
+                  currencies=currencies, home_currency=home_currency,
                   withdrawals=withdrawals, chart=monthly_chart(f"Aylık kazanç ({cur})", monthly, cur), offers=offers,
                   holds=holds)
 
@@ -145,15 +149,16 @@ def offer_publish(request: Request, oid: int, post_url: str = Form(...)):
 
 
 @router.post("/topluluklar")
-def add_community(request: Request, title: str = Form(...), ref: str = Form(...), platform: str = Form("TELEGRAM")):
+def add_community(request: Request, title: str = Form(...), ref: str = Form(...), platform: str = Form("TELEGRAM"), currency: str = Form("")):
     u = require(request, *ROLE)
+    currency = currency.strip().upper() or None   # boş: ülkenin para birimi (FR-03)
     title, ref, note = title.strip(), ref.strip(), ""
     p = db.one("SELECT * FROM platform WHERE platform_code=%s AND is_active", (platform,))
     if not p:
         return redirect("/topluluk", "danger", "Geçersiz platform.")
     if p["ownership_check"] == "CODE":
         # Botla doğrulanamayan platform (WhatsApp): kod üretilir, yönetici kanala bakıp onaylar.
-        db.run("community_add", lambda cur: cur.execute("SELECT fn_community_add(%s,%s,%s,%s)", (platform, ref, title, u["id"])), u["id"])
+        db.run("community_add", lambda cur: cur.execute("SELECT fn_community_add(%s,%s,%s,%s,%s::char(3))", (platform, ref, title, u["id"], currency)), u["id"])
         return redirect("/topluluk#topluluklar", "info",
                         "Başvurunuz alındı. Listede görünen kodu kanal açıklamanıza ekleyin; kontrol edilince topluluk açılır.")
     if not re.fullmatch(r"-?\d+", ref):
@@ -174,7 +179,7 @@ def add_community(request: Request, title: str = Form(...), ref: str = Form(...)
     else:
         return redirect("/topluluk", "danger", "Topluluk sahipliği doğrulanamıyor: Telegram botu ayarlı değil. Yöneticiye başvurun.")
     db.run("community_add", lambda cur: cur.execute(
-        "SELECT fn_community_add(%s,%s,%s,%s)", (platform, ref, title, u["id"])), u["id"])
+        "SELECT fn_community_add(%s,%s,%s,%s,%s::char(3))", (platform, ref, title, u["id"], currency)), u["id"])
     return redirect("/topluluk", "warning" if note else "success",
                     "Topluluk eklendi; reklamverenler artık bu topluluğu seçebilir." + note)
 
