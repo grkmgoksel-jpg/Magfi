@@ -95,5 +95,13 @@ def _(db):
     assert got == ["audit_log"], got
 
 
+@test("işlem sonunda çalışan (ertelenen) tetikleyiciler sahibinin yetkisiyle çalışır")
+def _(db):
+    """PostgreSQL 18'den önce bu tetikleyiciler COMMIT'i veren rolle çalışır; uygulama rolü yazamadığı için işlem 42501 ile geri alınırdı."""
+    weak = db.rows("SELECT DISTINCT p.proname FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid "
+                   "WHERE t.tgdeferrable AND NOT t.tgisinternal AND p.pronamespace = 'magfi'::regnamespace AND NOT p.prosecdef")
+    assert not weak, weak
+
+
 if __name__ == "__main__":
     main("NFR-07")
