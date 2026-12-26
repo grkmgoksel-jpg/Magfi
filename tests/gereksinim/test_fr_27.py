@@ -45,5 +45,32 @@ def _(db):
     assert db.account_sum(t, "TAX_RECEIVABLE") == -500 and db.val("SELECT balance FROM escrow_account WHERE campaign_id = %s", c) == 500
 
 
+@test("v2.1 oranları: Kazakistan %20, Suudi Arabistan'da reklam hizmeti %5")
+def _(db):
+    got = {r["rule_code"]: float(r["rate"]) for r in db.rows("SELECT rule_code, rate FROM tax_rule WHERE rule_code IN ('KZ-WHT', 'SA-WHT') AND upper_inf(valid_period)")}
+    assert got == {"KZ-WHT": 0.20, "SA-WHT": 0.05}, got
+
+
+@test("Türkiye: tam mükellef kurum %0, dar mükellef kurum ve gerçek kişi %15 (KVK m.30)")
+def _(db):
+    db.obligation("TR", is_withholding_agent=True)
+    rate = lambda o: float(db.val("SELECT rate FROM tax_line WHERE transaction_id = %s AND tax_type = 'WHT'",  # noqa: E731
+                                  db.pay(db.campaign(db.advertiser(), 1000, "TRY"), db.community(o, "TRY"), 1000)))
+    assert rate(db.owner("TR", "B2B")) == 0
+    assert rate(db.owner("RO", "B2B")) == 0.15, "dar mükellef kurum"
+    assert rate(db.owner("TR", "B2C")) == rate(db.owner("RO", "B2C")) == 0.15
+
+
+@test("yeni sürüm mukimlik koşulunu önceki sürümden alır; dar mükellefe %0 uygulanmaz")
+def _(db):
+    today = db.val("SELECT fn_jurisdiction_today(%s)", db.country("TR"))
+    db.run("SELECT fn_tax_rule_end((SELECT tax_rule_id FROM tax_rule WHERE rule_code = 'TR-STOPAJ-KURUM'), %s + 1, %s)", today, db.finance)
+    db.run("""SELECT fn_tax_rule_add('TR-STOPAJ-KURUM', jsonb_build_object('jurisdiction_id', %s::bigint, 'tax_type', 'WHT', 'tax_class', 'LINE', 'customer_status', 'B2B',
+              'rate', 0.01, 'liable_party', 'MAGFI', 'reason_code', 'STANDARD', 'rounding_level', 'LINE', 'place_of_supply_basis', 'COMMUNITY_COUNTRY',
+              'borne_by_payer', FALSE, 'base_method', 'NET', 'tax_point_basis', 'PAYMENT', 'entity_tax_regime', 'ANY'), %s + 1, NULL, %s)""",
+           db.country("TR"), today, db.finance)
+    assert db.val("SELECT recipient_residency FROM tax_rule WHERE rule_code = 'TR-STOPAJ-KURUM' ORDER BY version DESC LIMIT 1") == "RESIDENT"
+
+
 if __name__ == "__main__":
     main("FR-27")

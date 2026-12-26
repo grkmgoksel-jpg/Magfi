@@ -24,6 +24,15 @@ def _(db):
         assert {"FINANCIAL", "INVOICE", "KYC", "AML"} <= got, (iso, got)
 
 
+@test("v2.1 süreleri: SA finansal ve fatura 6 yıl (KYC/AML 10 yıl kalır), RO mali tablo 10 yıl")
+def _(db):
+    sa, ro = db.country("SA"), db.country("RO")
+    for kind, until in (("FINANCIAL", "2033-01-01"), ("INVOICE", "2033-01-01"), ("KYC", "2036-12-10"), ("AML", "2036-12-10")):
+        assert db.val(UNTIL, sa, kind, "2026-12-10").isoformat() == until, kind
+    assert db.val(UNTIL, ro, "FINANCIAL", "2026-12-10").isoformat() == "2032-07-01"
+    assert db.val(UNTIL, ro, "FINANCIAL_STATEMENT", "2026-12-10").isoformat() == "2037-07-01"
+
+
 @test("S16: Romanyalı sahibe Türkiye'den ödeme → en uzun süre (TR 10 yıl)")
 def _(db):
     o = db.owner("RO")
