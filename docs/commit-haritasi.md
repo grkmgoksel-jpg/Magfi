@@ -91,12 +91,13 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
 
 **Yükleme durum makinesi**
 
-- **Kod:** [080_functions_triggers.sql](../db/migrations/080_functions_triggers.sql), [099_seed_reference.sql](../db/migrations/099_seed_reference.sql), [260_refunds.sql](../db/migrations/260_refunds.sql), [270_chargebacks.sql](../db/migrations/270_chargebacks.sql), [720_least_privilege.sql](../db/migrations/720_least_privilege.sql)
+- **Kod:** [080_functions_triggers.sql](../db/migrations/080_functions_triggers.sql), [099_seed_reference.sql](../db/migrations/099_seed_reference.sql), [260_refunds.sql](../db/migrations/260_refunds.sql), [270_chargebacks.sql](../db/migrations/270_chargebacks.sql), [720_least_privilege.sql](../db/migrations/720_least_privilege.sql), [810_state_guard.sql](../db/migrations/810_state_guard.sql)
 - **Commit'ler:**
   - [`f90ab07`](https://github.com/grkmgoksel-jpg/Magfi/commit/f90ab07) 18.12.2026 · Projenin ilk yüklemesi: temel şema (001-110) ve ilk ekranlar (mesajı: "Add files via upload")
   - [`33a7fc0`](https://github.com/grkmgoksel-jpg/Magfi/commit/33a7fc0) 20.12.2026 · FR-23: Reklamverenin harcanmamış bakiyesini iade talebi eklendi *(mesajdaki FR-23 eski numaradır, bugünkü karşılığı FR-10)*
   - [`4c32371`](https://github.com/grkmgoksel-jpg/Magfi/commit/4c32371) 20.12.2026 · FR-24: Kart ödemelerine gelen ters ibraz için bloke ve borç kaydı eklendi *(mesajdaki FR-24 eski numaradır, bugünkü karşılığı FR-11)*
   - [`a6ef91e`](https://github.com/grkmgoksel-jpg/Magfi/commit/a6ef91e) 26.12.2026 · Uygulama kullanıcısının tablolara doğrudan yazması kapatıldı (NFR-07, FR-08)
+  - [`585f203`](https://github.com/grkmgoksel-jpg/Magfi/commit/585f203) 26.12.2026 · Yükleme ve çekim durumu yönetici bağlantısıyla da kural dışı değiştirilemiyor (FR-08, DR-20)
 - **Testi:** [test_fr_08.py](../tests/gereksinim/test_fr_08.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi, [`a1a403c`](https://github.com/grkmgoksel-jpg/Magfi/commit/a1a403c) FR-08 testi: başarısız yükleme doğrudan onaylanamaz
 
 ### FR-09
@@ -222,10 +223,11 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
 
 **Dönem sonu kur değerlemesi**
 
-- **Kod:** [360_fx_difference.sql](../db/migrations/360_fx_difference.sql), [440_fx_revaluation.sql](../db/migrations/440_fx_revaluation.sql)
+- **Kod:** [360_fx_difference.sql](../db/migrations/360_fx_difference.sql), [440_fx_revaluation.sql](../db/migrations/440_fx_revaluation.sql), [835_period_close_scale.sql](../db/migrations/835_period_close_scale.sql)
 - **Commit'ler:**
   - [`f3f84bf`](https://github.com/grkmgoksel-jpg/Magfi/commit/f3f84bf) 21.12.2026 · DR-13: Kambiyo farkı raporu eklendi
   - [`028ab3b`](https://github.com/grkmgoksel-jpg/Magfi/commit/028ab3b) 22.12.2026 · Dönem sonu kur değerlemesi kayda geçirildi (FR-20)
+  - [`71522ea`](https://github.com/grkmgoksel-jpg/Magfi/commit/71522ea) 26.12.2026 · Dönem kapanışı büyük defterde ve uzun kur geçmişinde de tamamlanıyor (FR-20, FR-47, NFR-08)
 - **Testi:** [test_fr_20.py](../tests/gereksinim/test_fr_20.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi
 
 ### FR-21
@@ -285,11 +287,12 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
 
 **Çift para biriminde tutar**
 
-- **Kod:** [040_core_ledger.sql](../db/migrations/040_core_ledger.sql), [635_reporting_amounts.sql](../db/migrations/635_reporting_amounts.sql), [715_reporting_amount_source.sql](../db/migrations/715_reporting_amount_source.sql), [735_reporting_reference_rate.sql](../db/migrations/735_reporting_reference_rate.sql)
+- **Kod:** [040_core_ledger.sql](../db/migrations/040_core_ledger.sql), [635_reporting_amounts.sql](../db/migrations/635_reporting_amounts.sql), [715_reporting_amount_source.sql](../db/migrations/715_reporting_amount_source.sql), [735_reporting_reference_rate.sql](../db/migrations/735_reporting_reference_rate.sql), [app/routes/finance.py](../app/routes/finance.py)
 - **Commit'ler:**
   - [`f90ab07`](https://github.com/grkmgoksel-jpg/Magfi/commit/f90ab07) 18.12.2026 · Projenin ilk yüklemesi: temel şema (001-110) ve ilk ekranlar (mesajı: "Add files via upload")
   - [`b55369a`](https://github.com/grkmgoksel-jpg/Magfi/commit/b55369a) 26.12.2026 · Beyan para birimindeki tutar, yevmiye kaynağı ve topluluk para birimi seçimi eklendi (FR-03, FR-26, NFR-01)
   - [`848fc5f`](https://github.com/grkmgoksel-jpg/Magfi/commit/848fc5f) 26.12.2026 · FR-26: Beyan tutarı, alış kuru yayımlanmayan para çiftlerinde de yazılıyor
+  - [`5e65d4d`](https://github.com/grkmgoksel-jpg/Magfi/commit/5e65d4d) 26.12.2026 · Tüm işlemler raporuna beyan para birimindeki tutar eklendi (FR-26)
 - **Testi:** [test_fr_26.py](../tests/gereksinim/test_fr_26.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi, [`d18080e`](https://github.com/grkmgoksel-jpg/Magfi/commit/d18080e) Vergide beyan para birimi, defterde yerel karşılık ve dünya geneli hasılat eşiği eklendi, [`c4eb964`](https://github.com/grkmgoksel-jpg/Magfi/commit/c4eb964) Vergi kaydı takibi raporun S4 senaryosuna göre tamamlandı, [`ab9bfb6`](https://github.com/grkmgoksel-jpg/Magfi/commit/ab9bfb6) FR-26 testi: her işlemin beyan para birimindeki tutarı ve kuru, [`0eb8148`](https://github.com/grkmgoksel-jpg/Magfi/commit/0eb8148) FR-26 testi: güncel kur yoksa merkez bankasının bilinen son kuru yazılır
 
 ### FR-27
@@ -379,11 +382,12 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
 
 **KYC eşiği**
 
-- **Kod:** [280_kyc_withdrawal.sql](../db/migrations/280_kyc_withdrawal.sql), [640_withdrawal_kyc_hold.sql](../db/migrations/640_withdrawal_kyc_hold.sql), [695_country_parameters.sql](../db/migrations/695_country_parameters.sql), [700_report_scenario_defaults.sql](../db/migrations/700_report_scenario_defaults.sql), [710_offer_payment_kyc_period.sql](../db/migrations/710_offer_payment_kyc_period.sql)
+- **Kod:** [280_kyc_withdrawal.sql](../db/migrations/280_kyc_withdrawal.sql), [640_withdrawal_kyc_hold.sql](../db/migrations/640_withdrawal_kyc_hold.sql), [695_country_parameters.sql](../db/migrations/695_country_parameters.sql), [700_report_scenario_defaults.sql](../db/migrations/700_report_scenario_defaults.sql), [710_offer_payment_kyc_period.sql](../db/migrations/710_offer_payment_kyc_period.sql), [815_kyc_total.sql](../db/migrations/815_kyc_total.sql)
 - **Commit'ler:**
   - [`b7ba8f7`](https://github.com/grkmgoksel-jpg/Magfi/commit/b7ba8f7) 20.12.2026 · FR-29: Eşiği aşan çekimler için kimlik ve ikametgah belgesi doğrulaması eklendi *(mesajdaki FR-29 eski numaradır, bugünkü karşılığı FR-35)*
   - [`8ee38d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/8ee38d9) 26.12.2026 · Ülke bazında KYC eşiği ve belge süreleri eklendi
   - [`1f8e313`](https://github.com/grkmgoksel-jpg/Magfi/commit/1f8e313) 26.12.2026 · Açık teklif varken doğrudan ödeme engellendi, çekim belge eşiği ve kapalı dönem kuralı düzeltildi (FR-05, FR-35, FR-47)
+  - [`9f8491c`](https://github.com/grkmgoksel-jpg/Magfi/commit/9f8491c) 26.12.2026 · KYC eşiği doğrudan kuru olmayan para birimlerindeki çekimleri de sayıyor (FR-35)
 - **Testi:** [test_fr_35.py](../tests/gereksinim/test_fr_35.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi, [`39e6c9e`](https://github.com/grkmgoksel-jpg/Magfi/commit/39e6c9e) KYC eşiğini aşan çekim onay bekleyecek şekilde düzenlendi, [`c7463c7`](https://github.com/grkmgoksel-jpg/Magfi/commit/c7463c7) Rapordaki örnek değerler varsayılan yapıldı, [`501cdf3`](https://github.com/grkmgoksel-jpg/Magfi/commit/501cdf3) FR-35 testi: iptal edilen çekim ve eksik kur
 
 ### FR-36
@@ -394,6 +398,7 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
 - **Commit'ler:**
   - [`58864fd`](https://github.com/grkmgoksel-jpg/Magfi/commit/58864fd) 22.12.2026 · Kayıt ve çekimde yaptırım listesi taraması eklendi (FR-36)
   - [`0a811f5`](https://github.com/grkmgoksel-jpg/Magfi/commit/0a811f5) 25.12.2026 · Canlı kullanım: gerçek havale, banka ödeme emirleri, resmî yaptırım listeleri ve merkez bankası kurları
+  - [`891f6f8`](https://github.com/grkmgoksel-jpg/Magfi/commit/891f6f8) 26.12.2026 · Aynı anda yapılan para işlemleri sıraya alındı, artık birbirini geri aldırmıyor (NFR-03, NFR-08)
 - **Testi:** [test_fr_36.py](../tests/gereksinim/test_fr_36.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi
 
 ### FR-37
@@ -461,9 +466,10 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
 
 **Fatura numaralandırma (boşluksuz)**
 
-- **Kod:** [030_entities_rules.sql](../db/migrations/030_entities_rules.sql), [080_functions_triggers.sql](../db/migrations/080_functions_triggers.sql)
+- **Kod:** [030_entities_rules.sql](../db/migrations/030_entities_rules.sql), [080_functions_triggers.sql](../db/migrations/080_functions_triggers.sql), [800_invoice_cancel.sql](../db/migrations/800_invoice_cancel.sql)
 - **Commit'ler:**
   - [`f90ab07`](https://github.com/grkmgoksel-jpg/Magfi/commit/f90ab07) 18.12.2026 · Projenin ilk yüklemesi: temel şema (001-110) ve ilk ekranlar (mesajı: "Add files via upload")
+  - [`7b86c9f`](https://github.com/grkmgoksel-jpg/Magfi/commit/7b86c9f) 26.12.2026 · Magfi'nin düzenlediği hatalı faturanın iptali eklendi, yerine yenisi düzenleniyor (FR-43, DR-25)
 - **Testi:** [test_fr_43.py](../tests/gereksinim/test_fr_43.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi
 
 ### FR-44
@@ -505,11 +511,12 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
 
 **Dönem kapanışı ve kilitleme**
 
-- **Kod:** [080_functions_triggers.sql](../db/migrations/080_functions_triggers.sql), [310_period_close_notice.sql](../db/migrations/310_period_close_notice.sql), [630_currency_period_partition.sql](../db/migrations/630_currency_period_partition.sql), [710_offer_payment_kyc_period.sql](../db/migrations/710_offer_payment_kyc_period.sql)
+- **Kod:** [080_functions_triggers.sql](../db/migrations/080_functions_triggers.sql), [310_period_close_notice.sql](../db/migrations/310_period_close_notice.sql), [630_currency_period_partition.sql](../db/migrations/630_currency_period_partition.sql), [710_offer_payment_kyc_period.sql](../db/migrations/710_offer_payment_kyc_period.sql), [835_period_close_scale.sql](../db/migrations/835_period_close_scale.sql)
 - **Commit'ler:**
   - [`f90ab07`](https://github.com/grkmgoksel-jpg/Magfi/commit/f90ab07) 18.12.2026 · Projenin ilk yüklemesi: temel şema (001-110) ve ilk ekranlar (mesajı: "Add files via upload")
   - [`e2f1c39`](https://github.com/grkmgoksel-jpg/Magfi/commit/e2f1c39) 20.12.2026 · FR-64: Dönem kapanışı hatırlatması ve kapanış bildirimi eklendi
   - [`1f8e313`](https://github.com/grkmgoksel-jpg/Magfi/commit/1f8e313) 26.12.2026 · Açık teklif varken doğrudan ödeme engellendi, çekim belge eşiği ve kapalı dönem kuralı düzeltildi (FR-05, FR-35, FR-47)
+  - [`71522ea`](https://github.com/grkmgoksel-jpg/Magfi/commit/71522ea) 26.12.2026 · Dönem kapanışı büyük defterde ve uzun kur geçmişinde de tamamlanıyor (FR-20, FR-47, NFR-08)
 - **Testi:** [test_fr_47.py](../tests/gereksinim/test_fr_47.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi, [`8267866`](https://github.com/grkmgoksel-jpg/Magfi/commit/8267866) Para birimi, muhasebe dönemi ve bölüm yönetimi ile zorunlu değişiklik gerekçesi eklendi, [`c4eb964`](https://github.com/grkmgoksel-jpg/Magfi/commit/c4eb964) Vergi kaydı takibi raporun S4 senaryosuna göre tamamlandı, [`683b9c9`](https://github.com/grkmgoksel-jpg/Magfi/commit/683b9c9) FR-47 testi: kapalı döneme dengeli satır eklenemez
 
 ### FR-48
@@ -756,6 +763,7 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
   - [`f90ab07`](https://github.com/grkmgoksel-jpg/Magfi/commit/f90ab07) 18.12.2026 · Projenin ilk yüklemesi: temel şema (001-110) ve ilk ekranlar (mesajı: "Add files via upload")
   - [`5084c62`](https://github.com/grkmgoksel-jpg/Magfi/commit/5084c62) 26.12.2026 · pgTAP ve pgbench testleri eklendi
   - [`d3deebe`](https://github.com/grkmgoksel-jpg/Magfi/commit/d3deebe) 26.12.2026 · NFR-03: Farklı cüzdanlardan aynı anda yapılan ödemeler artık birbirini iptal etmiyor
+  - [`891f6f8`](https://github.com/grkmgoksel-jpg/Magfi/commit/891f6f8) 26.12.2026 · Aynı anda yapılan para işlemleri sıraya alındı, artık birbirini geri aldırmıyor (NFR-03, NFR-08)
 - **Testi:** [test_nfr_03.py](../tests/gereksinim/test_nfr_03.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi, [`130911e`](https://github.com/grkmgoksel-jpg/Magfi/commit/130911e) NFR-03 testi: üst üste binen iki ödeme farklı cüzdanlardaysa ikisi de tamamlanır
 
 ### NFR-04
@@ -808,26 +816,32 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
 
 **Performans**
 
-- **Kod:** [250_transaction_indexes.sql](../db/migrations/250_transaction_indexes.sql), [495_journal_source_index.sql](../db/migrations/495_journal_source_index.sql), [730_fx_lookup_speed.sql](../db/migrations/730_fx_lookup_speed.sql)
+- **Kod:** [250_transaction_indexes.sql](../db/migrations/250_transaction_indexes.sql), [495_journal_source_index.sql](../db/migrations/495_journal_source_index.sql), [730_fx_lookup_speed.sql](../db/migrations/730_fx_lookup_speed.sql), [825_ledger_scale.sql](../db/migrations/825_ledger_scale.sql), [830_cached_plans.sql](../db/migrations/830_cached_plans.sql), [835_period_close_scale.sql](../db/migrations/835_period_close_scale.sql), [app/db.py](../app/db.py), [app/summary.py](../app/summary.py), [app/services/transfer.py](../app/services/transfer.py)
 - **Commit'ler:**
   - [`a30979e`](https://github.com/grkmgoksel-jpg/Magfi/commit/a30979e) 19.12.2026 · Bölümlü tablolarda sorgu planlama süresi azaltıldı, işlem tablosuna indeks eklendi
   - [`86539c5`](https://github.com/grkmgoksel-jpg/Magfi/commit/86539c5) 23.12.2026 · Hacim testi, kaynak işlem indeksi ve rapor ekranı sınırı eklendi (NFR-08, NFR-09)
   - [`5084c62`](https://github.com/grkmgoksel-jpg/Magfi/commit/5084c62) 26.12.2026 · pgTAP ve pgbench testleri eklendi
   - [`ffd9a13`](https://github.com/grkmgoksel-jpg/Magfi/commit/ffd9a13) 26.12.2026 · Kur araması hızlandırıldı, harcama süresi yarıya indi (FR-16, NFR-08)
   - [`17502f4`](https://github.com/grkmgoksel-jpg/Magfi/commit/17502f4) 26.12.2026 · NFR-08 testi: hacim ölçümünde kritik işlemler uygulamanın yazma ayarlarıyla çalışır
+  - [`b17505a`](https://github.com/grkmgoksel-jpg/Magfi/commit/b17505a) 26.12.2026 · Bütün defteri okuyan rapor, mutabakat ve özetler büyük deftere uyarlandı (NFR-08, NFR-09)
+  - [`142cc79`](https://github.com/grkmgoksel-jpg/Magfi/commit/142cc79) 26.12.2026 · Para işlemlerinde sık çağrılan küçük fonksiyonların planı saklanıyor (NFR-08)
+  - [`891f6f8`](https://github.com/grkmgoksel-jpg/Magfi/commit/891f6f8) 26.12.2026 · Aynı anda yapılan para işlemleri sıraya alındı, artık birbirini geri aldırmıyor (NFR-03, NFR-08)
+  - [`3f0ad0d`](https://github.com/grkmgoksel-jpg/Magfi/commit/3f0ad0d) 26.12.2026 · Büyük Excel raporları satırlar okundukça yazılıyor (NFR-08)
+  - [`71522ea`](https://github.com/grkmgoksel-jpg/Magfi/commit/71522ea) 26.12.2026 · Dönem kapanışı büyük defterde ve uzun kur geçmişinde de tamamlanıyor (FR-20, FR-47, NFR-08)
 - **Testi:** [test_nfr_08.py](../tests/gereksinim/test_nfr_08.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi
 
 ### NFR-09
 
 **Ölçeklenebilirlik**
 
-- **Kod:** [040_core_ledger.sql](../db/migrations/040_core_ledger.sql), [250_transaction_indexes.sql](../db/migrations/250_transaction_indexes.sql), [350_lookup_indexes.sql](../db/migrations/350_lookup_indexes.sql), [495_journal_source_index.sql](../db/migrations/495_journal_source_index.sql)
+- **Kod:** [040_core_ledger.sql](../db/migrations/040_core_ledger.sql), [250_transaction_indexes.sql](../db/migrations/250_transaction_indexes.sql), [350_lookup_indexes.sql](../db/migrations/350_lookup_indexes.sql), [495_journal_source_index.sql](../db/migrations/495_journal_source_index.sql), [825_ledger_scale.sql](../db/migrations/825_ledger_scale.sql), [app/summary.py](../app/summary.py)
 - **Commit'ler:**
   - [`f90ab07`](https://github.com/grkmgoksel-jpg/Magfi/commit/f90ab07) 18.12.2026 · Projenin ilk yüklemesi: temel şema (001-110) ve ilk ekranlar (mesajı: "Add files via upload")
   - [`a30979e`](https://github.com/grkmgoksel-jpg/Magfi/commit/a30979e) 19.12.2026 · Bölümlü tablolarda sorgu planlama süresi azaltıldı, işlem tablosuna indeks eklendi
   - [`46c5ba4`](https://github.com/grkmgoksel-jpg/Magfi/commit/46c5ba4) 20.12.2026 · Çeviri önbelleği, denetim izi sayfalama ve hesap bazlı indeksler eklendi
   - [`86539c5`](https://github.com/grkmgoksel-jpg/Magfi/commit/86539c5) 23.12.2026 · Hacim testi, kaynak işlem indeksi ve rapor ekranı sınırı eklendi (NFR-08, NFR-09)
   - [`3d452f3`](https://github.com/grkmgoksel-jpg/Magfi/commit/3d452f3) 24.12.2026 · Telegram ile giriş birden çok işçi süreciyle çalışacak şekilde düzeltildi (FR-63, NFR-09)
+  - [`b17505a`](https://github.com/grkmgoksel-jpg/Magfi/commit/b17505a) 26.12.2026 · Bütün defteri okuyan rapor, mutabakat ve özetler büyük deftere uyarlandı (NFR-08, NFR-09)
 - **Testi:** [test_nfr_09.py](../tests/gereksinim/test_nfr_09.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi
 
 ### NFR-10
@@ -887,9 +901,10 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
 
 **Referans tablolar ve standartlar**
 
-- **Kod:** [010_reference.sql](../db/migrations/010_reference.sql)
+- **Kod:** [010_reference.sql](../db/migrations/010_reference.sql), [805_iso_country.sql](../db/migrations/805_iso_country.sql)
 - **Commit'ler:**
   - [`f90ab07`](https://github.com/grkmgoksel-jpg/Magfi/commit/f90ab07) 18.12.2026 · Projenin ilk yüklemesi: temel şema (001-110) ve ilk ekranlar (mesajı: "Add files via upload")
+  - [`95d6005`](https://github.com/grkmgoksel-jpg/Magfi/commit/95d6005) 26.12.2026 · Bütün ülke sütunları ISO 3166-1 ülke listesine bağlandı (DR-01)
 - **Testi:** [test_dr_01.py](../tests/gereksinim/test_dr_01.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi
 
 ### DR-02
@@ -1069,9 +1084,10 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
 
 **Durum makinesi tabloları**
 
-- **Kod:** [040_core_ledger.sql](../db/migrations/040_core_ledger.sql)
+- **Kod:** [040_core_ledger.sql](../db/migrations/040_core_ledger.sql), [810_state_guard.sql](../db/migrations/810_state_guard.sql)
 - **Commit'ler:**
   - [`f90ab07`](https://github.com/grkmgoksel-jpg/Magfi/commit/f90ab07) 18.12.2026 · Projenin ilk yüklemesi: temel şema (001-110) ve ilk ekranlar (mesajı: "Add files via upload")
+  - [`585f203`](https://github.com/grkmgoksel-jpg/Magfi/commit/585f203) 26.12.2026 · Yükleme ve çekim durumu yönetici bağlantısıyla da kural dışı değiştirilemiyor (FR-08, DR-20)
 - **Testi:** [test_dr_20.py](../tests/gereksinim/test_dr_20.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi
 
 ### DR-21
@@ -1117,10 +1133,11 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
 
 **Fatura ve seri tabloları**
 
-- **Kod:** [050_documents.sql](../db/migrations/050_documents.sql), [380_credit_notes.sql](../db/migrations/380_credit_notes.sql)
+- **Kod:** [050_documents.sql](../db/migrations/050_documents.sql), [380_credit_notes.sql](../db/migrations/380_credit_notes.sql), [800_invoice_cancel.sql](../db/migrations/800_invoice_cancel.sql)
 - **Commit'ler:**
   - [`f90ab07`](https://github.com/grkmgoksel-jpg/Magfi/commit/f90ab07) 18.12.2026 · Projenin ilk yüklemesi: temel şema (001-110) ve ilk ekranlar (mesajı: "Add files via upload")
   - [`7831d56`](https://github.com/grkmgoksel-jpg/Magfi/commit/7831d56) 22.12.2026 · Ters çevrilen ödemenin faturası için düzeltme belgesi (credit note) eklendi (FR-49)
+  - [`7b86c9f`](https://github.com/grkmgoksel-jpg/Magfi/commit/7b86c9f) 26.12.2026 · Magfi'nin düzenlediği hatalı faturanın iptali eklendi, yerine yenisi düzenleniyor (FR-43, DR-25)
 - **Testi:** [test_dr_25.py](../tests/gereksinim/test_dr_25.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi
 
 ### DR-26

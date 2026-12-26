@@ -479,16 +479,18 @@ Uygulama yoğunlukta çökmez, kontrollü yavaşlar (`app/guard.py`):
 | Önlem | Ne yapar |
 |---|---|
 | Eşzamanlı istek sınırı (`MAX_INFLIGHT`, `QUEUE_WAIT`) | Aynı anda en fazla 48 istek işlenir; fazlası 3 sn sırada bekler, yer açılmazsa **503 + Retry-After** ile "Şu an çok yoğunuz" sayfası döner ve sayfa kendiliğinden yenilenir. Kuyruk sonsuz büyümez, bağlantılar reddedilmez, yük kalkınca sistem hemen normale döner. Yarım kalan işlem olmaz: para hareketleri tek transaction'dır. |
-| Veritabanı havuzu (`DB_POOL_MAX`, `DB_POOL_TIMEOUT`) | Havuz doluysa 500 hatası yerine yine 503. |
-| Sorgu zaman aşımı (`DB_STATEMENT_TIMEOUT_MS`) | Kaçak bir sorgu bağlantıyı tutup havuzu tüketemez. |
+| Veritabanı havuzu (`DB_POOL_MAX`, `DB_POOL_TIMEOUT`) | Havuz doluysa 500 hatası yerine yine 503. Para işlemi yapan kullanıcı da "beklenmeyen hata" değil bu sayfayı görür. |
+| Sorgu zaman aşımı (`DB_STATEMENT_TIMEOUT_MS`) | Kaçak bir sorgu bağlantıyı tutup havuzu tüketemez. Bütün defteri okuyan rapor ve mutabakatın sınırı ayrıdır (`heavy`, `app/db.py`): ekranda 60 sn, arka planda 30 dk. |
 | Giriş sınırı (`LOGIN_PER_MINUTE`) | IP başına dakikada 30 giriş denemesi, fazlası 429. Hesap başına 15 dakikada 5 hatalı deneme kilidi ayrıca vardır. |
 | Çoklu işçi süreci (`--workers` / `WEB_CONCURRENCY`) | Kapasite çekirdek sayısıyla büyür. Bildirim, e-belge, kur ve Telegram işleri PostgreSQL danışma kilidiyle seçilen **tek lider süreçte** çalışır; bildirimler çift gitmez, lider düşerse diğeri devralır. |
 | Olay döngüsü | Her istekteki oturum sorgusu iş parçacığı havuzunda çalışır; sunucunun tek olay döngüsünü kilitlemez. |
 | Statik dosyalar | Adresler içerik özetiyle sürümlenir (`?v=…`); tarayıcı bir yıl önbellekte tutar, dosya değişince adres de değişir. Sayfa, CSS ve JS gzip ile sıkıştırılır (Bootstrap CSS 227 KB → ~31 KB). |
-| Veritabanı gidiş-dönüşü | Denetim/şifreleme anahtarları bağlantı açılırken bir kez yazılır. Kullanıcısız okumalar autocommit çalışır: BEGIN/COMMIT yok, bağlantı yalnız sorgu süresince tutulur. Finans özetindeki mutabakat sayımı 30 sn önbellekte (mutabakat sayfası hep canlı). Hata mesajları önbellekte. |
+| Veritabanı gidiş-dönüşü | Denetim/şifreleme anahtarları bağlantı açılırken bir kez yazılır. Kullanıcısız okumalar autocommit çalışır: BEGIN/COMMIT yok, bağlantı yalnız sorgu süresince tutulur. Finans özetindeki mutabakat sayımı 30 sn önbellekte. Defter büyüyüp hesap 1 saniyeyi aşınca finans özeti ve mutabakat sayfası beklemez: son sonucu saatiyle gösterir, arkada yeniler (`app/summary.py`). Hata mesajları önbellekte. |
 | Sorgu planı (bölümlü tablolar) | İşlem, defter ve vergi tabloları 37 aylık bölüme ayrılı; PostgreSQL bunlarda her sorguyu yeniden planlarken (~6 ms) sorgunun kendisi ~0,6 ms sürüyordu. Sorgular ilk çalıştırmada hazırlanır ve genel plan (`plan_cache_mode = force_generic_plan`) kullanılır; ay budaması çalışma anında yine yapılır. Yeni bağlantı açılırken bölümlerin meta verisi arka planda yüklenir (ilk sorgu ~50 ms → ~7 ms). Reklamveren, kampanya, topluluk ve sahip sütunlarında indeks var (migration 250). Sayfalar 30–55 ms'den 6–17 ms'ye indi. |
 | Dış servis bekleme | "Kurları şimdi güncelle" bütün kaynakları aynı anda çeker; TCMB en çok 12 sn beklenir, süre kalmazsa ECB tamamlayıcısı otomatik çekime bırakılır. |
-| Eşzamanlı ödemeler | Yazma işlemleri tabloyu baştan sona taramaz, yalnız indeksle okur (`WRITE_SETTINGS`, `app/db.py`). Tam tarama SERIALIZABLE'da bütün tabloya okuma kilidi koyuyordu: istatistikler güncellendikten sonra aynı anda ödeme yapan 20 kullanıcıdan 7–9'u "tekrar deneyin" hatası alıyordu, şimdi almıyor. |
+| Eşzamanlı ödemeler | Yazma işlemleri tabloyu baştan sona taramaz, yalnız indeksle okur (`WRITE_SETTINGS`, `app/db.py`). Tam tarama SERIALIZABLE'da bütün tabloya okuma kilidi koyuyordu: istatistikler güncellendikten sonra aynı anda ödeme yapan 20 kullanıcıdan 7–9'u "tekrar deneyin" hatası alıyordu, şimdi almıyor. Fonksiyonların planı bağlantıda saklandığı için, fonksiyonu o bağlantıda önce bir ekran çağırdıysa bu ayar yetişmiyordu; bütün bağlantılarda planlayıcıya indeksi yeğleten maliyetler verilir (`PLANNER_COSTS`). |
+| Para işlemi sırası | Yükleme ve havale onayı, harcama, yayın ve teklif ödemesi ile çekim talebi sıraya girer (`QUEUED`, `app/db.py`). Aynı anda çalışınca aynı belge numarası satırını ve defterin aynı son sayfasını okuyup yazıyor, SERIALIZABLE yalnız birini tamamlatıp ötekileri geri alıyordu. Bir işlem 3–10 ms sürer; sıra beklemek, çakışıp yeniden denemekten kısadır. Dönem kapanışı da sıradadır: bütün defteri okur, o sırada tamamlanan bir ödeme onu geri aldırırdı. Süreç başına ayrı bir bağlantı kullanılır, süreçler arasında sırayı PostgreSQL danışma kilidi korur. Sıra çok uzarsa 503 döner. Dış yaptırım servisi sıraya girmeden sorulur, yavaş servis başkasını bekletmez. |
+| Büyük raporlar | Excel dosyası satırlar okundukça yazılır; süre satır sayısıyla doğru orantılıdır ve rapor belleğe toplanmaz. Excel'in sayfa sınırını (1.048.576 satır) aşan rapor yeni sayfada sürer. |
 | Sağlık kontrolü `GET /saglik` | Yük dengeleyici ve Docker için; veritabanına ulaşılamıyorsa 503. Docker imajında `HEALTHCHECK` tanımlı. |
 
 Üretimde çalıştırma (çekirdek sayısı kadar işçi):
@@ -501,7 +503,7 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
 tarayıcı bunları yalnız HTTPS'te gönderir. `COOKIE_SECURE=1` ya da `0` bu seçimi ezer. `PUBLIC_URL` https iken siteye http
 adresinden girerseniz oturum açılmaz: ya https adresini kullanın ya da o kurulumda `COOKIE_SECURE=0` verin.
 
-Toplam veritabanı bağlantısı ≈ işçi sayısı × `DB_POOL_MAX`; PostgreSQL'in `max_connections` değerinin altında
+Toplam veritabanı bağlantısı ≈ işçi sayısı × (`DB_POOL_MAX` + 1), artı 1 para işlemi sırasıdır; PostgreSQL'in `max_connections` değerinin altında
 kalmalıdır (Docker Compose'da 200'e çıkarıldı). Daha fazla kapasite için aynı imaj birden çok makinede bir yük
 dengeleyicinin arkasında çalıştırılabilir; durum veritabanında tutulduğu için ek ayar gerekmez.
 
@@ -518,20 +520,33 @@ dengeleyicinin arkasında çalıştırılabilir; durum veritabanında tutulduğu
 | Sorgu planı ayarından sonra, 2 işçi, 100 kullanıcı (15 sn) | 1.440 istek, saniyede 91 istek, hepsi 200; ortanca 673 ms (önce 78 istek/sn, 814 ms) |
 | Sorgu planı ayarından sonra, 2 işçi, 200 kullanıcı (20 sn) | 1.639 istek, saniyede 76 istek, hepsi 200, çökme yok; ortanca 1,8 sn (sınır veritabanı değil, 2 işçi) |
 
+**200 eşzamanlı işlem** (NFR-08; uygulamanın kendi havuzu, 20 bağlantı, PostgreSQL 16). 200 kullanıcı ayrı cüzdanlarda durmadan
+işlem yapar; bağlantılar önce ekran sorgularını çalıştırmıştır. "Kaybolan", üç denemeden sonra da "tekrar deneyin" alan işlemdir.
+Bütün ölçümlerde defter mutabakatı 0 satırdır.
+
+| Yük | Önce | Sonra (`PLANNER_COSTS`, `QUEUED`, migration 825 ve 830) | Sonra, 1 milyon satırlık defterde |
+|---|---|---|---|
+| Harcama, yükleme, yayın ödemesi ve çekim karışık | %50–71 kaybolan, saniyede 67–135 işlem | kaybolan yok, saniyede 233 işlem, her türde p95 ≤ 0,95 sn | kaybolan yok, saniyede 177 işlem, her türde p95 ≤ 1,3 sn |
+| Yalnız harcama | %2–3 kaybolan, saniyede 667–749 işlem, p95 0,8 sn | kaybolan yok, saniyede 299 işlem, p95 0,7 sn | kaybolan yok, saniyede 225 işlem, p95 1,0 sn |
+
+Yalnız harcama yükünde saniyedeki işlem sayısı düşer, çünkü para işlemleri artık sırayla çalışır; karşılığında hiçbiri geri çevrilmez.
+
 **Hacim** (`tests/test_volume.py`, NFR-08/09): demo veritabanının kopyasına 24 aya yayılmış dengeli sentetik defter
-yüklenir; her adımda kritik işlemler (transaction içinde, geri alınarak) 30 kez, raporlar 3 kez ölçülür.
+yüklenir; her adımda kritik işlemler (transaction içinde, geri alınarak) 30 kez, raporlar 3 kez ölçülür. Ölçüm PostgreSQL 16'dadır
+(`shared_buffers` 1 GB).
 
 | Defter satırı | Bakiye yükleme p95 | Harcama p95 | Çekim talebi p95 | En yavaş rapor ekranı | Tam rapor (arka plan) |
 |---|---|---|---|---|---|
-| 100 bin | 37 ms | 71 ms | 22 ms | 80 ms | 0,1 sn |
-| 1 milyon (10 kat) | 21 ms | 45 ms | 15 ms | 212 ms (Tüm işlemler) | 1,2 sn (Tüm işlemler) |
-| 50 milyon (ölçülmedi, doğrusal tahmin) | — | — | — | ≈ 11 sn (hedef 30 sn) | ≈ 1 dk, sayfayı tutmaz |
+| 100 bin | 16 ms | 32 ms | 9 ms | 35 ms | 0,1 sn |
+| 1 milyon (10 kat) | 7 ms | 16 ms | 8 ms | 94 ms (Tüm işlemler) | 0,6 sn (Tüm işlemler) |
+| 50 milyon (ölçülmedi, doğrusal tahmin) | — | — | — | ≈ 5 sn (hedef 30 sn) | ≈ 30 sn, sayfayı tutmaz |
 
 Kritik işlemler hacimle büyümez: hesap ve tarih indeksleri ile aylık bölümler yalnız ilgili satırlara bakar. Ölçüm
-iki şeyi düzeltti: yevmiye kaydını kaynak işlemden bulan aramalar (ters kayıt, şüpheli işlem kontrolü) tüm yevmiyeyi
+üç şeyi düzeltti: yevmiye kaydını kaynak işlemden bulan aramalar (ters kayıt, şüpheli işlem kontrolü) tüm yevmiyeyi
 tarıyordu, çekim talebi 250 bin → 1 milyon satırda 4,2 kat yavaşlıyordu; migration 495'teki indeksle sabitlendi. "Tüm
 işlemler" raporu ekranda sınırsız satır basıyordu; artık en yeni 500 satır görünür, tamamı "Hazırla ve bildir" ile
-arka planda xlsx olarak üretilir. 50 milyon satırın kendisi ~35 GB disk ister: `python tests/test_volume.py --steps
+arka planda xlsx olarak üretilir. Bu dosyanın yazılması satır sayısının karesiyle uzuyordu (8 bin satır 30 sn, 250 bin satır
+280 saniyede bitmemişti); artık doğrusaldır (1,2 sn ve 23 sn). 50 milyon satırın kendisi ~35 GB disk ister: `python tests/test_volume.py --steps
 1000000,10000000,50000000`.
 
 Yukarıdaki tablo yerel ölçümdür. CI aynı testi çok daha küçük hacimde (`--steps 20000,200000 --repeat 10`) koşar;
@@ -634,6 +649,7 @@ app/
   db.py              transaction, SERIALIZABLE + 3 kez yeniden deneme, SQLSTATE → Türkçe mesaj, hata günlüğü,
                      bağlantı havuzu (hazırlanan sorgular, genel plan, bölümlü tabloların ısıtılması)
   guard.py           yük koruması: eşzamanlı istek sınırı, giriş sınırı, arka plan işleri için liderlik
+  summary.py         bütün defteri okuyan özetler: küçük defterde canlı, büyük defterde saklanan son sonuç
   templates/ static/ Jinja2 şablonları, Bootstrap/HTMX (çevrimdışı), app.js (tema, kutucuklar, "İşleniyor…")
   web.py             şablon yardımcıları, durum etiketleri, aylık grafik verisi
   i18n/              arayüz dili: dil başına bir katalog (en, es, pt, ro, kk, ar; anahtar = Türkçe metin) ve sayfa çevirici
@@ -743,6 +759,13 @@ docs/commit-haritasi.md  gereksinim → dosya, commit ve test eşlemesi
 725 işlem sonunda çalışan tetikleyiciler sahibinin yetkisiyle çalışır (PostgreSQL 16 ve 17 için gerekli; NFR-07)
 730 kur araması hızlandırıldı, seçilen kur değişmedi (FR-16, NFR-08)
 735 beyan tutarı, alış kuru yayımlanmayan para çiftlerinde de yazılır (USD → RON, KZT, BRL, MXN; FR-26)
+800 Magfi'nin düzenlediği belgenin iptali: numara kalır, yerine yenisi düzenlenir (FR-43, DR-25)
+805 ISO 3166-1 ülke tablosu; bütün ülke sütunları ona bağlı (DR-01)
+810 tanımsız durum değişikliği yönetici bağlantısında da reddedilir, her değişiklik tarihçeye yazılır (FR-08, DR-20)
+815 KYC eşiğinde çekim toplamı doğrudan kuru olmayan para birimlerinde de ölçülür (FR-35, S6)
+825 yüklemenin işlemi indeksten bulunur, yevmiye denetimi bölüm bölüm toplanır (NFR-08, NFR-09)
+830 her para işleminde çağrılan 13 küçük fonksiyonun planı saklanır, sonuçları değişmez (NFR-08)
+835 verilen andaki kur dizinden bulunur, dönem sonu değerlemesi defteri bir kez okur (FR-20, FR-47, NFR-08)
 ```
 
 </details>
@@ -788,7 +811,7 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
 | DR-13 / FR-20 gerçekleşmemiş kambiyo farkı (açık FX_CLEARING pozisyonunun güncel kurla değeri; yalnız rapor, deftere yazılmaz) | Finans → Raporlar → *Kambiyo farkı*, `v_fx_difference`, `tests/db/98_fx_difference.sql` |
 | FR-06, FR-15–17, FR-22, FR-28 komisyon, kur, KDV | Yayını onayla, `fn_payout_quote` (önizleme ve ödeme aynı hesap), `fn_campaign_payout`, `fn_fx_rate` |
 | FR-60 şüpheli işlem kuralları: 72 saatte yüklenen paranın çekilmesi (doğrudan ya da tek sahip üzerinden, eşik 0,80), 24 saatte 3 farklı banka hesabına çekim → vaka ve uyum ekibine bildirim; STR yükü yapılı ve şifreli | Yönetim → Şüpheli işlemler, `fraud_rule`, `fn_aml_check_withdrawal`, `fn_aml_str_payload`, `tests/db/99_8_2_aml_rules_str.sql` |
-| FR-43, FR-67 boşluksuz fatura, e-Fatura XML | Faturalar |
+| FR-43, FR-67 boşluksuz fatura, hatalı belgenin iptali ve yerine yenisi, e-Fatura XML | Faturalar, Finans → e-Belge, `fn_invoice_cancel` |
 | FR-41, S8, S13 beyana hazır veri ve outbox: TR e-Fatura/e-Arşiv ve stopaj beyanı, BR NFS-e, RO e-Factura ve SAF-T, KZ ESF, SA FATOORA. Fatura ve düzeltme belgesi, yükümlülük olan ülkenin kuyruğuna ödemeyle aynı işlemde yazılır; yükümlülük yoksa veri yalnız indirilir. Her biçim ayrı eklentidir; eklentisi olmayan biçim kuyrukta bekler | Finans → e-Belge, `app/services/edoc/`, `edocument_format`, `fn_edocument_data`, `fn_declaration_enqueue`, `tests/test_edoc.py`, 570-a…f |
 | FR-33 tüzel kişiliğin ülkedeki yükümlülükleri (vergi acentesi, stopaj, yerel temsilci, e-belge, gecikme bedeli), geçerlilik tarihli | Finans → Kurallar → Yükümlülükler, `fn_obligation_set`, 570-a |
 | FR-49 / DR-25 düzeltme belgesi: yayın ödemesi ters çevrilince faturaya ve ters kayda bağlı credit note, `fn_next_document_number` ile boşluksuz numara; ödemenin bir kısmı da düzeltilir (S20: 10.000'in 2.000'i), vergi oranı kadar ters satırla düzelir, özgün belge değişmez | Finans → Yevmiye → *Kısmi düzeltme*, Topluluk → Faturalar (Düzeltme belgesi), `fn_payout_correct`, `fn_credit_note_issue`, `tests/db/99_2_credit_note.sql`, `tests/db/99_9_partial_corrections.sql` |
