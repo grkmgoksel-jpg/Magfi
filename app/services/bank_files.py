@@ -88,10 +88,10 @@ def payment_xlsx(rows: list[dict]) -> bytes:
     ws = (wb := Workbook()).active
     ws.title = "odemeler"
     ws.append(["Referans", "Alıcı", "Hesap / IBAN", "Tutar", "Para birimi", "Açıklama"])
-    for r in rows:
+    for i, r in enumerate(rows, start=2):
         ws.append([f"MGF-C{r['withdrawal_id']}", r["holder"], r["account_no"], float(r["amount"]), r["currency_code"],
                    f"MAGFI C{r['withdrawal_id']}"])
-        if (cell := ws.cell(ws.max_row, 2)).data_type == "f":   # "=" ile başlayan ad formül olarak çalışmasın
+        if (cell := ws.cell(i, 2)).data_type == "f":   # "=" ile başlayan ad formül olarak çalışmasın
             cell.data_type, cell.quotePrefix = "s", True
     for col, width in zip("ABCDEF", (16, 34, 36, 14, 12, 20)):
         ws.column_dimensions[col].width = width

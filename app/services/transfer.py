@@ -12,7 +12,9 @@ from decimal import Decimal, InvalidOperation
 
 import httpx
 from openpyxl import Workbook, load_workbook
+from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
 
 from .. import db
 from ..config import settings
@@ -160,25 +162,46 @@ def sample_statement() -> bytes:
 
 
 # ---------------- Dışa aktarım ----------------
-def to_xlsx(title: str, columns: list, rows: list) -> bytes:
-    wb = Workbook()
-    ws = wb.active
-    ws.title = title[:31]
-    ws.append([c[1] for c in columns])
-    for cell in ws[1]:
-        cell.font = Font(bold=True, color="FFFFFF")
-        cell.fill = PatternFill("solid", fgColor="4338CA")
-        cell.alignment = Alignment(horizontal="center")
-    for r in rows:
-        ws.append([float(r[c[0]]) if isinstance(r[c[0]], Decimal) else r[c[0]] for c in columns])
-        for cell in ws[ws.max_row]:
-            if cell.data_type == "f":   # "=" ile başlayan kullanıcı metni (ör. şirket adı) formül olarak çalışmasın
-                cell.data_type, cell.quotePrefix = "s", True
-    for i, c in enumerate(columns, start=1):
-        ws.column_dimensions[ws.cell(1, i).column_letter].width = max(12, len(c[1]) + 4)
-    ws.freeze_panes = "A2"
-    buf = io.BytesIO()
-    wb.save(buf)
+SHEET_ROWS = 1_048_576   # bir Excel sayfasının satır sınırı
+
+
+def to_xlsx(title: str, columns: list, rows) -> bytes:
+    """Satırlar geldikçe yazılır (NFR-08): süre satır sayısıyla doğru orantılıdır, rapor belleğe toplanmaz.
+    Bir Excel sayfasına sığmayan rapor, başlığı yinelenerek yeni sayfada sürer."""
+    wb = Workbook(write_only=True)
+
+    def sheet():
+        n = len(wb.worksheets) + 1
+        ws = wb.create_sheet(title[:31] if n == 1 else f"{title[:27]} {n}")
+        for i, c in enumerate(columns, start=1):
+            ws.column_dimensions[get_column_letter(i)].width = max(12, len(c[1]) + 4)
+        ws.freeze_panes = "A2"
+        head = [WriteOnlyCell(ws, c[1]) for c in columns]
+        for cell in head:
+            cell.font = Font(bold=True, color="FFFFFF")
+            cell.fill = PatternFill("solid", fgColor="4338CA")
+            cell.alignment = Alignment(horizontal="center")
+        ws.append(head)
+        return ws
+
+    def value(v):
+        if isinstance(v, Decimal):
+            return float(v)
+        if isinstance(v, str) and v.startswith("="):   # kullanıcı metni (ör. şirket adı) formül olarak çalışmasın
+            v = WriteOnlyCell(ws, v)
+            v.data_type, v.quotePrefix = "s", True
+        return v
+
+    try:
+        ws, n = sheet(), 1
+        for r in rows:
+            if n == SHEET_ROWS:
+                ws, n = sheet(), 1
+            ws.append([value(r[c[0]]) for c in columns])
+            n += 1
+    finally:   # yarıda kalan raporun geçici dosyası da silinir
+        buf = io.BytesIO()
+        wb.save(buf)
     return buf.getvalue()
 
 

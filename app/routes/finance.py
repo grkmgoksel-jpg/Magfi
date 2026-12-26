@@ -946,18 +946,32 @@ SCREEN_ROWS = 500   # NFR-08: ekranda en çok bu kadar satır; tamamı arka plan
 
 
 def _report_rows(r, yil, limit=None):
+    """Raporun satırları: ekranda sınırlı sayıda; dosyada hepsi, veritabanından parça parça okunarak."""
     sql, params = REPORTS[r][1], ({"yil": yil} if r in YEAR_REPORTS else {})
-    if limit:   # rapor sorguları ORDER BY ile biter; sınır en yeni satırları bırakır
-        sql, params = sql + " LIMIT %(lim)s", {**params, "lim": limit + 1}
-    rows = db.query(sql, params or None)
-    if r == "dac7":
-        for row in rows:
+    if limit:   # rapor sorguları ORDER BY ile biter, en yeni satırlar kalır. Sınır sabit yazılır: saklanan plan parametrenin değerini bilmez
+        rows = db.query(f"{sql} LIMIT {limit + 1}", params or None, heavy=db.SCREEN)
+    else:
+        rows = db.stream(sql, params or None)
+    for row in rows:
+        if r == "dac7":
             row["reportable_label"] = "Evet" if row["reportable"] else "Hayır (alt sınırın altında)"
             row["complete_label"] = "Tam" if row["details_complete"] else "Eksik"
-    if r == "vergi":
-        for row in rows:
+        if r == "vergi":
             row["direction_label"] = VAT_DIRECTION_TR.get(row["vat_direction"], row["vat_direction"])
-    return rows
+        yield row
+
+
+def _report_file(r, year):
+    """Raporun Excel dosyası ve satır sayısı."""
+    count = 0
+
+    def rows():
+        nonlocal count
+        for row in _report_rows(r, year):
+            count += 1
+            yield {k: (v.replace(tzinfo=None) if isinstance(v, dt.datetime) else v) for k, v in row.items()}
+    data = transfer.to_xlsx(_report_title(r, year), REPORTS[r][2], rows())
+    return data, count
 
 
 def _report_title(r, yil):
@@ -991,7 +1005,7 @@ def reports(request: Request, r: str = "vergi", yil: str = None):
                                 (SELECT seller_count FROM dac7_filing WHERE reporting_year = %(y)s) AS queued
                            FROM (SELECT 1) x LEFT JOIN dac7_scope s ON s.reporting_year = %(y)s
                            LEFT JOIN crm_account a ON a.crm_account_id = s.decided_by""", {"y": year})
-    rows = _report_rows(r, year, SCREEN_ROWS)
+    rows = list(_report_rows(r, year, SCREEN_ROWS))
     return render(request, "fin/reports.html", reports=REPORTS, current=r, title=title, cols=cols,
                   rows=rows[:SCREEN_ROWS], truncated=len(rows) > SCREEN_ROWS, screen_rows=SCREEN_ROWS,
                   exports=exports, refreshed=refreshed, year=year,
@@ -1053,20 +1067,17 @@ def dac7_enqueue(request: Request, yil: int = Form(...)):
 
 def _build_export(export_id: int, account: int, r: str, year: int = None):
     """Arka planda raporu üretir, saklar ve isteyene "rapor hazır" bildirimi gönderir (FR-64)."""
-    _title, _sql, cols = REPORTS[r]
     title = _report_title(r, year)
     try:
         if r in REPORT_MV:   # hazırlanan rapor en güncel veriyle üretilir
-            with db.tx(account) as cur:
+            with db.tx(account, heavy=db.JOB) as cur:
                 cur.execute("SELECT fn_refresh_report_views(%s)", (account,))
-        rows = [{k: (v.replace(tzinfo=None) if isinstance(v, dt.datetime) else v) for k, v in row.items()}
-                for row in _report_rows(r, year)]
-        data = transfer.to_xlsx(title, cols, rows)
+        data, count = _report_file(r, year)
         with db.tx(account) as cur:
-            cur.execute("SELECT fn_report_export_finish(%s::bigint, %s::bytea, %s::int, NULL)", (export_id, data, len(rows)))
+            cur.execute("SELECT fn_report_export_finish(%s::bigint, %s::bytea, %s::int, NULL)", (export_id, data, count))
             cur.execute("SELECT fn_notify(%s, 'EXPORT_READY', %s::jsonb, 'REPORT_EXPORT', %s)",
-                        (account, json.dumps({"title": title, "rows": len(rows)}), export_id))
-        transfer.log_export("REPORT_XLSX", f"{r}.xlsx", len(rows), account)
+                        (account, json.dumps({"title": title, "rows": count}), export_id))
+        transfer.log_export("REPORT_XLSX", f"{r}.xlsx", count, account)
     except Exception as e:  # noqa: BLE001 — hata kayda geçer, kullanıcı listede görür
         log.exception("rapor hazırlanamadı")
         with db.tx(account) as cur:
@@ -1103,11 +1114,10 @@ def report_xlsx(request: Request, r: str, yil: str = None):
     if r not in REPORTS:
         return redirect("/finans/raporlar", "warning", "Rapor bulunamadı.")
     year = _report_year(yil)
-    cols = REPORTS[r][2]
-    rows = [{k: (v.replace(tzinfo=None) if isinstance(v, dt.datetime) else v) for k, v in row.items()} for row in _report_rows(r, year)]
+    data, count = _report_file(r, year)
     name = f"magfi_{r}_{year}.xlsx" if r in YEAR_REPORTS else f"magfi_{r}.xlsx"
-    transfer.log_export("REPORT_XLSX", name, len(rows), u["id"])
-    return Response(transfer.to_xlsx(_report_title(r, year), cols, rows), media_type=XLSX,
+    transfer.log_export("REPORT_XLSX", name, count, u["id"])
+    return Response(data, media_type=XLSX,
                     headers={"Content-Disposition": f"attachment; filename={name}"})
 
 

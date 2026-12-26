@@ -177,6 +177,13 @@ def query(sql, params=None, actor=None, heavy=None):
             conn.autocommit = False
 
 
+def stream(sql, params=None, size=2000):
+    """Büyük sonuç: satırlar sunucudaki imleçten `size` satırlık parçalarla okunur, hepsi belleğe alınmaz."""
+    with tx(heavy=JOB) as cur, cur.connection.cursor("stream") as big:
+        big.itersize = size
+        yield from big.execute(sql, params)
+
+
 def one(sql, params=None, actor=None, heavy=None):
     rows = query(sql, params, actor, heavy)
     return rows[0] if rows else None
