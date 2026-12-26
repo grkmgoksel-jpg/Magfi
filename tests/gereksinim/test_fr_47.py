@@ -71,5 +71,19 @@ def _(db):
     assert "fn_periods_ensure" in inspect.getsource(reminders.run_now), "zamanlanmış iş yok"
 
 
+@test("kapalı dönemdeki yevmiye kaydına dengeli iki satır da eklenemez (MG002)")
+def _(db):
+    p = db.period("2026-10-01", "2026-11-01")
+    je = db.val("INSERT INTO journal_entry (legal_entity_id, entry_date, entry_type) VALUES (%s, '2026-10-05', 'TOPUP') "
+                "RETURNING journal_entry_id", db.entity)
+    a, b = (db.val("SELECT fn_sys_account(%s, 'TRY')", t) for t in ("CASH", "FEE_INCOME"))
+    sql = "SELECT fn_line(%s, %s, 'TRY', %s, 0, '2026-10-05 12:00+03'), fn_line(%s, %s, 'TRY', 0, %s, '2026-10-05 12:00+03')"
+    db.run(sql, je, a, 10, je, b, 10)
+    db.run("SET CONSTRAINTS ALL IMMEDIATE")
+    db.run("SELECT fn_close_period(%s, %s)", p, db.finance)
+    db.fails("MG002", sql, je, a, 999, je, b, 999)
+    assert db.val("SELECT count(*) FROM ledger_line WHERE journal_entry_id = %s", je) == 2
+
+
 if __name__ == "__main__":
     main("FR-47")
