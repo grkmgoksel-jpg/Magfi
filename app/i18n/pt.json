@@ -1891,5 +1891,8 @@
 "Süreler kaydedildi; yalnız sonraki kayıtları etkiler.": "Prazos salvos; afetam apenas registros futuros.",
 "Mukimlik koşulu yalnız topluluk sahibinden kesilen stopajda (WHT) kullanılır.": "A condição de residência só se aplica à retenção (WHT) do dono da comunidade.",
 "Kayıt kuralı geçersiz: eşikli tetikleyicide tutar ve para birimi, her tetikleyicide en çok bir yıllık süre gerekir; uyarı oranı %1–100 olmalıdır.": "Regra de registro inválida: o limite exige valor e moeda, todo gatilho exige prazo de no máximo um ano e o percentual de aviso deve ser 1–100%.",
-"Vergi kaydı gecikti: {} için son kayıt tarihi {} geçti ve kayıt girilmedi. Finans ekibiyle kaydı tamamlayın.": "Registro fiscal em atraso: o prazo para {}, {}, passou e nenhum registro foi inserido. Conclua com a equipe de finanças."
+"Vergi kaydı gecikti: {} için son kayıt tarihi {} geçti ve kayıt girilmedi. Finans ekibiyle kaydı tamamlayın.": "Registro fiscal em atraso: o prazo para {}, {}, passou e nenhum registro foi inserido. Conclua com a equipe de finanças.",
+"Kazancın para birimi": "Moeda dos ganhos",
+"Bu toplulukta açık bir teklifiniz var: ödemeyi Teklifler bölümünden yapın ya da önce teklifi geri çekin.": "Você tem uma oferta aberta para esta comunidade: pague-a na seção Ofertas ou retire a oferta primeiro.",
+"Tarih okunamadı": "Não foi possível ler a data"
 }

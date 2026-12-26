@@ -1891,5 +1891,8 @@
 "Süreler kaydedildi; yalnız sonraki kayıtları etkiler.": "Periods saved; they affect only later records.",
 "Mukimlik koşulu yalnız topluluk sahibinden kesilen stopajda (WHT) kullanılır.": "The residency condition applies only to withholding tax (WHT) deducted from the community owner.",
 "Kayıt kuralı geçersiz: eşikli tetikleyicide tutar ve para birimi, her tetikleyicide en çok bir yıllık süre gerekir; uyarı oranı %1–100 olmalıdır.": "Invalid registration rule: a threshold trigger needs an amount and currency, every trigger needs a period of at most one year, and the warning ratio must be 1–100%.",
-"Vergi kaydı gecikti: {} için son kayıt tarihi {} geçti ve kayıt girilmedi. Finans ekibiyle kaydı tamamlayın.": "Tax registration overdue: the registration deadline for {}, {}, has passed and no registration was entered. Complete it with the finance team."
+"Vergi kaydı gecikti: {} için son kayıt tarihi {} geçti ve kayıt girilmedi. Finans ekibiyle kaydı tamamlayın.": "Tax registration overdue: the registration deadline for {}, {}, has passed and no registration was entered. Complete it with the finance team.",
+"Kazancın para birimi": "Earnings currency",
+"Bu toplulukta açık bir teklifiniz var: ödemeyi Teklifler bölümünden yapın ya da önce teklifi geri çekin.": "You have an open offer to this community: pay it from the Offers section or withdraw the offer first.",
+"Tarih okunamadı": "Date could not be read"
 }

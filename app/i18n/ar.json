@@ -1891,5 +1891,8 @@
 "Süreler kaydedildi; yalnız sonraki kayıtları etkiler.": "حُفظت المُدد؛ تؤثر فقط في السجلات اللاحقة.",
 "Mukimlik koşulu yalnız topluluk sahibinden kesilen stopajda (WHT) kullanılır.": "يُستخدم شرط الإقامة فقط في الاستقطاع (WHT) من مالك المجتمع.",
 "Kayıt kuralı geçersiz: eşikli tetikleyicide tutar ve para birimi, her tetikleyicide en çok bir yıllık süre gerekir; uyarı oranı %1–100 olmalıdır.": "قاعدة التسجيل غير صالحة: يتطلب موجب الحد مبلغًا وعملة، ويتطلب كل موجب مهلة لا تتجاوز سنة، ويجب أن تكون نسبة التنبيه بين 1 و100%.",
-"Vergi kaydı gecikti: {} için son kayıt tarihi {} geçti ve kayıt girilmedi. Finans ekibiyle kaydı tamamlayın.": "تأخر التسجيل الضريبي: انقضى الموعد النهائي لـ {} في {} ولم يُدخل التسجيل. أكمله مع فريق المالية."
+"Vergi kaydı gecikti: {} için son kayıt tarihi {} geçti ve kayıt girilmedi. Finans ekibiyle kaydı tamamlayın.": "تأخر التسجيل الضريبي: انقضى الموعد النهائي لـ {} في {} ولم يُدخل التسجيل. أكمله مع فريق المالية.",
+"Kazancın para birimi": "عملة الأرباح",
+"Bu toplulukta açık bir teklifiniz var: ödemeyi Teklifler bölümünden yapın ya da önce teklifi geri çekin.": "لديك عرض مفتوح لهذا المجتمع: ادفع من قسم العروض أو اسحب العرض أولاً.",
+"Tarih okunamadı": "تعذرت قراءة التاريخ"
 }

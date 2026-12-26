@@ -1891,5 +1891,8 @@
 "Süreler kaydedildi; yalnız sonraki kayıtları etkiler.": "Termenele au fost salvate; afectează doar înregistrările ulterioare.",
 "Mukimlik koşulu yalnız topluluk sahibinden kesilen stopajda (WHT) kullanılır.": "Condiția de rezidență se folosește doar la impozitul reținut (WHT) de la proprietarul comunității.",
 "Kayıt kuralı geçersiz: eşikli tetikleyicide tutar ve para birimi, her tetikleyicide en çok bir yıllık süre gerekir; uyarı oranı %1–100 olmalıdır.": "Regulă de înregistrare nevalidă: pragul necesită sumă și monedă, orice declanșator necesită un termen de cel mult un an, iar pragul de avertizare trebuie să fie 1–100%.",
-"Vergi kaydı gecikti: {} için son kayıt tarihi {} geçti ve kayıt girilmedi. Finans ekibiyle kaydı tamamlayın.": "Înregistrare fiscală întârziată: termenul pentru {}, {}, a trecut fără înregistrare. Finalizați-o cu echipa financiară."
+"Vergi kaydı gecikti: {} için son kayıt tarihi {} geçti ve kayıt girilmedi. Finans ekibiyle kaydı tamamlayın.": "Înregistrare fiscală întârziată: termenul pentru {}, {}, a trecut fără înregistrare. Finalizați-o cu echipa financiară.",
+"Kazancın para birimi": "Moneda câștigurilor",
+"Bu toplulukta açık bir teklifiniz var: ödemeyi Teklifler bölümünden yapın ya da önce teklifi geri çekin.": "Aveți o ofertă deschisă pentru această comunitate: plătiți-o din secțiunea Oferte sau retrageți mai întâi oferta.",
+"Tarih okunamadı": "Data nu a putut fi citită"
 }

@@ -1891,5 +1891,8 @@
 "Süreler kaydedildi; yalnız sonraki kayıtları etkiler.": "Мерзімдер сақталды; тек кейінгі жазбаларға әсер етеді.",
 "Mukimlik koşulu yalnız topluluk sahibinden kesilen stopajda (WHT) kullanılır.": "Резиденттік шарты тек қауымдастық иесінен ұсталатын салықта (WHT) қолданылады.",
 "Kayıt kuralı geçersiz: eşikli tetikleyicide tutar ve para birimi, her tetikleyicide en çok bir yıllık süre gerekir; uyarı oranı %1–100 olmalıdır.": "Тіркелу ережесі жарамсыз: шекке сома мен валюта, әр негізге ең көбі бір жылдық мерзім қажет; ескерту үлесі 1–100% болуы керек.",
-"Vergi kaydı gecikti: {} için son kayıt tarihi {} geçti ve kayıt girilmedi. Finans ekibiyle kaydı tamamlayın.": "Салық тіркеуі кешікті: {} үшін соңғы мерзім {} өтті, тіркеу енгізілмеді. Қаржы тобымен бірге аяқтаңыз."
+"Vergi kaydı gecikti: {} için son kayıt tarihi {} geçti ve kayıt girilmedi. Finans ekibiyle kaydı tamamlayın.": "Салық тіркеуі кешікті: {} үшін соңғы мерзім {} өтті, тіркеу енгізілмеді. Қаржы тобымен бірге аяқтаңыз.",
+"Kazancın para birimi": "Табыс валютасы",
+"Bu toplulukta açık bir teklifiniz var: ödemeyi Teklifler bölümünden yapın ya da önce teklifi geri çekin.": "Бұл қауымдастыққа ашық ұсынысыңыз бар: төлемді «Ұсыныстар» бөлімінен жасаңыз немесе алдымен ұсынысты қайтарып алыңыз.",
+"Tarih okunamadı": "Күні оқылмады"
 }
