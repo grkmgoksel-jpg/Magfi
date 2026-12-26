@@ -828,6 +828,7 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
   - [`891f6f8`](https://github.com/grkmgoksel-jpg/Magfi/commit/891f6f8) 26.12.2026 · Aynı anda yapılan para işlemleri sıraya alındı, artık birbirini geri aldırmıyor (NFR-03, NFR-08)
   - [`3f0ad0d`](https://github.com/grkmgoksel-jpg/Magfi/commit/3f0ad0d) 26.12.2026 · Büyük Excel raporları satırlar okundukça yazılıyor (NFR-08)
   - [`71522ea`](https://github.com/grkmgoksel-jpg/Magfi/commit/71522ea) 26.12.2026 · Dönem kapanışı büyük defterde ve uzun kur geçmişinde de tamamlanıyor (FR-20, FR-47, NFR-08)
+  - [`b59551e`](https://github.com/grkmgoksel-jpg/Magfi/commit/b59551e) 26.12.2026 · Mutabakat ve finans özeti saat adımı kaba olan sistemlerde de her zaman canlı hesaplanıyor (NFR-08, NFR-09)
 - **Testi:** [test_nfr_08.py](../tests/gereksinim/test_nfr_08.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi
 
 ### NFR-09
@@ -842,6 +843,7 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
   - [`86539c5`](https://github.com/grkmgoksel-jpg/Magfi/commit/86539c5) 23.12.2026 · Hacim testi, kaynak işlem indeksi ve rapor ekranı sınırı eklendi (NFR-08, NFR-09)
   - [`3d452f3`](https://github.com/grkmgoksel-jpg/Magfi/commit/3d452f3) 24.12.2026 · Telegram ile giriş birden çok işçi süreciyle çalışacak şekilde düzeltildi (FR-63, NFR-09)
   - [`b17505a`](https://github.com/grkmgoksel-jpg/Magfi/commit/b17505a) 26.12.2026 · Bütün defteri okuyan rapor, mutabakat ve özetler büyük deftere uyarlandı (NFR-08, NFR-09)
+  - [`b59551e`](https://github.com/grkmgoksel-jpg/Magfi/commit/b59551e) 26.12.2026 · Mutabakat ve finans özeti saat adımı kaba olan sistemlerde de her zaman canlı hesaplanıyor (NFR-08, NFR-09)
 - **Testi:** [test_nfr_09.py](../tests/gereksinim/test_nfr_09.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi
 
 ### NFR-10
