@@ -92,5 +92,20 @@ def _(db):
     assert db.val("SELECT amount FROM fn_kyc_threshold(%s)", db.wallet(o, "TRY")) == 12000
 
 
+@test("iptal edilen çekim toplama girmez; başka cüzdanın kuru yoksa ihtiyaten belge istenir")
+def _(db):
+    o = setup(db)
+    db.run("SELECT fn_kyc_country_threshold_set(%s, 'USD', 300, 30, %s)", db.country("TR"), db.admin)
+    db.rate("EUR", "USD", 1)
+    db.credit(o, 1000, "EUR")
+    w = db.withdraw(o, 250, "EUR")
+    need = lambda x: db.val("SELECT fn_kyc_required(%s, %s)", db.wallet(o), x)  # noqa: E731
+    assert need(51) and not need(50), "EUR cüzdanındaki çekim USD eşiğinden düşülmedi"
+    db.run("UPDATE fx_rate SET review_status = 'REJECTED'")
+    assert need(1), "kur yokken belge istenmedi"
+    db.run("SELECT fn_withdrawal_cancel(%s, %s)", w, o)
+    assert not need(300)
+
+
 if __name__ == "__main__":
     main("FR-35")
