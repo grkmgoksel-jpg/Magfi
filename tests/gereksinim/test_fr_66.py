@@ -70,5 +70,19 @@ def _(db):
         twice(db, transfer.import_psp_statement, content, name)
 
 
+@test("okunamayan ya da boş tarih bugünün tarihiyle kaydedilmez, satır hatası olur; geçerli biçimlerin hepsi okunur")
+def _(db):
+    bad = ("2026-13-45", "31.02.2026", "dün", "12/01/2026", "")
+    good = ("2026-12-01", "01.12.2026", "2026-12-01 14:30:00", "2026-12-01T14:30:00")
+    refs = [key() for _x in good]
+    lines = ["psp_reference,amount,currency,value_date"] + [f"{key()},10,USD,{d}" for d in bad] + [f"{r},10,USD,{d}" for r, d in zip(refs, good)]
+    job = importer(db, transfer.import_psp_statement, "\n".join(lines).encode(), "tarih.csv")
+    assert (job["ok_rows"], job["error_rows"], job["status"]) == (len(good), len(bad), "COMPLETED_WITH_ERRORS"), job
+    e = errors(db, job)
+    assert [(x["row_no"], x["field_name"], x["sqlstate"]) for x in e] == [(i, "value_date", "MGI01") for i in range(2, 2 + len(bad))], e
+    days = {str(r["value_date"]) for r in db.rows("SELECT value_date FROM psp_statement_line WHERE psp_reference = ANY(%s)", refs)}
+    assert days == {"2026-12-01"}, days
+
+
 if __name__ == "__main__":
     main("FR-66")
