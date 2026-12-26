@@ -6,7 +6,7 @@ Kullanım:  python tests/gereksinim/test_fr_43.py
 """
 import psycopg
 
-from ortak import main, test
+from ortak import key, main, test
 
 
 @test("üç fatura ardışık numara alır; geri alınan işlem boşluk bırakmaz")
@@ -96,6 +96,46 @@ def _(db):
            "VALUES (%s, 'ACCOUNTING', daterange(%s, %s, '[]'), 'CLOSED', %s, now())", inv["legal_entity_id"], inv["issue_date"], inv["issue_date"], db.finance)
     db.fails("MG002", CANCEL, inv["invoice_id"], WHY, db.finance)
     assert db.val("SELECT status FROM invoice WHERE invoice_id = %s", inv["invoice_id"]) == "ISSUED"
+
+
+@test("iptal edilen fatura beyanda, satıcı bildiriminde, AB raporunda ve dönemsel vergide sayılmaz; yerini yenisi alır")
+def _(db):
+    for a, b, r in (("EUR", "RON", 5), ("RON", "EUR", "0.2")):
+        db.rate(a, b, r, "BNR")
+        db.rate(a, b, r, "TCMB")
+    db.run("INSERT INTO tax_rule (rule_code, version, jurisdiction_id, tax_type, tax_class, rate, base_method, liable_party, threshold_amount, valid_period) "
+           "VALUES ('T-DHV', 1, %s, 'DST', 'PERIODIC', 0.05, 'PERIOD_REVENUE', 'MAGFI', 0, daterange('2025-01-01', NULL))", db.country("RO"))
+    o = db.owner("RO")
+    db.run("SELECT fn_tax_id_record(%s, 'RO14399840', 'VIES', 'VALID', 'ref')", o)
+    t = db.pay(db.campaign(db.advertiser(), 1000, "RON"), db.community(o, "RON", "RO"), 1000)
+    old = db.row("SELECT i.* FROM invoice i JOIN invoice_line l USING (invoice_id) WHERE l.transaction_id = %s AND direction = 'ISSUED_BY_MAGFI'", t)
+    day = old["issue_date"]
+    db.run("SELECT fn_dac7_set_scope(%s, TRUE, 'Kapsam analizi sonucu', %s)", day.year, db.finance)
+
+    def filed():
+        return {"beyan": [d["number"] for d in db.val("SELECT fn_declaration_data('RO-SAFT', %s, %s)", db.entity, day)["documents"]],
+                "AB raporu": [r["invoice_number"] for r in db.rows("SELECT invoice_number FROM v_eu_b2b_reverse_charge WHERE transaction_id = %s", t)],
+                "satıcı": db.rows("SELECT * FROM fn_dac7_sellers(%s)", day.year),
+                "hasılat": db.val("SELECT sum(revenue) FROM v_periodic_tax WHERE rule_code = 'T-DHV'")}
+    before = filed()
+    assert before["beyan"] == before["AB raporu"] == [old["invoice_number"]] and before["satıcı"] and before["hasılat"] > 0, before
+    new = db.val("SELECT invoice_number FROM invoice WHERE invoice_id = %s", db.val(CANCEL, old["invoice_id"], WHY, db.finance))
+    assert filed() == {**before, "beyan": [new], "AB raporu": [new]}, (before, filed())
+
+
+@test("iade ve kısmi iptal, iptal edilen belgeye değil yerine düzenlenene düzeltme belgesi keser")
+def _(db):
+    adv = db.advertiser()
+    topup = db.topup(adv, 100)
+    receipt = db.val("SELECT invoice_id FROM invoice WHERE topup_id = %s", topup)
+    new_receipt = db.val(CANCEL, receipt, WHY, db.finance)
+    db.run("SELECT fn_topup_refund('TEST', %s, %s, 40, 'Vazgeçildi', %s)", key(), topup, adv)
+    t, inv = issued(db)
+    new_inv = db.val(CANCEL, inv["invoice_id"], WHY, db.finance)
+    db.run("SELECT fn_payout_correct(%s, 400, 'Yayın eksik yapıldı', %s)", t, db.finance)
+    for old, new in ((receipt, new_receipt), (inv["invoice_id"], new_inv)):
+        got = db.rows("SELECT original_invoice_id FROM credit_note WHERE original_invoice_id IN (%s, %s)", old, new)
+        assert got == [{"original_invoice_id": new}], (old, new, got)
 
 
 if __name__ == "__main__":
