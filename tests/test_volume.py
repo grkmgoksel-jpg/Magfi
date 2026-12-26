@@ -6,7 +6,8 @@ Demo veritabanının bir kopyası (magfi_hacim_<süreç no>) açılır; kopyaya 
 yüklenir (yevmiye kaydı başına iki defter satırı, sentetik kasa hesapları arasında; işlem tablosuna da satır). Her hacim
 adımında ölçülür:
     · kritik işlemler: bakiye yükleme (oluştur + PSP onayı), harcama (kampanya emaneti + yayın ödemesi), çekim talebi
-      — her biri bir transaction içinde çalışır ve geri alınır (demo bakiyeleri tükenmesin); süre veritabanı işidir
+      — her biri uygulamanın yazma ayarlarıyla (app/db.py WRITE_SETTINGS) bir transaction içinde çalışır ve geri alınır
+      (demo bakiyeleri tükenmesin); süre veritabanı işidir
     · standart raporlar: Finans › Raporlar'daki bütün raporların ekran sorgusu (en çok SCREEN_ROWS satır); raporun
       tamamı "Hazırla ve bildir" ile arka planda üretilir, süresi bilgi olarak yazılır
 Hedefler: kritik işlem p95 ≤ 3 sn, rapor ekranı ≤ 30 sn (NFR-08); hacim k katına çıkınca p95 k kattan çok daha az büyür
@@ -33,6 +34,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import pg_backup as pg  # noqa: E402
 from app.config import settings  # noqa: E402
+from app.db import WRITE_SETTINGS  # noqa: E402
 from app.routes.finance import REPORTS, SCREEN_ROWS, YEAR_REPORTS  # noqa: E402
 
 ap = argparse.ArgumentParser()
@@ -143,6 +145,11 @@ def timed(c, fn):
     return time.perf_counter() - t0
 
 
+def timed_write(c, fn):
+    c.execute("SELECT " + ", ".join(f"set_config('{name}', '{value}', true)" for name, value in WRITE_SETTINGS.items()))
+    return timed(c, fn)
+
+
 def measure(c, k):
     x = ids(c)
     key = lambda: uuid.uuid4().hex   # noqa: E731
@@ -159,8 +166,8 @@ def measure(c, k):
     }
     res = {}
     for name, fn in ops.items():
-        timed(c, fn)   # ısınma
-        res[name] = p95([timed(c, fn) for _ in range(args.repeat)])
+        timed_write(c, fn)   # ısınma
+        res[name] = p95([timed_write(c, fn) for _ in range(args.repeat)])
     year = dt.date.today().year
     for code, (title, q, *_rest) in REPORTS.items():
         params = {"yil": year} if code in YEAR_REPORTS else {}
