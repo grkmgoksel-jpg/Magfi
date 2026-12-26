@@ -292,7 +292,7 @@ Sunum ya da video için, yaklaşık 6 dakika.
    Son 30 günde 50.000 TRY'yi aşan bir çekim denerseniz kimlik ve ikametgah belgesi istenir: **Kimlik doğrulama**'dan
    iki belgeyi (PDF/JPEG/PNG) yükleyin, `admin` ile **Kimlik onayı**'ndan açıp onaylayın; eşik kalkar.
 6. Çıkış → `finans`:
-   - **Kurlar** → kurlar doğrudan TCMB'den gelir (otomatik; *TCMB'den şimdi çek* ile hemen) → tanımsız para birimleri için satır raporu.
+   - **Kurlar** → *Kurları şimdi güncelle* bütün kaynakları (TCMB, ECB, piyasa, BCB, BNR, NBK) o anda API'lerinden çeker; kendiliğinden de 15 dakikada bir denetlenir → her kaynağın son kuru ve son denetim saati → tanımsız para birimleri için satır raporu.
    - **Vergi ve komisyon** → TR-KDV için 2025 başlangıçlı yeni bir sürüm ekleyin → "geçerlilik tarihleri çakışıyor" (veritabanı reddeder).
    - **Yevmiye** → bir kaydı gerekçeyle ters çevirin; *Manuel düzeltme*yi `admin` şifresiyle onaylatın.
    - **Mutabakat** → *Örnek ekstre indir* → yükle → tutar farkı ve defterde olmayan satır yakalanır; cüzdan = defter kontrolleri yeşil.
@@ -321,12 +321,12 @@ Sunum ya da video için, yaklaşık 6 dakika.
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 521 uçtan uca kontrol (sunucu SANCTIONS_SOURCE=test ile çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 526 uçtan uca kontrol (sunucu SANCTIONS_SOURCE=test ile çalışırken, demo verisiyle)
 python tests/gereksinim/calistir.py # 115 gereksinimin her biri için ayrı dosya; raporda olup uygulamada olmayanları sonda listeler (demo verisi olmadan, sunucu gerekmez)
 python tests/gereksinim/test_fr_01.py  # tek gereksinim: test_fr_01…67, test_nfr_01…14, test_dr_01…34
 python -m pytest -k "S17 or fr_35"  # aynı sınamalar pytest ile (pip install -r requirements-dev.txt); -k olmadan hepsi
 python tests/test_pgtap.py          # pgTAP: şema ve S7, S9, S10, S21, S30–S32 (sunucuda postgresql-16-pgtap paketi ya da PGTAP_SQL gerekir)
-python tests/test_pgbench.py        # pgbench: saniyede 100 eşzamanlı harcama; p95, çifte harcama ve mutabakat (PGBIN gerekebilir)
+python tests/test_pgbench.py        # pgbench: saniyede 100 eşzamanlı harcama; p95, çakışma, çifte harcama ve mutabakat (PGBIN gerekebilir)
 python tests/test_i18n.py           # arayüz dili: kataloglar, çeviri kalıpları, sağdan sola CSS (sunucu gerekmez)
 python tests/test_perf.py           # performans: statik önbellek ve gzip, sorgu planı ve ısıtma, TCMB süre bütçesi (sunucu gerekmez)
 python tests/test_telegram_offers.py  # bot: Kabul/Reddet ve giriş onayı düğmeleri, takip bağlantılı gönderi, tıklama sayımında bot ayrımı
@@ -429,7 +429,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_withdrawal_failed.sql   # FR-09 
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
 Windows ve Linux'ta Python 3.11 ve 3.13 ile (macOS'ta otomatik test koşmaz); `tests/db/` altındaki SQL testleri Linux'ta demo verisi olmayan
-boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); pytest, pgTAP ve pgbench Linux'ta ayrı bir işte; uçtan uca test (şema + demo verisi + 521 kontrol) Linux ve
+boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); pytest, pgTAP ve pgbench Linux'ta ayrı bir işte; uçtan uca test (şema + demo verisi + 526 kontrol) Linux ve
 Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görünür.
 
 > Duman testi Telegram botunu da sınar: kanal gönderisi botun kendi koduyla (`telegram_bot.handle_post`) gerçek
@@ -487,7 +487,8 @@ Uygulama yoğunlukta çökmez, kontrollü yavaşlar (`app/guard.py`):
 | Statik dosyalar | Adresler içerik özetiyle sürümlenir (`?v=…`); tarayıcı bir yıl önbellekte tutar, dosya değişince adres de değişir. Sayfa, CSS ve JS gzip ile sıkıştırılır (Bootstrap CSS 227 KB → ~31 KB). |
 | Veritabanı gidiş-dönüşü | Denetim/şifreleme anahtarları bağlantı açılırken bir kez yazılır. Kullanıcısız okumalar autocommit çalışır: BEGIN/COMMIT yok, bağlantı yalnız sorgu süresince tutulur. Finans özetindeki mutabakat sayımı 30 sn önbellekte (mutabakat sayfası hep canlı). Hata mesajları önbellekte. |
 | Sorgu planı (bölümlü tablolar) | İşlem, defter ve vergi tabloları 37 aylık bölüme ayrılı; PostgreSQL bunlarda her sorguyu yeniden planlarken (~6 ms) sorgunun kendisi ~0,6 ms sürüyordu. Sorgular ilk çalıştırmada hazırlanır ve genel plan (`plan_cache_mode = force_generic_plan`) kullanılır; ay budaması çalışma anında yine yapılır. Yeni bağlantı açılırken bölümlerin meta verisi arka planda yüklenir (ilk sorgu ~50 ms → ~7 ms). Reklamveren, kampanya, topluluk ve sahip sütunlarında indeks var (migration 250). Sayfalar 30–55 ms'den 6–17 ms'ye indi. |
-| Dış servis bekleme | "TCMB'den şimdi çek" en çok 12 sn bekler; süre kalmazsa ECB tamamlayıcısı otomatik çekime bırakılır. |
+| Dış servis bekleme | "Kurları şimdi güncelle" bütün kaynakları aynı anda çeker; TCMB en çok 12 sn beklenir, süre kalmazsa ECB tamamlayıcısı otomatik çekime bırakılır. |
+| Eşzamanlı ödemeler | Yazma işlemleri tabloyu baştan sona taramaz, yalnız indeksle okur (`WRITE_SETTINGS`, `app/db.py`). Tam tarama SERIALIZABLE'da bütün tabloya okuma kilidi koyuyordu: istatistikler güncellendikten sonra aynı anda ödeme yapan 20 kullanıcıdan 7–9'u "tekrar deneyin" hatası alıyordu, şimdi almıyor. |
 | Sağlık kontrolü `GET /saglik` | Yük dengeleyici ve Docker için; veritabanına ulaşılamıyorsa 503. Docker imajında `HEALTHCHECK` tanımlı. |
 
 Üretimde çalıştırma (çekirdek sayısı kadar işçi):
@@ -647,6 +648,7 @@ tests/               duman testi, birim testleri, tests/db (VTYS testleri), test
 .github/workflows/   testler.yml: Windows ve Linux üzerinde otomatik testler
 docs/ekran/          ekran görüntüleri
 docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
+docs/commit-haritasi.md  gereksinim → dosya, commit ve test eşlemesi
 ```
 
 <details>
@@ -747,7 +749,8 @@ docs/izlenebilirlik.md  gereksinim izlenebilirlik tablosu (115 gereksinim)
 ## 8. Gereksinimlerin karşılığı
 
 115 gereksinimin (62 FR, 13 NFR, 30 DR ve v3.0'ın 10 gereksinimi) tamamı için durum, yer ve doğrulayan test
-[`docs/izlenebilirlik.md`](docs/izlenebilirlik.md) dosyasındadır. Aşağıdaki tablo ekrandan izlenebilen başlıca karşılıkları özetler.
+[`docs/izlenebilirlik.md`](docs/izlenebilirlik.md) dosyasındadır. Bir gereksinimin kodunun ve testinin hangi commit ile geldiği
+[`docs/commit-haritasi.md`](docs/commit-haritasi.md) dosyasındadır. Aşağıdaki tablo ekrandan izlenebilen başlıca karşılıkları özetler.
 
 Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları bölüm 9'dadır.
 
@@ -789,7 +792,7 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
 | FR-33 tüzel kişiliğin ülkedeki yükümlülükleri (vergi acentesi, stopaj, yerel temsilci, e-belge, gecikme bedeli), geçerlilik tarihli | Finans → Kurallar → Yükümlülükler, `fn_obligation_set`, 570-a |
 | FR-49 / DR-25 düzeltme belgesi: yayın ödemesi ters çevrilince faturaya ve ters kayda bağlı credit note, `fn_next_document_number` ile boşluksuz numara; ödemenin bir kısmı da düzeltilir (S20: 10.000'in 2.000'i), vergi oranı kadar ters satırla düzelir, özgün belge değişmez | Finans → Yevmiye → *Kısmi düzeltme*, Topluluk → Faturalar (Düzeltme belgesi), `fn_payout_correct`, `fn_credit_note_issue`, `tests/db/99_2_credit_note.sql`, `tests/db/99_9_partial_corrections.sql` |
 | FR-66 TCMB XML, PSP ekstresi xlsx/csv | Kurlar, Mutabakat |
-| Kurların otomatik güncellenmesi (iş günleri 15:45 sonrası, saatlik yeniden deneme, süre dolmadan uyarı) | `services/fx_auto.py`, Finans özeti, Kurlar |
+| Kurların otomatik güncellenmesi (bütün kaynaklar açılışta ve 15 dakikada bir; TCMB bülteni iş günleri 15:30'da yayımlanır; süre dolmadan uyarı) | `services/fx_auto.py`, `services/fx_central.py`, Finans özeti, Kurlar |
 | FR-17 yedek kur: TCMB kurunun süresi dolarsa Frankfurter API (ücretsiz, anahtarsız) | Kurlar, `fn_fx_rate`, `services/fx_auto.py`, `tests/db/40_fx_fallback.sql` |
 | TCMB'nin yayımlamadığı para birimleri (ör. BRL): ECB referans kuru × TCMB EUR/TRY | `services/fx_auto.py`, migration 120 |
 | FR-39/40 raporlar + xlsx | Raporlar |
