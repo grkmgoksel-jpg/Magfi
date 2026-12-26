@@ -27,5 +27,22 @@ def _(db):
     assert a != b and len(a) >= 32, (a, b)
 
 
+@test("bölge sütunu olmayan kişisel veri tabloları bölgeye zorunlu bağla ulaşır: hesap ya da cüzdan üzerinden")
+def _(db):
+    for t, via, target in (("contact_point", "crm_account_id", "crm_account"), ("kyc_document", "crm_account_id", "crm_account"),
+                           ("document_file", "crm_account_id", "crm_account"), ("data_subject_request", "crm_account_id", "crm_account"),
+                           ("notification", "crm_account_id", "crm_account"), ("withdrawal", "wallet_id", "wallet")):
+        assert db.references(t, target), (t, target)
+        assert db.columns(t)[via]["is_nullable"] == "NO", (t, via)
+        assert db.columns(target)["residency_region"]["is_nullable"] == "NO", target
+
+
+@test("kişisel veri sütunu olan her tablo bölgesini hangi yoldan bulduğunu bildirir (pii_column)")
+def _(db):
+    for r in db.rows("SELECT DISTINCT table_name, region_via FROM pii_column"):
+        need = {"SELF": "residency_region", "ACCOUNT": "crm_account_id", "WALLET": "wallet_id", "JURISDICTION": "jurisdiction_id"}[r["region_via"]]
+        db.has(r["table_name"], need)
+
+
 if __name__ == "__main__":
     main("DR-22")
