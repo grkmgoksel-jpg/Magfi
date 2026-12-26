@@ -52,6 +52,7 @@ a { color: var(--brand); }
 /* Tutar sütunları: tek satır, rakamlar alt alta hizalı */
 .table th { white-space: nowrap; }
 .table td.text-end, .table th.text-end, .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.table .btn { white-space: nowrap; }   /* dar sütunda düğme yazısı iki satıra bölünmesin */
 .stat .stat-value { font-variant-numeric: tabular-nums; }
 .table > :not(caption) > * > * { padding-top: .55rem; padding-bottom: .55rem; }
 .table tbody tr:last-child td { border-bottom: 0; }
@@ -223,7 +224,7 @@ a { color: var(--brand); }
   .table.is-stacked td[data-label]::before { content: attr(data-label); position: absolute; inset-inline-start: 0; width: 37%; color: var(--muted);
     font-size: .74rem; font-weight: 600; line-height: 1.35; padding-top: 2px; text-transform: uppercase; overflow-wrap: anywhere; }
   .table.is-stacked td:empty { display: none; }
-  .table.is-stacked td.text-nowrap, .table.is-stacked td .num, .table.is-stacked td .text-nowrap { white-space: normal !important; }
+  .table.is-stacked td.text-nowrap, .table.is-stacked td .num, .table.is-stacked td .text-nowrap:not(.btn) { white-space: normal !important; }
   .table.is-stacked td .text-truncate { max-width: 100% !important; }
   .table.is-stacked td .input-group { justify-content: flex-start !important; }
 }

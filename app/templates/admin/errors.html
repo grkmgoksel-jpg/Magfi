@@ -4,7 +4,7 @@
 {% block content %}
 <div class="card mb-4" id="alarms"><div class="card-body">
   <h5 class="card-title">Eşik alarmları <span class="card-sub">beş dakikada bir ölçülür; değer eşiği aşınca alarm açılır, altına inince kapanır</span>
-    {% if can_write %}<form method="post" action="/yonetim/hatalar/kontrol" class="ms-auto"><button class="btn btn-sm btn-outline-primary">Şimdi ölç</button></form>{% endif %}</h5>
+    {% if can_write %}<form method="post" action="/yonetim/hatalar/kontrol" class="ms-auto"><button class="btn btn-sm btn-outline-primary text-nowrap">Şimdi ölç</button></form>{% endif %}</h5>
   <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Ölçüt</th><th class="text-end">Güncel</th><th class="text-end">Eşik</th><th class="text-end">Pencere (dk)</th><th>Durum</th><th></th></tr></thead><tbody>
   {% for a in alarms %}{% set m = metric_tr.get(a.metric_code, (a.metric_code, '')) %}<tr{% if a.alarm_id %} class="table-danger"{% endif %}>
     <td><span class="fw-semibold">{{ m[0] }}</span><div class="small text-muted">{{ a.description }}</div></td>
