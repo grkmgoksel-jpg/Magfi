@@ -321,7 +321,7 @@ Sunum ya da video için, yaklaşık 6 dakika.
 ## 4. Testler
 
 ```bash
-python tests/smoke_test.py          # 526 uçtan uca kontrol (sunucu SANCTIONS_SOURCE=test ile çalışırken, demo verisiyle)
+python tests/smoke_test.py          # 534 uçtan uca kontrol (sunucu SANCTIONS_SOURCE=test ile çalışırken, demo verisiyle)
 python tests/gereksinim/calistir.py # 115 gereksinimin her biri için ayrı dosya; raporda olup uygulamada olmayanları sonda listeler (demo verisi olmadan, sunucu gerekmez)
 python tests/gereksinim/test_fr_01.py  # tek gereksinim: test_fr_01…67, test_nfr_01…14, test_dr_01…34
 python -m pytest -k "S17 or fr_35"  # aynı sınamalar pytest ile (pip install -r requirements-dev.txt); -k olmadan hepsi
@@ -429,7 +429,7 @@ psql -U postgres -d magfi_test -f tests/db/99_9_withdrawal_failed.sql   # FR-09 
 
 **Otomatik testler (GitHub Actions):** her gönderimde `.github/workflows/testler.yml` çalışır. Birim testleri
 Windows ve Linux'ta Python 3.11 ve 3.13 ile (macOS'ta otomatik test koşmaz); `tests/db/` altındaki SQL testleri Linux'ta demo verisi olmayan
-boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); pytest, pgTAP ve pgbench Linux'ta ayrı bir işte; uçtan uca test (şema + demo verisi + 526 kontrol) Linux ve
+boş bir veritabanında yukarıdaki sırayla (`psql -v ON_ERROR_STOP=1`); pytest, pgTAP ve pgbench Linux'ta ayrı bir işte; uçtan uca test (şema + demo verisi + 534 kontrol) Linux ve
 Windows'ta gerçek PostgreSQL ile. Sonuç README'nin başındaki rozette görünür.
 
 > Duman testi Telegram botunu da sınar: kanal gönderisi botun kendi koduyla (`telegram_bot.handle_post`) gerçek
@@ -811,7 +811,7 @@ Durum: **115 gereksinimin 115'i Karşılanıyor.** Prototipin sınırları böl�
 | DR-13 / FR-20 gerçekleşmemiş kambiyo farkı (açık FX_CLEARING pozisyonunun güncel kurla değeri; yalnız rapor, deftere yazılmaz) | Finans → Raporlar → *Kambiyo farkı*, `v_fx_difference`, `tests/db/98_fx_difference.sql` |
 | FR-06, FR-15–17, FR-22, FR-28 komisyon, kur, KDV | Yayını onayla, `fn_payout_quote` (önizleme ve ödeme aynı hesap), `fn_campaign_payout`, `fn_fx_rate` |
 | FR-60 şüpheli işlem kuralları: 72 saatte yüklenen paranın çekilmesi (doğrudan ya da tek sahip üzerinden, eşik 0,80), 24 saatte 3 farklı banka hesabına çekim → vaka ve uyum ekibine bildirim; STR yükü yapılı ve şifreli | Yönetim → Şüpheli işlemler, `fraud_rule`, `fn_aml_check_withdrawal`, `fn_aml_str_payload`, `tests/db/99_8_2_aml_rules_str.sql` |
-| FR-43, FR-67 boşluksuz fatura, hatalı belgenin iptali ve yerine yenisi (iptal edilen belge beyanda, DAC7'de ve vergi raporlarında sayılmaz), e-Fatura XML | Faturalar, Finans → e-Belge, `fn_invoice_cancel`, `tests/gereksinim/test_fr_43.py` |
+| FR-43, FR-67 boşluksuz fatura, hatalı belgenin iptali ve yerine yenisi (iptal edilen belge beyanda, DAC7'de ve vergi raporlarında sayılmaz; alıcı da yenisinin numarasını görür), e-Fatura XML | Faturalar, Finans → e-Belge, `fn_invoice_cancel`, `tests/gereksinim/test_fr_43.py`, `tests/smoke_test.py` |
 | FR-41, S8, S13 beyana hazır veri ve outbox: TR e-Fatura/e-Arşiv ve stopaj beyanı, BR NFS-e, RO e-Factura ve SAF-T, KZ ESF, SA FATOORA. Fatura ve düzeltme belgesi, yükümlülük olan ülkenin kuyruğuna ödemeyle aynı işlemde yazılır; yükümlülük yoksa veri yalnız indirilir. Her biçim ayrı eklentidir; eklentisi olmayan biçim kuyrukta bekler | Finans → e-Belge, `app/services/edoc/`, `edocument_format`, `fn_edocument_data`, `fn_declaration_enqueue`, `tests/test_edoc.py`, 570-a…f |
 | FR-33 tüzel kişiliğin ülkedeki yükümlülükleri (vergi acentesi, stopaj, yerel temsilci, e-belge, gecikme bedeli), geçerlilik tarihli | Finans → Kurallar → Yükümlülükler, `fn_obligation_set`, 570-a |
 | FR-49 / DR-25 düzeltme belgesi: yayın ödemesi ters çevrilince faturaya ve ters kayda bağlı credit note, `fn_next_document_number` ile boşluksuz numara; ödemenin bir kısmı da düzeltilir (S20: 10.000'in 2.000'i), vergi oranı kadar ters satırla düzelir, özgün belge değişmez | Finans → Yevmiye → *Kısmi düzeltme*, Topluluk → Faturalar (Düzeltme belgesi), `fn_payout_correct`, `fn_credit_note_issue`, `tests/db/99_2_credit_note.sql`, `tests/db/99_9_partial_corrections.sql` |

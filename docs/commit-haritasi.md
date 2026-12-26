@@ -470,7 +470,8 @@ Yeni commit mesajları konu satırında gereksinim kodunu, gövdede test dosyas�
 - **Commit'ler:**
   - [`f90ab07`](https://github.com/grkmgoksel-jpg/Magfi/commit/f90ab07) 18.12.2026 · Projenin ilk yüklemesi: temel şema (001-110) ve ilk ekranlar (mesajı: "Add files via upload")
   - [`7b86c9f`](https://github.com/grkmgoksel-jpg/Magfi/commit/7b86c9f) 26.12.2026 · Magfi'nin düzenlediği hatalı faturanın iptali eklendi, yerine yenisi düzenleniyor (FR-43, DR-25)
-- **Testi:** [test_fr_43.py](../tests/gereksinim/test_fr_43.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi, [`ae05f59`](https://github.com/grkmgoksel-jpg/Magfi/commit/ae05f59) FR-43 ve DR-25 testi: hatalı fatura iptal edilir, numarası kalır; iletilmiş fatura iptal edilemez, [`b4babc1`](https://github.com/grkmgoksel-jpg/Magfi/commit/b4babc1) FR-43 testi: iptal edilen fatura beyanda, DAC7'de ve vergi raporlarında sayılmaz
+  - [`bc22d37`](https://github.com/grkmgoksel-jpg/Magfi/commit/bc22d37) 26.12.2026 · FR-43: iptal edilen faturanın yerine düzenlenenin numarası reklamveren ve topluluk sahibi ekranında da görünüyor
+- **Testi:** [test_fr_43.py](../tests/gereksinim/test_fr_43.py) · [`98af1d9`](https://github.com/grkmgoksel-jpg/Magfi/commit/98af1d9) Her gereksinim için ayrı test dosyası eklendi, [`ae05f59`](https://github.com/grkmgoksel-jpg/Magfi/commit/ae05f59) FR-43 ve DR-25 testi: hatalı fatura iptal edilir, numarası kalır; iletilmiş fatura iptal edilemez, [`b4babc1`](https://github.com/grkmgoksel-jpg/Magfi/commit/b4babc1) FR-43 testi: iptal edilen fatura beyanda, DAC7'de ve vergi raporlarında sayılmaz, [`fa019f5`](https://github.com/grkmgoksel-jpg/Magfi/commit/fa019f5) FR-43 testi: fatura iptali Finans → e-Belge ekranından denenir
 
 ### FR-44
 
